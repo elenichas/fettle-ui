@@ -75,7 +75,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
         title={route === "autofix" ? "The rules fix each one the same way, following the project's policies. Nothing is approved for you." : "Claude drafts a fix for each one, two at a time, following the project's policies. Nothing is approved for you."}
       >
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Icon className="size-3.5" />}
-        {running ? `${by === "autofix" ? "Autofixing" : "AI fixing"} ${Math.min(outcomes.length + 1, (aiList.current ?? todo).length)} of ${(aiList.current ?? todo).length}…` : `${route === "autofix" ? "Autofix" : "AI fix"} all ${todo.length}`}
+        {running ? `${by === "autofix" ? "Autofixing" : "AI fixing"} ${Math.min(outcomes.length + 1, (aiList.current ?? todo).length)} of ${(aiList.current ?? todo).length}…` : `${route === "autofix" ? "Autofix" : "AI fix"}${issues.length > 1 ? ` all ${todo.length}` : ""}`}
       </button>}
       {left.length > 0 && (
         <button
@@ -86,7 +86,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
           <Sparkles className="size-3.5" /> AI fix the {left.length} left
         </button>
       )}
-      {!todo.length && !outcomes.length && <span className="text-muted-foreground">Every component here has a fix under way.</span>}
+      {!todo.length && !outcomes.length && issues.length > 1 && <span className="text-muted-foreground">Every component here has a fix under way.</span>}
 
       {!running && outcomes.length > 0 && (
         <span className="text-muted-foreground">

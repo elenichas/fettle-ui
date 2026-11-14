@@ -6,7 +6,7 @@
 import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Accessibility, ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Maximize, Minus, Monitor, PanelLeft, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
+import { Accessibility, ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Maximize, Minus, Monitor, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -14,7 +14,7 @@ import { VIEWPORTS, type Entry, type Page, type Viewport } from "./types"
 import { builtFrom, entriesByComponent, type ScreenKind } from "./flows"
 import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type MapNode, type ScreenGraph } from "./map"
 import { fitBoxes, layout, type Box } from "./map-layout"
-import { Sidebar } from "./sidebar"
+import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, labelScale, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
@@ -101,7 +101,17 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   )
   // Open on the whole map (or on the screen another canvas asked for).
   useEffect(() => {
-    const t = setTimeout(() => (selected && focusScreen ? centre(selected) : fit()), 60)
+    // the whole map of a big app is unreadable (a tenth of its size): start on the first row, readable; F fits it all
+    const first = () => {
+      const all = Object.values(laid.boxes)
+      if (!all.length) return fit()
+      const top = Math.min(...all.map((b) => b.y))
+      const row = all.filter((b) => b.y < top + Math.min(...all.map((b) => b.h)))
+      const a = area()
+      const v = fitBoxes([HEADER, ...row], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })
+      if (v) setViewState(v.z < 0.25 ? { ...fitBoxes([HEADER, ...row.slice(0, 4)], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })! } : v)
+    }
+    const t = setTimeout(() => (selected && focusScreen ? centre(selected) : first()), 60)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vpId])
@@ -180,13 +190,13 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
         <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <TB label={sidebarOpen ? "Hide canvases" : "Show canvases"} active={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))}><PanelLeft /></TB>
+          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
           <CanvasSwitch project={project} current="map" set={setCanvas} />
           <span className="bg-border mx-1 h-6 w-px" />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
           {kinds.length > 1 && (
             <select aria-label="Show a kind of screen" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as ScreenKind | "")} className="hover:bg-accent h-8 max-w-44 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-              <option value="">All kinds</option>
+              <option value="">Show: all screens</option>
               {kinds.map((k) => (
                 <option key={k} value={k}>{SCREEN_KIND_LABEL[k]} · {screens.filter((n) => n.kind === k).length}</option>
               ))}
@@ -211,7 +221,9 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
             </button>
           )}
           <TB label="Accessibility badges" active={showA11y} onClick={() => setShowA11y(!showA11y)}><Accessibility /></TB>
-          <TB label="Priorities: each screen's highest open issue" active={showPriority} onClick={() => setShowPriority(!showPriority)}><Flag /></TB>
+          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+            <Flag /> Priorities
+          </button>
           <span className="bg-border mx-0.5 h-5 w-px" />
           <TB label="Zoom out" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}><Minus /></TB>
           <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(view.z * 100)}%</span>
@@ -270,6 +282,7 @@ function KindChip({ node }: { node: MapNode }) {
 
 function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]; zoom: number; dim: (e: MapEdge) => boolean }) {
   const k = labelScale(zoom)
+  const focusing = edges.some((l) => dim(l.edge))
   return (
     <>
       <svg className="pointer-events-none absolute inset-0 overflow-visible" width="100%" height="100%" aria-hidden>
@@ -296,7 +309,8 @@ function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]
           )
         })}
       </svg>
-      {edges.map((l) => (
+      {/* zoomed out, the labels are unreadable and tangle: only the selected screen's ways in and out keep theirs */}
+      {edges.filter((l) => zoom >= 0.3 || (focusing && !dim(l.edge))).map((l) => (
         <div
           key={l.edge.id}
           className={cn("pointer-events-none absolute w-max -translate-x-1/2 -translate-y-1/2 rounded-md border bg-white/95 px-2 py-1 text-center text-[13px] leading-tight shadow-sm", l.edge.state === "changed" && "border-red-300 text-red-700", dim(l.edge) && "opacity-20")}
@@ -347,13 +361,16 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-2 rounded-md px-2 text-sm font-medium" title="How much of the app's navigation the flows cover">
         <Route className="size-4" />
-        <span className="tabular-nums">{traced} of {total} transitions traced</span>
-        <span className="bg-muted h-1.5 w-14 overflow-hidden rounded-full" aria-hidden>
-          <span className={cn("block h-full rounded-full", pct === 1 ? "bg-emerald-500" : pct >= 0.6 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${pct * 100}%` }} />
-        </span>
+        {/* nothing to trace is not "all traced": no bar for it */}
+        <span className="tabular-nums">{total ? `${traced} of ${total} transitions traced` : "No transitions found to trace"}</span>
+        {total > 0 && (
+          <span className="bg-muted h-1.5 w-14 overflow-hidden rounded-full" aria-hidden>
+            <span className={cn("block h-full rounded-full", pct === 1 ? "bg-emerald-500" : pct >= 0.6 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${pct * 100}%` }} />
+          </span>
+        )}
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex max-h-[70vh] w-[34rem] flex-col rounded-xl border shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex max-h-[70vh] w-[min(34rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
           <div className="border-b p-3">
             <p className="text-sm font-semibold">{graph.gaps.length ? `${graph.gaps.length} not traced yet` : "Every transition is traced"}</p>
             <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
@@ -431,7 +448,7 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
     </li>
   )
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)", width: PANEL }} className="bg-background absolute right-3 bottom-3 z-10 flex flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${node.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)", width: PANEL }} className="bg-background absolute right-3 bottom-3 z-10 flex flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto! max-sm:rounded-b-none" aria-label={`${node.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">{node.terminal ? "Not on the canvas" : `${SCREEN_KIND_LABEL[node.kind]}${node.kindGuessed && node.kind !== "page" ? " (guessed)" : ""} · in ${node.at.length} flow${node.at.length > 1 ? "s" : ""}`}</p>

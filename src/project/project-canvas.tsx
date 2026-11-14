@@ -7,7 +7,7 @@ import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import { draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
 import { componentPages, newFromMain } from "./pages"
-import { ProjectFrame, type FrameA11y } from "./project-frame"
+import { ProjectFrame, withOtherWidths, type FrameA11y } from "./project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "./project-toolbar"
 import { DetailPanel } from "./detail-panel"
 import { ownerIn, useDecisions, useDispositions } from "./decisions"
@@ -45,6 +45,9 @@ const writeLocal = (key: string, v: unknown) => {
     /* storage blocked */
   }
 }
+
+/** Where the details sheet starts on a phone, as a share of the window's height. */
+const PHONE_SHEET_TOP = 0.45
 
 type CanvasProps = {
   project: Project
@@ -257,11 +260,13 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
         y1 = Math.max(y1, (r.bottom - wr.top) / scale)
       }
       setViewState(() => {
-        const left = sidebarOpen ? SIDEBAR : 0
-        const vw = window.innerWidth - left - (ids ? 420 : 0)
-        const vh = window.innerHeight
-        const pad = 60
-        const z = clampZ(Math.min((vw - pad * 2) / (x1 - x0), (vh - pad - canvasTop() - 90) / (y1 - y0), ids ? 1 : 0.9))
+        // on a phone the details are a sheet over the bottom half (see DetailPanel): fit above it, the full width
+        const phone = window.innerWidth < 640
+        const left = sidebarOpen && !phone ? SIDEBAR : 0
+        const vw = window.innerWidth - left - (ids && !phone ? 420 : 0)
+        const vh = phone && ids ? window.innerHeight * PHONE_SHEET_TOP : window.innerHeight
+        const pad = phone ? 16 : 60
+        const z = clampZ(Math.min((vw - pad * 2) / (x1 - x0), (vh - pad - canvasTop() - (phone ? 40 : 90)) / (y1 - y0), ids ? 1 : 0.9))
         // keep clear of the toolbar, plus room for the decision bar above a selected frame (and the trail when isolated)
         const top = canvasTop() + 20
         return { z, x: left + (vw - (x1 - x0) * z) / 2 - x0 * z, y: top + Math.max(0, (vh - top - (y1 - y0) * z) / 2) - y0 * z }
@@ -310,7 +315,12 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
         return void follow(want)
       }
       fit()
-      setViewState((v) => ({ ...v, z: Math.max(v.z, 0.32), y: 96 }))
+      // the same start on every project: readable (half size or more on a wide window), its top clear of the toolbar;
+      // a wide page then runs off to the right, to pan to, rather than shrinking to a size nobody can read
+      setViewState((v) => {
+        const z = Math.min(1, Math.max(v.z, window.innerWidth >= 900 ? 0.5 : 0.32))
+        return { z, x: z === v.z ? v.x : (sidebarOpen && window.innerWidth >= 640 ? SIDEBAR : 0) + 40, y: canvasTop() + 24 }
+      })
     }, want ? 350 : 80)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -339,7 +349,9 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const onA11y = useCallback(
     (id: string, r: FrameA11y) => {
-      setA11y((m) => ({ ...m, [id]: { ...m[id], ...r } }))
+      // until the server answers with every width it has, keep what other widths found: a frame measures only its own
+      // (the panel's preview passing at one width must not show the component as "nothing open" for a moment)
+      setA11y((m) => ({ ...m, [id]: { ...m[id], ...r, ...(r.current ? { current: withOtherWidths(m[id]?.current, r.current) } : {}) } }))
       if (!r.current) return
       clearTimeout(saveTimers.current[id])
       // what the frame shows (a component in place: the screens it is driven to). When that changes, a new failure
@@ -524,7 +536,8 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
         ready={all.filter((e) => !isGroup(e.id) && ["approved", "removal"].includes(statusFor(e))).map((e) => ({ title: e.title, apply: applyFor(e) })).filter((x): x is { title: string; apply: () => Promise<void> } => !!x.apply)}
       />
 
-      {!isoEntry && <UpdateBanner project={manifest.id} changes={project.changes} onReview={() => setPageId("review")} />}
+      {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
+      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={() => setPageId("review")} />}
 
       {isoEntry && (
         <div className="pointer-events-none absolute right-[444px] flex justify-center transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>

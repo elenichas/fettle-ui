@@ -4,6 +4,7 @@
  * and saved like the canvas saves them. The Audit, To do and every status are then complete. Once all are checked it
  * stops, until the next scan or a component it has not seen.
  */
+import { Notice } from "./save-status"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { LoaderCircle } from "lucide-react"
 import type { Project } from "@/projects"
@@ -120,9 +121,11 @@ export function BackgroundChecks({ project }: { project: Project }) {
     <>
       <div ref={host} aria-hidden="true" />
       {left > 0 && (
-        <div className="bg-background/95 text-muted-foreground pointer-events-none fixed right-3 bottom-3 z-30 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] shadow-sm" role="status">
-          <LoaderCircle className="size-3 animate-spin" /> Checking {left} component{left === 1 ? "" : "s"} in the background
-        </div>
+        <Notice order={20}>
+          <div className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] shadow-sm" role="status">
+            <LoaderCircle className="size-3 animate-spin" /> Checking {left} component{left === 1 ? "" : "s"} in the background
+          </div>
+        </Notice>
       )}
     </>
   )

@@ -6,13 +6,13 @@
 import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, Flag, FileCode2, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, X } from "lucide-react"
+import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, Flag, FileCode2, Maximize, Minus, Monitor, Plus, Smartphone, Tablet, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
 import { entriesByComponent, screenKey, untraced, viaState, type Flow, type FlowScreen } from "./flows"
-import { Sidebar } from "./sidebar"
+import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
@@ -172,7 +172,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
         <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <TB label={sidebarOpen ? "Hide canvases" : "Show canvases"} active={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))}><PanelLeft /></TB>
+          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
           <CanvasSwitch project={project} current="flows" set={setCanvas} />
           <span className="bg-border mx-1 h-6 w-px" />
           <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
@@ -200,7 +200,9 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             </button>
           )}
           <TB label="Accessibility badges" active={showA11y} onClick={() => setShowA11y(!showA11y)}><Accessibility /></TB>
-          <TB label="Priorities: each screen's highest open issue" active={showPriority} onClick={() => setShowPriority(!showPriority)}><Flag /></TB>
+          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+            <Flag /> Priorities
+          </button>
           <span className="bg-border mx-0.5 h-5 w-px" />
           <TB label="Zoom out" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}><Minus /></TB>
           <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(view.z * 100)}%</span>
@@ -345,7 +347,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[400px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[400px] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">{flow.title}</p>

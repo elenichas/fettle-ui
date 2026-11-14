@@ -1,12 +1,13 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { motion } from "motion/react"
-import { FolderGit2, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react"
+import { FolderGit2, LoaderCircle, PanelLeft, Plus, RefreshCw, Sparkles } from "lucide-react"
 import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
 import { ago, type RepoStatus } from "./repo-status"
 import { canvasesOf, type CanvasId } from "./canvas-switch"
 import { screenGraph } from "./map"
+import { componentPages } from "./pages"
 import type { Project } from "@/projects"
 
 type Props = {
@@ -36,22 +37,39 @@ function countOf(p: Project, c: CanvasId) {
   if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
   // the audit's count needs the live checks: shown on the canvas itself
   if (c === "audit") return null
-  return p.manifest.pages.reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
+  // the same pages the Components canvas shows (with what is new from main and the button groups), so the numbers agree
+  return componentPages(p, []).reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
 }
 
+/** A connection problem in words: the raw git output goes in the tooltip, not the list. */
+const problemOf = (error: string) =>
+  /fetch failed|could not read from remote|unable to access|could not resolve host/i.test(error)
+    ? "Couldn't reach the repo's remote. Showing the last copy pulled."
+    : /not a git repository|no such file|ENOENT/i.test(error)
+      ? "The repo's folder is missing or is not a git repo."
+      : "Couldn't check the repo for new commits."
 const describe = (s?: RepoStatus) =>
   !s
     ? "Connecting…"
     : s.error
-      ? s.error
+      ? problemOf(s.error)
       : s.behind
         ? `${s.watch} has new commits; the local clone has changes or is on ${s.branch}, so pull by hand`
         : `${s.watch} @ ${s.local} · checked ${ago(s.lastCheck)}`
+
+/** The repo's own folder name (where it lives on this machine is in the tooltip). */
+const folderOf = (repo: string) => repo.replace(/\/+$/, "").split("/").pop() || repo
 
 /** Left rail: every canvas, with a live connection dot for project repos. */
 export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas }: Props) {
   const [adding, setAdding] = useState(false)
   const s = status[current]
+  // the open project and canvas are in view when the sidebar opens, however long the list
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = nav.current?.querySelector('button[aria-current="page"]') ?? nav.current?.querySelector('a[aria-current="page"]')
+    el?.scrollIntoView({ block: "nearest" })
+  }, [current, canvas])
   return (
     <motion.aside
       initial={{ x: -16, opacity: 0 }}
@@ -65,7 +83,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         <div className="text-sm font-semibold">motioncn</div>
         <div className="text-muted-foreground text-xs">Canvases</div>
       </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2">
+      <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <a href="./" className="hover:bg-accent flex items-start gap-2.5 rounded-lg px-2 py-2">
           <Sparkles className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <span className="min-w-0">
@@ -73,7 +91,13 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
             <span className="text-muted-foreground block text-xs">The motioncn playground</span>
           </span>
         </a>
-        <div className="text-muted-foreground px-2 pt-4 pb-1 text-[10px] font-semibold tracking-wider uppercase">Projects</div>
+        <div className="flex items-center justify-between px-2 pt-4 pb-1">
+          <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Projects</span>
+          <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" title="Add a project from a repo link" className={cn("flex size-6 items-center justify-center rounded-md", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+            <Plus className="size-4" />
+          </button>
+        </div>
+        {adding && <AddProject onClose={() => setAdding(false)} />}
         {Object.entries(projects).map(([id, p]) => (
           <div key={id}>
           <a
@@ -87,8 +111,8 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                 <span className="truncate text-sm font-medium">{p.manifest.name}</span>
                 <Dot s={status[id]} busy={scanning === id} />
               </span>
-              <span className="text-muted-foreground block truncate font-mono text-[11px]">{p.config.repo.replace(/^\.\.\//, "")}</span>
-              <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug">{scanning === id ? "Rescanning…" : describe(status[id])}</span>
+              <span className="text-muted-foreground block truncate font-mono text-[11px]" title={p.config.repo}>{folderOf(p.config.repo)}</span>
+              <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
             </span>
           </a>
           {/* the canvases nested in the open project */}
@@ -111,24 +135,44 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           )}
           </div>
         ))}
-        <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm">
-          <Plus className="size-4" /> Add a project
-        </button>
-        {adding && <AddProject onClose={() => setAdding(false)} />}
       </nav>
       {projects[current] && (
         <div className="border-t p-3 text-xs">
           <div className="flex items-center gap-2 font-medium">
             <Dot s={s} busy={scanning === current} /> {s?.error ? "Not connected" : "Live: following " + (s?.watch ?? "main")}
           </div>
+          {s?.error && (
+            <details className="text-muted-foreground mt-1">
+              <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
+              <code className="mt-1 block font-mono text-[11px] break-all">{s.error}</code>
+            </details>
+          )}
           <p className="text-muted-foreground mt-1 leading-snug">
             New commits on {s?.watch ?? "main"} are pulled (fast-forward only), rescanned and shown under Review. Checked every {projects[current].config.watch?.intervalSec ?? 30}s.
           </p>
           <button onClick={checkNow} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium">
-            <RefreshCw className="size-3.5" /> Check now
+            <RefreshCw className="size-3.5" /> {s?.error ? "Retry" : "Check now"}
           </button>
         </div>
       )}
     </motion.aside>
+  )
+}
+
+/**
+ * Shows and hides the canvases sidebar. One fixed name, "Canvases", that says whether the sidebar is expanded (a
+ * "Hide canvases" button that is "pressed" reads backwards to a screen reader).
+ */
+export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      aria-label="Canvases"
+      aria-expanded={open}
+      title={open ? "Hide the canvases" : "Show the canvases"}
+      onClick={onToggle}
+      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-4", open ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
+    >
+      <PanelLeft />
+    </button>
   )
 }

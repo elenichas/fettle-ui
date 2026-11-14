@@ -42,14 +42,14 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
         {!!changed && <span className="bg-muted rounded px-1 text-[11px] tabular-nums">{changed} set</span>}
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[75vh] w-[34rem] flex-col rounded-xl border shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[75vh] w-[min(34rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
             <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
               {ISSUES.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="truncate">{i.title}</span>
+                  <span className="min-w-0 truncate" title={i.title}>{i.title}</span>
                   <span className={cn("shrink-0 rounded-full px-1.5 text-[10.5px] font-semibold", ROUTE[i.route].className)} title={ROUTE[i.route].hint}>{ROUTE[i.route].label}</span>
                 </li>
               ))}
@@ -94,12 +94,12 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}
                           </span>
                         </div>
-                        <fieldset className="mt-2 space-y-1">
+                        <fieldset className="mt-2 min-w-0 space-y-1">
                           <legend className="sr-only">{p.title}</legend>
                           {p.options.map((o) => (
                             <label key={o.id} className={cn("flex cursor-pointer gap-2 rounded-md p-1.5", now === o.id ? "bg-accent" : "hover:bg-accent/60")}>
                               <input type="radio" name={`${p.id}@${theme}`} checked={now === o.id} onChange={() => choose(p.id, o.id)} className="mt-0.5 accent-zinc-900" />
-                              <span>
+                              <span className="min-w-0 [overflow-wrap:anywhere]">
                                 <span className="block text-[12.5px] font-medium">
                                   {o.label}
                                   {o.id === p.default && <span className="text-muted-foreground font-normal"> · default</span>}

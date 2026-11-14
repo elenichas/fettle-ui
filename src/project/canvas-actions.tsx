@@ -44,7 +44,8 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
   const options = targets(pages)
   const value = (t: { page: string; section: string }) => `${t.page}::${t.section}`
   const placement = placements.get(entry.id)
-  const bar = (children: React.ReactNode) => <div className="bg-background inline-flex flex-wrap items-center gap-1 rounded-full border p-1 shadow-md">{children}</div>
+  // one row at any zoom (the label it sits in narrows as you zoom out): it may run past the frame, never wrap into a blob
+  const bar = (children: React.ReactNode) => <div className="bg-background inline-flex w-max flex-nowrap items-center gap-1 rounded-full border p-1 whitespace-nowrap shadow-md">{children}</div>
 
   if (selection.length < 2) {
     const approveAs = hasFix ? "apply-fix" : "approved"
@@ -127,14 +128,14 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
             <Undo2 className="size-3.5" /> Back to review
           </button>
         )}
-        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "hover:bg-red-50 hover:text-red-700")}>
-          <Trash2 className="size-3.5" /> {entry.proposal ? (removed ? "Dropped" : "Drop") : removed ? "Marked for removal" : "Remove"}
-        </button>
-        <span className="bg-border mx-0.5 h-4 w-px" />
-        <button onClick={() => setPanelTab("actions")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+        <button onClick={() => setPanelTab("actions")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Fix it (Shift-click another component to compare the two)">
           <Wrench className="size-3.5" /> Fix
         </button>
-        <span className="text-muted-foreground px-1.5 text-[11px]">Shift-click another to compare</span>
+        {/* away from Approve: marking for removal is a decision the repo acts on */}
+        <span className="bg-border mx-0.5 h-4 w-px" />
+        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-red-50 hover:text-red-700")} title={removed ? "Undo: keep it" : entry.proposal ? "Drop this proposal" : "Mark it for removal: Apply in repo would then remove it and its uses. Press again to undo."}>
+          <Trash2 className="size-3.5" /> {entry.proposal ? (removed ? "Dropped" : "Drop") : removed ? "Marked for removal" : "Remove"}
+        </button>
       </>,
     )
   }

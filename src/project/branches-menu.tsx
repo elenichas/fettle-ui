@@ -62,7 +62,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
         {!!waiting.length && <span className="rounded bg-amber-500/20 px-1 text-[11px] text-amber-800 tabular-nums">{waiting.length}</span>}
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[26rem] rounded-xl border p-3 shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(26rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 shadow-lg">
           <p className="text-muted-foreground text-xs leading-snug">
             Apply in repo makes one local branch per component. Merge them one by one, or combine them into one branch and open a single pull request. When main has a fix, the canvas rescans and marks it verified by itself.
           </p>

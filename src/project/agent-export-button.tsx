@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState } from "react"
 import { Bot, Check, ClipboardCopy, LoaderCircle } from "lucide-react"
 import type { Project } from "@/projects"
@@ -39,11 +40,11 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   const open = audit.issues.filter((x) => x.status === "open").length
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => void run()} disabled={state?.busy} className="bg-primary text-primary-foreground flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium disabled:opacity-50" title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
+      <button onClick={() => void run()} disabled={state?.busy} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium disabled:opacity-50", open ? "bg-primary text-primary-foreground" : "hover:bg-accent border")} title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
         {state?.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />} Export for agents
       </button>
       {state && !state.busy && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-96 rounded-xl border p-3 text-sm shadow-lg" role="status">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-[min(24rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
           {state.error ? (
             <p className="text-red-700">{state.error}</p>
           ) : (

@@ -232,7 +232,29 @@ function audit(delay: number, waited = 0) {
     const count = (l: string) => findings.filter((f) => f.level === l).length
     post({ type: "a11y", issues: count("fail") + layout.length, warnings: count("warn"), findings: [...findings, ...layout] })
     post({ type: "layout", metrics: measureLayout() })
+    post({ type: "painted", blank: nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body]) })
   }, delay)
+}
+
+/** Whether nothing in these elements can be seen: a frame that rendered fine but shows nothing looks broken otherwise. */
+function nothingVisible(roots: Element[]) {
+  const seen = (el: Element) => {
+    const r = el.getBoundingClientRect()
+    if (r.width < 2 || r.height < 2) return false
+    const cs = getComputedStyle(el)
+    if (cs.visibility === "hidden" || cs.opacity === "0") return false
+    if (/^(IMG|svg|CANVAS|VIDEO|INPUT|BUTTON|SELECT|TEXTAREA|IFRAME|PICTURE)$/.test(el.tagName)) return true
+    if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) return true
+    if (cs.backgroundImage !== "none") return true
+    if (!/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(cs.backgroundColor) && el !== document.body && el.id !== "root") return true
+    return parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none" && !/rgba\(0, 0, 0, 0\)/.test(cs.borderTopColor)
+  }
+  let n = 0
+  for (const root of roots) for (const el of [root, ...root.querySelectorAll("*")]) {
+    if (seen(el)) return false
+    if (++n > 4000) return false
+  }
+  return true
 }
 
 /** A preview that cannot render is a failed check, not an empty pass: the fix (or the specimen) is broken. */
@@ -262,8 +284,12 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
     if (!this.state.error) return this.props.children
     return (
       <div style={{ padding: 16, font: "13px ui-monospace, monospace", color: "#b42318", background: "#fef3f2", minHeight: "100%" }}>
-        <strong>Could not render this preview</strong>
-        <pre style={{ whiteSpace: "pre-wrap", marginTop: 8 }}>{this.state.error.message}</pre>
+        <strong>This preview didn't render</strong>
+        <p style={{ margin: "4px 0 0", font: "13px system-ui, sans-serif", color: "#7a271a" }}>The component threw an error with this preview's props. Its checks list it as "doesn't render".</p>
+        <details style={{ marginTop: 8 }}>
+          <summary style={{ cursor: "pointer", font: "13px system-ui, sans-serif" }}>Show the error</summary>
+          <pre style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{this.state.error.message}</pre>
+        </details>
       </div>
     )
   }
@@ -501,7 +527,7 @@ async function main() {
   // A flow screen: press the controls that lead to it, then check what is on screen.
   const steps: string[] = JSON.parse(params.get("drive") ?? "[]")
   if (params.has("drive")) {
-    const result = await drive(steps)
+    const result = await drive(steps, (i) => post({ type: "step", at: i, of: steps.length }))
     post({ type: "driven", ...result })
     if (focusName) {
       // the view may still be loading its data (many frames load at once): give the component a moment to appear

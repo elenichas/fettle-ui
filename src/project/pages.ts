@@ -26,7 +26,7 @@ export function newFromMain(project: Project): Section | null {
         responsive: true,
         assumptions: ["Rendered with no props: the canvas has no sample data for it yet", ...(a.props ? [`Props: ${a.props}`] : [])],
         findings: [
-          ...(by ? [{ level: "info" as const, text: `Added in ${c.commits.map((x) => x.sha).join(", ")}: “${by.subject}” by ${by.author}.` }] : []),
+          ...(by ? [{ level: "info" as const, text: `Added in ${c.commits.length > 3 ? `${c.commits.length} commits (the latest ${c.commits[0].sha})` : c.commits.map((x) => x.sha).join(", ")}: “${by.subject}” by ${by.author}.` }] : []),
           ...a.findings,
         ],
       }),

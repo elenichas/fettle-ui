@@ -185,7 +185,13 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         {hasDraft && showOriginal && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[11px] font-medium text-zinc-600">Showing the original</span>}
         {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
         {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
-        {entry.confidence !== "rendered" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
+        {/* how it was rendered is a detail, not a status: an icon with the assumptions in its tooltip */}
+        {entry.confidence === "assumed" && (
+          <span className="text-muted-foreground flex shrink-0 items-center" title={`Rendered with assumptions:\n${(entry.assumptions ?? ["sample props"]).join("\n")}`} aria-label="Rendered with assumptions">
+            <Info className="size-3.5" />
+          </span>
+        )}
+        {entry.confidence === "not-rendered" && status !== "not-on-canvas" && status !== "kept" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
         {entry.proposal && (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-700">
             <Lightbulb className="size-3" /> Proposal
@@ -276,6 +282,9 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   const src = at
     ? `preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
     : `preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
+  // until the preview says it rendered, the frame says it is loading (a white box looks like an empty component)
+  const [painted, setPainted] = useState<null | "ok" | "blank" | "error">(null)
+  useEffect(() => setPainted(null), [src])
   const first = useRef(true)
   const report = useRef(onA11y)
   report.current = onA11y
@@ -293,7 +302,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       if (e.source !== ref.current?.contentWindow || !e.data?.__preview) return
       if (e.data.type === "size" && !h) setAutoH(e.data.h)
       else if (e.data.type === "a11y") report.current(e.data)
-      else if (e.data.type === "error") setError(e.data.message)
+      else if (e.data.type === "error") (setError(e.data.message), setPainted("error"))
+      else if (e.data.type === "painted") setPainted(e.data.blank ? "blank" : "ok")
       else if (e.data.type === "layout") layoutRef.current?.(e.data.metrics)
       else if (e.data.type === "swapped") swappedRef.current?.(e.data.missing)
       else if (e.data.type === "recordings") setData({ recorded: e.data.recorded, live: e.data.live, missing: e.data.missing })
@@ -350,6 +360,11 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
           onLoad={() => (sendTheme(), setTimeout(() => (sendFix(), sendPlan()), 300))}
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />
+        {(painted === null || painted === "blank") && !missing && (
+          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-[13px]", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
+            {painted === null ? (at ? `Opening ${at.title}…` : "Loading preview…") : "Rendered, but nothing on it is visible"}
+          </div>
+        )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (
           <span
             className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[11px] font-semibold", data.missing.length ? "bg-amber-100 text-amber-900" : "bg-zinc-900/75 text-white")}
@@ -362,4 +377,16 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       </div>
     </div>
   )
+}
+
+/** A frame's result, with what the last result found at the widths this frame did not measure. */
+export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult): A11yResult {
+  if (!prev) return next
+  const vp = (f: { viewport?: string }) => f.viewport ?? "Frame"
+  const covered = new Set(next.viewports ?? next.findings.map(vp))
+  if (!covered.size) covered.add("Frame")
+  const kept = prev.findings.filter((f) => !covered.has(vp(f)))
+  if (!kept.length) return next
+  const findings = [...next.findings, ...kept]
+  return { ...next, findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length, viewports: [...new Set([...covered, ...(prev.viewports ?? prev.findings.map(vp))])] }
 }

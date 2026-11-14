@@ -257,14 +257,18 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
   )
 }
 
+const liveCount = (notes: Note[]) => notes.filter((n) => n.text.startsWith("Accessibility:")).length
+
 /** Live scan of what is on the canvas, per screen width. */
 function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
   if (!r) return <p className="text-muted-foreground text-xs">Scanning…</p>
   const widths = [...new Set(r.findings.map((f) => f.viewport).filter((v): v is string => !!v && v !== "Frame"))]
   const per = (vp?: string) => new Set(r.findings.filter((f) => f.level === "fail" && (!vp || f.viewport === vp)).map((f) => `${f.check}${f.what}`)).size
-  const chip = (label: string, n: number) => (
-    <span key={label} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", n ? "bg-red-500/15 text-red-600" : "bg-emerald-500/15 text-emerald-700")}>
-      {label}: {n ? `${n} issue${n > 1 ? "s" : ""}` : "no failures"}
+  // the same words as the frame's chip: failing, or passing with some to check by eye
+  const eye = (vp?: string) => new Set(r.findings.filter((f) => f.level === "warn" && (!vp || f.viewport === vp)).map((f) => `${f.check}${f.what}`)).size
+  const chip = (label: string, n: number, w: number) => (
+    <span key={label} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", n ? "bg-red-500/15 text-red-600" : w ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
+      {label}: {n ? `${n} failing` : w ? `pass · ${w} to check by eye` : "pass"}
     </span>
   )
   return (
@@ -275,7 +279,7 @@ function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
           <ArrowRight className="text-muted-foreground size-3" />
         </>
       )}
-      {widths.length ? widths.map((vp) => chip(vp, per(vp))) : chip("Result", per())}
+      {widths.length ? widths.map((vp) => chip(vp, per(vp), eye(vp))) : chip("All widths", per(), eye())}
     </div>
   )
 }
@@ -359,7 +363,11 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
     const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition })
     body = (
       <div>
-        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Open · {open.length}</h3>
+        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+          Open · {open.length}
+          {/* where they come from: the live checks above can pass while the review's notes are still open */}
+          {open.length > 0 && <span className="ml-1.5 font-normal tracking-normal normal-case">({liveCount(open) ? `${open.length - liveCount(open)} from the review's notes, ${liveCount(open)} from live checks` : "all from the review's notes; the live checks pass"})</span>}
+        </h3>
         {open.length ? (
           <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
         ) : (

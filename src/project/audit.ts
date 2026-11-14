@@ -100,6 +100,27 @@ export function checkOf(n: Note): string {
 }
 const checkTitle = (id: string, fallback: string) => KNOWN.find((k) => k.id === id)?.title ?? fallback
 
+/** A live check's issue, said as the problem (the check's own name says what was measured, not what is wrong). */
+const PROBLEM: Record<string, string> = {
+  "Text contrast": "Text contrast too low",
+  "Graphic contrast": "Graphics contrast too low",
+  "Accessible name": "No accessible name",
+  "Target size": "Tap target too small",
+  Keyboard: "Not usable by keyboard",
+  Focus: "Focus not moved into the dialog",
+  "ARIA structure": "Broken tab or list structure",
+  Font: "Font off the theme",
+}
+/** An issue's title, for people: the problem, then the component it is in. */
+export function issueTitle(check: string, component: string, entryId: string) {
+  // a group of hand-written buttons is named by where they are ("Others · 6 hand-written, 5 looks")
+  const who = entryId.startsWith("buttons~") ? `hand-written buttons (${component.split(" · ")[0]})` : component
+  if (check === "Renders") return `${who} doesn't render`
+  // the group's own consolidation issue: "Hand-written buttons: hand-written buttons (Others)" says it twice
+  if (entryId.startsWith("buttons~") && /^hand-written buttons$/i.test(check)) return `Hand-written buttons to consolidate (${component.split(" · ")[0]})`
+  return `${PROBLEM[check] ?? check}: ${who}`
+}
+
 /* ───────────────────────── priority (D3) ───────────────────────── */
 
 export const IMPACT_LABEL: Record<Impact, string> = { "broken-task": "Breaks a task", accessibility: "Accessibility", consistency: "Consistency", cosmetic: "Cosmetic" }
@@ -253,7 +274,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       out.push({
         id,
         dedupeKey: `motioncn:${project.manifest.id}:${id}`,
-        title: `${g.title} · ${component}`,
+        title: issueTitle(g.title, component, entry.id),
         summary: g.live ? `${g.items.length === 1 ? "One element" : `${g.items.length} elements`} in ${component} ${severity === "high" ? (g.items.length === 1 ? "fails" : "fail") : g.items.length === 1 ? "needs a look for" : "need a look for"} the ${g.title} check.` : g.items[0].text,
         evidence,
         findings: g.items.map((x) => x.text),

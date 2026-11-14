@@ -6,10 +6,10 @@
 import { sidebarStartsOpen } from "./store"
 import { useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, PanelLeft, RotateCcw, Search } from "lucide-react"
+import { ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, RotateCcw, Search } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { Sidebar } from "./sidebar"
+import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { useToolbarHeight } from "./project-toolbar"
@@ -70,9 +70,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
         <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <button aria-label={sidebarOpen ? "Hide canvases" : "Show canvases"} title={sidebarOpen ? "Hide canvases" : "Show canvases"} aria-pressed={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} className={cn("flex size-8 items-center justify-center rounded-md [&_svg]:size-4", sidebarOpen ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}>
-            <PanelLeft />
-          </button>
+          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
           <CanvasSwitch project={project} current="audit" set={setCanvas} />
         </div>
         <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
@@ -95,8 +93,8 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               {!audit.live.checked
                 ? "No live checks yet: these are the review's notes. The live checks are running in the background."
                 : audit.live.checked < audit.live.total
-                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; ${audit.live.total - audit.live.checked === 1 ? "the other is" : "the rest are"} being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`
-                  : `Live checks from all ${audit.live.total} components.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`}
+                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; ${audit.live.total - audit.live.checked === 1 ? "the other is" : "the rest are"} being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} could not be checked: they are on none of the mapped screens.` : ""}`
+                  : `Live checks from all ${audit.live.total} components.${audit.live.unseen ? ` ${audit.live.unseen} could not be checked: they are on none of the mapped screens.` : ""}`}
               {/* what "checked" covers: which widths and themes were measured, and how many components each */}
               {audit.live.checked > 0 && Object.keys(audit.live.widths).length > 0 && (
                 <span className="text-muted-foreground block text-[12.5px]">
@@ -152,7 +150,16 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             <div className="bg-background text-muted-foreground flex items-center gap-2 rounded-xl border p-6 text-sm">
               <CircleCheck className="size-4 text-emerald-600" />
               {all.length
-                ? "Nothing matches these filters."
+                ? !open.length && filter.status === "open" && !filter.q && !filter.kind && !filter.impact && !filter.priority?.length
+                  ? (
+                    <span>
+                      No open issues.{" "}
+                      {(["intentional", "filed"] as const).filter((k) => byStatus[k]).map((k) => `${byStatus[k]} ${k === "intentional" ? "marked intentional" : "filed as a ticket"}`).join(", ")}
+                      {" · "}
+                      <button onClick={() => set({ status: "all" })} className="text-foreground font-medium underline underline-offset-2">Show them</button>
+                    </span>
+                  )
+                  : "Nothing matches these filters."
                 : !audit.live.checked
                   ? "Nothing to show yet, and nothing passed yet either: no component has been checked live. The checks are running in the background; their issues appear here as they finish."
                   : audit.live.checked < audit.live.total
@@ -226,10 +233,14 @@ function PatternGroup({ pattern, issues, ...ctx }: { pattern: Pattern; issues: A
   )
 }
 
+const FIX_PROGRESS = new Set<string>(["fix-drafted", "sketch", "approved", "needs-code", "applying", "apply-failed", "in-branch", "merged", "merged-failing", "removal", "flagged"])
+
 function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, openOnMap }: { issue: AuditIssue } & RowContext) {
   const expanded = openId === x.id
   const R = ROUTE[x.fix.route]
-  const st = x.entryStatus && x.entryStatus !== "needs-fix" && x.entryStatus !== "regressed" ? STATUS[x.entryStatus] : null
+  // the component's own status only when it says how a fix is getting on: "Nothing open" or "In library" on a row that
+  // is an open issue would contradict it
+  const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? STATUS[x.entryStatus] : null
   const onMap = project.flows.length > 0 && !!x.screens[0]
   return (
     <li className={cn(expanded && "bg-accent/30")}>
@@ -257,7 +268,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
           )}
         </div>
       </div>
-      {expanded && <IssueDetail issue={x} audit={audit} />}
+      {expanded && <IssueDetail issue={x} audit={audit} project={project} openEntry={openEntry} openOnMap={onMap ? () => openOnMap(x.screens[0].key) : undefined} />}
     </li>
   )
 }
@@ -271,7 +282,7 @@ function TriageChip({ issue: x }: { issue: AuditIssue }) {
   )
 }
 
-function IssueDetail({ issue: x, audit }: { issue: AuditIssue; audit: Audit }) {
+function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue: AuditIssue; audit: Audit; project: Project; openEntry: (id: string) => void; openOnMap?: () => void }) {
   const [mode, setMode] = useState<null | "intentional" | "filed">(null)
   const [text, setText] = useState("")
   const h = "mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
@@ -307,14 +318,29 @@ function IssueDetail({ issue: x, audit }: { issue: AuditIssue; audit: Audit }) {
         <p className="text-muted-foreground mt-1 text-[12.5px]">{x.priority.rationale}.</p>
       </section>
       <section>
-        <h3 className={h}>To see it</h3>
-        <ol className="list-decimal space-y-0.5 pl-5 text-[12.5px]">
-          {x.reproduce.map((s, i) => <li key={i}>{s}</li>)}
-        </ol>
+        <h3 className={h}>See it</h3>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => openEntry(x.entry)} className="hover:bg-accent flex h-8 items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium">
+            Open on the canvas <ArrowUpRight className="size-3.5" />
+          </button>
+          {openOnMap && (
+            <button onClick={openOnMap} className="hover:bg-accent flex h-8 items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium">
+              <Network className="size-3.5" /> {x.screens[0].title} on the Map
+            </button>
+          )}
+        </div>
+        {/* the same steps the export gives an agent, for someone without the canvas */}
+        <details className="text-muted-foreground mt-2 text-[12.5px]">
+          <summary className="hover:text-foreground cursor-pointer">Steps for someone without the canvas</summary>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+            {x.reproduce.map((s, i) => <li key={i}>{s}</li>)}
+          </ol>
+        </details>
       </section>
       <section>
         <h3 className={h}>How to fix</h3>
         <p className="text-[12.5px]">{x.fix.hypothesis}</p>
+        {x.status === "open" && <PatternActions project={project} issues={[x]} />}
       </section>
       <section>
         <h3 className={h}>Done when</h3>

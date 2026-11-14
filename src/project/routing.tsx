@@ -85,7 +85,7 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                 </p>
                 <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">
                   {r.kind === "unknown"
-                    ? "Not written by a component the scanner knows."
+                    ? "It comes from code outside the library and the components the scanner found."
                     : r.kind === "here"
                       ? r.findings.some((f) => f.scope === "usage")
                         ? `${r.why ?? "It restyles a library component"}. The library component is fine: change it here.`

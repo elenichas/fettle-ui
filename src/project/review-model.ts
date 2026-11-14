@@ -83,9 +83,9 @@ export function sourceOf(entry: Entry): { file: string; line: number } | null {
 
 /** Why Autofix cannot run on an entry, or null when it can. */
 export function autofixBlocked(entry: Entry): string | null {
-  if (!entry.where) return "There is no source file for this one. Use AI fix."
-  if (/·/.test(entry.where)) return "This points to more than one component (duplicates). Merging them takes judgment: use AI fix."
-  if (!sourceOf(entry)) return "This is not a single component file (it is a stylesheet or a summary). Use AI fix or Manual edit."
+  if (!entry.where) return "this has no source file. Use AI fix."
+  if (/·/.test(entry.where)) return "this points to more than one component (duplicates), and merging them takes judgment. Use AI fix."
+  if (!sourceOf(entry)) return "this is not a single component file (it is a stylesheet or a summary). Use AI fix or Manual edit."
   return null
 }
 

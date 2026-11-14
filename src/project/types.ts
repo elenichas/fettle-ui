@@ -89,11 +89,15 @@ export type FromPreview =
   | { type: "size"; h: number }
   | { type: "a11y"; issues: number; warnings: number; findings: LiveFinding[] }
   | { type: "driven"; ok: boolean; done: number; wanted?: string }
+  /** Driving to a flow screen: pressing step `at` (from 0) of `of`. */
+  | { type: "step"; at: number; of: number }
   | { type: "focus"; found: boolean }
   | { type: "located"; chain: Located[]; label: string; open: boolean }
   | { type: "error"; message: string }
   | ({ type: "picked" } & import("./manual").Picked)
   | { type: "layout"; metrics: LayoutMetrics }
+  /** The preview finished rendering and checking; blank: nothing on it can be seen (no text, image, fill or border). */
+  | { type: "painted"; blank: boolean }
   /** A page app's API calls: answered from recordings, by a live backend, or not at all (no recording for them). */
   | { type: "recordings"; recorded: number; live: number; missing: string[] }
   /** Approved fixes swapped into the running app, and the parts it could not swap (their component is not replaceable). */

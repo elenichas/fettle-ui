@@ -22,6 +22,8 @@ export const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
  * after a while if it never reports.
  */
 const LOADING_AT_ONCE = 4
+/** Whether you have found a component in a screen yet (the hint gets shorter after that). */
+let pinnedOnce = false
 let loading = 0
 const queue: Array<() => void> = []
 function takeSlot(start: () => void): () => void {
@@ -85,6 +87,8 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   // Screens load when they come near the viewport, a few at a time: thirty copies of the app at once is a lot.
   const [wanted, setWanted] = useState(false)
   const [mounted, setMounted] = useState(false)
+  /** The press it is on while driving to the screen (null: the app is still starting). */
+  const [at, setAt] = useState<number | null>(null)
   useEffect(() => {
     if (wanted || !canMount || !box.current) return
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setWanted(true), { rootMargin: "300px" })
@@ -108,8 +112,9 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
       const d = e.data
       if (d.type === "a11y") cb.current.report({ a11y: { issues: d.issues, warnings: d.warnings, findings: d.findings } })
       else if (d.type === "driven") cb.current.report({ driven: d })
+      else if (d.type === "step") setAt(d.at)
       else if (d.type === "error") cb.current.report({ error: d.message })
-      else if (d.type === "located") cb.current.onLocated(d)
+      else if (d.type === "located") ((pinnedOnce = true), cb.current.onLocated(d))
       else if (d.type === "swapped") cb.current.report({ notShown: d.missing })
     }
     window.addEventListener("message", onMsg)
@@ -140,11 +145,12 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
           <div className="mb-1.5 w-full" onPointerDown={(e) => e.stopPropagation()}>
             <div className="bg-background inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-md">
               {!pinned ? (
-                <span className="text-muted-foreground flex items-center gap-1.5 px-2 py-1 text-[12px]">
-                  <MousePointerClick className="size-3.5" /> Click anything in the screen to see its component. Double-click opens it.
+                // short, and only until you have used it once: above the screen it covers the flow's own header
+                <span className="text-muted-foreground flex items-center gap-1.5 px-2 py-1 text-[12px]" title="Click anything in the screen to see its component. Double-click opens it.">
+                  <MousePointerClick className="size-3.5" /> {pinnedOnce ? "Click to find a component" : "Click anything to see its component · double-click opens it"}
                 </span>
               ) : !pinned.chain.length ? (
-                <span className="text-muted-foreground px-2 py-1 text-[12px]">{pinned.label} is not written by a component the scanner knows.</span>
+                <span className="text-muted-foreground px-2 py-1 text-[12px]">{pinned.label} comes from code outside the components the scanner found.</span>
               ) : (
                 pinned.chain.slice(0, 5).map((c, i) => {
                   const has = !!entries[c.name]
@@ -187,7 +193,19 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 text-xl backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")}>
-            {mounted ? (drive.length ? `Getting there: ${drive.length} step${drive.length > 1 ? "s" : ""}…` : "Opening…") : title}
+            {mounted ? (
+              drive.length ? (
+                <span className="flex w-full max-w-xs flex-col items-center gap-3">
+                  {/* which press it is on, so a screen that is slow to reach looks busy, not stuck */}
+                  <span>{at === null ? "Opening the app…" : `Getting there: step ${at + 1} of ${drive.length}`}</span>
+                  <span className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
+                    <span className="block h-full rounded-full bg-sky-500 transition-[width]" style={{ width: `${((at ?? -0.5) + 1) / drive.length * 100}%` }} />
+                  </span>
+                </span>
+              ) : "Opening…"
+            ) : (
+              title
+            )}
           </div>
         )}
       </div>

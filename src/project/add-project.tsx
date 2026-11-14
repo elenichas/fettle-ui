@@ -81,10 +81,10 @@ export function AddProject({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       {!id && (
-        <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex gap-1.5">
+        <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex flex-col gap-1.5">
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
-          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1.5 font-mono text-[11px]" />
-          <button disabled={!url.trim() || starting} className="bg-foreground text-background flex items-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
+          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 rounded-md border px-2 py-1.5 font-mono text-[12px]" />
+          <button disabled={!url.trim() || starting} className="bg-foreground text-background flex h-8 items-center justify-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
             {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}
           </button>
         </form>

@@ -1,5 +1,6 @@
+import { SidebarToggle } from "./sidebar"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, PanelLeft, Plus, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, Plus, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
@@ -108,9 +109,7 @@ export function ProjectToolbar(p: Props) {
   return (
     <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
       <div className={cn(bar, "whitespace-nowrap")}>
-        <IconBtn label={p.sidebarOpen ? "Hide canvases" : "Show canvases"} active={p.sidebarOpen} onClick={p.toggleSidebar}>
-          <PanelLeft />
-        </IconBtn>
+        <SidebarToggle open={p.sidebarOpen} onToggle={p.toggleSidebar} />
         {!p.sidebarOpen && <div className="px-1.5 text-sm font-semibold">{p.project.manifest.name}</div>}
         <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
         <span className="bg-border mx-1 h-6 w-px" />
@@ -201,12 +200,12 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
   const n = decisions.count + Object.keys(readPlan(project.manifest.id).choices).length
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="bg-primary text-primary-foreground flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Export the decisions, or clear them">
         <ListChecks className="size-4" /> Decisions
-        <span className="bg-primary-foreground/20 rounded px-1 text-[11px] tabular-nums">{n}</span>
+        <span className="bg-muted rounded px-1 text-[11px] tabular-nums">{n}</span>
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-80 rounded-xl border p-2 shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(20rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-2 shadow-lg">
           <p className="text-muted-foreground px-2 py-1.5 text-xs">
             {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
           </p>
@@ -222,12 +221,14 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
               </span>
             </button>
           ))}
+          {/* the two that undo work, apart from the exports */}
+          <div className="bg-border mx-2 my-1 h-px" role="separator" />
           <button
             disabled={!n}
             onClick={() => {
               if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) decisions.clear()
             }}
-            className="text-destructive hover:bg-destructive/10 mt-1 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
+            className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
           >
             <Trash2 className="size-4" /> Clear decisions
           </button>
@@ -237,7 +238,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
               for (const k of Object.keys(localStorage)) if (k.startsWith("motioncn:")) localStorage.removeItem(k)
               location.reload()
             }}
-            className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"
           >
             <RotateCcw className="size-4" /> Reset view settings
           </button>

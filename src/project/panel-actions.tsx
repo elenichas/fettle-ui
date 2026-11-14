@@ -58,7 +58,7 @@ export function ActionsTab(p: Props) {
                   key={t.id}
                   aria-pressed={on}
                   disabled={(t.id === "autofix" && (autofixBusy || !!blocked)) || (t.id === "ai" && fixer.cli === false)}
-                  title={t.id === "autofix" && blocked ? blocked : undefined}
+                  title={t.id === "autofix" && blocked ? `Autofix is off: ${blocked}` : undefined}
                   onClick={() => {
                     setTool(t.id)
                     if (t.id === "autofix") p.runAutofix()
@@ -219,8 +219,14 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
   if ((d === "merge" || d === "variant") && !hasDraft)
     return { kind: "brief", label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo", brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.` }
   if (status === "fix-drafted" && d) return { blocked: "The fix changed after you approved it. Look at it again and press Approve fix above the component: only an approved version is applied." }
-  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "fix-drafted" ? "Approve the fix first: press Approve fix above the component." : "Approve it on the canvas first: select the component and press Approve above it." }
-  if (!hasDraft) return entry.proposal ? { blocked: "There is no code yet. Draft it with AI fix above, then apply." } : { blocked: "Approved as it is: nothing in the repo needs to change." }
+  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "fix-drafted" ? "Approve the fix first: press Approve fix above the component." : status === "needs-fix" || status === "regressed" ? "Fix it first, above: Autofix or AI fix drafts a fix. Approve the fix above the component, and it can be applied here." : "Nothing to apply yet: approve it (Approve above the component) and it can be applied here." }
+  if (!hasDraft)
+    return entry.proposal
+      ? { blocked: "There is no code yet. Draft it with AI fix above, then apply." }
+      : // approved as it was, and then a check found something (a merge broke it, or a new check): that approval is not the end
+        status === "needs-fix" || status === "regressed"
+        ? { blocked: status === "regressed" ? "This was approved, then a merge broke it. Fix it again above (Autofix or AI fix) and approve the fix." : "This was approved as it is, but its checks now find something open. Fix it above (Autofix or AI fix), or settle what is not real in Checks." }
+        : { blocked: "Approved as it is: nothing in the repo needs to change." }
   return entry.proposal || !entry.where ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
 }
 

@@ -51,7 +51,7 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
   const shown = all.sections.reduce((n, s) => n + s.entries.filter((e) => !r.hidden?.includes(e.id)).length, 0)
   const total = all.sections.reduce((n, s) => n + s.entries.length, 0)
   return (
-    <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[78vh] w-[32rem] flex-col rounded-xl border shadow-lg">
+    <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[78vh] w-[min(32rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
       <div className="border-b p-3">
         <h2 className="text-sm font-semibold">Review the setup</h2>
         <p className="text-muted-foreground mt-1 text-xs leading-snug">
@@ -84,7 +84,7 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
                       <input type="checkbox" checked={!off} onChange={() => toggle("hidden", e.id)} aria-label={`Keep ${e.title}`} className="accent-zinc-900" />
                       <input value={r.labels?.[e.id] || e.title} onChange={(ev) => name("labels", e.id, ev.target.value, e.title)} aria-label={`Name of ${e.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px]" />
                       {setup.failed?.[e.id] && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[10.5px] font-semibold text-red-700" title={setup.failed[e.id]}>does not render</span>}
-                      {e.where && <span className="text-muted-foreground max-w-[10rem] shrink-0 truncate font-mono text-[10.5px]" title={e.where}>{e.where}</span>}
+                      {e.where && <span className="text-muted-foreground max-w-[10rem] min-w-0 truncate font-mono text-[11px]" title={e.where}>{e.where}</span>}
                     </li>
                   )
                 })}
@@ -110,9 +110,9 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
           </section>
         )}
       </div>
-      <div className="flex items-center gap-2 border-t p-3">
-        {err && <span className="text-xs text-red-700">{err}</span>}
-        <span className="text-muted-foreground mr-auto text-[11.5px]">Saved in the project, for everyone. The repo is not changed.</span>
+      <div className="flex flex-wrap items-center gap-2 border-t p-3">
+        {err && <span className="w-full text-xs text-red-700">{err}</span>}
+        <span className="text-muted-foreground mr-auto min-w-0 basis-48 text-[12px]">Saved in the project, for everyone. The repo is not changed.</span>
         <button onClick={() => void save(false)} disabled={saving} className="hover:bg-accent rounded-md border px-2.5 py-1 text-xs font-medium">Save</button>
         <button onClick={() => void save(true)} disabled={saving} className="bg-foreground text-background flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium">
           {saving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Save, setup reviewed

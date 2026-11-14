@@ -96,9 +96,10 @@ function settled(quiet = 700, max = 6000) {
   })
 }
 
-export async function drive(steps: string[]): Promise<{ ok: boolean; done: number; wanted?: string }> {
+export async function drive(steps: string[], onStep?: (i: number) => void): Promise<{ ok: boolean; done: number; wanted?: string }> {
   let last: HTMLElement | null = null
   for (let i = 0; i < steps.length; i++) {
+    onStep?.(i)
     if (steps[i].startsWith("drag:")) {
       if (!(await drag(steps[i].slice(5)))) return { ok: false, done: i, wanted: steps[i] }
       await wait(400)
