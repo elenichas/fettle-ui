@@ -1,6 +1,6 @@
 /**
  * A small hand-written project for unit tests: tests must not depend on a real scan, which changes with every
- * rescan. Six components, two flows that share their first screen, one untraced transition, one transition that
+ * rescan. Seven components, two flows that share their first screen, one untraced transition, one transition that
  * moved in the repo, and findings of each kind.
  *
  *   browse: Home ─Open details─▶ Details ─Share─▶ Share sheet
