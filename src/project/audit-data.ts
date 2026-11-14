@@ -109,8 +109,13 @@ export function useAudit(project: Project) {
   const unseen = checkable.filter((e) => (saved.results[e.id] as { unseen?: boolean } | undefined)?.unseen).length
   // at which widths the components were checked (a width checked counts even when it passed)
   const widths: Record<string, number> = {}
-  for (const e of checkable) for (const w of (saved.results[e.id] as { viewports?: string[] } | undefined)?.viewports ?? []) widths[w] = (widths[w] ?? 0) + 1
-  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths }
+  const themes: Record<string, number> = {}
+  for (const e of checkable) {
+    const r = saved.results[e.id] as { viewports?: string[]; themes?: string[] } | undefined
+    for (const w of r?.viewports ?? []) widths[w] = (widths[w] ?? 0) + 1
+    for (const t of r?.themes ?? []) themes[t] = (themes[t] ?? 0) + 1
+  }
+  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths, themes }
   return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, reload, decisions: decisions.map }
 }
 export type Audit = ReturnType<typeof useAudit>

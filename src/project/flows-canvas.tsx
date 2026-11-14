@@ -156,8 +156,9 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               <h2 className="text-5xl font-semibold tracking-tight">Not mapped yet · {notMapped.length}</h2>
               <p className="text-muted-foreground mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
               <ul className="mt-8 grid grid-cols-2 gap-x-12 gap-y-3 font-mono text-2xl">
-                {notMapped.map((n) => (
-                  <li key={`${n.file}:${n.line}`}>
+                {notMapped.map((n, i) => (
+                  // one line can move the user more than one way (two links on line 56)
+                  <li key={`${n.file}:${n.line}:${n.call}:${i}`}>
                     <span className="font-semibold">{n.call}</span> <span className="text-muted-foreground">in {n.inside ?? "?"} · {n.file.split("/").pop()}:{n.line}</span>
                   </li>
                 ))}
@@ -181,7 +182,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             ))}
           </select>
         </div>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
             <select value={theme.id} onChange={(e) => (localStorage.setItem(`${key}:theme`, JSON.stringify(e.target.value)), setThemeId(e.target.value))} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">

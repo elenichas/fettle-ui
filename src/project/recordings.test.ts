@@ -16,3 +16,12 @@ describe("recorded API answers match the request (F10)", () => {
     expect(recordingName("GET", "api/items", new URLSearchParams("_=1700000000"))).toBe("GET_api_items")
   })
 })
+
+// @ts-expect-error: a plain .mjs module of the onboarding scripts
+import { recordingName as recorderName } from "../../scripts/onboard/setup.mjs"
+describe("the recorder names recordings as the server reads them", () => {
+  it("agrees with the server, queries included", () => {
+    for (const [path, q] of [["api/dashboard", ""], ["/api/items", "status=active&page=2"], ["api/items", "_=1&status=archived"]] as const)
+      expect((recorderName as typeof recordingName)("GET", path, new URLSearchParams(q))).toBe(recordingName("GET", path, new URLSearchParams(q)))
+  })
+})

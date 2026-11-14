@@ -104,7 +104,7 @@ export function BackgroundChecks({ project }: { project: Project }) {
           if (stop) return
           // not on any of its screens is a result too (for this commit): it is not looked for again
           const shown = e.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
-          const result = r ? { ...r, shown } : { issues: 0, warnings: 0, findings: [], unseen: true, shown }
+          const result = r ? { ...r, shown, theme: project.manifest.themes[0]?.name } : { issues: 0, warnings: 0, findings: [], unseen: true, shown }
           await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: e.id, result }) }).catch(() => {})
           window.dispatchEvent(new CustomEvent(RESULTS_EVENT, { detail: { project: id, entry: e.id } }))
           setLeft((n) => Math.max(0, n - 1))

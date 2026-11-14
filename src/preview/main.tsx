@@ -30,11 +30,13 @@ const project = projects[params.get("p") ?? ""]
 const id = params.get("id") ?? ""
 const post = (m: FromPreview) => parent !== window && parent.postMessage({ ...m, __preview: true }, location.origin)
 
-// A frame on the canvas is not the focused window, so focus() inside it does not move document.activeElement.
 // Record what the app asked to focus, so the dialog check can tell "focus moved in" from "it never tried".
+// A frame the person is not using does not take the focus: an app focusing a field as it starts would pull the
+// keyboard away from the canvas (out of the canvas switch, the toolbar, a panel) into whichever frame loaded last.
 const focusEl = HTMLElement.prototype.focus
 HTMLElement.prototype.focus = function (this: HTMLElement, ...args: Parameters<HTMLElement["focus"]>) {
   ;(window as { __canvasFocused?: Element }).__canvasFocused = this
+  if (parent !== window && !document.hasFocus()) return
   return focusEl.apply(this, args)
 }
 
@@ -491,7 +493,9 @@ async function main() {
   const ro = new ResizeObserver(() => post({ type: "size", h: Math.ceil(document.documentElement.scrollHeight) }))
   ro.observe(document.body)
   // A page project's app mounts itself (its scripts load in order): wait for it before driving or checking.
-  await new Promise((r) => setTimeout(r, 0))
+  // (React starts the page in an effect, a moment after rendering: wait for it to begin, so a page that fails to start
+  // is reported as failing, never measured as if it had started)
+  for (let i = 0; i < 40 && project.config.kind === "page" && !(window as { __canvasPageReady?: Promise<void> }).__canvasPageReady; i++) await new Promise((r) => setTimeout(r, 50))
   const page = (window as { __canvasPageReady?: Promise<void> }).__canvasPageReady
   if (page) await page.catch((e) => renderFailed(String((e as Error)?.message ?? e)))
   // A flow screen: press the controls that lead to it, then check what is on screen.

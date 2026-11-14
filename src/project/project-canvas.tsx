@@ -347,7 +347,7 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
       // a what-if palette (vars only, not the repo's own theme) is not the app: its results are not saved
       if (theme.id !== manifest.themes[0].id && !theme.attrs) return
       const shown = all.find((e) => e.id === id)?.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
-      const result = { ...r.current, shown }
+      const result = { ...r.current, shown, theme: theme.name }
       saveTimers.current[id] = setTimeout(
         () =>
           void fetch(`/__canvas/results?project=${encodeURIComponent(manifest.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: id, result }) })

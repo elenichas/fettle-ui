@@ -188,8 +188,11 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
     }
     return [...byNode.values()]
   }
-  // An issue's id must not depend on the order entries come in (an Intentional or a filed ticket would move to another
-  // component): a name used once is the id; a name shared by several entries adds the entry's own id.
+  // An issue's id must never move to another component, whatever else is added, removed or reordered (a filed ticket
+  // and its tracker key would follow it). The plain name belongs only to the entry whose own id is that name (entry ids
+  // are unique, so there is at most one); every other entry adds its entry id, from the outset.
+  // Ids from the earlier scheme (a unique name alone) are still read, so their filed tickets keep matching.
+  const compact = (x: string) => x.replace(/[^a-z0-9]/g, "")
   const named = new Map<string, number>()
   for (const e of i.entries) {
     const n = slug(componentOf(project, e) ?? e.id)
@@ -198,7 +201,8 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
   for (const entry of i.entries) {
     const component = componentOf(project, entry) ?? entry.title.replace(/ · new$/, "")
     const name = slug(componentOf(project, entry) ?? entry.id)
-    const base = (named.get(name) ?? 0) > 1 ? `${name}~${slug(entry.id)}` : name
+    const base = compact(slug(entry.id)) === compact(name) ? name : `${name}~${slug(entry.id)}`
+    const legacy = (named.get(name) ?? 0) > 1 ? `${name}~${slug(entry.id)}` : name
     if (taken.has(base)) continue
     taken.add(base)
 
@@ -244,7 +248,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const policies = (type?.policies ?? []).map((p) => POLICIES.find((x) => x.id === p)?.title).filter(Boolean)
       const evidence = g.items.map((x) => (x.viewports?.length ? `${x.text.replace(LIVE, "")} (${[...new Set(x.viewports)].join(", ")})` : x.text.replace(LIVE, "")))
       // (an Intentional saved before it was the canvas's Settle still counts)
-      const triage: Triage | undefined = settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : i.triage?.[id]
+      const triage: Triage | undefined = settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : (i.triage?.[id] ?? i.triage?.[`${legacy}.${check}`])
       const ownership = g.items.find((x) => x.ownership)?.ownership
       out.push({
         id,

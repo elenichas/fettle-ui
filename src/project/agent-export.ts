@@ -19,7 +19,7 @@ export type ExportInput = {
   decisions: Record<string, DecisionRecord>
   triage: Record<string, Triage>
   /** How many components had live check results when the export was made. */
-  live: { checked: number; total: number; unseen?: number; widths?: Record<string, number> }
+  live: { checked: number; total: number; unseen?: number; widths?: Record<string, number>; themes?: Record<string, number> }
   exportedAt: string
 }
 
@@ -39,7 +39,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     commit: project.scan.commit,
     scannedAt: project.scan.scannedAt,
     exportedAt: o.exportedAt,
-    live: { included: o.live.checked > 0, entries: o.live.checked, of: o.live.total, notOnAnyScreen: o.live.unseen ?? 0, widths: o.live.widths ?? {} },
+    live: { included: o.live.checked > 0, entries: o.live.checked, of: o.live.total, notOnAnyScreen: o.live.unseen ?? 0, widths: o.live.widths ?? {}, themes: o.live.themes ?? {} },
     counts: { issues: issues.length, open: open.length, P1: count("P1"), P2: count("P2"), P3: count("P3"), P4: count("P4"), patterns: patterns.length },
   }
   const files: Record<string, string> = {}

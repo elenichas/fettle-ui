@@ -1,4 +1,5 @@
 import { ClipboardList, Component as ComponentIcon, Network, Workflow } from "lucide-react"
+import { useEffect, useRef } from "react"
 import { tabKeys } from "./tab-keys"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -20,12 +21,32 @@ export const canvasFromUrl = (): CanvasId => {
   return CANVASES.some((x) => x.id === c) ? (c as CanvasId) : "components"
 }
 
+/** Switching canvas by keyboard replaces the whole canvas: the new one's switch takes the focus back. */
+let refocus = false
+
 /** Switch between a project's canvases (toolbar). */
 export function CanvasSwitch({ project, current, set }: { project: Project; current: CanvasId; set: (c: CanvasId) => void }) {
   const list = canvasesOf(project)
+  const own = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!refocus) return
+    const tab = () => own.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    tab()?.focus()
+    // the new canvas lays itself out after this and can drop the focus (previews never take it: see preview/main):
+    // while it settles, take it back when it is on nothing. The flag stays set until then, so a mount that is undone
+    // and redone (React's dev check) still gets it.
+    const lost = () => !document.activeElement || document.activeElement === document.body
+    const ts = [300, 800, 1600, 3000].map((ms, i, all) =>
+      setTimeout(() => {
+        if (lost()) tab()?.focus()
+        if (i === all.length - 1) refocus = false
+      }, ms),
+    )
+    return () => ts.forEach(clearTimeout)
+  }, [])
   if (list.length < 2) return null
   return (
-    <div role="tablist" aria-label="Canvas" onKeyDown={tabKeys} className="bg-muted flex items-center rounded-lg p-0.5">
+    <div ref={own} role="tablist" aria-label="Canvas" onKeyDown={(e) => ((refocus = /^(Arrow|Home$|End$)/.test(e.key)), tabKeys(e))} className="bg-muted flex items-center rounded-lg p-0.5">
       {list.map((c) => (
         <button
           key={c.id}

@@ -65,7 +65,9 @@ export function diffOps(prev: unknown, next: unknown, depth = 2, path: string[] 
   const ops: StoreOp[] = []
   for (const k of new Set([...Object.keys(prev), ...Object.keys(next)])) {
     if (!(k in next)) ops.push({ path: [...path, k], value: null })
-    else if (!(k in prev)) ops.push({ path: [...path, k], value: next[k] })
+    // a record that is new here is still sent record by record (a new component's first settlements): someone else
+    // may be creating the same record with other contents at the same time
+    else if (!(k in prev)) ops.push(...(isObj(next[k]) && depth > 1 ? diffOps({}, next[k], depth - 1, [...path, k]) : [{ path: [...path, k], value: next[k] }]))
     else ops.push(...diffOps(prev[k], next[k], depth - 1, [...path, k]))
   }
   return ops

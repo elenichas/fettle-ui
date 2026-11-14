@@ -152,7 +152,8 @@ export async function install(repo, info, log) {
  */
 export async function recordBackend(repo, config, root, log) {
   const scripts = config.page.files.filter((f) => f.endsWith(".js")).map((f) => read(path.join(repo, f))).join("\n")
-  const gets = [...new Set([...scripts.matchAll(/fetch\(\s*["'`](\/[^"'`$?]+)["'`]\s*(?:\)|,\s*{(?![^}]*method\s*:\s*["']POST))/g)].map((m) => m[1]))]
+  // GET calls written out in the scripts, queries included ("/api/items?status=active")
+  const gets = [...new Set([...scripts.matchAll(/fetch\(\s*["'`](\/[^"'`$]+)["'`]\s*(?:\)|,\s*{(?![^}]*method\s*:\s*["']POST))/g)].map((m) => m[1]))]
   if (!gets.length) return { recorded: [], note: "The page's scripts call no API." }
   const app = walk(repo, (f) => f.endsWith(".py")).map((f) => ({ f, t: read(f) })).find(({ t }) => /=\s*FastAPI\(|=\s*Flask\(/.test(t))
   if (!app || !fs.existsSync(path.join(repo, ".venv/bin/python"))) return { recorded: [], note: `The page calls ${gets.length} API endpoints, but no backend the canvas can start was found: they show as unavailable.` }
@@ -173,7 +174,8 @@ export async function recordBackend(repo, config, root, log) {
     for (const g of gets) {
       const r = await fetch(`http://127.0.0.1:${port}${g}`).catch(() => null)
       if (!r?.ok) continue
-      write(path.join(dir, `GET_${g.replace(/^\//, "").replace(/[^\w]+/g, "_").replace(/_+$/, "")}.json`), await r.text())
+      const u = new URL(g, "http://x")
+      write(path.join(dir, `${recordingName("GET", u.pathname, u.searchParams)}.json`), await r.text())
       recorded.push(g)
     }
     log?.(`recorded ${recorded.join(", ")}`)
@@ -181,6 +183,14 @@ export async function recordBackend(repo, config, root, log) {
   } finally {
     proc.kill()
   }
+}
+
+/** Query parameters that only defeat caches. The same naming as recordingName in vite.pagedraft.ts (the server reads these). */
+const CACHE_BUSTERS = new Set(["_", "t", "ts", "v", "cache", "nocache", "cb"])
+export function recordingName(method, rest, search) {
+  const base = `${method.toUpperCase()}_${rest.replace(/^\//, "").replace(/[^\w]+/g, "_").replace(/_+$/, "")}`
+  const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
+  return q.length ? `${base}__${q.map(([k, v]) => `${k}-${v}`.replace(/[^\w-]+/g, "_")).join("__")}` : base
 }
 
 /** preview.css: the repo's styles for its frames (Tailwind built from its theme, or its global CSS), and its fonts. */

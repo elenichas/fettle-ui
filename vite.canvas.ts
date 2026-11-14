@@ -1237,7 +1237,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             if (!p) return send(400, { error: "unknown project" })
             const file = path.join(stateDir, "results", `${p.id}.json`)
             type Finding = { check: string; what: string; level: string; viewport?: string }
-            type Result = { findings?: Finding[]; shown?: string; viewports?: string[]; issues?: number; warnings?: number; at?: number; unseen?: boolean; views?: Record<string, { findings: Finding[]; at?: number }> }
+            type Result = { findings?: Finding[]; shown?: string; viewports?: string[]; themes?: string[]; theme?: string; issues?: number; warnings?: number; at?: number; unseen?: boolean; views?: Record<string, { findings: Finding[]; at?: number; theme?: string; viewport?: string }> }
             type Saved = { commit: string; results: Record<string, Result>; previous?: { commit: string; results: Record<string, Result> }; firstSeen: Record<string, Record<string, string>>; logs: Record<string, string[]> }
             const all: Saved = fs.existsSync(file) ? { firstSeen: {}, logs: {}, ...JSON.parse(fs.readFileSync(file, "utf8")) } : { commit: "", results: {}, firstSeen: {}, logs: {} }
             const commit = scannedCommit(p.id)
@@ -1265,10 +1265,16 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               if (!body.result.unseen) {
                 const prev = now.results[body.entry]
                 const views = prev && (prev.shown ?? "") === (body.result.shown ?? "") && !prev.unseen ? { ...(prev.views ?? {}) } : {}
+                // one measurement per theme and width: a theme that passes never erases another theme's failure
+                const theme = body.result.theme ?? ""
                 const covered = body.result.viewports ?? [...new Set((body.result.findings ?? []).map((f) => f.viewport ?? "Frame"))]
-                for (const vp of covered.length ? covered : ["Frame"]) views[vp] = { findings: (body.result.findings ?? []).filter((f) => (f.viewport ?? "Frame") === vp), at: body.result.at }
-                const findings = Object.values(views).flatMap((v) => v.findings)
-                body.result = { ...body.result, views, viewports: Object.keys(views), findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length }
+                // results saved before themes were kept apart (keyed by width alone) give way to themed ones
+                for (const vp of covered.length ? covered : ["Frame"]) delete views[vp]
+                for (const vp of covered.length ? covered : ["Frame"]) views[`${theme}::${vp}`] = { theme, viewport: vp, findings: (body.result.findings ?? []).filter((f) => (f.viewport ?? "Frame") === vp), at: body.result.at }
+                // the same element failing in two themes is one finding, said once per theme
+                const findings = Object.values(views).flatMap((v) => v.findings.map((f) => (v.theme && Object.values(views).some((o) => o.theme !== v.theme) ? { ...f, value: /· in /.test(String((f as { value?: string }).value)) ? (f as { value?: string }).value : `${(f as { value?: string }).value ?? ""} · in ${v.theme}` } : f)))
+                const uniq = [...new Map(findings.map((f) => [`${f.check}|${f.what}|${f.viewport}|${(f as { value?: string }).value}`, f])).values()]
+                body.result = { ...body.result, views, viewports: [...new Set(Object.values(views).map((v) => v.viewport ?? "Frame"))], themes: [...new Set(Object.values(views).map((v) => v.theme ?? ""))].filter(Boolean), findings: uniq, issues: uniq.filter((f) => f.level === "fail").length, warnings: uniq.filter((f) => f.level === "warn").length }
               }
               // a frame now showing another state than it did (the canvas changed, not the code) has nothing to compare
               const prior = now.previous?.results[body.entry]

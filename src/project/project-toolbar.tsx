@@ -48,7 +48,7 @@ type Props = {
   ready: Array<{ title: string; apply: () => Promise<void> }>
 }
 
-const bar = "bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
+const bar = "bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
 
 function IconBtn({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: ReactNode }) {
   return (
@@ -114,7 +114,7 @@ export function ProjectToolbar(p: Props) {
         {!p.sidebarOpen && <div className="px-1.5 text-sm font-semibold">{p.project.manifest.name}</div>}
         <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
         <span className="bg-border mx-1 h-6 w-px" />
-        <nav className="flex items-center gap-0.5" aria-label="Pages">
+        <nav className="flex flex-wrap items-center gap-0.5" aria-label="Pages">
           <span className="text-muted-foreground px-1 text-[10px] font-semibold tracking-wider uppercase">Library</span>
           {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[11px] tabular-nums">{counts(pg)}</span>))}
           {review && (

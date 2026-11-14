@@ -263,6 +263,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   const ref = useRef<HTMLIFrameElement>(null)
   const [autoH, setAutoH] = useState(160)
   const [error, setError] = useState<string | null>(null)
+  /** For a page app: where its API answers came from, shown on the frame (recorded data is not the live app). */
+  const [data, setData] = useState<{ recorded: number; live: number; missing: string[] } | null>(null)
   // A component shown in place: the screens that may have it are tried in order until one does.
   const place = entry.inPlace
   const [attempt, setAttempt] = useState(0)
@@ -294,6 +296,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       else if (e.data.type === "error") setError(e.data.message)
       else if (e.data.type === "layout") layoutRef.current?.(e.data.metrics)
       else if (e.data.type === "swapped") swappedRef.current?.(e.data.missing)
+      else if (e.data.type === "recordings") setData({ recorded: e.data.recorded, live: e.data.live, missing: e.data.missing })
       else if (e.data.type === "focus" && !e.data.found) setAttempt((n) => (place && n + 1 < place.screens.length ? n + 1 : (setMissing(true), onUnseenRef.current?.(), n)))
       else if (e.data.type === "picked") {
         const { type: _t, ...p } = e.data
@@ -347,6 +350,14 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
           onLoad={() => (sendTheme(), setTimeout(() => (sendFix(), sendPlan()), 300))}
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />
+        {data && (data.recorded > 0 || data.missing.length > 0) && (
+          <span
+            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[11px] font-semibold", data.missing.length ? "bg-amber-100 text-amber-900" : "bg-zinc-900/75 text-white")}
+            title={data.missing.length ? `No recorded answer for: ${data.missing.join(", ")}. The app shows what it does when that call fails.` : `${data.recorded} API call${data.recorded === 1 ? "" : "s"} answered from recordings${data.live ? `, ${data.live} by the live backend` : ""}: this is recorded data, not the live app's.`}
+          >
+            {data.missing.length ? `${data.missing.length} call${data.missing.length === 1 ? "" : "s"} not recorded` : data.live ? "Recorded and live data" : "Recorded data"}
+          </span>
+        )}
         <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Autofixing…"} />}</AnimatePresence>
       </div>
     </div>

@@ -14,6 +14,8 @@ type Options = {
   api?: string[]
   /** Controls to press once the app is up, to show one of its views (a screen, not a flow: the frame is not driven). */
   then?: string[]
+  /** A selector that exists once the app has started (config page.ready). Without it, a page that loads but never starts could pass. */
+  ready?: string
 }
 
 const w = window as unknown as { __canvasFixKeys?: string[]; __canvasThemeAttrs?: Record<string, string>; __canvasPageReady?: Promise<void> }
@@ -21,15 +23,24 @@ const w = window as unknown as { __canvasFixKeys?: string[]; __canvasThemeAttrs?
 /** The frame's fixes as a query string for the app's files. */
 const fixesQuery = () => (w.__canvasFixKeys?.length ? `?fixes=${w.__canvasFixKeys.join(",")}` : "")
 
-async function mount({ project, api = ["/api/"] }: Options) {
+async function mount({ project, api = ["/api/"], ready }: Options) {
   const base = `/__canvas/page/${project}`
   // the app's calls to its backend go to the recorded answers (or the backend, when the project names one)
   const realFetch = window.fetch.bind(window)
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  // what answered the app's calls (recorded answers, a live backend, or nothing): the canvas says so on the frame
+  const seen = { recorded: 0, live: 0, missing: [] as string[] }
+  const tell = () => parent !== window && parent.postMessage({ type: "recordings", ...seen, __preview: true }, location.origin)
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
     const u = new URL(url, location.href)
-    if (u.origin === location.origin && api.some((p) => u.pathname.startsWith(p))) return realFetch(`/__canvas/page-api/${project}${u.pathname}${u.search}`, init)
-    return realFetch(input, init)
+    if (!(u.origin === location.origin && api.some((p) => u.pathname.startsWith(p)))) return realFetch(input, init)
+    const r = await realFetch(`/__canvas/page-api/${project}${u.pathname}${u.search}`, init)
+    const how = r.headers.get("X-Canvas-Recording")
+    if (how === "none") seen.missing = [...new Set([...seen.missing, `${(init?.method ?? "GET").toUpperCase()} ${u.pathname}${u.search}`])]
+    else if (how) seen.recorded++
+    else seen.live++
+    tell()
+    return r
   }
   const res = await fetch(`${base}/${fixesQuery()}`)
   if (!res.ok) throw new Error(`Cannot load the app's page (${res.status})`)
@@ -38,9 +49,36 @@ async function mount({ project, api = ["/api/"] }: Options) {
     const u = new URL(href, "http://app/")
     return u.origin === "http://app" ? `${base}${u.pathname}${fixesQuery()}` : href
   }
-  // head: the page's stylesheets (with the fixes), and its inline scripts (an appearance bootstrap, say)
-  const sheets: Promise<unknown>[] = []
   const failures: string[] = []
+  // An error thrown by the app's own code while it starts means the preview is not the app: say so, never pass it.
+  const onError = (e: ErrorEvent) => {
+    if (e.filename?.includes(`/__canvas/page/${project}/`) || e.filename === location.href) failures.push(`${e.message} (${e.filename.split("/").pop()?.split("?")[0]}:${e.lineno})`)
+  }
+  window.addEventListener("error", onError)
+
+  /** Run one of the page's scripts as the browser would: a file waits until it has run, inline code runs at once. */
+  const run = async (el: HTMLScriptElement, where: HTMLElement) => {
+    const s = document.createElement("script")
+    const type = el.getAttribute("type")
+    if (type) s.type = type
+    if (el.getAttribute("src")) {
+      s.src = url(el.getAttribute("src")!)
+      s.async = false
+      const loaded = await new Promise<boolean>((r) => ((s.onload = () => r(true)), (s.onerror = () => r(false)), where.append(s)))
+      if (!loaded) failures.push(`${el.getAttribute("src")} could not be loaded`)
+    } else {
+      s.textContent = el.textContent
+      where.append(s)
+      // an inline module runs later, like a deferred file: give it its turn
+      if (type === "module") await new Promise((r) => setTimeout(r, 0))
+    }
+  }
+  /** Deferred files and module scripts run after the page is parsed, in document order. */
+  const later = (el: HTMLScriptElement) => el.getAttribute("type") === "module" || (!!el.getAttribute("src") && el.hasAttribute("defer"))
+  const deferred: HTMLScriptElement[] = []
+
+  // head, in order: the page's stylesheets (with the fixes), its blocking scripts (an appearance bootstrap, say)
+  const sheets: Promise<unknown>[] = []
   for (const el of [...doc.head.children]) {
     if (el instanceof HTMLLinkElement && el.rel === "stylesheet") {
       const link = document.createElement("link")
@@ -48,45 +86,42 @@ async function mount({ project, api = ["/api/"] }: Options) {
       link.href = url(el.getAttribute("href")!)
       sheets.push(new Promise((r) => ((link.onload = r), (link.onerror = () => (failures.push(`${el.getAttribute("href")} could not be loaded`), r(null))))))
       document.head.append(link)
-    } else if (el instanceof HTMLScriptElement && !el.src) {
-      const s = document.createElement("script")
-      s.textContent = el.textContent
-      document.head.append(s)
+    } else if (el instanceof HTMLScriptElement) {
+      if (later(el)) deferred.push(el)
+      else await run(el, document.head)
     } else if (el instanceof HTMLMetaElement && el.name && !document.head.querySelector(`meta[name="${el.name}"]`)) document.head.append(el.cloneNode())
   }
   // the canvas's theme choice wins over what the page's bootstrap read from the system
   for (const [k, v] of Object.entries(w.__canvasThemeAttrs ?? {})) document.documentElement.setAttribute(k, v)
   for (const a of [...doc.body.attributes]) document.body.setAttribute(a.name, a.value)
-  // the page's own markup goes straight into body, where its CSS and scripts expect it
-  const nodes = [...doc.body.childNodes].filter((n) => !(n instanceof HTMLScriptElement))
-  document.body.prepend(...nodes)
+  // the page's own markup goes straight into body, where its CSS and scripts expect it; its scripts run below, in order
+  const bodyScripts = [...doc.body.querySelectorAll("script")]
+  for (const el of bodyScripts) el.remove()
+  document.body.prepend(...doc.body.childNodes)
   await Promise.all(sheets)
-  // An error thrown by the app's own code while it starts means the preview is not the app: say so, never pass it.
-  const onError = (e: ErrorEvent) => {
-    if (e.filename?.includes(`/__canvas/page/${project}/`)) failures.push(`${e.message} (${e.filename.split("/").pop()?.split("?")[0]}:${e.lineno})`)
+  // body scripts in document order: blocking ones now (inline and files alike), deferred and modules after
+  for (const el of bodyScripts) {
+    if (later(el)) deferred.push(el)
+    else await run(el, document.body)
   }
-  window.addEventListener("error", onError)
-  // scripts in order, as the browser runs deferred scripts, with their own type (module scripts stay modules)
-  for (const el of [...doc.querySelectorAll("script[src]")]) {
-    const s = document.createElement("script")
-    const type = el.getAttribute("type")
-    if (type) s.type = type
-    s.src = url(el.getAttribute("src")!)
-    s.async = false
-    const loaded = await new Promise<boolean>((r) => ((s.onload = () => r(true)), (s.onerror = () => r(false)), document.body.append(s)))
-    if (!loaded) failures.push(`${el.getAttribute("src")} could not be loaded`)
-  }
-  // inline scripts in the body run too (after the files, as they were written)
-  for (const el of [...doc.body.querySelectorAll("script:not([src])")]) {
-    const s = document.createElement("script")
-    const type = el.getAttribute("type")
-    if (type) s.type = type
-    s.textContent = el.textContent
-    document.body.append(s)
-  }
+  for (const el of deferred) await run(el, document.body)
   document.dispatchEvent(new Event("DOMContentLoaded"))
-  // a moment for start-up code to run (module scripts run after the rest)
+  // a moment for start-up code to run
   await new Promise((r) => setTimeout(r, 300))
+  // what the project says the app shows once it has started (config page.ready): visible content alone does not prove it
+  if (ready) {
+    let ok = false
+    for (const until = Date.now() + 6000; !ok && Date.now() < until; ) {
+      try {
+        ok = !!document.querySelector(ready)
+      } catch {
+        failures.push(`page.ready is not a valid selector: ${ready}`)
+        break
+      }
+      if (!ok) await new Promise((r) => setTimeout(r, 150))
+    }
+    if (!ok && !failures.some((f) => f.startsWith("page.ready"))) failures.push(`it never reached its ready state (${ready})`)
+  }
   window.removeEventListener("error", onError)
   if (failures.length) throw new Error(`The app's page did not start: ${failures.slice(0, 3).join("; ")}`)
 }
@@ -151,11 +186,12 @@ export function ThemeSwatches({ themes }: { themes: ThemeScan[] }) {
 }
 
 /** The previews a page project needs: "page" (the app), "screen-<view>" (the app driven to a view), "themes". */
-export function pagePreviews(project: string, config: { views?: Array<{ id: string; drive: string[] }> }, scan: { themes?: ThemeScan[] }) {
+export function pagePreviews(project: string, config: { views?: Array<{ id: string; drive: string[] }>; page?: { html?: string; ready?: string } }, scan: { themes?: ThemeScan[] }) {
+  const ready = config.page?.ready
   const out: Record<string, () => React.ReactNode> = {
-    page: () => <RepoPage project={project} />,
+    page: () => <RepoPage project={project} ready={ready} />,
     themes: () => <ThemeSwatches themes={scan.themes ?? []} />,
   }
-  for (const v of config.views ?? []) out[`screen-${v.id}`] = () => <RepoPage project={project} then={v.drive} />
+  for (const v of config.views ?? []) out[`screen-${v.id}`] = () => <RepoPage project={project} then={v.drive} ready={ready} />
   return out
 }

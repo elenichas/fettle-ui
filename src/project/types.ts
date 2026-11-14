@@ -94,6 +94,8 @@ export type FromPreview =
   | { type: "error"; message: string }
   | ({ type: "picked" } & import("./manual").Picked)
   | { type: "layout"; metrics: LayoutMetrics }
+  /** A page app's API calls: answered from recordings, by a live backend, or not at all (no recording for them). */
+  | { type: "recordings"; recorded: number; live: number; missing: string[] }
   /** Approved fixes swapped into the running app, and the parts it could not swap (their component is not replaceable). */
   | { type: "swapped"; installed: string[]; missing: string[] }
 

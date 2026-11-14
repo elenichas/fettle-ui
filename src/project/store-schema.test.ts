@@ -16,6 +16,13 @@ describe("review state: changes per record (F05)", () => {
     const saved = applyOps(applyOps(base, a), b) as { card: Record<string, unknown> }
     expect(Object.keys(saved.card).sort()).toEqual(["x", "y", "z"])
   })
+  it("two people settling different findings of a component nobody had settled both keep theirs (R02)", () => {
+    const base = {}
+    const a = diffOps(base, { alpha: { first: { state: "accepted", note: "a", at: "t" } } })
+    const b = diffOps(base, { alpha: { second: { state: "accepted", note: "b", at: "t" } } })
+    const saved = applyOps(applyOps(base, a), b) as { alpha: Record<string, unknown> }
+    expect(Object.keys(saved.alpha).sort()).toEqual(["first", "second"])
+  })
   it("removes a record, and a record left empty", () => {
     const base = { card: { x: { state: "accepted", note: "a", at: "t" } }, nav: { y: { state: "accepted", note: "b", at: "t" } } }
     const saved = applyOps(base, diffOps(base, { nav: base.nav })) as Record<string, unknown>

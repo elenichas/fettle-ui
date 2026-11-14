@@ -97,6 +97,13 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                 : audit.live.checked < audit.live.total
                   ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; ${audit.live.total - audit.live.checked === 1 ? "the other is" : "the rest are"} being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`
                   : `Live checks from all ${audit.live.total} components.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`}
+              {/* what "checked" covers: which widths and themes were measured, and how many components each */}
+              {audit.live.checked > 0 && Object.keys(audit.live.widths).length > 0 && (
+                <span className="text-muted-foreground block text-[12.5px]">
+                  Checked at {Object.entries(audit.live.widths).map(([w, n]) => `${w === "Frame" ? "its own size" : w} (${n})`).join(", ")}
+                  {Object.keys(audit.live.themes).length > 0 && `, in ${Object.entries(audit.live.themes).map(([t, n]) => `${t} (${n})`).join(", ")}`}. A width or theme not listed was not checked.
+                </span>
+              )}
             </p>
           </header>
 
@@ -335,13 +342,13 @@ function IssueDetail({ issue: x, audit }: { issue: AuditIssue; audit: Audit }) {
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={mode === "filed" ? "Link to the ticket" : "Why it is intended (optional)"}
+              placeholder={mode === "filed" ? "Link to the ticket" : "Why it is intended (shown to everyone)"}
               aria-label={mode === "filed" ? "Link to the ticket" : "Why it is intended"}
               type={mode === "filed" ? "url" : "text"}
-              required={mode === "filed"}
+              required
               className="bg-background h-8 min-w-64 flex-1 rounded-md border px-2 text-[13px]"
             />
-            <button type="submit" className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-[13px] font-medium">
+            <button type="submit" disabled={!text.trim()} title={!text.trim() ? (mode === "filed" ? "Paste the ticket's link" : "Say why, so the next person knows it was a choice") : undefined} className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-[13px] font-medium disabled:opacity-50">
               {mode === "filed" ? "Mark filed" : "Mark intentional"}
             </button>
             <button type="button" onClick={() => setMode(null)} className="text-muted-foreground hover:text-foreground h-8 px-2 text-[13px]">

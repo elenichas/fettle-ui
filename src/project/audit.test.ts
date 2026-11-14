@@ -24,6 +24,22 @@ const issues = issuesOf(input)
 const get = (id: string) => issues.find((x) => x.id === id)!
 
 describe("issue ids (AU-1)", () => {
+  it("do not change when another entry with the same name is added (R04)", () => {
+    const card = entries.find((e) => e.id === "card")!
+    const before = issuesOf(input).filter((x) => x.entry === "card").map((x) => x.id).sort()
+    // a second entry showing the same Card (shown in place elsewhere, say)
+    const twin: Entry = { ...card, id: "card-one" }
+    const after = issuesOf({ ...input, entries: [...entries, twin], results: { ...results, "card-one": results.card } })
+    expect(after.filter((x) => x.entry === "card").map((x) => x.id).sort()).toEqual(before)
+    expect(after.filter((x) => x.entry === "card-one").every((x) => x.id.startsWith("card~card-one."))).toBe(true)
+  })
+  it("still finds a ticket filed under an id from the earlier scheme", () => {
+    const shown: Entry = { id: "place~src/ui/card.tsx~Card", title: "Card", confidence: "assumed", where: "src/ui/card.tsx:1" }
+    const only = issuesOf({ ...input, entries: [shown], results: { [shown.id]: results.card }, triage: { "card.contrast": { state: "filed", url: "https://t/9", at: "t" } } })
+    const x = only.find((i) => i.check === "contrast")!
+    expect(x.id).not.toBe("card.contrast")
+    expect(x.triage?.url).toBe("https://t/9")
+  })
   it("do not depend on the order entries come in (F07)", () => {
     // a second entry showing Card (in another file): which one comes first must not change either id
     const card = entries.find((e) => e.id === "card")!
