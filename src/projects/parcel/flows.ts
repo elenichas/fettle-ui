@@ -37,8 +37,8 @@ export const flows: Flow[] = [
     screens: path([
       { id: "overview", title: "Overview", component: "Shop assistant" },
       { id: "answer", title: "The answer", component: "Shop assistant", press: "What should we restock?", action: "Tap a suggested question", via: { file: APP, call: "askQuestion" } },
-      { id: "developer", title: "Developer tools", component: "Developer panel", press: ["maybe:Show navigation", "Developer tools"], action: "Open the developer tools", via: { file: DEV, call: "open" } },
-      { id: "trace", title: "Request trace", component: "Request trace (developer)", press: "Request trace", action: "Open the “Request trace” tab", via: { file: DEV, call: "trace" } },
+      { id: "developer", title: "Developer tools", kind: "drawer", component: "Developer panel", press: ["maybe:Show navigation", "Developer tools"], action: "Open the developer tools", via: { file: DEV, call: "open" } },
+      { id: "trace", title: "Request trace", kind: "drawer", component: "Request trace (developer)", press: "Request trace", action: "Open the “Request trace” tab", via: { file: DEV, call: "trace" } },
     ]),
   },
   {

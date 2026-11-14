@@ -35,7 +35,7 @@ export const flows: Flow[] = [
       { id: "start", title: "Home", base: "screen-app", drive: [], component: "Home" },
       // the same screen as browse/share, reached in fewer presses: the map keeps this drive
       { id: "sheet", title: "Share", base: "screen-app", drive: ["Share"], component: "ShareSheet", action: "Tap “Share”", via: { file: HOME, call: "setShareOpen(true)" } },
-      { id: "sent", title: "Sent", base: "screen-app", drive: ["Share", "Send"], component: "ShareSheet", action: "Tap “Send”", via: { file: HOME, call: "setSent(true)" } },
+      { id: "sent", title: "Sent", base: "screen-app", drive: ["Share", "Send"], component: "ShareSheet", action: "Tap “Send”", via: { file: HOME, call: "setSent(true)" }, kind: "confirmation" },
     ],
     exits: [
       { from: "sheet", label: "See the item", to: "Details", toScreen: "browse/details" },

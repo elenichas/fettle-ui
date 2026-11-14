@@ -36,7 +36,7 @@ export const flows: Flow[] = [
       { id: "trip", title: "How do you like to travel?", component: "BookingFlow", press: "Continue", action: "Continue", via: { file: BOOKING, call: "go(1)" } },
       { id: "room", title: "Set up your suite", component: "BookingFlow", press: "Continue", action: "Continue", via: { file: BOOKING, call: "go(1)" } },
       { id: "review", title: "Check and confirm", component: "BookingFlow", press: "Continue", action: "Continue", via: { file: BOOKING, call: "go(1)" } },
-      { id: "confirmed", title: "Booking confirmed", component: "Confirmed", press: "Confirm booking", action: "Tap “Confirm booking”", via: { file: BOOKING, call: 'setPhase("before")' }, note: "The sample guest's name and email are filled in, so the form passes." },
+      { id: "confirmed", title: "Booking confirmed", kind: "confirmation", component: "Confirmed", press: "Confirm booking", action: "Tap “Confirm booking”", via: { file: BOOKING, call: 'setPhase("before")' }, note: "The sample guest's name and email are filled in, so the form passes." },
       { id: "today", title: "Today · before the stay", component: "TodayTab", press: "Open my trip", action: "Tap “Open my trip”", via: { file: APP, call: 'setEntry("app")' } },
     ]),
     exits: [
@@ -72,7 +72,7 @@ export const flows: Flow[] = [
       { id: "dates", title: "Book again · dates", component: "BookingFlow", press: "Continue", action: "Continue", via: { file: BOOKING, call: "go(1)" } },
       { id: "extras", title: "Book again · extras", component: "BookingFlow", press: "Continue", action: "Continue", via: { file: BOOKING, call: "go(1)" } },
       { id: "review", title: "Book again · check and confirm", component: "BookingFlow", press: "Continue", action: "Continue", via: { file: BOOKING, call: "go(1)" }, note: "Returning guests skip the two preference steps." },
-      { id: "confirmed", title: "Booking confirmed", component: "Confirmed", press: "Confirm booking", action: "Tap “Confirm booking”", via: { file: BOOKING, call: 'setPhase("before")' } },
+      { id: "confirmed", title: "Booking confirmed", kind: "confirmation", component: "Confirmed", press: "Confirm booking", action: "Tap “Confirm booking”", via: { file: BOOKING, call: 'setPhase("before")' } },
     ]),
     exits: [{ from: "welcome-back", label: "Look through my last trip", to: "Journal · after the stay", toScreen: "after-stay/journal", via: { file: APP, call: 'setTab("journal")' } }],
   },
