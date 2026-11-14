@@ -28,7 +28,7 @@ export type Flow = { id: string; title: string; goal: string; screens: FlowScree
 export const screenKey = (flow: string, screen: string) => `${flow}/${screen}`
 
 type Nav = Project["scan"]["navigation"][number]
-const literal = (call: string) => /"|\(true\)$|^event /.test(call)
+const literal = (call: string) => /"|\(true\)$|^event |^#/.test(call)
 const cites = (n: Nav, via: Via) => n.file === via.file && n.call === via.call
 
 /**
@@ -132,7 +132,8 @@ export function withFound(project: Project, pages: Page[]): Page[] {
     if (c.library || have[c.name] || seen.has(c.name) || !used.has(c.name) || /Provider$/.test(c.name)) continue
     seen.add(c.name)
     const made = builtFrom(project, c.name)
-    if ([...screenComponents].some((s) => made.has(s!))) continue
+    // skip what contains whole screens (the app shell); a screen's own component (a sheet) still gets an entry
+    if ([...screenComponents].some((s) => s !== c.name && made.has(s!))) continue
     // Screens built from it come first; for app chrome (a tab bar) any screen may have it, so try a few.
     const sure = screens.filter((s) => s.component && builtFrom(project, s.component).has(c.name))
     // (the ones reached in fewest presses first: they are the app's main states)

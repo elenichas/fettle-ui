@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { motion } from "motion/react"
-import { Check, ClipboardCopy, FolderGit2, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react"
+import { FolderGit2, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react"
+import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
 import { ago, type RepoStatus } from "./repo-status"
@@ -39,8 +40,6 @@ const describe = (s?: RepoStatus) =>
 /** Left rail: every canvas, with a live connection dot for project repos. */
 export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas }: Props) {
   const [adding, setAdding] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const prompt = "Clone <repo URL> next to motioncn and set it up as a project canvas: scan it, write its manifest and previews, and watch its main branch."
   const s = status[current]
   return (
     <motion.aside
@@ -104,18 +103,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm">
           <Plus className="size-4" /> Add a project
         </button>
-        {adding && (
-          <div className="bg-muted/60 mx-2 rounded-lg p-3 text-xs">
-            <p>A canvas needs the repo cloned next to motioncn, a scan, and preview renderers for its components. Ask Claude in this project:</p>
-            <p className="bg-background mt-2 rounded-md border p-2 font-mono text-[11px] leading-relaxed">{prompt}</p>
-            <button
-              onClick={() => navigator.clipboard.writeText(prompt).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))}
-              className="hover:bg-background mt-2 flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium"
-            >
-              {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy prompt"}
-            </button>
-          </div>
-        )}
+        {adding && <AddProject onClose={() => setAdding(false)} />}
       </nav>
       {projects[current] && (
         <div className="border-t p-3 text-xs">

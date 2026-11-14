@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, PanelLeft, Plus, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
 import { agentBrief, collectDrafts, decisionsFile, type Decisions } from "./decisions"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
+import { WorkList, type Row } from "./work-list"
+import { BranchesMenu } from "./branches-menu"
+import { PoliciesMenu } from "./policies-panel"
+import type { Applied } from "./review-model"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -35,6 +39,12 @@ type Props = {
   entries: Entry[]
   drafts: Set<string>
   setCanvas: (c: CanvasId) => void
+  rows: Row[]
+  openEntry: (id: string) => void
+  openEntryByKey: (draftKey: string) => void
+  applied: Applied[]
+  /** Approved entries Apply in repo can take now. */
+  ready: Array<{ title: string; apply: () => Promise<void> }>
 }
 
 const bar = "bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
@@ -60,7 +70,26 @@ const VIEWPORT_OPTIONS: Array<{ id: ViewportMode; label: string; icon: typeof Mo
   { id: "all", label: "All three widths", icon: Columns3 },
 ]
 
+/**
+ * The toolbar wraps onto two rows on narrower windows. Its height is published as --canvas-top so panels,
+ * banners and "fit" keep clear of it.
+ */
+export function useToolbarHeight() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--canvas-top", `${Math.ceil(el.getBoundingClientRect().bottom) + 8}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return ref
+}
+/** Where content can start below the toolbar, in px. */
+export const canvasTop = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--canvas-top")) || 64
+
 export function ProjectToolbar(p: Props) {
+  const toolbar = useToolbarHeight()
   const counts = (pg: Page) => pg.sections.reduce((n, s) => n + s.entries.length, 0)
   const library = p.pages.filter((pg) => pg.kind !== "review")
   const review = p.pages.find((pg) => pg.kind === "review")
@@ -76,7 +105,7 @@ export function ProjectToolbar(p: Props) {
     </button>
   )
   return (
-    <div className="pointer-events-none absolute top-3 right-3 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
+    <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
       <div className={bar}>
         <IconBtn label={p.sidebarOpen ? "Hide canvases" : "Show canvases"} active={p.sidebarOpen} onClick={p.toggleSidebar}>
           <PanelLeft />
@@ -129,6 +158,13 @@ export function ProjectToolbar(p: Props) {
         <IconBtn label="Zoom in" onClick={p.zoomIn}><Plus /></IconBtn>
         <IconBtn label="Fit page (Shift+1)" onClick={p.fit}><Maximize /></IconBtn>
         <span className="bg-border mx-0.5 h-5 w-px" />
+        <WorkList rows={p.rows} open={p.openEntry} />
+        <PoliciesMenu
+          project={p.project.manifest.id}
+          styling={(p.project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}
+          themes={(p.project.scan as unknown as { themes?: Array<{ id: string; name: string }> }).themes}
+        />
+        <BranchesMenu project={p.project} applied={p.applied} openEntry={(k) => p.openEntryByKey(k)} ready={p.ready} />
         <DecisionsMenu {...p} />
       </div>
     </div>
@@ -170,7 +206,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-80 rounded-xl border p-2 shadow-lg">
           <p className="text-muted-foreground px-2 py-1.5 text-xs">
-            {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They stay in this browser until you export them. Approved fixes are exported with their draft code.
+            {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
           </p>
           {[
             { label: "Download decisions.json", hint: "The file an agent reads", icon: Download, run: download },
@@ -187,11 +223,21 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
           <button
             disabled={!n}
             onClick={() => {
-              if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) for (const id of Object.keys(decisions.map)) decisions.set(id, null, "")
+              if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) decisions.clear()
             }}
             className="text-destructive hover:bg-destructive/10 mt-1 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
           >
             <Trash2 className="size-4" /> Clear decisions
+          </button>
+          <button
+            onClick={() => {
+              if (!confirm("Reset this browser's view settings (theme, width, sidebar, layout)? Decisions and fixes are saved in the project and are not touched.")) return
+              for (const k of Object.keys(localStorage)) if (k.startsWith("motioncn:")) localStorage.removeItem(k)
+              location.reload()
+            }}
+            className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"
+          >
+            <RotateCcw className="size-4" /> Reset view settings
           </button>
         </div>
       )}

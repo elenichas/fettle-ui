@@ -1,17 +1,16 @@
 /**
  * Decisions made on the canvas, in a small bar above the selected component(s).
- * One selected: Approve (or Approve fix) and Remove. Several (shift-click): keep one, keep all as variants,
- * or replace them all with a new component drafted by AI fix.
+ * One selected: Approve (or Approve fix) and Remove. Several (shift-click): keep one and merge the others into it,
+ * or keep them all as variants of the first.
  */
 import { useState } from "react"
-import { Check, Copy, GitMerge, Layers, Sparkles, Trash2, Undo2, Wrench } from "lucide-react"
-import { draftKey, type Project } from "@/projects"
+import { Check, Copy, GitBranch, GitMerge, Layers, Trash2, Undo2, Wrench } from "lucide-react"
+import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page } from "./types"
-import { suggestPlacement, targets, type Placements } from "./placements"
+import { placeable, suggestPlacement, targets, type Placements } from "./placements"
 import type { Decisions } from "./decisions"
-import { autofix } from "./draft-api"
-import { actionable, type FixType } from "./review-model"
+import type { FixType } from "./review-model"
 
 type Props = {
   project: Project
@@ -27,11 +26,19 @@ type Props = {
   pages: Page[]
   /** The component is on the Review page: approving it also places it in the library. */
   inReview: boolean
+  /** Manual edits that are not in the fix's code yet: there is nothing approvable until they are. */
+  sketch: boolean
+  /** The draft's current version: approving records it, and an approval of an older version no longer counts. */
+  version?: string
+  /** Apply in repo, when it is approved and ready. */
+  apply?: () => Promise<void>
+  /** Failed live checks on the fix as it is on screen: approving it anyway needs a second thought. */
+  failing?: number
 }
 
 const pill = "flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium transition-colors"
 
-export function CanvasActions({ project, entry, selection, entries, decisions, hasFix, setSelected, setPanelTab, setTab, placements, pages, inReview }: Props) {
+export function CanvasActions({ entry, selection, entries, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, sketch, version, apply, failing }: Props) {
   const d = decisions.get(entry.id)
   const [placing, setPlacing] = useState<string | null>(null)
   const options = targets(pages)
@@ -41,11 +48,11 @@ export function CanvasActions({ project, entry, selection, entries, decisions, h
 
   if (selection.length < 2) {
     const approveAs = hasFix ? "apply-fix" : "approved"
-    const approved = d?.status === "apply-fix" || d?.status === "approved"
+    const approved = (d?.status === "apply-fix" || d?.status === "approved") && (!hasFix || !version || d?.version === version)
     const removed = d?.status === "deprecate"
     const confirmPlace = () => {
       const [page, section] = (placing ?? "").split("::")
-      if (!approved) decisions.set(entry.id, approveAs)
+      if (!approved) decisions.set(entry.id, approveAs, undefined, undefined, version)
       placements.place({ id: entry.id, title: entry.title.replace(/ · new$/, ""), where: entry.where, page, section })
       setPlacing(null)
       setSelected(null)
@@ -72,19 +79,27 @@ export function CanvasActions({ project, entry, selection, entries, decisions, h
     return bar(
       <>
         <button
+          disabled={sketch && !approved}
           onClick={() => {
             if (approved) {
               decisions.set(entry.id, null)
               if (placement) placements.unplace(entry.id)
-            } else if (inReview) setPlacing(value(suggestPlacement(entry, pages)))
-            else decisions.set(entry.id, approveAs)
+            } else if (hasFix && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) {
+              return
+            } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
+            else decisions.set(entry.id, approveAs, undefined, undefined, version)
           }}
-          className={cn(pill, approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
-          title={approved && placement ? "Undo: un-approve and move it back to Review" : undefined}
+          className={cn(pill, "disabled:opacity-40", approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
+          title={sketch && !approved ? "Write your manual edits into the code first (Actions › Manual edit): only code can be approved and applied." : approved && placement ? "Undo: un-approve and move it back to Review" : undefined}
         >
           <Check className="size-3.5" /> {approved ? (hasFix ? "Fix approved" : "Approved") : hasFix ? "Approve fix" : "Approve"}
         </button>
-        {approved && inReview && !placement && (
+        {approved && apply && !inReview && (
+          <button onClick={() => void apply()} className={cn(pill, "bg-foreground text-background")} title="Claude makes the change on a branch of the repo, then its checks run">
+            <GitBranch className="size-3.5" /> Apply in repo
+          </button>
+        )}
+        {approved && inReview && placeable(entry) && !placement && (
           <button onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn(pill, "bg-foreground text-background")} title="Move it out of Review onto a library page">
             <Layers className="size-3.5" /> Add to library
           </button>
@@ -113,7 +128,7 @@ export function CanvasActions({ project, entry, selection, entries, decisions, h
           </button>
         )}
         <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "hover:bg-red-50 hover:text-red-700")}>
-          <Trash2 className="size-3.5" /> {removed ? "Marked for removal" : "Remove"}
+          <Trash2 className="size-3.5" /> {entry.proposal ? (removed ? "Dropped" : "Drop") : removed ? "Marked for removal" : "Remove"}
         </button>
         <span className="bg-border mx-0.5 h-4 w-px" />
         <button onClick={() => setPanelTab("actions")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")}>
@@ -134,18 +149,6 @@ export function CanvasActions({ project, entry, selection, entries, decisions, h
     decisions.set(first.id, "approved")
     for (const e of rest) decisions.set(e.id, "variant", `Keep as a variant of ${first.title}`, first.id)
   }
-  const replace = async () => {
-    for (const e of rest) decisions.set(e.id, "merge", `Replaced by a new version of ${first.title}`, first.id)
-    const instruction = [
-      `Replace these ${picked.length} components with one new component, in the app's style, that does what they all do:`,
-      ...picked.map((e) => `- ${e.title}${e.where ? ` (${e.where})` : ""}`),
-      `Keep the name and props of ${first.title} so its callers keep working, and note in the doc comment how the others' uses should change.`,
-    ].join("\n")
-    await autofix.start({ project: project.manifest.id, entry: draftKey(first.id), title: first.title, where: first.where, findings: actionable(first).map((n) => n.text), instruction, options: true, attempt: 1 }).catch(() => {})
-    setSelected(first.id)
-    setTab("ai")
-    setPanelTab("actions")
-  }
   const winner = (e: Entry) => decisions.get(e.id)?.status === "approved" && picked.every((x) => x.id === e.id || decisions.get(x.id)?.target === e.id)
   return bar(
     <>
@@ -158,9 +161,6 @@ export function CanvasActions({ project, entry, selection, entries, decisions, h
       ))}
       <button onClick={variants} className={cn(pill, rest.every((e) => decisions.get(e.id)?.status === "variant") ? "bg-sky-600 text-white" : "hover:bg-sky-50 hover:text-sky-800")} title="Keep them all; the others become named variants of A">
         <Layers className="size-3.5" /> Keep all as variants
-      </button>
-      <button onClick={replace} className={cn(pill, "hover:bg-fuchsia-50 hover:text-fuchsia-800")} title="AI fix drafts one new component that replaces them all">
-        <Sparkles className="size-3.5" /> Replace with a new one
       </button>
       <span className="text-muted-foreground flex items-center gap-1 px-1.5 text-[11px]">
         <Copy className="size-3" /> A is {first.title}

@@ -2,13 +2,15 @@
  * The Checks tab: only what the canvas found, grouped, with a hint of which fix suits each group.
  * With a fix on screen it re-checks the fix (scanner rules on the fixed code, live scan on the fixed render).
  */
-import { useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
 import { ArrowRight, Check, ChevronDown, Columns3, Sparkles, Wand2 } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "./types"
 import { CONFIDENCE, LEVEL_ICON, type A11yResult, type FrameA11y } from "./project-frame"
-import { KIND_FIX, KIND_LABEL, actionable, autofixBlocked, groupFindings, type FixType } from "./review-model"
+import { autofixBlocked, openFindings, type FixType } from "./review-model"
+import { ROUTE, issueOf, type IssueType, type Route } from "./issues"
+import { DISPOSITION_LABEL, type Disposition } from "./decisions"
 import { VERDICT, type ResponsiveResult } from "./responsive"
 import { Routing, routeFindings } from "./routing"
 import type { Reach } from "./flows"
@@ -90,21 +92,82 @@ function ruleOf(text: string): string | null {
   if (/clickable div/i.test(text)) return "click"
   if (/without alt text/i.test(text)) return "alt"
   if (/none of the theme'?s tokens/i.test(text)) return "tokens"
+  // a page project's scanner (scripts/scan-page.mjs) re-checks these on a fix's files too
+  if (/^Uses none of the .+ theme's variables/i.test(text)) return "theme-vars"
+  if (/colours? not in the .+ theme/i.test(text)) return "loose"
+  if (/another theme's colours/i.test(text)) return "other-theme"
   if (/imports nothing from the component library/i.test(text)) return "library"
   return null
 }
 
-function NoteList({ notes, limit = 5, struck }: { notes: Note[]; limit?: number; struck?: boolean }) {
+/** WCAG failures and the product's own rules (PRODUCT.md) are different things: a product rule can fail while AA passes. */
+function ruleSource(text: string): "WCAG" | "Product rule" | null {
+  // 44px targets and the 12px text minimum are PRODUCT.md's rules; WCAG AA asks for 24px targets and sets no font size
+  if (/44px|touch target|12px minimum|^Accessibility: Font /i.test(text)) return "Product rule"
+  if (/^Accessibility: (Text contrast|Graphic contrast|Target size|Accessible name|Keyboard|Focus|ARIA structure)/.test(text)) return "WCAG"
+  return null
+}
+
+/** Settle a finding that a fix will not change: looked at by eye, accepted on purpose, or not a real problem. */
+function Settle({ text, settle }: { text: string; settle: Settler }) {
+  const [open, setOpen] = useState(false)
+  const pick = (state: Disposition["state"]) => {
+    const note = state === "checked" ? "" : prompt(state === "accepted" ? "Why is this accepted? (shown to everyone)" : "Why is this not a real problem? (shown to everyone)")
+    if (note === null) return
+    if (state !== "checked" && !note.trim()) return
+    settle.set(text, { state, note: note.trim() })
+    setOpen(false)
+  }
+  return (
+    <span className="relative shrink-0">
+      <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[11px] font-medium" aria-expanded={open}>
+        Settle
+      </button>
+      {open && (
+        <span className="bg-popover absolute top-full right-0 z-10 mt-1 flex w-56 flex-col rounded-lg border p-1 shadow-lg">
+          {(["checked", "accepted", "not-an-issue"] as const).map((st) => (
+            <button key={st} onClick={() => pick(st)} className="hover:bg-accent rounded-md px-2 py-1.5 text-left text-[12px]">
+              <span className="block font-medium">{DISPOSITION_LABEL[st]}</span>
+              <span className="text-muted-foreground block text-[11px] leading-snug">
+                {st === "checked" ? "I looked at it at every width; it reads fine." : st === "accepted" ? "A real gap, kept on purpose. Needs a reason." : "The check is wrong here. Needs a reason."}
+              </span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** For a live finding's text, the commit where it first appeared, if a merge brought it. */
+type NewSince = (text: string) => { commit: string; log: string[] } | undefined
+const NewCtx = createContext<NewSince>(() => undefined)
+
+export type Settler = { get: (text: string) => Disposition | undefined; set: (text: string, d: Omit<Disposition, "at"> | null) => void }
+
+function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?: number; struck?: boolean; settle?: Settler }) {
   const [all, setAll] = useState(false)
+  const newSince = useContext(NewCtx)
   return (
     <>
       <ul className="space-y-1.5">
         {(all ? notes : notes.slice(0, limit)).map((f, i) => {
           const L = struck ? { icon: Check, className: "text-emerald-600" } : LEVEL_ICON[f.level]
+          const src = struck ? null : ruleSource(f.text)
           return (
             <li key={i} className="flex gap-2 text-[13px] leading-snug">
               <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
-              <span className={cn(struck && "text-muted-foreground line-through decoration-zinc-300")}>{f.text.replace(/^Accessibility: /, "")}</span>
+              <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-zinc-300")}>
+                {f.text.replace(/^Accessibility: /, "")}
+                {f.level === "warn" && /contrast/i.test(f.text) && !struck && <span className="text-muted-foreground"> · over a photo or gradient: check by eye</span>}
+                {src && <span className={cn("ml-1.5 rounded px-1 py-px text-[10px] font-semibold", src === "WCAG" ? "bg-zinc-100 text-zinc-600" : "bg-amber-100 text-amber-800")}>{src}</span>}
+                {!struck && newSince(f.text) && (
+                  <span className="ml-1.5 rounded bg-red-600 px-1 py-px text-[10px] font-semibold text-white" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
+                    New in {newSince(f.text)!.commit}
+                  </span>
+                )}
+              </span>
+              {settle && !struck && <Settle text={f.text} settle={settle} />}
             </li>
           )
         })}
@@ -118,34 +181,75 @@ function NoteList({ notes, limit = 5, struck }: { notes: Note[]; limit?: number;
   )
 }
 
-const SUGGEST: Record<FixType, { label: string; icon: typeof Wand2 }> = {
-  autofix: { label: "Autofix can fix", icon: Wand2 },
-  ai: { label: "Best for AI fix", icon: Sparkles },
-  manual: { label: "Manual", icon: Wand2 },
+/** Findings a reviewer settled, with the reason, and a way to reopen them. */
+function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: Record<string, Disposition> }) {
+  const list = Object.entries(map)
+  if (!list.length) return null
+  return (
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Settled by a reviewer · {list.length}
+      </summary>
+      <ul className="mt-2 space-y-1.5">
+        {list.map(([k, d]) => (
+          <li key={k} className="flex gap-2 text-[12.5px] leading-snug">
+            <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+            <span className="min-w-0 flex-1">
+              <span className="text-muted-foreground">{k}</span>
+              <span className="block text-[11.5px]">
+                <b>{DISPOSITION_LABEL[d.state]}</b>
+                {d.note && ` · ${d.note}`} <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
+              </span>
+            </span>
+            <button onClick={() => settle.set(k, null)} className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
+              Reopen
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
 }
 
-function Grouped({ notes, onSuggest, blocked }: { notes: Note[]; onSuggest?: (t: FixType) => void; blocked?: boolean }) {
+/** Policies Autofix's dry run would act on for this version (null while it runs, or when Autofix cannot run here). */
+export type AutofixPreview = { changes: Array<{ rule: string; detail: string; policy?: string }> } | null
+
+/**
+ * Findings grouped by issue type, each with the one route it takes. An Autofix route is only offered when the dry run
+ * shows the rules would change something for it; otherwise the honest route is AI fix.
+ */
+function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
+  const acting = new Set((preview?.changes ?? []).map((c) => c.policy).filter(Boolean))
+  const groups = new Map<string, { type: IssueType | null; notes: Note[] }>()
+  for (const n of notes) {
+    const type = issueOf(n)
+    const k = type?.id ?? "other"
+    groups.set(k, { type, notes: [...(groups.get(k)?.notes ?? []), n] })
+  }
   return (
     <div className="space-y-4">
-      {groupFindings(notes).map((g) => {
-        const fix = KIND_FIX[g.kind] === "autofix" && blocked ? "ai" : KIND_FIX[g.kind]
-        const S = fix ? SUGGEST[fix] : null
+      {[...groups.values()].map(({ type, notes: list }) => {
+        let route: Route | "other" = type?.route ?? "other"
+        const rulesAct = !!type && type.policies.some((p) => acting.has(p))
+        if (route === "autofix" && (blocked || (preview && !rulesAct))) route = "ai"
+        const R = ROUTE[route]
+        const go = route === "autofix" ? "autofix" : route === "ai" ? "ai" : null
         return (
-          <section key={g.kind}>
+          <section key={type?.id ?? "other"}>
             <header className="mb-1.5 flex items-center gap-2">
-              <h4 className="text-[13px] font-semibold">{KIND_LABEL[g.kind]}</h4>
-              <span className="text-muted-foreground text-xs tabular-nums">{g.notes.length}</span>
-              {S && (
-                <button
-                  onClick={() => fix && onSuggest?.(fix)}
-                  className={cn("ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", fix === "ai" ? "bg-fuchsia-500/10 text-fuchsia-700 hover:bg-fuchsia-500/20" : "bg-sky-500/10 text-sky-700 hover:bg-sky-500/20")}
-                  title="Go to Actions"
-                >
-                  <S.icon className="size-3" /> {S.label}
-                </button>
-              )}
+              <h4 className="text-[13px] font-semibold">{type?.title ?? "Other notes"}</h4>
+              <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
+              {route === "eye" && rulesAct && <span className="text-muted-foreground text-[11px]">Autofix strengthens the scrim first</span>}
+              <button
+                disabled={!go && !(route === "eye" && rulesAct)}
+                onClick={() => (go ? onSuggest?.(go) : route === "eye" && rulesAct && onSuggest?.("autofix"))}
+                className={cn("ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium disabled:cursor-default", R.className)}
+                title={R.hint}
+              >
+                {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {R.label}
+              </button>
             </header>
-            <NoteList notes={g.notes} />
+            <NoteList notes={list} settle={settle} />
           </section>
         )
       })}
@@ -160,14 +264,14 @@ function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
   const per = (vp?: string) => new Set(r.findings.filter((f) => f.level === "fail" && (!vp || f.viewport === vp)).map((f) => `${f.check}${f.what}`)).size
   const chip = (label: string, n: number) => (
     <span key={label} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", n ? "bg-red-500/15 text-red-600" : "bg-emerald-500/15 text-emerald-700")}>
-      {label}: {n ? `${n} issue${n > 1 ? "s" : ""}` : "pass"}
+      {label}: {n ? `${n} issue${n > 1 ? "s" : ""}` : "no failures"}
     </span>
   )
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {before && (
         <>
-          <span className="text-muted-foreground text-xs">was {before.issues ? `${before.issues} issue${before.issues > 1 ? "s" : ""}` : "passing"}</span>
+          <span className="text-muted-foreground text-xs">was {before.issues ? `${before.issues} issue${before.issues > 1 ? "s" : ""}` : "no failures"}</span>
           <ArrowRight className="text-muted-foreground size-3" />
         </>
       )}
@@ -220,30 +324,61 @@ function ResponsiveSection({ entry, r, allWidths, showAllWidths }: { entry: Entr
   )
 }
 
-export function ChecksTab({ project, entry, a11y, fixed, onSuggest, responsive, allWidths, showAllWidths, routing }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType) => void; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo }) {
+export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: Record<string, string>; logs: Record<string, string[]> }) {
+  const { newSince, logs } = props
+  // live note texts read "Accessibility: <check> <value> on <what>"; the record is "<check> on <what>"
+  const lookup: NewSince = (text) => {
+    for (const [k, commit] of Object.entries(newSince)) {
+      const [check, what] = k.split(" on ")
+      if (text.startsWith(`Accessibility: ${check} `) && text.replace(/\d+/g, "#").includes(` on ${what}`)) return { commit, log: logs[commit] ?? [] }
+    }
+    return undefined
+  }
+  return (
+    <NewCtx.Provider value={lookup}>
+      <ChecksBody {...props} />
+    </NewCtx.Provider>
+  )
+}
+
+function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWidths, showAllWidths, routing, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType) => void; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
   const [draftNotes, setDraftNotes] = useState<Note[] | null>(null)
   const version = a11y?.draft?.at
   useEffect(() => {
     if (!fixed) return setDraftNotes(null)
-    fetch(`/__canvas/draft-findings?project=${encodeURIComponent(project.manifest.id)}&entry=${encodeURIComponent(draftKey(entry.id))}`)
+    fetch(`/__canvas/draft-findings?project=${encodeURIComponent(project.manifest.id)}&entry=${encodeURIComponent(draftKey(entry.id))}${entry.where ? `&where=${encodeURIComponent(entry.where)}` : ""}&title=${encodeURIComponent(entry.inPlace?.component ?? entry.title)}`)
       .then((r) => (r.ok ? r.json() : []))
       .then(setDraftNotes, () => setDraftNotes([]))
   }, [fixed, project.manifest.id, entry.id, version])
 
-  const originalA11y = actionable(entry, a11y).filter((n) => n.text.startsWith("Accessibility:"))
-  const original = [...(entry.findings ?? []).filter((n) => n.level !== "info"), ...originalA11y]
+  const disposition = (t: string) => settle.get(t)
   const info = (entry.findings ?? []).filter((n) => n.level === "info")
 
   let body: React.ReactNode
   if (!fixed) {
-    body = original.length ? <Grouped notes={original} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} /> : <p className="text-muted-foreground text-[13px]">Nothing found in the review or the live scan.</p>
+    const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition })
+    body = (
+      <div>
+        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Open · {open.length}</h3>
+        {open.length ? (
+          <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+        ) : (
+          <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+            <Check className="size-3.5" /> Nothing open in the checks the canvas runs.
+          </p>
+        )}
+        {reviewClosed && <p className="text-muted-foreground mt-2 text-[11.5px]">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
+      </div>
+    )
   } else {
-    const liveOpen: Note[] = [...new Set((a11y?.draft?.findings ?? []).filter((x) => x.level === "fail").map((x) => `Accessibility: ${x.check} ${x.value} on ${x.what}`))].map((text) => ({ level: "issue", text }))
-    const open = [...(draftNotes ?? []), ...liveOpen]
-    const openRules = new Set(open.map((n) => ruleOf(n.text)).filter(Boolean))
-    const liveTexts = new Set(liveOpen.map((n) => n.text))
-    const resolved = original.filter((n) => (ruleOf(n.text) ? !openRules.has(ruleOf(n.text)) : n.text.startsWith("Accessibility:") && !liveTexts.has(n.text)))
-    const unchecked = original.filter((n) => !ruleOf(n.text) && !n.text.startsWith("Accessibility:"))
+    // The fix: rule-checkable review notes are re-checked on its code, live checks on its render; the rest needs a person.
+    const review = reviewClosed ? [] : (entry.findings ?? []).filter((n) => n.level !== "info")
+    const live = openFindings({ entry: { ...entry, findings: [] }, result: a11y?.draft, disposition })
+    const openRules = new Set((draftNotes ?? []).map((n) => ruleOf(n.text)).filter(Boolean))
+    const resolved = review.filter((n) => ruleOf(n.text) && !openRules.has(ruleOf(n.text)))
+    const unchecked = review.filter((n) => !ruleOf(n.text) && !disposition(n.text))
+    const open = [...(draftNotes ?? []).filter((n) => n.level !== "info" && !disposition(n.text)), ...live]
+    const inherited = (draftNotes ?? []).filter((n) => n.level === "info")
     body = (
       <div className="space-y-5">
         <div>
@@ -251,13 +386,31 @@ export function ChecksTab({ project, entry, a11y, fixed, onSuggest, responsive, 
           {draftNotes === null ? (
             <p className="text-muted-foreground text-[13px]">Re-checking the fix…</p>
           ) : open.length ? (
-            <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} />
+            <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
           ) : (
             <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
-              <Check className="size-3.5" /> Nothing open: the fix passes the scanner&apos;s rules and the live checks.
+              <Check className="size-3.5" /> Nothing open in the fix: it passes the scanner&apos;s rules and the live checks.
             </p>
           )}
         </div>
+        {!!unchecked.length && (
+          <div>
+            <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Review notes to confirm · {unchecked.length}</h3>
+            <p className="text-muted-foreground mb-2 text-[11.5px] leading-snug">No rule can re-check these. Look at the fix and settle each one (it is closed automatically once the fix is merged).</p>
+            <NoteList notes={unchecked} limit={20} settle={settle} />
+          </div>
+        )}
+        {!!inherited.length && (
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Already in the original · {inherited.length}
+            </summary>
+            <p className="text-muted-foreground mt-1 text-[11.5px] leading-snug">The fix did not introduce these, so they do not count against it. Fix them in their own round if they matter.</p>
+            <div className="mt-2">
+              <NoteList notes={inherited.map((n) => ({ ...n, text: n.text.replace(/ \(already in the original\)$/, "") }))} limit={20} />
+            </div>
+          </details>
+        )}
         {!!resolved.length && (
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
@@ -265,16 +418,6 @@ export function ChecksTab({ project, entry, a11y, fixed, onSuggest, responsive, 
             </summary>
             <div className="mt-2">
               <NoteList notes={resolved} limit={20} struck />
-            </div>
-          </details>
-        )}
-        {!!unchecked.length && (
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
-              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Review notes, not re-checked · {unchecked.length}
-            </summary>
-            <div className="mt-2">
-              <NoteList notes={unchecked} limit={20} />
             </div>
           </details>
         )}
@@ -289,9 +432,9 @@ export function ChecksTab({ project, entry, a11y, fixed, onSuggest, responsive, 
   return (
     <div className="space-y-5">
       <section>
-        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live scan on the canvas</h3>
+        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live checks{fixed ? " · the fix" : ""}</h3>
         <ScanByWidth r={fixed ? a11y?.draft : a11y?.current} before={fixed ? a11y?.current : undefined} />
-        <p className="text-muted-foreground mt-1.5 text-[11.5px] leading-snug">Contrast, target size, names, focus, and whether it fits each screen. Keyboard flow and screen readers still need a person.</p>
+        <p className="text-muted-foreground mt-1.5 text-[11.5px] leading-snug">Automated checks: contrast, target size (WCAG AA 24px), names, focus, radio groups, tabs and dialogs, and whether it fits each screen. Passing them is not an accessibility sign-off: screen readers and full keyboard journeys still need a person.</p>
       </section>
       {elsewhere && (
         <section>
@@ -305,6 +448,7 @@ export function ChecksTab({ project, entry, a11y, fixed, onSuggest, responsive, 
         <ResponsiveSection entry={entry} r={responsive} allWidths={allWidths} showAllWidths={showAllWidths} />
       </section>
       <section>{body}</section>
+      <Settled entry={entry} settle={settle} map={settled} />
       {!!info.length && (
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">

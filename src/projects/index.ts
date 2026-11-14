@@ -1,14 +1,13 @@
 import type { ComponentType, ReactNode, Context } from "react"
 import type { Manifest, Note } from "@/project/types"
 import type { Flow } from "@/project/flows"
-import { flows as aspraFlows } from "./aspra/flows"
-import { manifest as aspra } from "./aspra/manifest"
-import aspraScan from "./aspra/scan.json"
-import aspraChanges from "./aspra/changes.json"
-import aspraConfig from "./aspra/config.json"
+import type aspraScan from "./aspra/scan.json"
+import type aspraConfig from "./aspra/config.json"
 
+/** The shape of a scan (scripts/scan-project.mjs writes the same shape for every project). */
 export type Scan = typeof aspraScan
-export type ProjectConfig = typeof aspraConfig
+/** A project's config.json. Aspra's has every field; other projects may leave optional ones out. */
+export type ProjectConfig = Partial<typeof aspraConfig> & { id: string; name: string; repo: string; library: string[]; aliasRoot?: string; jsxImportSource?: string; tokensFrom?: string; /** "page": plain HTML, CSS and scripts (see vite.pagedraft.ts) */ kind?: "page" }
 export type AddedComponent = { name: string; file: string; line: number; props: string; findings: Note[] }
 /** What the last rescan found new since the scan before it (written by scripts/scan-project.mjs). */
 export type Changes = {
@@ -47,16 +46,55 @@ export type Project = {
   previews: () => Promise<PreviewModule>
 }
 
-export const projects: Record<string, Project> = {
-  aspra: { manifest: aspra, scan: aspraScan, changes: aspraChanges as Changes, config: aspraConfig, flows: aspraFlows, previews: () => import("./aspra/previews") },
+/**
+ * A manifest cites components as "file:line". After a merge shifts a file, the scan's `moved` map says where each
+ * component is now, so every entry keeps pointing at the same component (and its fixes go to the right place).
+ */
+function current(manifest: Manifest, scan: { moved?: Record<string, number> }): Manifest {
+  const moved = scan.moved ?? {}
+  const at = (where?: string) => (where && moved[where] !== undefined ? `${where.split(":")[0]}:${moved[where]}` : where)
+  return { ...manifest, pages: manifest.pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, entries: s.entries.map((e) => ({ ...e, where: at(e.where) })) })) })) }
 }
+
+/**
+ * Every project in src/projects/<id>/ that has been scanned: a folder is a project. Adding one needs its config.json,
+ * manifest.ts, flows.ts and previews.tsx there, and a scan (npm run scan <id>); nothing here changes.
+ */
+const configs = import.meta.glob<ProjectConfig>("./*/config.json", { eager: true, import: "default" })
+const scans = import.meta.glob<Scan>("./*/scan.json", { eager: true, import: "default" })
+const changeSets = import.meta.glob<Changes>("./*/changes.json", { eager: true, import: "default" })
+const manifests = import.meta.glob<Manifest>("./*/manifest.ts", { eager: true, import: "manifest" })
+const flowSets = import.meta.glob<Flow[]>("./*/flows.ts", { eager: true, import: "flows" })
+const previewModules = import.meta.glob<PreviewModule>("./*/previews.tsx")
+
+export const projects: Record<string, Project> = Object.fromEntries(
+  Object.entries(configs)
+    .map(([file, config]) => [file.split("/")[1], config] as const)
+    .filter(([dir]) => scans[`./${dir}/scan.json`] && manifests[`./${dir}/manifest.ts`] && previewModules[`./${dir}/previews.tsx`])
+    .map(([dir, config]) => {
+      const scan = scans[`./${dir}/scan.json`]
+      return [
+        config.id,
+        {
+          manifest: current(manifests[`./${dir}/manifest.ts`], scan as { moved?: Record<string, number> }),
+          scan,
+          changes: changeSets[`./${dir}/changes.json`] ?? { from: null, to: scan.commit, at: scan.scannedAt, commits: [], changedFiles: [], added: [], removed: [] },
+          config,
+          flows: flowSets[`./${dir}/flows.ts`] ?? [],
+          previews: previewModules[`./${dir}/previews.tsx`],
+        } satisfies Project,
+      ]
+    }),
+)
 
 /** Entry ids for components that only the scanner knows about: "auto~<file>~<export>". */
 export const autoId = (file: string, name: string) => `auto~${file}~${name}`
 
 /** Draft file name for an entry: its id, or "new-<kebab name>" for components that arrived from main. */
 export const draftKey = (id: string) =>
-  /^(auto|place)~/.test(id)
+  id.startsWith("buttons~")
+    ? `buttons-${id.slice("buttons~".length)}`
+    : /^(auto|place)~/.test(id)
     ? (id.startsWith("auto~") ? "new-" : "in-") + id.split("~")[2].replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()
     : id
 

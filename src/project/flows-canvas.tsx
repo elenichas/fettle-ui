@@ -16,15 +16,16 @@ import { Sidebar } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { SELECT } from "./project-frame"
-import { useDecisions } from "./decisions"
-import { listDrafts } from "./draft-api"
+import { useDecisions, useDispositions } from "./decisions"
+import { canvasTop, useToolbarHeight } from "./project-toolbar"
+import { draftVersions, listDrafts } from "./draft-api"
 import { draftKey } from "@/projects"
 
 const SIDEBAR = 272
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
 const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
-type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string }
+type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
 type Pinned = { key: string; chain: Located[]; label: string }
 
 type Props = {
@@ -52,21 +53,37 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const [states, setStates] = useState<Record<string, ScreenState>>({})
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
+  const toolbar = useToolbarHeight()
   // Fixes approved on the Components canvas (with draft code) are swapped into every screen here.
   const decisions = useDecisions(manifest.id)
   const [drafts, setDrafts] = useState<Set<string>>(new Set())
-  useEffect(() => void listDrafts(manifest.id).then((d) => setDrafts(new Set(d))), [manifest.id])
+  const [versions, setVersions] = useState<Record<string, string>>({})
+  useEffect(() => void (listDrafts(manifest.id).then((d) => setDrafts(new Set(d))), draftVersions(manifest.id).then(setVersions)), [manifest.id])
   const [withFixes, setWithFixes] = useState(true)
   const approved = useMemo(
-    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => ["apply-fix", "approved"].includes(decisions.get(e.id)?.status ?? "") && drafts.has(draftKey(e.id))).map((e) => draftKey(e.id)),
+    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => ["apply-fix", "approved"].includes(decisions.get(e.id)?.status ?? "") && drafts.has(draftKey(e.id)) && decisions.get(e.id)?.version === versions[draftKey(e.id)]).map((e) => draftKey(e.id)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, decisions.map, drafts],
+    [pages, decisions.map, drafts, versions],
   )
   const fixes = withFixes ? approved.join(",") : ""
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const notMapped = useMemo(() => untraced(project), [project])
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
   const report = useCallback((k: string, s: ScreenState) => setStates((m) => ({ ...m, [k]: { ...m[k], ...s } })), [])
+  // Findings a reviewer settled (on either canvas) are not shown as open here either: one truth for both canvases.
+  const dispositions = useDispositions(manifest.id)
+  const shownStates = useMemo(() => {
+    const out: Record<string, ScreenState> = {}
+    for (const [k, st] of Object.entries(states)) {
+      if (!st.a11y) {
+        out[k] = st
+        continue
+      }
+      const findings = st.a11y.findings.filter((f) => !dispositions.get("*", `Accessibility: ${f.check} ${f.value} on ${f.what}`))
+      out[k] = { ...st, a11y: { findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length } }
+    }
+    return out
+  }, [states, dispositions])
   useEffect(() => setPinned(null), [selected, vpId])
 
   const fit = useCallback(
@@ -75,15 +92,19 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
       if (!world) return
       const els = [...world.querySelectorAll<HTMLElement>("[data-fit]")].filter((el) => !keys || keys.includes(el.dataset.fit!))
       if (!els.length) return
-      setViewState((v) => {
-        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-        for (const el of els) {
-          const r = el.getBoundingClientRect()
-          x0 = Math.min(x0, (r.left - v.x) / v.z)
-          y0 = Math.min(y0, (r.top - v.y) / v.z - 80)
-          x1 = Math.max(x1, (r.right - v.x) / v.z)
-          y1 = Math.max(y1, (r.bottom - v.y) / v.z)
-        }
+      // Measure against the world element as it is on screen, not the view state: with fits in quick succession
+      // the state can be ahead of what has rendered, and mixing the two puts the frame far off screen.
+      const wr = world.getBoundingClientRect()
+      const scale = wr.width / (world.offsetWidth || 1) || 1
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+      for (const el of els) {
+        const r = el.getBoundingClientRect()
+        x0 = Math.min(x0, (r.left - wr.left) / scale)
+        y0 = Math.min(y0, (r.top - wr.top) / scale - 80)
+        x1 = Math.max(x1, (r.right - wr.left) / scale)
+        y1 = Math.max(y1, (r.bottom - wr.top) / scale)
+      }
+      setViewState(() => {
         const left = sidebarOpen ? SIDEBAR : 0
         const vw = window.innerWidth - left - (keys && !keys[0].startsWith("flow:") ? 400 : 0)
         const vh = window.innerHeight
@@ -91,7 +112,8 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         // A whole flow rarely fits at a readable size: show its start, and let the user pan along it.
         const z = clampZ(Math.max(Math.min((vw - 120) / (x1 - x0), (vh - 190) / (y1 - y0), keys ? 0.9 : 0.6), flowRow ? 0.26 : 0))
         const wide = (x1 - x0) * z > vw - 80
-        return { z, x: wide ? left + 60 - x0 * z : left + (vw - (x1 - x0) * z) / 2 - x0 * z, y: 90 + Math.max(0, (vh - 90 - (y1 - y0) * z) / 2) - y0 * z }
+        const top = canvasTop() + 30
+        return { z, x: wide ? left + 60 - x0 * z : left + (vw - (x1 - x0) * z) / 2 - x0 * z, y: top + Math.max(0, (vh - top - (y1 - y0) * z) / 2) - y0 * z }
       })
     },
     [sidebarOpen],
@@ -139,7 +161,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               fixes={fixes}
               index={i + 1}
               flow={f}
-              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states, report, pinned, entries, open }}
+              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open }}
               onSelect={setSelected}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
@@ -164,7 +186,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
 
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="flows" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
 
-      <div className="pointer-events-none absolute top-3 right-3 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
+      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
         <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
           <TB label={sidebarOpen ? "Hide canvases" : "Show canvases"} active={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))}><PanelLeft /></TB>
           <CanvasSwitch current="flows" set={setCanvas} />
@@ -209,12 +231,13 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             project={project}
             flow={sel.f}
             screen={sel.s}
-            state={states[selected!] ?? {}}
+            state={shownStates[selected!] ?? {}}
             pinned={pinned?.key === selected ? pinned : null}
             entries={entries}
             uses={uses}
             onOpen={(e, tab) => openEntry(e.id, tab)}
             onClose={() => setSelected(null)}
+            settle={(text) => dispositions.set("*", text, { state: "checked", note: `Looked at on ${sel.s.title} (${vp.label})` })}
           />
         )}
       </AnimatePresence>
@@ -367,14 +390,19 @@ function ScreenFrame({ fixes, project, flow, screen, step, vp, theme, zoom, sele
       else if (d.type === "driven") cb.current.report({ driven: d })
       else if (d.type === "error") cb.current.report({ error: d.message })
       else if (d.type === "located") cb.current.onLocated(d)
+      else if (d.type === "swapped") cb.current.report({ notShown: d.missing })
     }
     window.addEventListener("message", onMsg)
     return () => window.removeEventListener("message", onMsg)
   }, [])
   const first = useRef(true)
+  // a frame that was still loading when the theme changed gets it again once loaded
+  const themeRef = useRef(theme)
+  themeRef.current = theme
+  const sendTheme = () => !src.includes(`&theme=${themeRef.current.id}&`) && ref.current?.contentWindow?.postMessage({ type: "theme", vars: themeRef.current.vars, attrs: themeRef.current.attrs }, location.origin)
   useEffect(() => {
     if (first.current) return void (first.current = false)
-    ref.current?.contentWindow?.postMessage({ type: "theme", vars: theme.vars }, location.origin)
+    ref.current?.contentWindow?.postMessage({ type: "theme", vars: theme.vars, attrs: theme.attrs }, location.origin)
   }, [theme])
   // A selected screen is a picture of the app you can point at: clicks find components instead of pressing buttons.
   const sendLocate = () => ref.current?.contentWindow?.postMessage({ type: "locate", on: selected }, location.origin)
@@ -428,13 +456,14 @@ function ScreenFrame({ fixes, project, flow, screen, step, vp, theme, zoom, sele
         {showA11y && ready && !failed && a && (
           <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", a.issues ? "bg-red-500/15 text-red-600" : a.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
             {a.issues ? <CircleX className="size-3" /> : a.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
-            {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} a11y warning${a.warnings > 1 ? "s" : ""}` : "AA pass"}
+            {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
           </span>
         )}
+        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
         {screen.component && <span className="text-muted-foreground shrink-0 font-mono text-[11px]">{screen.component}</span>}
       </div>
       <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
-        {mounted && <iframe ref={ref} src={src} title={`${flow.title}: ${screen.title}`} className="block size-full border-0" onLoad={() => setTimeout(sendLocate, 300)} style={{ pointerEvents: selected ? "auto" : "none" }} />}
+        {mounted && <iframe ref={ref} src={src} title={`${flow.title}: ${screen.title}`} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           <div className="bg-background/80 text-muted-foreground absolute inset-0 grid place-items-center text-xl backdrop-blur-sm">
             {mounted ? (screen.drive.length ? `Getting there: ${screen.drive.length} step${screen.drive.length > 1 ? "s" : ""}…` : "Opening…") : screen.title}
@@ -447,15 +476,15 @@ function ScreenFrame({ fixes, project, flow, screen, step, vp, theme, zoom, sele
 
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
-function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void }) {
+function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string) => void }) {
   const own = screen.component ? entries[screen.component] : undefined
-  const byEye = [...new Set((state.a11y?.findings ?? []).filter((f) => f.level === "warn" && /contrast/i.test(f.check)).map((f) => f.what))]
+  const byEye = [...new Map((state.a11y?.findings ?? []).filter((f) => f.level === "warn" && /contrast/i.test(f.check)).map((f) => [f.what, `Accessibility: ${f.check} ${f.value} on ${f.what}`])).entries()]
   const routes = routeFindings(state.a11y?.findings ?? [], screen.component)
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="bg-background absolute top-16 right-3 bottom-3 flex w-[400px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[400px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">{flow.title}</p>
@@ -505,7 +534,16 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50/60 p-2.5">
               <p className="text-[13px] font-semibold">Check by eye <span className="text-muted-foreground font-normal tabular-nums">{byEye.length}</span></p>
               <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
-              <p className="mt-1.5 text-[12px] leading-snug">{byEye.slice(0, 6).join(" · ")}{byEye.length > 6 && ` · and ${byEye.length - 6} more`}</p>
+              <ul className="mt-1.5 space-y-1">
+                {byEye.map(([what, text]) => (
+                  <li key={what} className="flex items-center gap-2 text-[12px] leading-snug">
+                    <span className="min-w-0 flex-1 truncate">{what}</span>
+                    <button onClick={() => settle(text)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[11px] font-medium" title="I looked at it at this width and it reads fine. Saved for every screen and component that shows it.">
+                      Looks fine
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <p className="text-muted-foreground mt-2 text-[11.5px] leading-snug">A problem seen here is fixed where its code lives. Library fixes are made on the Components canvas and reach every screen that uses the component.</p>

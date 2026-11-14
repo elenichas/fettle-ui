@@ -6,12 +6,13 @@ import { Component, StrictMode, type ComponentType, type ReactNode } from "react
 import { createRoot } from "react-dom/client"
 import { draftKey, projects, type PreviewModule } from "@/projects"
 import { loadDraft } from "@/projects/drafts"
-import { hex, inspect, scan } from "@/lib/a11y"
+import { hex, inspect, scan, setMinText } from "@/lib/a11y"
 import { manualApi, manualCss, type ManualEdit } from "@/project/manual"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/types"
 import { ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
 import { drive } from "./drive"
-import { overrides } from "./swap"
+import { centre } from "./centre"
+import { declared, overrides } from "./swap"
 import { ButtonGroupSpecimen } from "./button-groups"
 import { isGroup } from "@/project/consolidate"
 
@@ -19,6 +20,14 @@ const params = new URLSearchParams(location.search)
 const project = projects[params.get("p") ?? ""]
 const id = params.get("id") ?? ""
 const post = (m: FromPreview) => parent !== window && parent.postMessage({ ...m, __preview: true }, location.origin)
+
+// A frame on the canvas is not the focused window, so focus() inside it does not move document.activeElement.
+// Record what the app asked to focus, so the dialog check can tell "focus moved in" from "it never tried".
+const focusEl = HTMLElement.prototype.focus
+HTMLElement.prototype.focus = function (this: HTMLElement, ...args: Parameters<HTMLElement["focus"]>) {
+  ;(window as { __canvasFocused?: Element }).__canvasFocused = this
+  return focusEl.apply(this, args)
+}
 
 // Each frame gets its own storage, so frames never read each other's saved sessions
 // and nothing is written to the canvas's real localStorage.
@@ -36,12 +45,70 @@ const memory: Storage = {
 Object.defineProperty(window, "localStorage", { value: memory, configurable: true })
 
 let applied: string[] = []
-function applyTheme(vars: Record<string, string>) {
+let appliedAttrs: Record<string, string> = {}
+function setAttrs(attrs: Record<string, string>) {
+  const root = document.documentElement
+  for (const k of Object.keys(appliedAttrs)) if (!(k in attrs)) root.removeAttribute(k)
+  for (const [k, v] of Object.entries(attrs)) root.setAttribute(k, v)
+  appliedAttrs = attrs
+  ;(window as { __canvasThemeAttrs?: Record<string, string> }).__canvasThemeAttrs = attrs
+}
+function applyTheme(vars: Record<string, string>, attrs: Record<string, string> = {}) {
   const root = document.documentElement
   for (const k of applied) root.style.removeProperty(`--${k}`)
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(`--${k}`, v)
   applied = Object.keys(vars)
+  setAttrs(attrs)
   audit(400)
+}
+
+/**
+ * The app's appearances (light and dark, set by attributes on <html>): a frame shows one, but is checked in each,
+ * because a colour that passes in light can fail in dark. Findings say which appearance they fail in.
+ */
+const appearances = () => (project?.manifest.themes ?? []).filter((t) => t.attrs && Object.keys(t.attrs).length)
+function inEveryAppearance<F extends { what: string; check: string; value: string; level: string }>(run: () => F[]): F[] {
+  const all = appearances()
+  if (all.length < 2) return run()
+  const shown = appliedAttrs
+  // no transitions while switching, so computed colours are the appearance's own at once
+  const still = document.createElement("style")
+  still.textContent = "*,*::before,*::after{transition:none !important}"
+  document.head.append(still)
+  const seen = new Map<string, { f: F; in: string[] }>()
+  for (const t of all) {
+    for (const [k, v] of Object.entries(t.attrs!)) document.documentElement.setAttribute(k, v)
+    for (const f of run()) {
+      const k = `${f.check}|${f.what}`
+      const e = seen.get(k) ?? { f, in: [] }
+      if (!e.in.includes(t.name)) e.in.push(t.name)
+      seen.set(k, e)
+    }
+  }
+  for (const [k, v] of Object.entries(shown)) document.documentElement.setAttribute(k, v)
+  still.remove()
+  return [...seen.values()].map((e) => (e.in.length === all.length ? e.f : { ...e.f, value: `${e.f.value} · in ${e.in.join(" and ")}` }))
+}
+
+/**
+ * A component of a scoped theme (a developer panel's own palette on .developer-panel) must get that theme's
+ * variables where it is on the page, or every var() it uses is the app's. Read on the element itself, so a fix that
+ * widens the theme's scope (".developer-panel, .developer-peek") counts.
+ */
+function themeScope(name: string, roots: Element[]): Array<{ what: string; check: string; value: string; level: string }> {
+  type T = { id: string; name: string; scope: string; appearances: Array<{ tokens: Array<{ name: string; value: string }> }> }
+  const scan = project?.scan as unknown as { themes?: T[]; components: Array<{ name: string; theme?: string }> }
+  const c = scan?.components.find((x) => x.name === name)
+  const t = scan?.themes?.find((x) => x.id === c?.theme)
+  const main = scan?.themes?.[0]
+  if (!c || !t || !main || t === main) return []
+  // the variables whose value is this theme's own (differs from the app's)
+  const mine = t.appearances[0].tokens.filter((x) => !main.appearances.some((a) => a.tokens.some((y) => y.name === x.name && y.value === x.value))).slice(0, 6)
+  const norm = (v: string) => v.trim().toLowerCase()
+  const outside = roots.filter((el) => mine.filter((x) => norm(getComputedStyle(el).getPropertyValue(`--${x.name}`)) !== norm(x.value)).length > mine.length / 2)
+  return outside.length
+    ? [{ what: name, check: "Theme", value: `outside ${t.scope}, so the ${t.name} theme's variables do not reach it: any var() it uses is the app's`, level: "warn" }]
+    : []
 }
 
 /**
@@ -126,18 +193,50 @@ function measureLayout(): LayoutMetrics {
 
 const focusName = params.get("focus")
 let auditTimer: ReturnType<typeof setTimeout> | undefined
-function audit(delay: number) {
+/** When the first change since the last scan happened (0: none pending). */
+let pendingSince = 0
+/**
+ * True while the page is still settling: images loading (the contrast over a photo depends on it) or animations
+ * running (a target measured mid-animation looks too small). Scans wait for it, up to a few seconds.
+ */
+function settling() {
+  const images = [...document.images].some((img) => !img.complete && img.loading !== "lazy")
+  const animating = document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 10_000)
+  return images || animating
+}
+function audit(delay: number, waited = 0) {
   clearTimeout(auditTimer)
   auditTimer = setTimeout(() => {
+    if (broken) return
+    if (settling() && waited < 4000) return audit(250, waited + 250 + delay)
+    pendingSince = 0
     // A component shown in place is checked on its own: the rest of the screen belongs to other entries.
     const roots = focusName ? rootsOf(focusName) : []
     if (focusName && !roots.length) return
-    const parts = roots.length ? roots.map((el) => scan(el, ownership)) : [scan(document.body, ownership)]
-    const r = { issues: parts.reduce((n, p) => n + p.issues, 0), warnings: parts.reduce((n, p) => n + p.warnings, 0), findings: parts.flatMap((p) => p.findings) }
+    const findings = [
+      ...inEveryAppearance(() => (roots.length ? roots : [document.body]).flatMap((el) => scan(el, ownership).findings)),
+      ...(focusName ? themeScope(focusName, roots) : []),
+    ]
     const layout = focusName ? [] : fitsTheScreen()
-    post({ type: "a11y", issues: r.issues + layout.length, warnings: r.warnings, findings: [...r.findings, ...layout] })
+    const count = (l: string) => findings.filter((f) => f.level === l).length
+    post({ type: "a11y", issues: count("fail") + layout.length, warnings: count("warn"), findings: [...findings, ...layout] })
     post({ type: "layout", metrics: measureLayout() })
   }, delay)
+}
+
+/** A preview that cannot render is a failed check, not an empty pass: the fix (or the specimen) is broken. */
+let broken = false
+function renderFailed(message: string) {
+  // The dev server was still preparing packages (it reloads when it finds a new one): a loading hiccup, not the
+  // component. Load the frame again once before calling it broken.
+  if (/Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep/i.test(message) && !params.has("retried")) {
+    const u = new URL(location.href)
+    u.searchParams.set("retried", "1")
+    return void setTimeout(() => location.replace(u), 1500)
+  }
+  broken = true
+  post({ type: "error", message })
+  post({ type: "a11y", issues: 1, warnings: 0, findings: [{ what: "this preview", check: "Renders", value: message.slice(0, 120), level: "fail" }] })
 }
 
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -146,7 +245,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
     return { error }
   }
   componentDidCatch(error: Error) {
-    post({ type: "error", message: error.message })
+    renderFailed(error.message)
   }
   render() {
     if (!this.state.error) return this.props.children
@@ -284,7 +383,7 @@ for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "submit"
 
 window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   if (e.origin !== location.origin || e.source !== parent) return
-  if (e.data?.type === "theme") applyTheme(e.data.vars)
+  if (e.data?.type === "theme") applyTheme(e.data.vars, e.data.attrs)
   else if (e.data?.type === "manual" && isFix) applyManual(e.data.edits)
   else if (e.data?.type === "inspect") setInspect(e.data.on)
   else if (e.data?.type === "locate") {
@@ -344,13 +443,36 @@ async function main() {
   const el = document.getElementById("root")!
   // Device-sized frames (screens, sheets): let the preview fill the viewport like a real page.
   if (params.get("fixed") === "1") for (const n of [document.documentElement, document.body, el]) n.style.height = "100%"
+  // Specimens size the frame to their content. Full-screen apps often pin html/body/#root to the window
+  // (height: 100%, overflow: hidden), which would make the content as tall as the frame and collapse it.
+  else {
+    const free = document.createElement("style")
+    free.textContent = "html,body,#root{height:auto !important;min-height:0 !important;overflow:visible !important}"
+    document.head.append(free)
+  }
   const root = createRoot(el)
   if (!project) return root.render(<p>Unknown project</p>)
   const theme = project.manifest.themes.find((t) => t.id === params.get("theme"))
-  if (theme) applyTheme(theme.vars)
+  if (theme) applyTheme(theme.vars, theme.attrs)
+  // a page project's app reads these when it mounts (src/preview/repo-page.tsx)
+  ;(window as { __canvasFixKeys?: string[] }).__canvasFixKeys = fixKeys
   const mod = await project.previews()
   setKnown(project.scan.components)
-  for (const key of fixKeys) Object.assign(overrides, (await loadDraft(project.manifest.id, key))?.parts)
+  // product rules (minimum text size) apply only to a project that declares its rules
+  setMinText(project.config.rules ? (project.config.autofix?.minText ?? 12) : 0)
+  /** Which component each fix replaces, to report the ones the running app could not take. */
+  const replaces: Record<string, string[]> = {}
+  for (const key of fixKeys) {
+    const parts = (await loadDraft(project.manifest.id, key))?.parts ?? {}
+    replaces[key] = Object.keys(parts)
+    Object.assign(overrides, parts)
+  }
+  const reportSwaps = () => {
+    // only meaningful where the app itself renders (screens, components in place); specimens swap through Parts
+    if (!params.has("fixes") && !params.has("drive")) return
+    const missing = Object.entries(replaces).flatMap(([key, names]) => names.filter((n) => !declared.has(n)).map((n) => `${n} (${key})`))
+    post({ type: "swapped", installed: Object.values(replaces).flat().filter((n) => declared.has(n)), missing })
+  }
   root.render(
     <StrictMode>
       <Boundary>{await content(mod)}</Boundary>
@@ -359,32 +481,57 @@ async function main() {
   // Height for specimens that size to content; screens use a fixed device height instead.
   const ro = new ResizeObserver(() => post({ type: "size", h: Math.ceil(document.documentElement.scrollHeight) }))
   ro.observe(document.body)
+  // A page project's app mounts itself (its scripts load in order): wait for it before driving or checking.
+  await new Promise((r) => setTimeout(r, 0))
+  const page = (window as { __canvasPageReady?: Promise<void> }).__canvasPageReady
+  if (page) await page.catch((e) => renderFailed(String((e as Error)?.message ?? e)))
   // A flow screen: press the controls that lead to it, then check what is on screen.
   const steps: string[] = JSON.parse(params.get("drive") ?? "[]")
   if (params.has("drive")) {
     const result = await drive(steps)
     post({ type: "driven", ...result })
     if (focusName) {
-      const roots = result.ok ? rootsOf(focusName) : []
+      // the view may still be loading its data (many frames load at once): give the component a moment to appear
+      let roots = result.ok ? rootsOf(focusName) : []
+      for (const until = Date.now() + 8000; result.ok && !roots.length && Date.now() < until; roots = rootsOf(focusName)) await new Promise((r) => setTimeout(r, 250))
       for (const el of roots) el.setAttribute("data-canvas-focus", "")
-      roots[0]?.scrollIntoView({ block: "center" })
+      if (roots[0]) centre(roots[0])
       post({ type: "focus", found: roots.length > 0 })
       if (!roots.length) return
     }
     audit(200)
     setTimeout(() => audit(0), 2500)
+    setTimeout(reportSwaps, 2600)
     return
   }
+  setTimeout(reportSwaps, 3300)
   // Screens open after the app's 1.9s splash, so scan again once they have settled.
   audit(900)
   setTimeout(() => audit(0), 3200)
   // and once more when slower screens (splash, entrance animations) have surely settled
   setTimeout(() => audit(0), 6000)
 }
-main()
+main().catch((e) => renderFailed(String((e as Error)?.message ?? e))).then(() => {
+  // What you do inside a frame (open a sheet, pick an option, move focus) changes what is on screen: check it again.
+  // Debounced, and ignoring the canvas's own markers, so a scan never triggers another.
+  let quiet = true
+  setTimeout(() => (quiet = false), 6500)
+  const ours = (n: Node) => n instanceof Element && (n.id === "canvas-locate-tag" || n === manualStyle || n === inspectStyle)
+  new MutationObserver((records) => {
+    if (quiet || records.every((r) => ours(r.target) || (r.type === "attributes" && /^data-canvas/.test(r.attributeName ?? "")))) return
+    // a looping animation changes styles every frame: wait for calm, but never more than 2.5s
+    const now = Date.now()
+    if (!pendingSince) pendingSince = now
+    if (now - pendingSince > 2500) return audit(0)
+    audit(700)
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "open", "hidden", "aria-hidden", "aria-expanded", "aria-checked", "aria-selected"] })
+  document.addEventListener("focusin", () => !quiet && audit(400))
+})
 
 // A new or edited draft reloads only this frame. Without this, Vite reloads every open page, the canvas included.
 if (import.meta.hot) {
+  // a page project's fix is files, not a module: the dev server says when one changed
+  import.meta.hot.on("canvas:page-draft", (d: { project: string; entry: string }) => d.project === project?.manifest.id && fixKeys.includes(d.entry) && location.reload())
   import.meta.hot.accept(["@/projects/drafts"], () => location.reload())
   import.meta.hot.accept(() => location.reload())
 }

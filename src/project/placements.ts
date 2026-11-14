@@ -47,6 +47,9 @@ export const targets = (pages: Page[]) =>
  * A first guess at where a component belongs, from what it is: full screens and flows → Screens;
  * tokens and type → Foundations; everything else → the closest Components section.
  */
+/** Only components get a place in the library: something new from main, or a proposal. Other Review items are decisions. */
+export const placeable = (entry: Entry) => entry.id.startsWith("auto~") || !!entry.proposal
+
 export function suggestPlacement(entry: Entry, pages: Page[]): { page: string; section: string } {
   const all = targets(pages)
   const name = (entry.title.split("·")[0] + " " + (entry.where ?? "")).toLowerCase()
@@ -55,7 +58,8 @@ export function suggestPlacement(entry: Entry, pages: Page[]): { page: string; s
     return t ? { page: t.page, section: t.section } : null
   }
   const rules: Array<[RegExp, string, RegExp]> = [
-    [/screen|page|view|flow|gate|entry|tab\b|app\b|layout/, "screens", /./],
+    [/screen|page|view|flow|gate|entry|tab\b|app\b|layout|tour|3d|scene/, "screens", /./],
+    [/row|list|card|meta|summary|step|sheet|header|panel|dialog|modal|section/, "components", /structure/],
     [/token|colou?r|type|font|radius|surface|theme/, "foundations", /colou?r|type|surface/],
     [/form|field|input|picker|calendar|feedback|survey|rating|review/, "components", /form|picker/],
     [/button|link|action|cta/, "components", /action/],
@@ -68,5 +72,6 @@ export function suggestPlacement(entry: Entry, pages: Page[]): { page: string; s
     const t = pick(page, section)
     if (t) return t
   }
-  return pick("components", /./) ?? { page: all[0]?.page ?? "components", section: all[0]?.section ?? "Components" }
+  // nothing recognisable: the most general section, not the first one in the list
+  return pick("components", /structure|other|misc/) ?? pick("components", /./) ?? { page: all[0]?.page ?? "components", section: all[0]?.section ?? "Components" }
 }

@@ -1,0 +1,81 @@
+{
+  "id": "map3d",
+  "name": "map3d",
+  "repo": "../map3d",
+  "aliasRoot": "src",
+  "jsxImportSource": "@emotion/react",
+  "css": "src/index.css",
+  "tokensFrom": "src/theme/color.ts",
+  "publicDir": "public",
+  "sourceDirs": [
+    "src/components",
+    "src/ui"
+  ],
+  "exclude": [],
+  "library": [
+    "src/components/button/BottomButton.tsx",
+    "src/components/text/Title.tsx",
+    "src/components/text/Description.tsx",
+    "src/components/flex/Row.tsx",
+    "src/components/flex/Column.tsx",
+    "src/components/modal/Modal.tsx",
+    "src/components/FullscreenModal.tsx",
+    "src/components/nav/TopNav.tsx"
+  ],
+  "stubs": {
+    "src/three/Space.tsx": "src/projects/map3d/stubs/space.tsx"
+  },
+  "watch": {
+    "branch": "main",
+    "intervalSec": 20
+  },
+  "navigation": {
+    "also": [
+      "setStep",
+      "setIsWarnModal",
+      "setIsExportModal",
+      "setOpenModal"
+    ]
+  },
+  "autofix": {
+    "styling": "css-in-js",
+    "text": [
+      "subtitle-color",
+      "desc-color",
+      "action-icon-color",
+      "white"
+    ],
+    "surface": [
+      "white"
+    ],
+    "border": [
+      "border-color"
+    ],
+    "typeScale": [
+      12,
+      14,
+      16,
+      18,
+      24
+    ],
+    "minText": 12,
+    "radius": [
+      8,
+      10
+    ],
+    "grid": 4,
+    "page": "white"
+  },
+  "checks": [
+    {
+      "name": "TypeScript",
+      "run": [
+        "npx",
+        "tsc",
+        "--noEmit",
+        "-p",
+        "tsconfig.app.json"
+      ]
+    }
+  ]
+}

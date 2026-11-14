@@ -44,7 +44,7 @@ export function routeFindings(findings: LiveFinding[], self?: string | null): Ro
 const HOW: Array<[RegExp, string]> = [
   [/text contrast/i, "Text needs 4.5:1 against what is behind it (3:1 from 24px, or 19px bold). Use a darker or lighter text token, or change the surface under it."],
   [/graphic contrast/i, "Icons and control outlines need 3:1 against what is behind them. Change the icon colour, or give the control a visible fill or border."],
-  [/target size/i, "Make the control at least 44 by 44px. Padding counts, so the visible shape can stay small."],
+  [/target size/i, "Make the control at least 24 by 24px (WCAG AA), or the size the Fix guide's target policy asks for. Padding counts, so the visible shape can stay small."],
   [/accessible name/i, "Give the control a name: visible text, or an aria-label when it is only an icon."],
   [/keyboard/i, "It must be reachable with Tab and work with Enter or Space: use a real button or link."],
   [/fits the screen/i, "Something is wider than the screen at this width: let it wrap or shrink instead of using a fixed width."],

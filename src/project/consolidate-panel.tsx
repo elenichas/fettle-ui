@@ -5,8 +5,12 @@
  */
 import { useState } from "react"
 import { motion } from "motion/react"
-import { Check, ClipboardCopy, Combine, Eraser, Sparkles, X } from "lucide-react"
-import type { Project } from "@/projects"
+import { Check, ClipboardCopy, Combine, Eraser, GitBranch, LoaderCircle, Sparkles, X } from "lucide-react"
+import { draftKey, type Project } from "@/projects"
+import { repoApi } from "./draft-api"
+import { chosen } from "./policies"
+import { usePolicies } from "./policies-panel"
+import type { Applied } from "./review-model"
 import { cn } from "@/lib/utils"
 import type { Entry } from "./types"
 import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook, outcome, primitiveName, suggest, type ButtonGroup, type Choice, type Consolidation, type RawButton } from "./consolidate"
@@ -18,16 +22,19 @@ type Props = {
   consolidation: Consolidation
   /** The plan is confirmed: the group counts as decided on the canvas. */
   confirmed: boolean
-  setConfirmed: (on: boolean, note: string) => void
+  /** keepAll: every button stays, so it is approved as it is and nothing goes to the repo. */
+  setConfirmed: (on: boolean, note: string, keepAll?: boolean) => void
   onClose: () => void
+  applied?: Applied
+  onAppliedChanged: () => void
 }
 
 const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
 const same = (a?: Choice, b?: Choice) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Everything a button could become, most likely first. */
-function optionsFor(project: Project, b: RawButton, g: ButtonGroup, name: string): Choice[] {
-  const out: Choice[] = [suggest(b, g)]
+function optionsFor(project: Project, b: RawButton, g: ButtonGroup, name: string, policy: string): Choice[] {
+  const out: Choice[] = [suggest(b, g, policy)]
   const add = (c: Choice) => !out.some((x) => same(x, c)) && out.push(c)
   const size: Record<string, string> = matchProps(b).size ? { size: matchProps(b).size } : {}
   // the library component of the same shape first, then the others
@@ -68,7 +75,9 @@ function Pick({ value, options, onChange, label }: { value?: Choice; options: Ch
   )
 }
 
-export function ConsolidatePanel({ project, entry, group: g, consolidation, confirmed, setConfirmed, onClose }: Props) {
+export function ConsolidatePanel({ project, entry, group: g, consolidation, confirmed, setConfirmed, onClose, applied, onAppliedChanged }: Props) {
+  const [applyErr, setApplyErr] = useState<string | null>(null)
+  const policies = usePolicies(project.manifest.id)
   const { plan, choose, setRule } = consolidation
   const [name, setName] = useState(() => (g.buttons.map((b) => plan.choices[buttonKey(b)]).find((c) => c?.action === "new") as { name: string } | undefined)?.name ?? primitiveName(g.kind))
   const [copied, setCopied] = useState(false)
@@ -78,15 +87,20 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
   const summary = o.targets.length || o.removed || o.kept
     ? [...o.targets.map((t) => `${t.name} (${t.variants.length} variant${t.variants.length > 1 ? "s" : ""})`), ...(o.kept ? [`${o.kept} kept`] : []), ...(o.removed ? [`${o.removed} removed`] : [])].join(" · ")
     : ""
+  const briefText = () => consolidationBrief(project, { choices: Object.fromEntries(g.buttons.map((b) => [buttonKey(b), plan.choices[buttonKey(b)]]).filter(([, c]) => c)), rules: { [g.kind]: plan.rules[g.kind] ?? "" } }).join("\n")
+  const applyPlan = () => {
+    setApplyErr(null)
+    repoApi.apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText() }).then(onAppliedChanged, (e) => setApplyErr(String((e as Error).message)))
+  }
   const copy = async () => {
-    await navigator.clipboard.writeText(consolidationBrief(project, { choices: Object.fromEntries(g.buttons.map((b) => [buttonKey(b), plan.choices[buttonKey(b)]]).filter(([, c]) => c)), rules: { [g.kind]: plan.rules[g.kind] ?? "" } }).join("\n"))
+    await navigator.clipboard.writeText(briefText())
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
   const btn = "flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium hover:bg-accent disabled:opacity-40"
 
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="bg-background absolute top-16 right-3 bottom-3 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">Consolidate</p>
@@ -119,7 +133,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
         <section>
           <h3 className={h}>Decide for the whole group</h3>
           <div className="flex flex-wrap gap-1.5">
-            <button className={btn} onClick={() => all((b) => suggest(b, g))} title="The library component of the same shape and look where there is one; otherwise a new component for the group">
+            <button className={btn} onClick={() => all((b) => suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
               <Sparkles className="size-3.5" /> Use the suggestions{libMatches ? ` · ${libMatches} have a library match` : ""}
             </button>
             <button className={btn} onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
@@ -148,7 +162,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
 
         {g.looks.map((l) => {
           const first = l.buttons[0]
-          const opts = optionsFor(project, first, g, name)
+          const opts = optionsFor(project, first, g, name, chosen(policies.choices, "consolidation"))
           const shared = l.buttons.every((b) => same(plan.choices[buttonKey(b)], plan.choices[buttonKey(first)])) ? plan.choices[buttonKey(first)] : undefined
           return (
             <section key={l.sig}>
@@ -171,7 +185,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                     {b.match && !b.match.exact && <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Shaped like {b.match.component}, but {b.match.notes.join("; ")}.</p>}
                     {b.match?.exact && !!b.match.notes.length && <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">{b.match.notes.join("; ")}.</p>}
                     <div className="mt-1.5">
-                      <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={optionsFor(project, b, g, name)} onChange={(c) => choose({ [buttonKey(b)]: c })} />
+                      <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={optionsFor(project, b, g, name, chosen(policies.choices, "consolidation"))} onChange={(c) => choose({ [buttonKey(b)]: c })} />
                     </div>
                   </li>
                 ))}
@@ -191,16 +205,51 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
         <div className="flex gap-1.5">
           <button
             disabled={!o.decided}
-            onClick={() => setConfirmed(!confirmed, summary)}
+            onClick={() => setConfirmed(!confirmed, summary, !o.targets.length && !o.removed)}
             className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium disabled:opacity-40", confirmed ? "bg-emerald-600 text-white" : "bg-foreground text-background")}
             title="Marks the group as decided. The plan goes to the repo with the other decisions (Decisions menu), or copy it here."
           >
             <Check className="size-3.5" /> {confirmed ? "Plan confirmed" : "Confirm plan"}
           </button>
           <button disabled={!o.decided} onClick={copy} className={cn(btn, "h-8")}>
-            {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy brief for the repo"}
+            {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy brief"}
           </button>
         </div>
+        {confirmed && !o.targets.length && !o.removed && (
+          <p className="rounded-lg border p-2.5 text-[12px]">Every button stays as it is, so nothing changes in the repo. Problems the live checks find in them are fixed where each button lives.</p>
+        )}
+        {confirmed && (!!o.targets.length || !!o.removed) && (
+          <div className="rounded-lg border p-2.5 text-[12px]">
+            {applied && !applied.retired && (applied.state === "running" || applied.state === "done") ? (
+              <>
+                <p className="flex items-center gap-1.5 font-medium">
+                  {applied.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />}
+                  <span className="font-mono">{applied.branch}</span> {applied.sha && <span className="text-muted-foreground font-mono">@ {applied.sha}</span>}
+                  <span className="ml-auto">{applied.state === "running" ? "Applying…" : applied.merged ? "In main" : "Not merged"}</span>
+                </p>
+                {applied.summary && <p className="text-muted-foreground mt-1">{applied.summary}</p>}
+                {applied.checks && <p className={cn("mt-1 font-medium", applied.checks.ok ? "text-emerald-700" : "text-red-700")}>{applied.checks.ok ? "Repo checks pass" : "Repo checks fail on this branch"}</p>}
+                {applied.state === "done" && !applied.merged && (
+                  <>
+                    <p className="text-muted-foreground mt-1">Merge it from the Branches menu (or push it and open a pull request). The canvas notices the merge by itself.</p>
+                    <button onClick={() => confirm(`Apply again? The branch ${applied.branch} is rebuilt from main with the current plan; its current commit is replaced.`) && applyPlan()} className={cn(btn, "mt-2")}>
+                      <GitBranch className="size-3.5" /> Apply again
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <button onClick={applyPlan} className="bg-primary text-primary-foreground flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium">
+                  <GitBranch className="size-3.5" /> Apply the plan in the repo
+                </button>
+                <p className="text-muted-foreground mt-1">Claude makes branch canvas/{draftKey(entry.id)} from main with every button changed as planned, then the repo&apos;s checks run.</p>
+                {applied?.state === "error" && <p className="mt-1 text-red-600">Last attempt failed: {applied.error}</p>}
+              </>
+            )}
+            {applyErr && <p className="mt-1 text-red-600">{applyErr}</p>}
+          </div>
+        )}
       </footer>
     </motion.aside>
   )

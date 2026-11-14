@@ -6,7 +6,14 @@
  * knows each element's ancestors: the background a text sits on, and which closing tag belongs to a renamed element.
  */
 
+import { chosen, type PolicyChoices } from "./src/project/policies.ts"
+
 export type AutofixConfig = {
+  /**
+   * How the project styles components. The rules below are written for Tailwind classes and CSS-variable tokens;
+   * for CSS-in-JS (style objects, theme constants) only the rule that is safe there runs: see autofixCssInJs.
+   */
+  styling?: "tailwind" | "css-in-js"
   /** Token names allowed per role. Values come from the scan. */
   text: string[]
   surface: string[]
@@ -23,7 +30,7 @@ export type AutofixConfig = {
   /** How the app styles each role; when set, autofix restyles elements by role (see restyleByRole). */
   recipes?: Recipes
 }
-export type Change = { rule: string; detail: string }
+export type Change = { rule: string; detail: string; /** The fix policy it followed (src/project/policies.ts). */ policy?: string }
 
 /** A library component to use for a role, e.g. { component: "Button", from: "components/aspra/ui", props: "block" }. */
 export type ComponentRecipe = { component: string; from: string; props?: string; className?: string }
@@ -94,7 +101,8 @@ const TAG = /<(\/?)([a-zA-Z][\w.]*)/g
 
 /* ───────────────────────── the rules ───────────────────────── */
 
-export function autofixCode(code: string, tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig): { code: string; changes: Change[] } {
+export function autofixCode(code: string, tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig, choices: PolicyChoices = {}): { code: string; changes: Change[] } {
+  const pol = (id: string) => chosen(choices, id)
   const hex = new Map(tokens.filter((t) => /^#[0-9a-f]{3,6}$/i.test(t.value)).map((t) => [t.name, hexToRgb(t.value)]))
   hex.set("white", [255, 255, 255])
   const pal = (names: string[]) => names.filter((n) => hex.has(n)).map((n) => ({ name: n, rgb: hex.get(n)! }))
@@ -103,7 +111,7 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
   const BORDER = pal(cfg.border)
   const nearest = (rgb: RGB, list: typeof TEXT) => list.reduce((a, b) => (distance(rgb, b.rgb) < distance(rgb, a.rgb) ? b : a))
   const changes: Change[] = []
-  const note = (rule: string, detail: string) => changes.push({ rule, detail })
+  const note = (rule: string, detail: string, policy?: string) => changes.push({ rule, detail, policy })
   const cssVar = (name: string) => (name === "white" ? "white" : `var(--${name})`)
 
   /**
@@ -111,15 +119,21 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
    * (a ternary background has several); if none does, the one whose worst case is most legible.
    */
   const worst = (t: RGB, bgs: RGB[]) => Math.min(...bgs.map((b) => contrast(t, b)))
+  const strongest = (bgs: RGB[]) => TEXT.reduce((a, b) => (worst(b.rgb, bgs) > worst(a.rgb, bgs) ? b : a))
   const textOn = (rgb: RGB, bgs: RGB[]) => {
+    // policy "text-contrast": the nearest passing token, the strongest token, or keep the look (surface changes by hand)
+    if (pol("text-contrast") === "strongest-token") return strongest(bgs)
+    if (pol("text-contrast") === "darken-surface") return nearest(rgb, TEXT)
     const ok = TEXT.filter((t) => worst(t.rgb, bgs) >= 4.5)
-    return ok.length ? nearest(rgb, ok) : TEXT.reduce((a, b) => (worst(b.rgb, bgs) > worst(a.rgb, bgs) ? b : a))
+    return ok.length ? nearest(rgb, ok) : strongest(bgs)
   }
-  const snapType = (px: number) => cfg.typeScale.filter((s) => s >= cfg.minText).reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a))
+  const snapType = (px: number) => (pol("type-size") === "keep" ? Math.max(px, cfg.minText) : snapTypeStep(px))
+  const snapTypeStep = (px: number) => cfg.typeScale.filter((s) => s >= cfg.minText).reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a))
   const snapRadius = (px: number) => cfg.radius.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a))
   const snapGrid = (px: number) => Math.max(cfg.grid, Math.round(px / cfg.grid) * cfg.grid)
 
-  type Frame = { name: string; rename?: string; bg: RGB }
+  /** photo: a photo was drawn in it, so later children sit over it; heading: the last heading text seen in it. */
+  type Frame = { name: string; rename?: string; bg: RGB; light: boolean; photo?: boolean; overPhoto?: boolean; heading?: string }
   const stack: Frame[] = []
   const pageBg = hex.get(cfg.page) ?? [255, 255, 255]
   let out = ""
@@ -147,7 +161,19 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
     const { end, selfClosing } = tagEnd(code, at)
     let attrs = code.slice(at + 1 + name.length, end - (selfClosing ? 2 : 1))
     const host = /^[a-z]/.test(name)
+    const parent = stack[stack.length - 1] as Frame | undefined
+    // Over a photo: an absolutely positioned layer placed after a photo in the same box (a scrim, a caption), or
+    // anything inside one. Content that merely follows a photo (a card's text under its image) is not over it.
+    const overPhoto = !!parent && (!!parent.overPhoto || (!!parent.photo && /\babsolute\b/.test(code.slice(at, end))))
+    if (/^(Photo|img)$/.test(name) && parent) parent.photo = true
+    // a heading's own text names what follows it (a scroller's region label)
+    if (/^h[1-4]$/.test(name) && parent && !selfClosing) {
+      const text = code.slice(end, code.indexOf("<", end)).trim()
+      if (text && !/[{}]/.test(text)) parent.heading = text
+    }
     const parentBg = stack.length ? stack[stack.length - 1].bg : pageBg
+    // light text set here or inherited: a see-through white surface would wash it out
+    const light = /(?:^|[\s"'`])text-white(?![\w/-])/.test(attrs) || (!/(?:^|[\s"'`])text-(?!white|\[|xs|sm|base|lg|\dxl|left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)[a-z]/.test(attrs) && !!stack[stack.length - 1]?.light)
     let bg = parentBg
     const own: RGB[] = []
     const surfaces = () => (own.length ? own : [parentBg])
@@ -161,7 +187,7 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
         const tok = first ? nearest(hexToRgb(first), SURFACE) : SURFACE[0]
         bg = tok.rgb
         own.push(tok.rgb)
-        note("Tokens and brand", `${label} gradient → solid ${tok.name}`)
+        note("Tokens and brand", `${label} gradient → solid ${tok.name}`, "colour-tokens")
         return `${prop === "backgroundImage" ? "background" : prop}: ${q}${cssVar(tok.name)}${q}`
       })
       /* brand: hex colours in inline styles, by the property they belong to */
@@ -177,18 +203,18 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
           const tok = nearest(rgb, SURFACE)
           own.push(tok.rgb)
           if (pre === "" || bg === parentBg) bg = tok.rgb
-          note("Tokens and brand", `${label} background ${h} → ${tok.name}`)
+          note("Tokens and brand", `${label} background ${h} → ${tok.name}`, "colour-tokens")
           return `${prop}: ${pre}${q}${cssVar(tok.name)}${q}`
         }
         if (prop === "color") {
           const tok = textOn(rgb, surfaces())
           const ratio = worst(tok.rgb, surfaces())
-          note("Accessibility", `${label} text ${h} → ${tok.name} (${ratio.toFixed(1)}:1${ratio < 4.5 ? ", best available, still under AA" : ""})`)
+          note("Accessibility", `${label} text ${h} → ${tok.name} (${ratio.toFixed(1)}:1${ratio < 4.5 ? (pol("text-contrast") === "darken-surface" ? ", the surface needs darkening by hand" : ", best available, still under AA") : ""})`, "text-contrast")
           return `${prop}: ${pre}${q}${cssVar(tok.name)}${q}`
         }
         if (/^(borderColor|outlineColor)$/.test(prop)) {
           const tok = nearest(rgb, BORDER)
-          note("Tokens and brand", `${label} border ${h} → ${tok.name}`)
+          note("Tokens and brand", `${label} border ${h} → ${tok.name}`, "colour-tokens")
           return `${prop}: ${pre}${q}${cssVar(tok.name)}${q}`
         }
         return s
@@ -196,7 +222,7 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
       /* brand: border shorthands: one thin solid line in a border token */
       attrs = attrs.replace(/border\s*:\s*(["'])(\d+)px\s+(solid|dotted|dashed|double)\s+(#[0-9a-f]{3,6})\1/gi, (_s, q, _w, _style, h) => {
         const tok = nearest(hexToRgb(h), BORDER)
-        note("Tokens and brand", `${label} border → 1px solid ${tok.name}`)
+        note("Tokens and brand", `${label} border → 1px solid ${tok.name}`, "colour-tokens")
         return `border: ${q}1px solid ${cssVar(tok.name)}${q}`
       })
       /* brand: decorative effects the system does not use */
@@ -218,7 +244,7 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
       attrs = attrs.replace(/fontSize\s*:\s*(\d+(?:\.\d+)?)/g, (s, n) => {
         const v = snapType(Number(n))
         if (v === Number(n)) return s
-        note(Number(n) < cfg.minText ? "Accessibility" : "Tokens and brand", `${label} font size ${n}px → ${v}px`)
+        note(Number(n) < cfg.minText ? "Accessibility" : "Tokens and brand", `${label} font size ${n}px → ${v}px`, "type-size")
         return `fontSize: ${v}`
       })
       /* responsive: a large fixed width becomes "full width, up to that size", so it fits a phone */
@@ -228,15 +254,17 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
         return `width: "100%", maxWidth: ${n}`
       })
       attrs = attrs.replace(/borderRadius\s*:\s*(\d+)/g, (s, n) => {
+        if (pol("shape") === "keep") return s
         const v = snapRadius(Number(n))
         if (v === Number(n)) return s
-        note("Tokens and brand", `${label} radius ${n}px → ${v}px`)
+        note("Tokens and brand", `${label} radius ${n}px → ${v}px`, "shape")
         return `borderRadius: ${v}`
       })
       attrs = attrs.replace(/\b(padding|margin|gap|paddingInline|paddingBlock)\s*:\s*(\d+)(?=\s*[,}])/g, (s, prop, n) => {
+        if (pol("shape") === "keep") return s
         const v = Number(n) === 0 ? 0 : snapGrid(Number(n))
         if (v === Number(n)) return s
-        note("Tokens and brand", `${label} ${prop} ${n}px → ${v}px (4px grid)`)
+        note("Tokens and brand", `${label} ${prop} ${n}px → ${v}px (4px grid)`, "shape")
         return `${prop}: ${v}`
       })
 
@@ -248,34 +276,57 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
           bg = tok.rgb
           own.push(tok.rgb)
         }
-        note(kind === "text" ? "Accessibility" : "Tokens and brand", `${label} ${kind}-[${h}] → ${kind}-${tok.name}`)
+        note(kind === "text" ? "Accessibility" : "Tokens and brand", `${label} ${kind}-[${h}] → ${kind}-${tok.name}`, kind === "text" ? "text-contrast" : "colour-tokens")
         return `${kind}-${tok.name}`
       })
       attrs = attrs.replace(/\btext-\[(\d+(?:\.\d+)?)px\]/g, (s, n) => {
         const v = snapType(Number(n))
         if (v === Number(n)) return s
-        note(Number(n) < cfg.minText ? "Accessibility" : "Tokens and brand", `${label} text-[${n}px] → text-[${v}px]`)
+        note(Number(n) < cfg.minText ? "Accessibility" : "Tokens and brand", `${label} text-[${n}px] → text-[${v}px]`, "type-size")
         return `text-[${v}px]`
       })
 
       /* accessibility: things you click are buttons, at least 44px */
+      // Adds classes without ever writing a second className: a string gets them appended, an expression
+      // (cn(...), a condition) is wrapped so its result keeps them.
       const addClass = (cls: string) => {
-        if (/className="/.test(attrs)) attrs = attrs.replace(/className="([^"]*)"/, (_s, c) => `className="${c} ${cls}"`)
-        else attrs = ` className="${cls}"` + attrs
+        if (/className="/.test(attrs)) return void (attrs = attrs.replace(/className="([^"]*)"/, (_s, c) => `className="${c} ${cls}"`))
+        const at = attrs.indexOf("className={")
+        if (at < 0) return void (attrs = ` className="${cls}"` + attrs)
+        let depth = 0
+        for (let i = at + "className=".length; i < attrs.length; i++) {
+          if (attrs[i] === "{") depth++
+          else if (attrs[i] === "}" && --depth === 0) {
+            const expr = attrs.slice(at + "className={".length, i)
+            attrs = attrs.slice(0, at) + `className={\`\${${expr}} ${cls}\`}` + attrs.slice(i + 1)
+            return
+          }
+        }
       }
+      const target = pol("touch-target") === "hit-area" ? "relative after:absolute after:-inset-1 after:content-['']" : "min-h-11 min-w-11"
       if ((name === "div" || name === "span") && /\bonClick=/.test(attrs) && !/\brole=/.test(attrs)) {
         rename = "button"
         attrs = ` type="button"` + attrs
-        addClass("min-h-11 min-w-11")
-        note("Accessibility", `clickable <${name}> → <button> with a 44px minimum target`)
+        addClass(target)
+        note("Accessibility", `clickable <${name}> → <button> with a 44px ${pol("touch-target") === "hit-area" ? "hit area" : "minimum size"}`, "touch-target")
+      }
+      /* policy "touch-target": buttons sized under 44px */
+      if (name === "button" && /\b(?:h|size|min-h)-(?:7|8|9|10)\b/.test(attrs)) {
+        if (pol("touch-target") === "grow") {
+          attrs = attrs.replace(/\b(h|size|min-h)-(?:7|8|9|10)\b/g, "$1-11")
+          note("Accessibility", `${label} grown to 44px`, "touch-target")
+        } else if (!/after:absolute/.test(attrs)) {
+          addClass(target)
+          note("Accessibility", `${label} keeps its size, with a 44px hit area`, "touch-target")
+        }
       }
       if ((name === "button" || rename === "button") && !/disabled:/.test(attrs)) {
-        addClass("disabled:opacity-45 disabled:cursor-not-allowed")
-        note("States", `${rename ? "<button>" : label} gets a disabled style`)
+        addClass(pol("disabled-state") === "muted" ? "disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-70" : "disabled:opacity-45 disabled:cursor-not-allowed")
+        note("States", `${rename ? "<button>" : label} gets a disabled style`, "disabled-state")
       }
-      if (name === "img" && !/\balt=/.test(attrs)) {
+      if (name === "img" && !/\balt=/.test(attrs) && pol("images") === "decorative") {
         attrs = ` alt=""` + attrs
-        note("Accessibility", "<img> gets alt=\"\" (decorative). Describe it instead if it carries meaning")
+        note("Accessibility", "<img> gets alt=\"\" (decorative). Describe it instead if it carries meaning", "images")
       }
       if (/^(textarea|input|select)$/.test(name) && !/\baria-label|\bid=/.test(attrs)) {
         const ph = attrs.match(/placeholder="([^"]*)"/)?.[1]?.replace(/\.+$/, "")
@@ -283,13 +334,54 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
         attrs = ` aria-label="${text}"` + attrs
         note("Accessibility", `<${name}> gets a label: "${text}"`)
       }
+      /* policy "photo-text": text over a photo is white, and its scrim is strong enough */
+      if (overPhoto && pol("photo-text") !== "keep") {
+        attrs = attrs.replace(/(^|[\s"'`])((?:[\w-]+:)*)text-([a-z][\w-]*)(?=[\s"'`])/g, (m, pre: string, variant: string, tok: string) => {
+          if (tok === "white" || !hex.has(tok) || variant) return m
+          note("Accessibility", `${label} text-${tok} over a photo → text-white`, "photo-text")
+          return `${pre}text-white`
+        })
+        if (pol("photo-text") === "white-and-scrim" && /\babsolute\b/.test(attrs) && /\binset-0\b/.test(attrs) && (selfClosing || /photo-scrim|from-|bg-(obsidian|black|ink)\//.test(attrs))) {
+          const weak = attrs.match(/\bbg-(obsidian|black|ink)\/(\d{1,2})\b/)
+          if (weak && Number(weak[2]) < 40) {
+            attrs = attrs.replace(weak[0], `bg-${weak[1]}/40`)
+            note("Accessibility", `${label} scrim ${weak[0]} → bg-${weak[1]}/40`, "photo-text")
+          } else if (!weak && /photo-scrim/.test(attrs)) {
+            addClass("bg-obsidian/40")
+            note("Accessibility", `${label} scrim gets bg-obsidian/40 under it`, "photo-text")
+          }
+        }
+      }
+      /* policy "scroll-region": a horizontal scroller the keyboard can reach */
+      if (pol("scroll-region") === "region" && /\boverflow-x-auto\b/.test(attrs) && !/\btabIndex=|\brole=/.test(attrs)) {
+        const named = parent?.heading ?? "More to see"
+        attrs = ` tabIndex={0} role="region" aria-label="${named.replace(/"/g, "")}"` + attrs
+        addClass("focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sea")
+        note("Accessibility", `${label} scroller → focusable region “${named}”`, "scroll-region")
+      }
+      /* policy "glass-surface": a see-through white surface under light text */
+      if (light && pol("glass-surface") !== "keep")
+        attrs = attrs.replace(/\b((?:[\w-]+:)*)bg-white\/(\d{1,2})\b/g, (m, variant: string, n: string) => {
+          if (Number(n) > 40) return m
+          const to = pol("glass-surface") === "solid" ? `${variant}bg-ink` : `${variant}bg-ink/${Math.min(60, Number(n) + 25)}`
+          note("Accessibility", `${label} ${m} → ${to} under light text`, "glass-surface")
+          return to
+        })
+      /* policy "translucent-text": faded text colour classes (text-white/70) */
+      if (pol("translucent-text") !== "keep")
+        attrs = attrs.replace(/\b((?:[\w-]+:)*text-(?!\[)[a-z]+(?:-[a-z0-9]+)*)\/(\d{1,2})\b/g, (m, cls: string, n: string) => {
+          if (Number(n) >= 90 || /^text-(xs|sm|base|lg|\dxl)$/.test(cls)) return m
+          const to = pol("translucent-text") === "solid" ? cls : `${cls}/90`
+          note("Accessibility", `${label} ${m} → ${to}`, "translucent-text")
+          return to
+        })
       // tidy commas left behind by removals
       attrs = attrs.replace(/\{\{\s*,/g, "{{ ").replace(/,\s*,/g, ",").replace(/,\s*\}\}/g, " }}").replace(/style=\{\{\s*\}\}/g, "")
     }
 
     out += code.slice(last, at) + `<${rename ?? name}${attrs}${selfClosing ? "/>" : ">"}`
     last = end
-    if (!selfClosing) stack.push({ name, rename, bg })
+    if (!selfClosing) stack.push({ name, rename, bg, light, overPhoto })
   }
   out += code.slice(last)
   return { code: out, changes }
@@ -316,7 +408,7 @@ function styleAttr(attrs: string): { start: number; end: number; body: string } 
  */
 export function restyleByRole(code: string, r: Recipes, projectId: string): { code: string; changes: Change[] } {
   const changes: Change[] = []
-  const note = (detail: string) => changes.push({ rule: "App styles", detail })
+  const note = (detail: string) => changes.push({ rule: "App styles", detail, policy: "theme-alignment" })
   const imports = new Map<string, Set<string>>()
   const use = (c: ComponentRecipe) => imports.set(c.from, (imports.get(c.from) ?? new Set()).add(c.component))
   const stack: Array<{ name: string; rename?: string }> = []
@@ -356,7 +448,7 @@ export function restyleByRole(code: string, r: Recipes, projectId: string): { co
       if (st) attrs = attrs.slice(0, st.start).trimEnd() + attrs.slice(st.end)
     }
     const setClass = (cls: string) => {
-      attrs = attrs.replace(/\s*className=("[^"]*"|\{[^}]*\})/, "")
+      attrs = attrs.replace(/\s*className="[^"]*"/, "")
       attrs = ` className="${cls}"` + attrs
     }
     const label = `<${name}>`
@@ -366,6 +458,16 @@ export function restyleByRole(code: string, r: Recipes, projectId: string): { co
     const isRoot = !rootDone && stack.every((f) => !/^[a-z]/.test(f.name))
     if (isRoot) rootDone = true
     const repeated = /\bkey=/.test(attrs)
+    // Never restyle what the rules cannot read safely: classes computed in code (cn(...), a condition), or
+    // inline styles that carry layout or position (a grid, an overlay, a sliding track). Those keep working as written.
+    const dynamicClass = /\bclassName=\{/.test(attrs)
+    const layoutStyle = !!style && /\b(display|grid\w*|position|inset|top|left|right|bottom|width|height|minHeight|maxHeight|flex\w*|transform|translate|zIndex|overflow)\s*:/.test(style.body)
+    if (dynamicClass || layoutStyle || isRoot) {
+      out += code.slice(last, at) + `<${name}${attrs}${selfClosing ? "/>" : ">"}`
+      last = end
+      if (!selfClosing) stack.push({ name })
+      continue
+    }
     // Only restyle what is off the system: inline styles, hard-coded values, or no styling at all.
     // Elements already styled with the app's classes (by you or an AI fix) are left as they are.
     const offSystem = !!style || /\b(?:bg|text|border)-\[#|\btext-\[\d+(?:\.\d+)?px\]/.test(attrs.replace(/text-\[(?:12|13|13\.5|14|14\.5|15|16|17|22|26|38|56|64)px\]/g, "")) || !/\bclassName=/.test(attrs)
@@ -443,6 +545,176 @@ export function restyleByRole(code: string, r: Recipes, projectId: string): { co
       const line = `import { ${[...names].join(", ")} } from "${spec}"`
       out = lastImport ? out.slice(0, lastImport.index! + lastImport[0].length) + "\n" + line + out.slice(lastImport.index! + lastImport[0].length) : line + "\n" + out
     }
+  }
+  return { code: out, changes }
+}
+
+/* ───────────────────────── CSS-in-JS ───────────────────────── */
+
+/**
+ * The one rule that is safe in a CSS-in-JS codebase: a hard-coded colour that is exactly a theme constant's value
+ * becomes that constant (imported from the theme module). Anything that needs a different colour is a design
+ * choice: AI fix, following the same policies.
+ */
+export function autofixCssInJs(code: string, tokens: Array<{ name: string; value: string; export?: string; module?: string }>, projectId: string): { code: string; changes: Change[] } {
+  const changes: Change[] = []
+  // when two constants share a value, the first declared wins, and the change says which others it could have been
+  const byValue = new Map<string, (typeof tokens)[number]>()
+  const twins = new Map<string, string[]>()
+  for (const t of tokens.filter((t) => t.export && t.module && /^#[0-9a-f]{3,8}$/i.test(t.value))) {
+    const k = t.value.toLowerCase()
+    if (byValue.has(k)) twins.set(k, [...(twins.get(k) ?? []), t.export!])
+    else byValue.set(k, t)
+  }
+  const used = new Map<string, Set<string>>()
+  // only inside style objects: `prop: "#hex"`, never in JSX text or other strings
+  const out = code.replace(/(\b[a-zA-Z]+\s*:\s*)(["'`])(#[0-9a-fA-F]{3,8})\2/g, (m, pre: string, _q: string, hex: string) => {
+    const t = byValue.get(hex.toLowerCase())
+    if (!t) return m
+    used.set(t.module!, (used.get(t.module!) ?? new Set()).add(t.export!))
+    const also = twins.get(hex.toLowerCase())
+    changes.push({ rule: "Tokens and brand", detail: `${hex} → ${t.export} (the theme's constant with that value${also ? `; ${also.join(", ")} has it too` : ""})`, policy: "colour-tokens" })
+    return `${pre}${t.export}`
+  })
+  let result = out
+  for (const [module, names] of used) {
+    const spec = `@repo/${projectId}/${module}`
+    const existing = result.match(new RegExp(`import \\{([^}]*)\\} from ["']${spec.replace(/[/.]/g, "\\$&")}["']`))
+    if (existing) {
+      const have = new Set(existing[1].split(",").map((x) => x.trim()).filter(Boolean))
+      names.forEach((n) => have.add(n))
+      result = result.replace(existing[0], `import { ${[...have].join(", ")} } from "${spec}"`)
+    } else {
+      const lastImport = [...result.matchAll(/^import [^\n]*$/gm)].pop()
+      const line = `import { ${[...names].join(", ")} } from "${spec}"`
+      result = lastImport ? result.slice(0, lastImport.index! + lastImport[0].length) + "\n" + line + result.slice(lastImport.index! + lastImport[0].length) : line + "\n" + result
+    }
+  }
+  return { code: result, changes }
+}
+
+/* ───────────────────────── plain CSS (page projects) ───────────────────────── */
+
+type Theme = { id: string; name: string; scope: string; appearances: Array<{ id: string; name: string; selector: string; tokens: Array<{ name: string; value: string }> }> }
+
+/** A colour as "r,g,b,a" (hex or rgb()/rgba()), or null for anything else (variables, keywords, gradients). */
+export function colourKey(v: string): string | null {
+  const s = v.trim().toLowerCase()
+  let m = s.match(/^#([0-9a-f]{3,8})$/)
+  if (m) {
+    let h = m[1]
+    if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("")
+    if (h.length !== 6 && h.length !== 8) return null
+    const n = (i: number) => parseInt(h.slice(i, i + 2), 16)
+    return `${n(0)},${n(2)},${n(4)},${h.length === 8 ? Math.round((n(6) / 255) * 100) / 100 : 1}`
+  }
+  m = s.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/)
+  if (m) {
+    const a = m[4] === undefined ? 1 : m[4].endsWith("%") ? parseFloat(m[4]) / 100 : parseFloat(m[4])
+    return `${Math.round(+m[1])},${Math.round(+m[2])},${Math.round(+m[3])},${Math.round(a * 100) / 100}`
+  }
+  return null
+}
+const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g
+
+/** Every rule in a stylesheet (innermost blocks, so rules inside @media count), with where it is. */
+export function cssRules(css: string): Array<{ selector: string; body: string; start: number; bodyStart: number; line: number }> {
+  const out = []
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, (c) => " ".repeat(c.length))
+  for (const m of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = m[1].trim()
+    if (selector.startsWith("@")) continue
+    const start = m.index! + m[1].length - m[1].trimStart().length
+    out.push({ selector, body: m[2], start, bodyStart: m.index! + m[1].length + 1, line: css.slice(0, start).split("\n").length })
+  }
+  return out
+}
+
+/** The class names a component is made of: those in its selector (".stat-card" → stat-card). */
+export const classesOf = (selector: string) => [...new Set([...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]))]
+/** Does a rule style the component: its selector names one of the component's classes. */
+export const stylesComponent = (ruleSelector: string, classes: string[]) => classes.some((c) => new RegExp(`\\.${c.replace(/[-]/g, "\\-")}(?![\\w-])`).test(ruleSelector))
+
+/**
+ * Is a component inside its theme's scope on the page, so the theme's variables reach it? Its root is the scope
+ * itself or written inside it (".developer-panel .inspector-card"). A root named on its own (".developer-peek") is
+ * taken to be outside: the canvas checks that on the running page and says so when it is.
+ */
+export function inScope(rootSelector: string, theme: Theme) {
+  if (/^:root\b|^html\b/.test(theme.scope)) return true
+  const scopes = theme.scope.split(",").map((s) => s.trim())
+  return rootSelector.split(",").every((part) => scopes.some((sc) => part.trim() === sc || part.trim().startsWith(`${sc} `) || part.includes(` ${sc} `)))
+}
+
+/**
+ * Autofix for an app styled with plain CSS, on one component's rules, within its own theme:
+ * a hard-coded colour that is exactly one of the theme's variables becomes that variable (policy: colour-tokens).
+ * Only where the variable reaches the element (the rule is inside the theme's scope), and never with another
+ * theme's variables. In a theme with several appearances (light, dark), the literal must be the variable's value in
+ * the first one: then the component keeps its look there and follows the others.
+ */
+export function autofixCss(css: string, o: { selector: string; rules?: string[]; theme?: Theme; themes: Theme[]; policies: PolicyChoices }): { code: string; changes: Change[]; notes: string[] } {
+  const changes: Change[] = []
+  const theme = o.theme
+  if (!theme || chosen(o.policies, "colour-tokens") !== "nearest") return { code: css, changes, notes: [] }
+  const classes = classesOf(o.selector)
+  const byValue = new Map<string, string>()
+  for (const t of theme.appearances[0]?.tokens ?? []) {
+    const k = colourKey(t.value)
+    if (k && !byValue.has(k)) byValue.set(k, t.name)
+  }
+  const edits: Array<{ at: number; len: number; text: string }> = []
+  const notes = new Set<string>()
+  // the component's rules as the scan found them (its classes, limited to its theme's copy of shared ones)
+  const own = o.rules ? new Set(o.rules.map((x) => x.replace(/\s+/g, " ").trim())) : null
+  for (const r of cssRules(css)) {
+    if (own ? !own.has(r.selector.replace(/\s+/g, " ").trim()) : !stylesComponent(r.selector, classes)) continue
+    // the theme's own definitions are not usages
+    if (r.selector === theme.scope || theme.appearances.some((a) => a.selector === r.selector)) continue
+    for (const d of r.body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
+      const prop = d[1]
+      if (prop.startsWith("--")) continue
+      for (const lit of d[2].matchAll(COLOUR_LITERAL)) {
+        const key = colourKey(lit[0])
+        const name = key && byValue.get(key)
+        if (!name) continue
+        if (!inScope(o.selector, theme)) {
+          notes.add(`${r.selector.split(",")[0].trim()} is outside ${theme.scope}, where the ${theme.name} theme's variables are defined, so ${lit[0]} cannot become var(--${name}) here. Bring it into the theme's scope (AI fix).`)
+          continue
+        }
+        edits.push({ at: r.bodyStart + d.index! + d[0].indexOf(d[2]) + lit.index!, len: lit[0].length, text: `var(--${name})` })
+        changes.push({ rule: "Theme colour", detail: `${r.selector.split(",")[0].trim()} { ${prop} }: ${lit[0]} → var(--${name}) (${theme.name} theme)`, policy: "colour-tokens" })
+      }
+    }
+  }
+  let code = css
+  for (const e of edits.sort((a, b) => b.at - a.at)) code = code.slice(0, e.at) + e.text + code.slice(e.at + e.len)
+  // what the rule could not do is not a change: the scanner's findings say it, and AI fix is offered for it
+  return { code, changes, notes: [...notes] }
+}
+
+/**
+ * Plain HTML (page projects), policy scroll-region: an element the component's CSS makes scroll (overflow auto or
+ * scroll) with no tab stop of its own gets tabindex="0", so the keyboard can scroll it. Only where it already has a
+ * name (aria-label or aria-labelledby) and a role: naming it needs judgment, which is AI fix's job.
+ * Works on the page and on the template strings scripts write markup with.
+ */
+export function autofixMarkup(code: string, o: { rules: Array<{ selector: string; body: string }>; policies: PolicyChoices }): { code: string; changes: Change[] } {
+  const changes: Change[] = []
+  if (chosen(o.policies, "scroll-region") !== "region") return { code, changes }
+  const scrollers = new Set<string>()
+  for (const r of o.rules)
+    if (/overflow(-y|-x)?\s*:\s*(auto|scroll)/.test(r.body))
+      for (const sel of r.selector.split(","))
+        // the element the rule is about: the last compound, when it is a plain class
+        { const last = sel.trim().split(/\s+|>/).pop() ?? ""; const m = last.match(/^\.([\w-]+)$/); if (m) scrollers.add(m[1]) }
+  let out = code
+  for (const cls of scrollers) {
+    out = out.replace(new RegExp(`<([a-z]+)\\b([^<>]*\\bclass="[^"]*(?<![\\w-])${cls}(?![\\w-])[^"]*"[^<>]*)>`, "g"), (tag, name: string, attrs: string) => {
+      if (/\btabindex=/.test(attrs) || !/\baria-label(ledby)?=/.test(attrs) || !/\brole=/.test(attrs)) return tag
+      changes.push({ rule: "Scrolling area", detail: `<${name} class="…${cls}…"> scrolls: tabindex="0" so the keyboard can reach it`, policy: "scroll-region" })
+      return `<${name}${attrs} tabindex="0">`
+    })
   }
   return { code: out, changes }
 }

@@ -34,8 +34,12 @@ export type Section = { title: string; blurb?: string; entries: Entry[] }
 /** "library" pages show what exists; the "review" page holds everything that needs a decision. */
 export type Page = { id: string; title: string; kind?: "library" | "review"; blurb: string; sections: Section[] }
 
-/** A theme is a set of overrides for the repo's own CSS variables. Empty = the repo's theme. */
-export type ProjectTheme = { id: string; name: string; note?: string; vars: Record<string, string> }
+/**
+ * A theme the canvas can show the app in: overrides for the repo's own CSS variables (empty = the repo's theme), and/or
+ * attributes set on <html> the way the app switches its own appearance (data-theme="dark"). When a project has
+ * several themes with attributes (light and dark), every frame is checked in each of them.
+ */
+export type ProjectTheme = { id: string; name: string; note?: string; vars: Record<string, string>; attrs?: Record<string, string> }
 
 export type Manifest = {
   id: string
@@ -63,7 +67,7 @@ export const DECISIONS: Array<{ id: Decision; label: string; hint: string }> = [
 
 /** Messages between the canvas and a preview frame. */
 export type ToPreview =
-  | { type: "theme"; vars: Record<string, string> }
+  | { type: "theme"; vars: Record<string, string>; attrs?: Record<string, string> }
   | { type: "manual"; edits: import("./manual").ManualEdit[] }
   | { type: "inspect"; on: boolean }
   | { type: "pick"; selector: string }
@@ -90,6 +94,8 @@ export type FromPreview =
   | { type: "error"; message: string }
   | ({ type: "picked" } & import("./manual").Picked)
   | { type: "layout"; metrics: LayoutMetrics }
+  /** Approved fixes swapped into the running app, and the parts it could not swap (their component is not replaceable). */
+  | { type: "swapped"; installed: string[]; missing: string[] }
 
 /** One frame's layout at its width (measured in the preview), used to judge responsiveness across widths. */
 export type LayoutMetrics = {

@@ -105,5 +105,27 @@
         "className": "h-28 w-full rounded-xl"
       }
     }
-  }
+  },
+  "checks": [
+    {
+      "name": "TypeScript",
+      "run": [
+        "npx",
+        "tsc",
+        "--noEmit",
+        "--incremental",
+        "false",
+        "-p",
+        "."
+      ]
+    },
+    {
+      "name": "ESLint",
+      "run": [
+        "npx",
+        "eslint",
+        "{files}"
+      ]
+    }
+  ]
 }

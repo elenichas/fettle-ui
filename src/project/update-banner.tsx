@@ -79,7 +79,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       initial={{ y: -8, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       role="status"
-      className="bg-background pointer-events-auto absolute inset-x-0 top-16 z-20 mx-auto flex w-fit max-w-[min(720px,calc(100%-24px))] items-center gap-2.5 rounded-xl border border-sky-300 px-3 py-2 text-sm shadow-lg"
+      className="bg-background pointer-events-auto absolute inset-x-0 bottom-4 z-20 mx-auto flex w-fit max-w-[min(720px,calc(100%-24px))] items-center gap-2.5 rounded-xl border border-sky-300 px-3 py-2 text-sm shadow-lg"
     >
       {children}
     </motion.div>

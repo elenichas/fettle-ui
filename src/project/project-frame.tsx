@@ -70,12 +70,14 @@ type Props = {
   /** Draft keys of fixes approved on the canvas: screens of the real app render with them swapped in. */
   fixes?: string[]
   onA11y: (id: string, r: FrameA11y) => void
+  /** A fix for it is merged in main: the review's notes describe code that no longer exists. */
+  reviewClosed?: string
   /** The responsiveness verdict, when the component is shown at two or more widths. */
   onResponsive?: (id: string, r: ResponsiveResult | null) => void
 }
 
 /** Accessibility results for a frame: the current version, and the draft fix when there is one. */
-export type FrameA11y = { current?: A11yResult; draft?: A11yResult }
+export type FrameA11y = { current?: A11yResult; draft?: A11yResult; /** Shown in place, but on no mapped screen at this width: nothing was checked. */ unseen?: boolean }
 
 const merge = (rs: Record<string, A11yResult>): A11yResult | undefined => {
   const list = Object.entries(rs)
@@ -98,7 +100,7 @@ function A11yBadge({ r, prefix }: { r: A11yResult; prefix?: string }) {
     >
       {r.issues ? <CircleX className="size-3" /> : r.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
       {prefix}
-      {r.issues ? `${r.issues} a11y issue${r.issues > 1 ? "s" : ""}` : r.warnings ? `${r.warnings} a11y warning${r.warnings > 1 ? "s" : ""}` : "AA pass"}
+      {r.issues ? `${r.issues} a11y issue${r.issues > 1 ? "s" : ""}` : r.warnings ? `${r.warnings} to check by eye`  : "No failures"}
     </span>
   )
 }
@@ -108,7 +110,7 @@ function A11yBadge({ r, prefix }: { r: A11yResult; prefix?: string }) {
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, inspect, onPicked, fixes, plan, onSelect, onFocus, onA11y, actions }: Props) {
+export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, inspect, onPicked, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -155,6 +157,8 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
     if (cloud && !fixing && fixEnded.current) setTimeout(() => setCloud(null), 350)
   }
 
+  /** Approved fixes the running app could not swap in: this frame does not show them. */
+  const [notShown, setNotShown] = useState<string[]>([])
   const d = DECISIONS.find((x) => x.id === decision)
   const before = results.current
   const beforeIssues = merge(before)?.issues
@@ -178,6 +182,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>{STATUS[status].label}</span>
         {hasDraft && showOriginal && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[11px] font-medium text-zinc-600">Showing the original</span>}
         {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
+        {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
         {entry.confidence !== "rendered" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
         {entry.proposal && (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-700">
@@ -188,7 +193,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         {showA11y && shown && <A11yBadge r={shown} />}
         {responsive && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", VERDICT[responsive.verdict].className)} title={responsive.notes.map((n) => n.text).join("\n") || "Fits and adapts at every width"}>{VERDICT[responsive.verdict].label}</span>}
         {showA11y && kind === "draft" && beforeIssues !== undefined && beforeIssues !== shown?.issues && (
-          <span className="shrink-0 text-[11px] text-zinc-500">was {beforeIssues ? `${beforeIssues} issue${beforeIssues > 1 ? "s" : ""}` : "AA pass"}</span>
+          <span className="shrink-0 text-[11px] text-zinc-500">was {beforeIssues ? `${beforeIssues} issue${beforeIssues > 1 ? "s" : ""}` : "no failures"}</span>
         )}
       </div>
 
@@ -222,13 +227,20 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
                   onRendered()
                 }}
                 onLayout={(m) => setLayout((x) => ({ ...x, [kind]: { ...x[kind], [f.vp?.label ?? "Frame"]: m } }))}
+                onSwapped={setNotShown}
+                onUnseen={() => onA11y(entry.id, { unseen: true })}
               />
             ))}
           </div>
         </div>
       )}
 
-      {!!entry.findings?.length && (
+      {!!entry.findings?.length && reviewClosed && (
+        <p className="mt-5 flex gap-2.5 text-[17px] leading-snug text-emerald-700" style={{ maxWidth: Math.max(width, 380) }}>
+          <CircleCheck className="mt-0.5 size-[18px] shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
+        </p>
+      )}
+      {!!entry.findings?.length && !reviewClosed && (
         <ul className="mt-5 space-y-2.5" style={{ maxWidth: Math.max(width, 380) }}>
           {entry.findings.map((f, i) => {
             const L = LEVEL_ICON[f.level]
@@ -245,7 +257,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, manual, inspect, onPicked, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; manual?: ManualEdit[]; inspect?: boolean; onPicked?: (p: Picked) => void; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, inspect, onPicked, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; inspect?: boolean; onPicked?: (p: Picked) => void; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [autoH, setAutoH] = useState(160)
   const [error, setError] = useState<string | null>(null)
@@ -267,6 +279,10 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   picked.current = onPicked
   const layoutRef = useRef(onLayout)
   layoutRef.current = onLayout
+  const swappedRef = useRef(onSwapped)
+  swappedRef.current = onSwapped
+  const onUnseenRef = useRef(onUnseen)
+  onUnseenRef.current = onUnseen
 
   useEffect(() => {
     const onMsg = (e: MessageEvent<FromPreview & { __preview?: boolean }>) => {
@@ -275,7 +291,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       else if (e.data.type === "a11y") report.current(e.data)
       else if (e.data.type === "error") setError(e.data.message)
       else if (e.data.type === "layout") layoutRef.current?.(e.data.metrics)
-      else if (e.data.type === "focus" && !e.data.found) setAttempt((n) => (place && n + 1 < place.screens.length ? n + 1 : (setMissing(true), n)))
+      else if (e.data.type === "swapped") swappedRef.current?.(e.data.missing)
+      else if (e.data.type === "focus" && !e.data.found) setAttempt((n) => (place && n + 1 < place.screens.length ? n + 1 : (setMissing(true), onUnseenRef.current?.(), n)))
       else if (e.data.type === "picked") {
         const { type: _t, ...p } = e.data
         picked.current?.(p as Picked)
@@ -285,9 +302,13 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
     return () => window.removeEventListener("message", onMsg)
   }, [h])
 
+  // A frame still loading when the theme changes misses the message: it gets the theme again once loaded.
+  const themeRef = useRef(theme)
+  themeRef.current = theme
+  const sendTheme = () => themeRef.current.id !== startTheme && ref.current?.contentWindow?.postMessage({ type: "theme", vars: themeRef.current.vars, attrs: themeRef.current.attrs }, location.origin)
   useEffect(() => {
     if (first.current) return void (first.current = false)
-    ref.current?.contentWindow?.postMessage({ type: "theme", vars: theme.vars }, location.origin)
+    ref.current?.contentWindow?.postMessage({ type: "theme", vars: theme.vars, attrs: theme.attrs }, location.origin)
   }, [theme])
 
   // Fix frames: send your manual edits and the inspect toggle (and again whenever the frame reloads).
@@ -321,7 +342,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
           src={src}
           title={`${entry.title}${vp ? ` at ${vp.label}` : ""}`}
           className="block size-full border-0"
-          onLoad={() => setTimeout(() => (sendFix(), sendPlan()), 300)}
+          onLoad={() => (sendTheme(), setTimeout(() => (sendFix(), sendPlan()), 300))}
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />
         <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Autofixing…"} />}</AnimatePresence>

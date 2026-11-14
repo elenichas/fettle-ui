@@ -1,7 +1,11 @@
+import { centre } from "./centre"
 /**
  * Reaches a screen of the app the way a user does: by pressing things, in order.
  * A step is the visible name of a control ("Plan a stay"); "tab:Plan" looks only among navigation tabs;
  * "see:…" waits for a control without pressing it (a screen that opens by itself, after a splash).
+ * "maybe:…" presses a control only if the app shows it at this width (a phone's menu button), and goes on either way.
+ * "drag:<css selector>:x1,y1>x2,y2" presses, moves and releases the mouse on an element, in percent of its box
+ * (drawing a box on a map or a canvas, which no control can do).
  * Each step waits for its control to appear (splash screens, transitions), so no timings are written down.
  */
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -29,6 +33,39 @@ function find(step: string): HTMLElement | null {
   return onTop(all.filter((el) => name(el) === want)) ?? onTop(all.filter((el) => name(el).startsWith(want))) ?? (tab ? onTop(all.filter((el) => name(el).includes(want))) : null)
 }
 
+/** Press, move and release on an element (both mouse and pointer events, which map and canvas libraries listen to). */
+async function drag(spec: string): Promise<boolean> {
+  const m = spec.match(/^(.+):([\d.]+),([\d.]+)>([\d.]+),([\d.]+)$/)
+  if (!m) return false
+  const [, selector, x1, y1, x2, y2] = m
+  let el: HTMLElement | null = null
+  for (const until = Date.now() + 9000; !el && Date.now() < until; ) {
+    el = document.querySelector<HTMLElement>(selector)
+    if (!el || !visible(el)) (el = null), await wait(150)
+  }
+  if (!el) return false
+  const r = el.getBoundingClientRect()
+  const at = (px: string, py: string) => ({ clientX: r.left + (r.width * Number(px)) / 100, clientY: r.top + (r.height * Number(py)) / 100 })
+  const fire = (type: string, p: { clientX: number; clientY: number }) => {
+    const target = document.elementFromPoint(p.clientX, p.clientY) ?? el!
+    const init = { bubbles: true, cancelable: true, view: window, button: 0, buttons: type.endsWith("up") ? 0 : 1, ...p }
+    target.dispatchEvent(type.startsWith("pointer") ? new PointerEvent(type, { ...init, pointerId: 1, pointerType: "mouse", isPrimary: true }) : new MouseEvent(type, init))
+  }
+  const a = at(x1, y1)
+  const b = at(x2, y2)
+  fire("pointerdown", a)
+  fire("mousedown", a)
+  for (let i = 1; i <= 8; i++) {
+    const p = { clientX: a.clientX + ((b.clientX - a.clientX) * i) / 8, clientY: a.clientY + ((b.clientY - a.clientY) * i) / 8 }
+    fire("pointermove", p)
+    fire("mousemove", p)
+    await wait(30)
+  }
+  fire("pointerup", b)
+  fire("mouseup", b)
+  return true
+}
+
 /** Resolves once nothing on the page has changed for a moment: entrance animations are over. */
 function settled(quiet = 700, max = 6000) {
   return new Promise<void>((resolve) => {
@@ -47,16 +84,24 @@ function settled(quiet = 700, max = 6000) {
 
 export async function drive(steps: string[]): Promise<{ ok: boolean; done: number; wanted?: string }> {
   for (let i = 0; i < steps.length; i++) {
+    if (steps[i].startsWith("drag:")) {
+      if (!(await drag(steps[i].slice(5)))) return { ok: false, done: i, wanted: steps[i] }
+      await wait(400)
+      continue
+    }
     const see = steps[i].startsWith("see:")
-    const step = see ? steps[i].slice(4) : steps[i]
+    // "maybe:" presses a control only where the app shows it (a menu button that exists only on a phone)
+    const maybe = steps[i].startsWith("maybe:")
+    const step = see ? steps[i].slice(4) : maybe ? steps[i].slice(6) : steps[i]
     let el: HTMLElement | null = null
-    for (const until = Date.now() + 9000; !el && Date.now() < until; ) {
+    for (const until = Date.now() + (maybe ? 1200 : 9000); !el && Date.now() < until; ) {
       el = find(step)
       if (!el) await wait(150)
     }
+    if (!el && maybe) continue
     if (!el) return { ok: false, done: i, wanted: step.replace(/^tab:/, "") }
     if (see) continue
-    el.scrollIntoView({ block: "center" })
+    centre(el)
     el.click()
     await wait(500)
   }

@@ -1,0 +1,242 @@
+/**
+ * Onboarding, step 2: what the canvas needs to show the repo, worked out from its code. Writes the project folder
+ * (src/projects/<id>/): config.json, preview.css, previews.tsx, manifest.ts, flows.ts and stubs. The parts a scan
+ * cannot know (sample props, which parts of a page are components, user flows) are left to the AI step
+ * (scripts/onboard/ai.mjs) and start empty here, so the project works without it.
+ */
+import fs from "node:fs"
+import path from "node:path"
+import { spawn } from "node:child_process"
+import { walk } from "./detect.mjs"
+
+const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "")
+const write = (f, s) => (fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, s))
+
+/** Exported components of a file: capitalised functions and consts (default export too). */
+export function exportsOf(text) {
+  const out = new Set()
+  for (const m of text.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?function\s+([A-Z]\w*)/gm)) out.add(m[1])
+  for (const m of text.matchAll(/^export\s+const\s+([A-Z]\w*)\s*(?::[^=]+)?=/gm)) out.add(m[1])
+  for (const m of text.matchAll(/^export\s*{([^}]+)}/gm)) for (const n of m[1].split(",").map((x) => x.trim().split(/\s+as\s+/).pop()))
+    if (/^[A-Z]/.test(n ?? "")) out.add(n)
+  return [...out]
+}
+
+/**
+ * The component library: files whose components the rest of the app imports from several places
+ * (a ui.tsx, components/button/…). Ranked by how many files use them.
+ */
+export function findLibrary(repo, config) {
+  const stubbed = new Set(Object.keys(config.stubs ?? {}))
+  const excluded = (f) => (config.exclude ?? []).some((e) => path.relative(repo, f).startsWith(e))
+  const files = config.sourceDirs.flatMap((d) => walk(path.join(repo, d), (f) => /\.(tsx|jsx)$/.test(f))).filter((f) => !excluded(f) && !/\.(test|spec|stories)\./.test(f))
+  const alias = path.join(repo, config.aliasRoot ?? "")
+  const resolve = (from, spec) => {
+    const base = spec.startsWith("@/") ? path.join(alias, spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null
+    if (!base) return null
+    return [base, `${base}.tsx`, `${base}.jsx`, `${base}.ts`, path.join(base, "index.tsx")].find((f) => fs.existsSync(f) && fs.statSync(f).isFile()) ?? null
+  }
+  const users = new Map()
+  for (const f of files) for (const m of read(f).matchAll(/from\s+["']([^"']+)["']/g)) {
+    const to = resolve(f, m[1])
+    if (to && to !== f && files.includes(to)) users.set(to, new Set([...(users.get(to) ?? []), f]))
+  }
+  // screens are not the library: route files, files in a tabs/screens/views folder, an app's root
+  const pages = (f) => /(^|\/)(app|pages)\/.*(page|layout|route)\.(t|j)sx$/.test(path.relative(repo, f)) || /(^|\/)(tabs|screens|views|routes)\//.test(path.relative(repo, f)) || /(^|\/|-)(App|app|main)\.(t|j)sx$/.test(f)
+  return files
+    // used from several places, or a small file in a components folder used at all (a screen file is big)
+    // a kit file (ui.tsx, shared.tsx) can be long; any other long file is a screen. Providers alone draw nothing.
+    .filter((f) => /(^|\/)(ui|shared|primitives|common|kit)\.(t|j)sx$/.test(f) || read(f).split("\n").length <= 400)
+    .filter((f) => !exportsOf(read(f)).every((n) => /Provider$|Context$/.test(n)))
+    .filter((f) => !stubbed.has(path.relative(repo, f)) && !pages(f) && exportsOf(read(f)).length && ((users.get(f)?.size ?? 0) >= 2 || (/(^|\/)components\//.test(path.relative(repo, f)) && (users.get(f)?.size ?? 0) >= 1 && read(f).split("\n").length <= 250)))
+    .sort((a, b) => (users.get(b)?.size ?? 0) - (users.get(a)?.size ?? 0))
+    .slice(0, 24)
+    .map((f) => path.relative(repo, f))
+}
+
+/** For Tailwind: which tokens the app uses as text, surface and border colours, and its type and radius steps. */
+export function tailwindRoles(repo, config, tokens) {
+  const names = tokens.map((t) => t.name).filter((n) => !/^(radius|font|shadow|spacing|breakpoint|ease|animate)/.test(n)).map((n) => n.replace(/^color-/, ""))
+  const text = config.sourceDirs.flatMap((d) => walk(path.join(repo, d), (f) => /\.(tsx|jsx)$/.test(f))).map(read).join("\n")
+  const count = (prefix) =>
+    names.map((n) => ({ n, c: (text.match(new RegExp(`(?<![\\w-])${prefix}-${n.replace(/[-]/g, "\\-")}(?![\\w-])`, "g")) ?? []).length })).filter((x) => x.c > 0).sort((a, b) => b.c - a.c).map((x) => x.n)
+  const sizes = [...text.matchAll(/text-\[([\d.]+)px\]/g)].map((m) => +m[1])
+  const radii = [...text.matchAll(/rounded(?:-[tblr]{1,2})?-\[([\d.]+)px\]/g)].map((m) => +m[1])
+  const steps = (xs, min = 2) => [...new Set(xs)].filter((x) => xs.filter((y) => y === x).length >= min).sort((a, b) => a - b)
+  const surface = count("bg")
+  return {
+    text: count("text").slice(0, 8),
+    surface: surface.slice(0, 12),
+    border: count("border").slice(0, 6),
+    typeScale: steps(sizes).length ? steps(sizes) : [12, 14, 16, 18, 24, 32],
+    minText: 12,
+    radius: steps(radii, 1).length ? steps(radii, 1) : [8, 12, 16],
+    grid: 4,
+    page: surface[0] ?? "white",
+  }
+}
+
+/** A stand-in for a module the canvas does not run (a 3D scene): every component it exports draws a labelled box. */
+export function stubFor(source, rel) {
+  const names = new Set()
+  const out = [`/** Stand-in for ${rel} (3D): the canvas shows a placeholder, the app shows the real scene. Generated by onboarding. */`, `import type { ReactNode } from "react"`, ""]
+  const box = `function Placeholder({ label }: { label: string }): ReactNode {\n  return <div style={{ display: "grid", placeItems: "center", minHeight: 220, height: "100%", borderRadius: 12, background: "repeating-linear-gradient(45deg,#eef1f4,#eef1f4 10px,#e3e8ed 10px,#e3e8ed 20px)", color: "#475467", font: "13px ui-sans-serif, system-ui" }}>{label} · 3D, not rendered on the canvas</div>\n}`
+  out.push(box, "")
+  for (const m of source.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(function|const|let|class)\s+(\w+)/gm)) {
+    const n = m[2]
+    if (names.has(n)) continue
+    names.add(n)
+    if (/^[A-Z]/.test(n)) out.push(`// eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any\nexport function ${n}(_props: any) {\n  return <Placeholder label="${n}" />\n}`)
+    else if (/^use[A-Z]/.test(n)) out.push(`// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const ${n} = (..._args: any[]): any => ({})`)
+    // eslint-disable-next-line no-template-curly-in-string
+    else out.push(`// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const ${n}: any = undefined`)
+  }
+  for (const m of source.matchAll(/^export\s*{([^}]+)}/gm)) for (const n of m[1].split(",").map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean)) if (!names.has(n) && /^[A-Z]/.test(n)) (names.add(n), out.push(`// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport function ${n}(_props: any) {\n  return <Placeholder label="${n}" />\n}`))
+  const def = source.match(/^export\s+default\s+(?:function\s+)?([A-Z]\w*)?/m)
+  if (def) out.push(`export default ${def[1] && names.has(def[1]) ? def[1] : "function Scene() {\n  return <Placeholder label=\"Scene\" />\n}"}`)
+  return out.join("\n") + "\n"
+}
+
+/** Run a command, with its output going to the log. */
+export function sh(cmd, args, cwd, log, timeout = 600_000) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args, { cwd, env: { ...process.env, CI: "1", npm_config_yes: "true" } })
+    let out = ""
+    const take = (d) => (out = (out + d).slice(-4000))
+    p.stdout.on("data", take)
+    p.stderr.on("data", take)
+    const t = setTimeout(() => p.kill("SIGKILL"), timeout)
+    p.on("error", reject)
+    p.on("close", (code) => (clearTimeout(t), code === 0 ? resolve(out) : reject(new Error(`${cmd} ${args.join(" ")} failed (${code}):\n${out.slice(-1500)}`))))
+    log?.(`$ ${cmd} ${args.join(" ")}`)
+  })
+}
+
+/** Install what the repo needs to run its code and its checks: its node packages, or a Python environment. */
+export async function install(repo, info, log) {
+  const done = []
+  if (fs.existsSync(path.join(repo, "package.json")) && !fs.existsSync(path.join(repo, "node_modules"))) {
+    const pm = fs.existsSync(path.join(repo, "pnpm-lock.yaml")) ? ["pnpm", ["install", "--frozen-lockfile=false"]] : fs.existsSync(path.join(repo, "yarn.lock")) ? ["yarn", ["install"]] : ["npm", ["install", "--no-audit", "--no-fund"]]
+    await sh(pm[0], pm[1], repo, log, 900_000).catch(async (e) => {
+      if (pm[0] === "npm") throw e
+      log?.(`${pm[0]} failed, trying npm`)
+      await sh("npm", ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"], repo, log, 900_000)
+    })
+    done.push("node packages")
+  }
+  if (info.py && !fs.existsSync(path.join(repo, ".venv"))) {
+    const want = read(path.join(repo, ".python-version")).trim().split(".").slice(0, 2).join(".")
+    const python = (await sh("sh", ["-c", `command -v python${want} || command -v python3`], repo).catch(() => "python3")).trim().split("\n").pop()
+    await sh(python, ["-m", "venv", ".venv"], repo, log)
+    const req = ["requirements.lock.txt", "requirements.txt"].find((f) => fs.existsSync(path.join(repo, f)))
+    if (req) await sh(path.join(repo, ".venv/bin/python"), ["-m", "pip", "install", "-q", "-r", req], repo, log, 900_000)
+    else if (fs.existsSync(path.join(repo, "pyproject.toml"))) await sh(path.join(repo, ".venv/bin/python"), ["-m", "pip", "install", "-q", "-e", "."], repo, log, 900_000)
+    done.push("a Python environment")
+  }
+  return done
+}
+
+/**
+ * A page project's backend: if it is a Python web app the canvas can start (FastAPI/Flask), start it on a spare port,
+ * ask it every GET endpoint the page's scripts call, and keep the answers as recorded responses. Calls that change
+ * data or need a model (POST) are not made: the canvas answers them with "no recorded answer".
+ */
+export async function recordBackend(repo, config, root, log) {
+  const scripts = config.page.files.filter((f) => f.endsWith(".js")).map((f) => read(path.join(repo, f))).join("\n")
+  const gets = [...new Set([...scripts.matchAll(/fetch\(\s*["'`](\/[^"'`$?]+)["'`]\s*(?:\)|,\s*{(?![^}]*method\s*:\s*["']POST))/g)].map((m) => m[1]))]
+  if (!gets.length) return { recorded: [], note: "The page's scripts call no API." }
+  const app = walk(repo, (f) => f.endsWith(".py")).map((f) => ({ f, t: read(f) })).find(({ t }) => /=\s*FastAPI\(|=\s*Flask\(/.test(t))
+  if (!app || !fs.existsSync(path.join(repo, ".venv/bin/python"))) return { recorded: [], note: `The page calls ${gets.length} API endpoints, but no backend the canvas can start was found: they show as unavailable.` }
+  const mod = path.relative(repo, app.f).replace(/\.py$/, "").split(path.sep).join(".")
+  const varName = app.t.match(/(\w+)\s*=\s*(?:FastAPI|Flask)\(/)[1]
+  const port = 8900 + Math.floor(Math.random() * 90)
+  const fastapi = /FastAPI\(/.test(app.t)
+  const proc = spawn(path.join(repo, ".venv/bin/python"), fastapi ? ["-m", "uvicorn", `${mod}:${varName}`, "--port", String(port)] : ["-m", "flask", "--app", `${mod}:${varName}`, "run", "--port", String(port)], { cwd: repo, stdio: "ignore" })
+  try {
+    let up = false
+    for (let i = 0; i < 40 && !up; i++) {
+      await new Promise((r) => setTimeout(r, 500))
+      up = await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)
+    }
+    if (!up) return { recorded: [], note: "The backend did not start, so API calls show as unavailable." }
+    const dir = path.join(root, config.page.fixtures)
+    const recorded = []
+    for (const g of gets) {
+      const r = await fetch(`http://127.0.0.1:${port}${g}`).catch(() => null)
+      if (!r?.ok) continue
+      write(path.join(dir, `GET_${g.replace(/^\//, "").replace(/[^\w]+/g, "_").replace(/_+$/, "")}.json`), await r.text())
+      recorded.push(g)
+    }
+    log?.(`recorded ${recorded.join(", ")}`)
+    return { recorded, note: `Recorded ${recorded.length} of the backend's answers (${recorded.join(", ")}); calls that send data (POST) are not recorded.` }
+  } finally {
+    proc.kill()
+  }
+}
+
+/** preview.css: the repo's styles for its frames (Tailwind built from its theme, or its global CSS), and its fonts. */
+export function previewCss(config, info) {
+  const fonts = config.fonts?.length ? `@import url("https://fonts.googleapis.com/css2?${config.fonts.map((f) => `family=${f.family.replace(/ /g, "+")}:wght@400..700`).join("&")}&display=swap");\n` : ""
+  const vars = config.fonts?.filter((f) => f.variable).length ? `\n:root {\n${config.fonts.filter((f) => f.variable).map((f) => `  ${f.variable}: "${f.family}";`).join("\n")}\n}\n` : ""
+  if (info.styling === "tailwind")
+    return `/* Generated by onboarding: Tailwind with the repo's own theme (theme.css, written by the scan), and its fonts. */\n${fonts}@import "tailwindcss" source(none);\n${info.twAnimate ? '@import "tw-animate-css";\n' : ""}${config.tailwindConfig ? `@config "${path.relative(path.join(info.root, "src/projects", config.id), path.join(info.repo, config.tailwindConfig)).split(path.sep).join("/")}";\n` : ""}@source "./";\n@import "./theme.css";\n${vars}`
+  return `/* Generated by onboarding: the repo's own global CSS, nothing from motioncn. */\n${fonts}${config.css ? `@import "@repo/${config.id}/${config.css}";\n` : ""}${vars}`
+}
+
+/** parts.tsx: the library's components, which drafts can swap; specimens read them through useParts(). */
+export function reactParts(config, library, repo) {
+  const imports = library.map((f, i) => `import * as L${i} from "@repo/${config.id}/${f.replace(/\.(t|j)sx$/, "")}"`)
+  const picks = library.map((f, i) => exportsOf(read(path.join(repo, f))).map((n) => `${n}: (L${i} as Record<string, unknown>).${n}`).join(", ")).filter(Boolean)
+  return `/** The ${config.name} library's components (generated by onboarding). A draft fix can replace any of them in a frame. */
+import * as React from "react"
+${imports.join("\n")}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const parts: Record<string, React.ComponentType<any>> = { ${picks.join(", ")} } as never
+export const Parts = React.createContext(parts)
+export const useParts = () => React.useContext(Parts)
+`
+}
+
+/** previews.tsx for a React project: the parts, the AI-written specimens, and a plain render for the rest. */
+export function reactPreviews(config) {
+  const dirs = config.sourceDirs.map((d) => `"@repo/${config.id}/${d}/**/*.tsx"`)
+  return `/**
+ * Previews for the ${config.name} canvas (generated by onboarding). Sample content for each component is in
+ * specimens.tsx; a component without one renders with no props.
+ */
+import "./preview.css"
+import * as React from "react"
+import { parts, Parts } from "./parts"
+import { specimens } from "./specimens"
+import setup from "./setup.json"
+import { ThemeSwatches } from "@/preview/repo-page"
+
+export { parts, Parts }
+const scan = Object.values(import.meta.glob<{ tokens?: Array<{ name: string; value: string }> }>("./scan.json", { eager: true, import: "default" }))[0]
+export const modules = import.meta.glob<Record<string, unknown>>([${dirs.join(", ")}])
+export function AutoFrame({ children }: { children: React.ReactNode }) {
+  return <div style={{ padding: 20, minHeight: "100%", boxSizing: "border-box" }}>{children}</div>
+}
+/** A component with no specimen yet renders with no props (swappable like the others). */
+function Bare({ name }: { name: string }) {
+  const C = React.useContext(Parts)[name]
+  return <AutoFrame>{C ? <C /> : <p>{name} is not exported where onboarding expected it.</p>}</AutoFrame>
+}
+/** Each specimen renders as a component of its own, so it can use hooks (the parts context). */
+export const previews: Record<string, () => React.ReactNode> = {
+  themes: () => <ThemeSwatches themes={[{ id: "app", name: ${JSON.stringify(config.name)}, scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} />,
+  ...Object.fromEntries(setup.entries.map((e) => [e.id, () => <Bare name={e.title} />])),
+  ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => React.createElement(Spec as React.FC)])),
+}
+`
+}
+
+export const emptySpecimens = (config) => `/**
+ * Sample content for the ${config.name} canvas: one entry per component id (see manifest.ts), plus "screen-app" for the
+ * whole app. Written by onboarding's AI step; empty means each component renders with no props.
+ */
+import type * as React from "react"
+
+export const specimens: Record<string, () => React.ReactNode> = {}
+`

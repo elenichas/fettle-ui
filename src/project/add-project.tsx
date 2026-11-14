@@ -1,0 +1,86 @@
+/**
+ * Add a project from a repo link. The dev server runs onboarding (scripts/onboard/onboard.mjs): clone, detect the
+ * stack, install, write the canvas setup, scan, then AI-written sample content and flows, each self-checked.
+ * This shows its steps as they happen and, at the end, what it set up and what is left to decide.
+ */
+import { useEffect, useState } from "react"
+import { Check, CircleAlert, LoaderCircle, X } from "lucide-react"
+import { cn } from "@/lib/utils"
+
+type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
+type Status = { id: string; state: "running" | "done" | "failed"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string }
+
+export function AddProject({ onClose }: { onClose: () => void }) {
+  const [url, setUrl] = useState("")
+  const [id, setId] = useState<string | null>(null)
+  const [st, setSt] = useState<Status | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!id) return
+    let stop = false
+    const poll = async () => {
+      // the dev server restarts once while a project is added: keep asking
+      const s = await fetch(`/__canvas/onboard?id=${encodeURIComponent(id)}`).then((r) => r.json(), () => null)
+      if (stop) return
+      if (s) setSt(s)
+      if (!s || s.state === "running") setTimeout(poll, 1500)
+    }
+    void poll()
+    return () => void (stop = true)
+  }, [id])
+
+  const start = async () => {
+    setErr(null)
+    const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })
+    const d = await r.json()
+    if (!r.ok) return setErr(d.error ?? "Could not start")
+    setId(d.id)
+  }
+
+  return (
+    <div className="bg-muted/60 mx-2 rounded-lg p-3 text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <p className="leading-snug">Paste a repo link. The canvas clones it, works out its stack, writes its setup, and checks every frame renders.</p>
+        <button onClick={onClose} aria-label="Close" className="hover:bg-background -m-1 rounded p-1">
+          <X className="size-3.5" />
+        </button>
+      </div>
+      {!id && (
+        <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex gap-1.5">
+          <label htmlFor="repo-link" className="sr-only">Repo link</label>
+          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/owner/repo" className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1.5 font-mono text-[11px]" />
+          <button disabled={!url.trim()} className="bg-foreground text-background rounded-md px-2.5 font-medium disabled:opacity-40">Add</button>
+        </form>
+      )}
+      {err && <p className="mt-2 text-red-700">{err}</p>}
+      {st && (
+        <div className="mt-3 space-y-2">
+          <ol className="space-y-1">
+            {st.steps.map((s, i) => (
+              <li key={i} className="flex gap-1.5">
+                {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-sky-600" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-red-600" />}
+                <span>
+                  <span className="font-medium">{s.name}</span>
+                  {s.detail && <span className={cn("block text-[11px] leading-snug", s.state === "failed" ? "text-red-700" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-[10.5px]">{st.log[st.log.length - 1]}</p>}
+          {st.state === "failed" && <p className="text-red-700">{st.error}</p>}
+          {st.state === "done" && (
+            <div className="bg-background rounded-md border p-2">
+              <ul className="space-y-1 leading-snug">
+                {(st.summary ?? []).map((l, i) => (
+                  <li key={i} className={i === 0 ? "font-medium" : "text-muted-foreground"}>{l}</li>
+                ))}
+              </ul>
+              <a href={`project.html?p=${st.id}`} className="bg-foreground text-background mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

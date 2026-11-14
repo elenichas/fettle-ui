@@ -3,10 +3,11 @@
  *
  * The scanner reads every <button> written outside the library: its label, the classes that are always on,
  * the classes that depend on a condition (its states), and the nearest library component. Here they are
- * grouped by type and by look, and the reviewer decides what each becomes. The plan lives in this browser
- * and goes to the repo through the agent brief.
+ * grouped by type and by look, and the reviewer decides what each becomes. The plan is saved in the project
+ * and goes to the repo as a branch (Apply) or through the agent brief.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useMemo } from "react"
+import { readStored, useStored } from "./store"
 import type { Project } from "@/projects"
 import type { Entry, Note, Page } from "./types"
 
@@ -31,32 +32,24 @@ export type Choice =
 export type Plan = { choices: Record<string, Choice>; rules: Record<string, string> }
 const EMPTY: Plan = { choices: {}, rules: {} }
 
-const storeKey = (projectId: string) => `motioncn:consolidate:${projectId}`
-export function readPlan(projectId: string): Plan {
-  try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(storeKey(projectId)) ?? "{}") }
-  } catch {
-    return EMPTY
-  }
-}
+/** The plan as last loaded or saved (for the export and the brief, which are plain functions). */
+export const readPlan = (projectId: string): Plan => ({ ...EMPTY, ...readStored<Plan>(projectId, "consolidation", EMPTY) })
 export type Consolidation = ReturnType<typeof useConsolidation>
+/** The consolidation plan, saved in the project (src/projects/<id>/review/consolidation.json). */
 export function useConsolidation(projectId: string) {
-  const [plan, setPlan] = useState<Plan>(() => readPlan(projectId))
-  useEffect(() => {
-    try {
-      localStorage.setItem(storeKey(projectId), JSON.stringify(plan))
-    } catch {
-      /* storage blocked: the plan lasts for this session */
-    }
-  }, [projectId, plan])
-  const choose = useCallback((picks: Record<string, Choice | null>) => {
-    setPlan((p) => {
-      const choices = { ...p.choices }
-      for (const [k, c] of Object.entries(picks)) c ? (choices[k] = c) : delete choices[k]
-      return { ...p, choices }
-    })
-  }, [])
-  const setRule = useCallback((kind: string, text: string) => setPlan((p) => ({ ...p, rules: { ...p.rules, [kind]: text } })), [])
+  const [stored, setPlan] = useStored<Plan>(projectId, "consolidation", EMPTY, `motioncn:consolidate:${projectId}`)
+  const plan = useMemo(() => ({ ...EMPTY, ...stored }), [stored])
+  const choose = useCallback(
+    (picks: Record<string, Choice | null>) => {
+      setPlan((p) => {
+        const choices = { ...(p.choices ?? {}) }
+        for (const [k, c] of Object.entries(picks)) c ? (choices[k] = c) : delete choices[k]
+        return { ...EMPTY, ...p, choices }
+      })
+    },
+    [setPlan],
+  )
+  const setRule = useCallback((kind: string, text: string) => setPlan((p) => ({ ...EMPTY, ...p, rules: { ...(p.rules ?? {}), [kind]: text } })), [setPlan])
   return { plan, choose, setRule }
 }
 
@@ -105,10 +98,22 @@ export const primitiveName = (kind: string) =>
     .join("")
 
 /** What the canvas would do with a button if you asked it: the library match, else a new primitive for the group. */
-export function suggest(b: RawButton, g: ButtonGroup): Choice {
+/**
+ * The suggested choice for one hand-written button, following the project's consolidation policy:
+ * - library-first: the matching library component (a new variant if only the look differs); else a new component
+ *   when three or more buttons share the shape; else keep it
+ * - variants: as above, but a button with no match becomes a variant of the library component most of its group uses
+ */
+export function suggest(b: RawButton, g: ButtonGroup, policy = "library-first"): Choice {
   const m = b.match
   if (m) return m.exact ? { action: "replace", component: m.component, props: matchProps(b) } : { action: "replace", component: m.component, props: matchProps(b), addVariant: lookName(mainLook(b)) }
-  if (g.kind === "Other") return { action: "keep" }
+  if (policy === "variants") {
+    const counts = new Map<string, number>()
+    for (const x of g.buttons) if (x.match) counts.set(x.match.component, (counts.get(x.match.component) ?? 0) + 1)
+    const top = [...counts].sort((a, z) => z[1] - a[1])[0]?.[0]
+    if (top) return { action: "replace", component: top, props: {}, addVariant: lookName(mainLook(b)) }
+  }
+  if (g.kind === "Other" || g.buttons.length < 3) return { action: "keep" }
   return { action: "new", name: primitiveName(g.kind), variant: lookName(mainLook(b)) }
 }
 

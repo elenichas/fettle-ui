@@ -163,6 +163,12 @@ export function Canvas({ view, setView, onBackgroundClick, worldRef, children }:
         backgroundSize: `${g}px ${g}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,
       }}
+      // The canvas pans, it never scrolls: content inside a frame calling scrollIntoView or focus() scrolls its
+      // ancestors too, which would shift everything away from where the view state says it is.
+      onScroll={(e) => {
+        const el = e.currentTarget
+        if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0)
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
