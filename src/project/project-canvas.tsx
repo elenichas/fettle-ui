@@ -3,8 +3,9 @@ import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
-import { autoId, draftKey, type Project } from "@/projects"
+import { draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
+import { componentPages, newFromMain } from "./pages"
 import { ProjectFrame, type FrameA11y } from "./project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "./project-toolbar"
 import { DetailPanel } from "./detail-panel"
@@ -19,9 +20,9 @@ import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
 import { manualApi, type ManualEdit, type Picked } from "./manual"
-import { componentOf, entriesByComponent, reachOf, withFound } from "./flows"
+import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
-import { buttonGroups, groupId, isGroup, useConsolidation, withButtonGroups } from "./consolidate"
+import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
 
 const MIN_Z = 0.06
@@ -41,31 +42,6 @@ const writeLocal = (key: string, v: unknown) => {
     localStorage.setItem(key, JSON.stringify(v))
   } catch {
     /* storage blocked */
-  }
-}
-
-/** Components that arrived from main since the scan before last, as Review entries rendered with no props. */
-function newFromMain(project: Project): Section | null {
-  const c = project.changes
-  if (!c.added.length) return null
-  const by = c.commits[0]
-  return {
-    title: "New from main",
-    blurb: `${c.commits.length} commit${c.commits.length > 1 ? "s" : ""} since the last review (${c.from} → ${c.to}). New components are rendered with no props, so check what they need.`,
-    entries: c.added.map(
-      (a): Entry => ({
-        id: autoId(a.file, a.name),
-        title: `${a.name} · new`,
-        where: `${a.file}:${a.line}`,
-        confidence: "assumed",
-        responsive: true,
-        assumptions: ["Rendered with no props: the canvas has no sample data for it yet", ...(a.props ? [`Props: ${a.props}`] : [])],
-        findings: [
-          ...(by ? [{ level: "info" as const, text: `Added in ${c.commits.map((x) => x.sha).join(", ")}: “${by.subject}” by ${by.author}.` }] : []),
-          ...a.findings,
-        ],
-      }),
-    ),
   }
 }
 
@@ -89,42 +65,8 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   const [view, setViewState] = useState<View>({ x: 80, y: 120, z: 0.5 })
   const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
 
-  // The Review page gets new components from main on top of what the manifest lists.
-  // Approved components are placed on a library page (placements.json); they leave Review and stay put
-  // there whatever later scans say. A component from main that is no longer in the inbox is rebuilt from its id.
   const placements = usePlacements(manifest.id)
-  const pages: Page[] = useMemo(() => {
-    const fresh = newFromMain(project)
-    let base = manifest.pages.map((p) => (p.kind === "review" && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
-    base = withButtonGroups(project, base)
-    if (!placements.list.length) return withFound(project, base)
-    const placed = new Set(placements.list.map((p) => p.id))
-    const known = new Map(base.flatMap((p) => p.sections.flatMap((s) => s.entries)).map((e) => [e.id, e]))
-    base = base.map((p) => ({
-      ...p,
-      sections: p.sections.map((s) => ({ ...s, entries: s.entries.filter((e) => !placed.has(e.id)) })).filter((s) => s.entries.length || p.kind !== "review"),
-    }))
-    for (const pl of placements.list) {
-      const found =
-        known.get(pl.id) ??
-        (pl.id.startsWith("auto~")
-          ? ({ id: pl.id, title: pl.title, where: pl.where, confidence: "assumed", responsive: true, assumptions: ["Rendered with no props: the canvas has no sample data for it yet"] } satisfies Entry)
-          : undefined)
-      if (!found) continue
-      const e: Entry = { ...found, title: found.title.replace(/ · new$/, "") }
-      base = base.map((p) =>
-        p.id !== pl.page
-          ? p
-          : {
-              ...p,
-              sections: p.sections.some((s) => s.title === pl.section)
-                ? p.sections.map((s) => (s.title === pl.section ? { ...s, entries: [...s.entries, e] } : s))
-                : [...p.sections, { title: pl.section, entries: [e] }],
-            },
-      )
-    }
-    return withFound(project, base)
-  }, [manifest, project, placements.list])
+  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list])
   const pageOf = (id: string) => pages.find((p) => p.sections.some((s) => s.entries.some((e) => e.id === id)))
   const [pageId, setPageId] = useState(() => (focusEntry && pageOf(focusEntry)?.id) || location.hash.slice(1) || pages[0].id)
   /** An entry to select and zoom to once its page is on screen. */

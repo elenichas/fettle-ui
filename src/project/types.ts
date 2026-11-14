@@ -3,7 +3,7 @@
 /** How sure the canvas is that a preview looks like the real thing. */
 export type Confidence = "rendered" | "assumed" | "not-rendered"
 export type Level = "issue" | "warn" | "info"
-export type Note = { level: Level; text: string; where?: string }
+export type Note = { level: Level; text: string; where?: string; /** A stable id for what was checked ("hard-coded-colours"), when the source gives one. */ check?: string }
 
 export type Entry = {
   /** Preview id: matches a key in the project's previews module. */
