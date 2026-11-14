@@ -89,8 +89,12 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                 const n = open.filter((x) => x.priority.level === p).length
                 return n ? ` · ${n} ${p}` : ""
               }).join("")}
-              . Live checks from {audit.live.checked} of {audit.live.total} components
-              {audit.live.checked < audit.live.total && <>: the rest show their review notes only, until their page on the Components canvas has been opened</>}.
+              .{" "}
+              {!audit.live.checked
+                ? "No live checks yet: these are the review's notes. Open the Components canvas to run the checks."
+                : audit.live.checked < audit.live.total
+                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components. The rest show their review notes until their page on the Components canvas is opened.`
+                  : `Live checks from all ${audit.live.total} components.`}
             </p>
           </header>
 
