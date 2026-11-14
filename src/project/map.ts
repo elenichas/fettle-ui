@@ -32,6 +32,8 @@ export type ScreenGraph = {
   coverage: { traced: number; total: number }
   /** "<flow>/<screen>" → node id. */
   byScreen: Record<string, string>
+  /** Where each flow starts (node ids, in flow order, once each). */
+  starts: string[]
 }
 
 export const SCREEN_KIND_LABEL: Record<ScreenKind, string> = {
@@ -174,7 +176,8 @@ export function screenGraph(project: Project): ScreenGraph {
   }
   const counted = new Set(project.scan.navigation.filter((n) => !/Provider$/.test(n.inside ?? "")).map((n) => `${n.file}\u0001${n.call}`))
   const gaps = [...gapMap.values()]
-  return { nodes, edges: [...edges.values()], gaps, coverage: { total: counted.size, traced: counted.size - gaps.length }, byScreen }
+  const starts = [...new Set(project.flows.filter((f) => f.screens.length).map((f) => byScreen[screenKey(f.id, f.screens[0].id)]))]
+  return { nodes, edges: [...edges.values()], gaps, coverage: { total: counted.size, traced: counted.size - gaps.length }, byScreen, starts }
 }
 
 /**

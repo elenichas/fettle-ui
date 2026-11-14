@@ -5,28 +5,21 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Wand2, Accessibility, ArrowUpRight, CircleCheck, CircleX, CornerDownRight, FileCode2, Maximize, Minus, Monitor, MousePointerClick, PanelLeft, Plus, Smartphone, Tablet, TriangleAlert, X } from "lucide-react"
+import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, FileCode2, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { VIEWPORTS, type Entry, type FromPreview, type LiveFinding, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
+import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
 import { entriesByComponent, screenKey, untraced, viaState, type Flow, type FlowScreen } from "./flows"
-import { Routing, routeFindings } from "./routing"
 import { Sidebar } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
-import { SELECT } from "./project-frame"
-import { useDecisions, useDispositions } from "./decisions"
+import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
-import { draftVersions, listDrafts } from "./draft-api"
-import { draftKey } from "@/projects"
 
 const SIDEBAR = 272
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
-const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
-type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
-type Pinned = { key: string; chain: Located[]; label: string }
 
 type Props = {
   project: Project
@@ -50,40 +43,15 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("motioncn:sidebar") !== "false")
   const [showA11y, setShowA11y] = useState(true)
   const [selected, setSelected] = useState<string | null>(focusScreen ?? null)
-  const [states, setStates] = useState<Record<string, ScreenState>>({})
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
   // Fixes approved on the Components canvas (with draft code) are swapped into every screen here.
-  const decisions = useDecisions(manifest.id)
-  const [drafts, setDrafts] = useState<Set<string>>(new Set())
-  const [versions, setVersions] = useState<Record<string, string>>({})
-  useEffect(() => void (listDrafts(manifest.id).then((d) => setDrafts(new Set(d))), draftVersions(manifest.id).then(setVersions)), [manifest.id])
-  const [withFixes, setWithFixes] = useState(true)
-  const approved = useMemo(
-    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => ["apply-fix", "approved"].includes(decisions.get(e.id)?.status ?? "") && drafts.has(draftKey(e.id)) && decisions.get(e.id)?.version === versions[draftKey(e.id)]).map((e) => draftKey(e.id)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, decisions.map, drafts, versions],
-  )
-  const fixes = withFixes ? approved.join(",") : ""
+  const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const notMapped = useMemo(() => untraced(project), [project])
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
-  const report = useCallback((k: string, s: ScreenState) => setStates((m) => ({ ...m, [k]: { ...m[k], ...s } })), [])
-  // Findings a reviewer settled (on either canvas) are not shown as open here either: one truth for both canvases.
-  const dispositions = useDispositions(manifest.id)
-  const shownStates = useMemo(() => {
-    const out: Record<string, ScreenState> = {}
-    for (const [k, st] of Object.entries(states)) {
-      if (!st.a11y) {
-        out[k] = st
-        continue
-      }
-      const findings = st.a11y.findings.filter((f) => !dispositions.get("*", `Accessibility: ${f.check} ${f.value} on ${f.what}`))
-      out[k] = { ...st, a11y: { findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length } }
-    }
-    return out
-  }, [states, dispositions])
+  const { report, shown: shownStates, dispositions } = useScreenStates(manifest.id)
   useEffect(() => setPinned(null), [selected, vpId])
 
   const fit = useCallback(
@@ -189,7 +157,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
         <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
           <TB label={sidebarOpen ? "Hide canvases" : "Show canvases"} active={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))}><PanelLeft /></TB>
-          <CanvasSwitch current="flows" set={setCanvas} />
+          <CanvasSwitch project={project} current="flows" set={setCanvas} />
           <span className="bg-border mx-1 h-6 w-px" />
           <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
             <option value="" disabled>Jump to a flow…</option>
@@ -305,7 +273,13 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
               )}
               <div>
                 <ScreenFrame
-                  {...{ project, flow, screen: s, vp, theme, zoom, showA11y, fixes }}
+                  {...{ project, vp, theme, zoom, showA11y, fixes }}
+                  frameKey={k}
+                  title={s.title}
+                  label={`${flow.title}: ${s.title}`}
+                  base={s.base}
+                  drive={s.drive}
+                  component={s.component}
                   step={i + 1}
                   selected={selected === k}
                   state={states[k] ?? {}}
@@ -345,141 +319,9 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
   )
 }
 
-/* ───────────────────────── one screen ───────────────────────── */
-
-type FrameProps = {
-  fixes: string
-  project: Project
-  flow: Flow
-  screen: FlowScreen
-  step: number
-  vp: Viewport
-  theme: ProjectTheme
-  zoom: number
-  selected: boolean
-  showA11y: boolean
-  state: ScreenState
-  report: (s: ScreenState) => void
-  pinned: Pinned | null
-  entries: Record<string, Entry>
-  open: (name: string) => void
-  onSelect: () => void
-  onFocus: () => void
-  onLocated: (d: { chain: Located[]; label: string; open: boolean }) => void
-}
-
-function ScreenFrame({ fixes, project, flow, screen, step, vp, theme, zoom, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated }: FrameProps) {
-  const box = useRef<HTMLDivElement>(null)
-  const ref = useRef<HTMLIFrameElement>(null)
-  // Screens load when they come near the viewport: thirty copies of the app at once is a lot.
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => {
-    if (mounted || !box.current) return
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setMounted(true), { rootMargin: "600px" })
-    io.observe(box.current)
-    return () => io.disconnect()
-  }, [mounted])
-  const [src] = useState(() => `preview.html?p=${project.manifest.id}&id=${encodeURIComponent(screen.base)}&theme=${theme.id}&fixed=1&drive=${encodeURIComponent(JSON.stringify(screen.drive))}${fixes ? `&fixes=${fixes}` : ""}`)
-  const cb = useRef({ report, onLocated })
-  cb.current = { report, onLocated }
-  useEffect(() => {
-    const onMsg = (e: MessageEvent<FromPreview & { __preview?: boolean }>) => {
-      if (e.source !== ref.current?.contentWindow || !e.data?.__preview) return
-      const d = e.data
-      if (d.type === "a11y") cb.current.report({ a11y: { issues: d.issues, warnings: d.warnings, findings: d.findings } })
-      else if (d.type === "driven") cb.current.report({ driven: d })
-      else if (d.type === "error") cb.current.report({ error: d.message })
-      else if (d.type === "located") cb.current.onLocated(d)
-      else if (d.type === "swapped") cb.current.report({ notShown: d.missing })
-    }
-    window.addEventListener("message", onMsg)
-    return () => window.removeEventListener("message", onMsg)
-  }, [])
-  const first = useRef(true)
-  // a frame that was still loading when the theme changed gets it again once loaded
-  const themeRef = useRef(theme)
-  themeRef.current = theme
-  const sendTheme = () => !src.includes(`&theme=${themeRef.current.id}&`) && ref.current?.contentWindow?.postMessage({ type: "theme", vars: themeRef.current.vars, attrs: themeRef.current.attrs }, location.origin)
-  useEffect(() => {
-    if (first.current) return void (first.current = false)
-    ref.current?.contentWindow?.postMessage({ type: "theme", vars: theme.vars, attrs: theme.attrs }, location.origin)
-  }, [theme])
-  // A selected screen is a picture of the app you can point at: clicks find components instead of pressing buttons.
-  const sendLocate = () => ref.current?.contentWindow?.postMessage({ type: "locate", on: selected }, location.origin)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(sendLocate, [selected, state.driven])
-
-  const failed = state.driven && !state.driven.ok
-  const ready = !!state.driven
-  const a = state.a11y
-  const k = labelScale(zoom)
-  return (
-    <div data-frame={screenKey(flow.id, screen.id)} data-fit={screenKey(flow.id, screen.id)} className="relative" style={{ width: vp.w }} onPointerDown={onSelect}>
-      <div className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2" style={{ width: Math.max(vp.w / k, 640), transform: `scale(${k})` }} onDoubleClick={onFocus} title="Double-click to zoom to this screen">
-        {selected && (
-          <div className="mb-1.5 w-full" onPointerDown={(e) => e.stopPropagation()}>
-            <div className="bg-background inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-md">
-              {!pinned ? (
-                <span className="text-muted-foreground flex items-center gap-1.5 px-2 py-1 text-[12px]">
-                  <MousePointerClick className="size-3.5" /> Click anything in the screen to see its component. Double-click opens it.
-                </span>
-              ) : !pinned.chain.length ? (
-                <span className="text-muted-foreground px-2 py-1 text-[12px]">{pinned.label} is not written by a component the scanner knows.</span>
-              ) : (
-                pinned.chain.slice(0, 5).map((c, i) => {
-                  const has = !!entries[c.name]
-                  return (
-                    <span key={`${c.name}${i}`} className="flex items-center gap-1">
-                      {i > 0 && <span className="text-muted-foreground text-[11px]">in</span>}
-                      <button
-                        disabled={!has}
-                        onClick={() => open(c.name)}
-                        title={has ? `Open ${c.name} on the Components canvas` : `${c.file}:${c.line} · not on the Components canvas`}
-                        className={cn("flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium", has ? (i === 0 ? "bg-[#0d99ff] text-white" : "bg-accent hover:bg-zinc-200") : "text-muted-foreground border border-dashed")}
-                      >
-                        {c.name}
-                        {c.library && <span className="opacity-70">· library</span>}
-                        {has && <ArrowUpRight className="size-3.5" />}
-                      </button>
-                    </span>
-                  )
-                })
-              )}
-            </div>
-          </div>
-        )}
-        <span className="w-full truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
-          <span className="text-muted-foreground mr-1.5 tabular-nums">{step}</span>
-          {screen.title}
-        </span>
-        {failed && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</span>}
-        {showA11y && ready && !failed && a && (
-          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", a.issues ? "bg-red-500/15 text-red-600" : a.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
-            {a.issues ? <CircleX className="size-3" /> : a.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
-            {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
-          </span>
-        )}
-        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
-        {screen.component && <span className="text-muted-foreground shrink-0 font-mono text-[11px]">{screen.component}</span>}
-      </div>
-      <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
-        {mounted && <iframe ref={ref} src={src} title={`${flow.title}: ${screen.title}`} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
-        {(!mounted || !ready) && (
-          <div className="bg-background/80 text-muted-foreground absolute inset-0 grid place-items-center text-xl backdrop-blur-sm">
-            {mounted ? (screen.drive.length ? `Getting there: ${screen.drive.length} step${screen.drive.length > 1 ? "s" : ""}…` : "Opening…") : screen.title}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
 function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string) => void }) {
-  const own = screen.component ? entries[screen.component] : undefined
-  const byEye = [...new Map((state.a11y?.findings ?? []).filter((f) => f.level === "warn" && /contrast/i.test(f.check)).map((f) => [f.what, `Accessibility: ${f.check} ${f.value} on ${f.what}`])).entries()]
-  const routes = routeFindings(state.a11y?.findings ?? [], screen.component)
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
@@ -521,33 +363,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             </ol>
           </section>
         )}
-        <section>
-          <h3 className={h}>Accessibility on this screen · where to fix</h3>
-          {!state.a11y ? (
-            <p className="text-muted-foreground text-[13px]">Scanning…</p>
-          ) : routes.length ? (
-            <Routing routes={routes} here="this screen" entries={entries} uses={uses} onOpen={(e) => onOpen(e, "actions")} onFixHere={own ? () => onOpen(own, "actions") : undefined} />
-          ) : (
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700"><CircleCheck className="size-3.5" /> No failed checks.</p>
-          )}
-          {!!byEye.length && (
-            <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50/60 p-2.5">
-              <p className="text-[13px] font-semibold">Check by eye <span className="text-muted-foreground font-normal tabular-nums">{byEye.length}</span></p>
-              <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
-              <ul className="mt-1.5 space-y-1">
-                {byEye.map(([what, text]) => (
-                  <li key={what} className="flex items-center gap-2 text-[12px] leading-snug">
-                    <span className="min-w-0 flex-1 truncate">{what}</span>
-                    <button onClick={() => settle(text)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[11px] font-medium" title="I looked at it at this width and it reads fine. Saved for every screen and component that shows it.">
-                      Looks fine
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <p className="text-muted-foreground mt-2 text-[11.5px] leading-snug">A problem seen here is fixed where its code lives. Library fixes are made on the Components canvas and reach every screen that uses the component.</p>
-        </section>
+        <ScreenChecks state={state} component={screen.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />
         <section>
           <h3 className={h}>How the user gets here</h3>
           <ol className="space-y-2">

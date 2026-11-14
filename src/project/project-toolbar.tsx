@@ -111,7 +111,7 @@ export function ProjectToolbar(p: Props) {
           <PanelLeft />
         </IconBtn>
         {!p.sidebarOpen && <div className="px-1.5 text-sm font-semibold">{p.project.manifest.name}</div>}
-        {!!p.project.flows.length && <CanvasSwitch current="components" set={p.setCanvas} />}
+        <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
         <span className="bg-border mx-1 h-6 w-px" />
         <nav className="flex items-center gap-0.5" aria-label="Pages">
           <span className="text-muted-foreground px-1 text-[10px] font-semibold tracking-wider uppercase">Library</span>
