@@ -6,7 +6,8 @@ import { useState } from "react"
 import { ProjectCanvas } from "./project-canvas"
 import { FlowsCanvas } from "./flows-canvas"
 import { MapCanvas } from "./map-canvas"
-import { canvasFromUrl, type CanvasId } from "./canvas-switch"
+import { AuditCanvas } from "./audit-canvas"
+import { canvasFromUrl, canvasesOf, type CanvasId } from "./canvas-switch"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./types"
@@ -24,15 +25,16 @@ const project = projects[id]
 document.title = project ? `${project.manifest.name} · project canvas` : "Project canvas"
 
 /**
- * A project holds its canvases: components, user flows, and the map of every screen. They link both ways: a
- * component in a flow screen opens on the Components canvas, and a component lists the flow screens it appears in.
+ * A project holds its canvases: components, user flows, the map of every screen, and the audit of every open
+ * issue. They link both ways: a component in a flow screen opens on the Components canvas, and a component lists the
+ * flow screens it appears in.
  */
 type Focus = { entry?: string; screen?: string; tab?: "checks" | "actions"; from?: { key: string; title: string } }
 
 function Workspace({ project }: { project: Project }) {
   const [canvas, setCanvasState] = useState<CanvasId>(() => {
     const c = canvasFromUrl()
-    return c !== "components" && !project.flows.length ? "components" : c
+    return canvasesOf(project).some((x) => x.id === c) ? c : "components"
   })
   const [focus, setFocus] = useState<Focus>({})
   const go = (c: CanvasId, f: Focus = {}) => {
@@ -43,6 +45,7 @@ function Workspace({ project }: { project: Project }) {
     setFocus(f)
     setCanvasState(c)
   }
+  if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("map", { screen })} setCanvas={go} />
   if (canvas === "flows" || canvas === "map") {
     // Components the flows can link to: everything in the manifest, plus new code from main.
     const pages: Page[] = withFound(project, [

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, FileCode2, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, X } from "lucide-react"
+import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, Flag, FileCode2, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -16,6 +16,9 @@ import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
+import { useAudit } from "./audit-data"
+import { prioritiesOn, type Priority } from "./audit"
+import { PriorityChip } from "./audit-canvas"
 
 const SIDEBAR = 272
 const ARROW = 260
@@ -42,6 +45,10 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("motioncn:sidebar") !== "false")
   const [showA11y, setShowA11y] = useState(true)
+  // priorities on screens: each screen's highest open issue (from the audit)
+  const [showPriority, setShowPriority] = useState(false)
+  const audit = useAudit(project)
+  const priorities = useMemo(() => (showPriority ? prioritiesOn(audit.issues) : {}), [audit.issues, showPriority])
   const [selected, setSelected] = useState<string | null>(focusScreen ?? null)
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
@@ -129,7 +136,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               fixes={fixes}
               index={i + 1}
               flow={f}
-              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open }}
+              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities }}
               onSelect={setSelected}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
@@ -184,6 +191,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             </button>
           )}
           <TB label="Accessibility badges" active={showA11y} onClick={() => setShowA11y(!showA11y)}><Accessibility /></TB>
+          <TB label="Priorities: each screen's highest open issue" active={showPriority} onClick={() => setShowPriority(!showPriority)}><Flag /></TB>
           <span className="bg-border mx-0.5 h-5 w-px" />
           <TB label="Zoom out" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}><Minus /></TB>
           <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(view.z * 100)}%</span>
@@ -243,9 +251,10 @@ type RowProps = {
   onFocus: (k: string) => void
   onLocated: (k: string, d: { chain: Located[]; label: string; open: boolean }) => void
   goScreen: (k: string) => void
+  priorities: Record<string, { level: Priority; count: number }>
 }
 
-function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen }: RowProps) {
+function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities }: RowProps) {
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
@@ -281,6 +290,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
                   drive={s.drive}
                   component={s.component}
                   step={i + 1}
+                  chips={<PriorityChip p={priorities[k]} />}
                   selected={selected === k}
                   state={states[k] ?? {}}
                   report={(st) => report(k, st)}

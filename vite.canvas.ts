@@ -10,6 +10,7 @@ import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
 import { autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
+import { checkExport } from "./src/project/export-paths.ts"
 import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./vite.pagedraft.ts"
 
 const run = promisify(execFile)
@@ -1141,6 +1142,23 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               live(server).ws.send({ type: "custom", event: "canvas:store", data: { project: p.id, key: k, from: body.from } })
               return send(200, { ok: true })
             }
+          }
+          if (url.pathname === "/export" && req.method === "POST") {
+            // Export for agents (Audit canvas). The browser builds the files, since only it has the live checks; they
+            // replace the last export in exports/<id>/agent/. Every path is checked first (src/project/export-paths.ts).
+            const p = projects.find((x) => x.id === url.searchParams.get("project"))
+            if (!p || !/^[\w-]+$/.test(p.id)) return send(400, { error: "unknown project" })
+            const checked = checkExport(((await readBody(req)) as unknown as { files?: unknown }).files)
+            if (!checked.ok) return send(400, { error: checked.error })
+            const dir = path.join(root, "exports", p.id, "agent")
+            const targets = Object.entries(checked.files).map(([rel, text]) => [path.resolve(dir, rel), text] as const)
+            if (targets.some(([file]) => !file.startsWith(dir + path.sep))) return send(400, { error: "refused path" })
+            fs.rmSync(dir, { recursive: true, force: true })
+            for (const [file, text] of targets) {
+              fs.mkdirSync(path.dirname(file), { recursive: true })
+              fs.writeFileSync(file, text)
+            }
+            return send(200, { dir, count: targets.length })
           }
           if (url.pathname === "/results") {
             // The last live check of each entry's current version, for the commit it was scanned at. Statuses are then

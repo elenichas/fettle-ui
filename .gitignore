@@ -4,3 +4,5 @@ dist
 .vercel
 .netlify
 .canvas
+# Export for agents (Audit canvas)
+exports

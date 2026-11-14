@@ -34,6 +34,8 @@ function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
 function countOf(p: Project, c: CanvasId) {
   if (c === "flows") return p.flows.length
   if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
+  // the audit's count needs the live checks: shown on the canvas itself
+  if (c === "audit") return null
   return p.manifest.pages.reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
 }
 

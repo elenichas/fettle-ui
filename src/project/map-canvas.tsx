@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Accessibility, ArrowUpRight, Check, ClipboardCopy, FileCode2, LocateFixed, Maximize, Minus, Monitor, PanelLeft, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
+import { Accessibility, ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Maximize, Minus, Monitor, PanelLeft, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -18,6 +18,9 @@ import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, labelScale, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
+import { useAudit } from "./audit-data"
+import { nodePriorities } from "./audit"
+import { PriorityChip } from "./audit-canvas"
 
 const SIDEBAR = 272
 const PANEL = 400
@@ -51,8 +54,12 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("motioncn:sidebar") !== "false")
   const [showA11y, setShowA11y] = useState(true)
   const [kindFilter, setKindFilter] = useState<ScreenKind | "">("")
+  // priorities on screens: each screen's highest open issue (from the audit)
+  const [showPriority, setShowPriority] = useState(false)
+  const audit = useAudit(project)
   const graph = useMemo(() => screenGraph(project), [project])
   const laid = useMemo(() => layout(graph, { w: vp.w, h: vp.h, gapX: GAP_X }), [graph, vp.w, vp.h])
+  const priorities = useMemo(() => nodePriorities(audit.issues, graph), [audit.issues, graph])
   const [selected, setSelected] = useState<string | null>(() => (focusScreen ? (graph.byScreen[focusScreen] ?? (graph.nodes.some((n) => n.id === focusScreen) ? focusScreen : null)) : null))
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
@@ -151,7 +158,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                     base={n.base}
                     drive={n.drive}
                     component={n.component}
-                    chips={<KindChip node={n} />}
+                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}</>}
                     canMount={view.z >= LIVE_ZOOM}
                     selected={selected === n.id}
                     state={shown[n.id] ?? {}}
@@ -203,6 +210,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
             </button>
           )}
           <TB label="Accessibility badges" active={showA11y} onClick={() => setShowA11y(!showA11y)}><Accessibility /></TB>
+          <TB label="Priorities: each screen's highest open issue" active={showPriority} onClick={() => setShowPriority(!showPriority)}><Flag /></TB>
           <span className="bg-border mx-0.5 h-5 w-px" />
           <TB label="Zoom out" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}><Minus /></TB>
           <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(view.z * 100)}%</span>

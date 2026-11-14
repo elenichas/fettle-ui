@@ -1,13 +1,14 @@
-import { Component as ComponentIcon, Network, Workflow } from "lucide-react"
+import { ClipboardList, Component as ComponentIcon, Network, Workflow } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 
 /** The canvases nested in a project. */
-export type CanvasId = "components" | "flows" | "map"
+export type CanvasId = "components" | "flows" | "map" | "audit"
 export const CANVASES = [
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
   { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow, needsFlows: true },
   { id: "map" as const, label: "Map", hint: "Every screen once, and every way between them", icon: Network, needsFlows: true },
+  { id: "audit" as const, label: "Audit", hint: "Every open issue, by priority, ready to triage and hand to an agent", icon: ClipboardList, needsFlows: false },
 ]
 /** The canvases a project has: flows and the map need traced flows. */
 export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)
