@@ -1,0 +1,305 @@
+{
+  "malformedWrite": {
+    "status": 400,
+    "data": {
+      "error": "Not saved: broken: must be an object of findings",
+      "problems": [
+        "broken: must be an object of findings"
+      ]
+    }
+  },
+  "differentRecords": [
+    {
+      "status": 200,
+      "data": {
+        "ok": true,
+        "value": {
+          "A": {
+            "state": "filed",
+            "url": "https://example.com/A",
+            "at": "t"
+          }
+        }
+      },
+      "recording": null
+    },
+    {
+      "status": 200,
+      "data": {
+        "ok": true,
+        "value": {
+          "A": {
+            "state": "filed",
+            "url": "https://example.com/A",
+            "at": "t"
+          },
+          "B": {
+            "state": "filed",
+            "url": "https://example.com/B",
+            "at": "t"
+          }
+        }
+      },
+      "recording": null
+    },
+    {
+      "status": 200,
+      "data": {
+        "value": {
+          "A": {
+            "state": "filed",
+            "url": "https://example.com/A",
+            "at": "t"
+          },
+          "B": {
+            "state": "filed",
+            "url": "https://example.com/B",
+            "at": "t"
+          }
+        }
+      },
+      "recording": null
+    }
+  ],
+  "newSameOwnerBucket": [
+    {
+      "status": 200,
+      "data": {
+        "ok": true,
+        "value": {
+          "alpha": {
+            "first": {
+              "state": "accepted",
+              "note": "A",
+              "at": "t"
+            }
+          }
+        }
+      },
+      "recording": null
+    },
+    {
+      "status": 200,
+      "data": {
+        "ok": true,
+        "value": {
+          "alpha": {
+            "second": {
+              "state": "accepted",
+              "note": "B",
+              "at": "t"
+            }
+          }
+        }
+      },
+      "recording": null
+    },
+    {
+      "status": 200,
+      "data": {
+        "value": {
+          "alpha": {
+            "second": {
+              "state": "accepted",
+              "note": "B",
+              "at": "t"
+            }
+          }
+        }
+      },
+      "recording": null
+    }
+  ],
+  "queryActive": {
+    "status": 200,
+    "data": {
+      "status": "active"
+    },
+    "recording": "GET_api_items__status-active.json"
+  },
+  "queryArchived": {
+    "status": 503,
+    "data": {
+      "detail": "No recorded answer for GET /api/items?status=archived (add GET_api_items__status-archived.json to src/projects/audit-fixture/fixtures)."
+    }
+  },
+  "phone": {
+    "status": 200,
+    "data": {
+      "ok": true,
+      "firstSeen": {},
+      "result": {
+        "issues": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "check": "Fits the screen",
+            "what": "page",
+            "value": "220px too wide",
+            "level": "fail",
+            "viewport": "Phone"
+          }
+        ],
+        "viewports": [
+          "Phone"
+        ],
+        "shown": "",
+        "at": 1,
+        "views": {
+          "Phone": {
+            "findings": [
+              {
+                "check": "Fits the screen",
+                "what": "page",
+                "value": "220px too wide",
+                "level": "fail",
+                "viewport": "Phone"
+              }
+            ],
+            "at": 1
+          }
+        }
+      }
+    },
+    "recording": null
+  },
+  "desktop": {
+    "status": 200,
+    "data": {
+      "ok": true,
+      "firstSeen": {},
+      "result": {
+        "issues": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "check": "Fits the screen",
+            "what": "page",
+            "value": "220px too wide",
+            "level": "fail",
+            "viewport": "Phone"
+          }
+        ],
+        "viewports": [
+          "Phone",
+          "Desktop"
+        ],
+        "shown": "",
+        "at": 2,
+        "views": {
+          "Phone": {
+            "findings": [
+              {
+                "check": "Fits the screen",
+                "what": "page",
+                "value": "220px too wide",
+                "level": "fail",
+                "viewport": "Phone"
+              }
+            ],
+            "at": 1
+          },
+          "Desktop": {
+            "findings": [],
+            "at": 2
+          }
+        }
+      }
+    },
+    "recording": null
+  },
+  "unseen": {
+    "status": 200,
+    "data": {
+      "ok": true,
+      "firstSeen": {},
+      "result": {
+        "issues": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "check": "Fits the screen",
+            "what": "page",
+            "value": "220px too wide",
+            "level": "fail",
+            "viewport": "Phone"
+          }
+        ],
+        "viewports": [
+          "Phone",
+          "Desktop"
+        ],
+        "shown": "",
+        "at": 2,
+        "views": {
+          "Phone": {
+            "findings": [
+              {
+                "check": "Fits the screen",
+                "what": "page",
+                "value": "220px too wide",
+                "level": "fail",
+                "viewport": "Phone"
+              }
+            ],
+            "at": 1
+          },
+          "Desktop": {
+            "findings": [],
+            "at": 2
+          }
+        }
+      }
+    },
+    "recording": null
+  },
+  "resultsFinal": {
+    "status": 200,
+    "data": {
+      "results": {
+        "screen-page": {
+          "issues": 1,
+          "warnings": 0,
+          "findings": [
+            {
+              "check": "Fits the screen",
+              "what": "page",
+              "value": "220px too wide",
+              "level": "fail",
+              "viewport": "Phone"
+            }
+          ],
+          "viewports": [
+            "Phone",
+            "Desktop"
+          ],
+          "shown": "",
+          "at": 2,
+          "views": {
+            "Phone": {
+              "findings": [
+                {
+                  "check": "Fits the screen",
+                  "what": "page",
+                  "value": "220px too wide",
+                  "level": "fail",
+                  "viewport": "Phone"
+                }
+              ],
+              "at": 1
+            },
+            "Desktop": {
+              "findings": [],
+              "at": 2
+            }
+          }
+        }
+      },
+      "firstSeen": {
+        "screen-page": {}
+      },
+      "logs": {}
+    },
+    "recording": null
+  }
+}

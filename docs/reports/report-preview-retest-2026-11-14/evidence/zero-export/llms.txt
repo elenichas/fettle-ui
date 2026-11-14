@@ -1,0 +1,14 @@
+# audit-fixture: design and accessibility issues
+
+> Issues found by the motioncn project canvas in ../audit-fixture at commit a8d0231, exported 2026-11-14T18:53:24.926Z.
+> 0 open (P1 0, P2 0, P3 0, P4 0). Live checks were included for 0 of 2 components; the rest carry review and scan findings only.
+
+## Start here
+- README.md: what the files are, and how to work through them
+- issues-index.json: one row per issue (id, priority, title, component, status, ticket file), highest priority first
+- tickets/<id>.md: one ready-to-file ticket per issue
+
+## Data
+- issues.json / issues.jsonl: every issue with evidence, ownership, screens, reproduce steps, fix and acceptance
+- patterns.json: issues that recur across components, as suggested epics
+- decisions.json: what reviewers decided on the canvas, and issues already triaged (intentional or filed)

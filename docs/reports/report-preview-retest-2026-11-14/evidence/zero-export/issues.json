@@ -1,0 +1,28 @@
+{
+  "meta": {
+    "schema": 1,
+    "project": "audit-fixture",
+    "name": "audit-fixture",
+    "repo": "../audit-fixture",
+    "commit": "a8d0231",
+    "scannedAt": "2026-11-14T18:49:17.816Z",
+    "exportedAt": "2026-11-14T18:53:24.926Z",
+    "live": {
+      "included": false,
+      "entries": 0,
+      "of": 2,
+      "notOnAnyScreen": 0,
+      "widths": {}
+    },
+    "counts": {
+      "issues": 0,
+      "open": 0,
+      "P1": 0,
+      "P2": 0,
+      "P3": 0,
+      "P4": 0,
+      "patterns": 0
+    }
+  },
+  "issues": []
+}

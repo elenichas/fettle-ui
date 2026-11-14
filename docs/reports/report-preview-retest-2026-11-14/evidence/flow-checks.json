@@ -1,0 +1,200 @@
+{
+  "first-booking/gate@390": {
+    "ok": true
+  },
+  "first-booking/gate@1280": {
+    "ok": true
+  },
+  "first-booking/suite@390": {
+    "ok": true
+  },
+  "first-booking/suite@1280": {
+    "ok": true
+  },
+  "first-booking/dates@390": {
+    "ok": true
+  },
+  "first-booking/dates@1280": {
+    "ok": true
+  },
+  "first-booking/extras@390": {
+    "ok": true
+  },
+  "first-booking/extras@1280": {
+    "ok": true
+  },
+  "first-booking/trip@390": {
+    "ok": true
+  },
+  "first-booking/room@390": {
+    "ok": true
+  },
+  "first-booking/room@1280": {
+    "ok": true
+  },
+  "first-booking/trip@1280": {
+    "ok": true
+  },
+  "first-booking/review@390": {
+    "ok": true
+  },
+  "first-booking/review@1280": {
+    "ok": true
+  },
+  "first-booking/confirmed@390": {
+    "ok": true
+  },
+  "first-booking/confirmed@1280": {
+    "ok": true
+  },
+  "first-booking/today@390": {
+    "ok": true
+  },
+  "first-booking/today@1280": {
+    "ok": true
+  },
+  "open-booking/gate@390": {
+    "ok": true
+  },
+  "open-booking/gate@1280": {
+    "ok": true
+  },
+  "open-booking/find@390": {
+    "ok": true
+  },
+  "open-booking/welcome@390": {
+    "ok": true
+  },
+  "open-booking/welcome@1280": {
+    "ok": true
+  },
+  "open-booking/find@1280": {
+    "ok": true
+  },
+  "open-booking/days@390": {
+    "ok": true
+  },
+  "open-booking/days@1280": {
+    "ok": true
+  },
+  "open-booking/suite@390": {
+    "ok": true
+  },
+  "open-booking/suite@1280": {
+    "ok": true
+  },
+  "open-booking/today@390": {
+    "ok": true
+  },
+  "open-booking/today@1280": {
+    "ok": true
+  },
+  "return-rebook/gate@390": {
+    "ok": true
+  },
+  "return-rebook/gate@1280": {
+    "ok": true
+  },
+  "return-rebook/welcome-back@390": {
+    "ok": true
+  },
+  "return-rebook/welcome-back@1280": {
+    "ok": true
+  },
+  "return-rebook/suite@390": {
+    "ok": true
+  },
+  "return-rebook/suite@1280": {
+    "ok": true
+  },
+  "return-rebook/dates@390": {
+    "ok": true
+  },
+  "return-rebook/dates@1280": {
+    "ok": true
+  },
+  "return-rebook/extras@390": {
+    "ok": true
+  },
+  "return-rebook/extras@1280": {
+    "ok": true
+  },
+  "return-rebook/review@390": {
+    "ok": true
+  },
+  "return-rebook/review@1280": {
+    "ok": true
+  },
+  "return-rebook/confirmed@390": {
+    "ok": true
+  },
+  "return-rebook/confirmed@1280": {
+    "ok": true
+  },
+  "plan-days/today@390": {
+    "ok": true
+  },
+  "plan-days/today@1280": {
+    "ok": true
+  },
+  "plan-days/plan@390": {
+    "ok": true
+  },
+  "plan-days/plan@1280": {
+    "ok": true
+  },
+  "plan-days/add@390": {
+    "ok": true
+  },
+  "plan-days/add@1280": {
+    "ok": true
+  },
+  "concierge/today@390": {
+    "ok": true
+  },
+  "concierge/today@1280": {
+    "ok": true
+  },
+  "concierge/nefeli@390": {
+    "ok": true
+  },
+  "concierge/nefeli@1280": {
+    "ok": true
+  },
+  "manage-stay/today@390": {
+    "ok": true
+  },
+  "manage-stay/today@1280": {
+    "ok": true
+  },
+  "manage-stay/stay@390": {
+    "ok": true
+  },
+  "manage-stay/stay@1280": {
+    "ok": true
+  },
+  "manage-stay/profile@390": {
+    "ok": true
+  },
+  "manage-stay/profile@1280": {
+    "ok": true
+  },
+  "manage-stay/gate@390": {
+    "ok": true
+  },
+  "manage-stay/gate@1280": {
+    "ok": true
+  },
+  "after-stay/today@390": {
+    "ok": true
+  },
+  "after-stay/today@1280": {
+    "ok": true
+  },
+  "after-stay/journal@390": {
+    "ok": true
+  },
+  "after-stay/journal@1280": {
+    "ok": true
+  }
+}

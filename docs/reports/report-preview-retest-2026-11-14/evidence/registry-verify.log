@@ -1,0 +1,51 @@
+
+> motioncn@1.0.0 test
+> npm run registry:verify
+
+
+> motioncn@1.0.0 registry:verify
+> node scripts/verify-registry.mjs
+
+✓ agent-task  (2 items, npm: motion, lucide-react)
+✓ animated-accordion  (2 items, npm: motion, radix-ui, lucide-react)
+✓ bookshelf  (2 items, npm: motion, lucide-react)
+✓ command-palette  (2 items, npm: motion, lucide-react)
+✓ day-night-switch  (2 items, npm: motion, radix-ui)
+✓ demo-state  (1 items, npm: none)
+✓ dock  (2 items, npm: motion, lucide-react)
+✓ donut-breakdown  (3 items, npm: motion)
+✓ feature-bento  (3 items, npm: motion, lucide-react)
+✓ filter-chart  (3 items, npm: motion, lucide-react)
+✓ image-generation  (2 items, npm: motion, lucide-react)
+✓ light-switch  (2 items, npm: motion, radix-ui)
+✓ marquee  (2 items, npm: motion, lucide-react)
+✓ mood-slider  (2 items, npm: motion)
+✓ morph-button  (2 items, npm: motion, lucide-react)
+✓ music-player  (2 items, npm: motion, lucide-react)
+✓ notebook-flip  (2 items, npm: motion, lucide-react)
+✓ notification-stack  (2 items, npm: motion, lucide-react)
+✓ otp-input  (2 items, npm: motion, input-otp)
+✓ pomodoro-timer  (3 items, npm: motion, lucide-react)
+✓ popover-form  (2 items, npm: motion, lucide-react)
+✓ price-range  (3 items, npm: motion)
+✓ prompt-input  (3 items, npm: motion, lucide-react)
+✓ reaction-button  (3 items, npm: motion, lucide-react)
+✓ reasoning  (3 items, npm: motion, lucide-react)
+✓ rotary-knob  (2 items, npm: motion, lucide-react)
+✓ slide-to-confirm  (3 items, npm: motion, lucide-react)
+✓ sliding-tabs  (2 items, npm: motion, lucide-react)
+✓ slot-number  (1 items, npm: motion)
+✓ spotlight-card  (3 items, npm: motion, lucide-react)
+✓ star-rating  (2 items, npm: motion, lucide-react)
+✓ stat-card  (3 items, npm: motion, lucide-react)
+✓ swipe-cards  (3 items, npm: motion, lucide-react)
+✓ swipe-to-delete  (2 items, npm: motion, lucide-react)
+✓ testimonial-stack  (2 items, npm: motion, lucide-react)
+✓ text-shimmer  (1 items, npm: none)
+✓ tilt-ticket  (2 items, npm: motion, lucide-react)
+✓ timeline-scrubber  (2 items, npm: motion, lucide-react)
+✓ todo-list  (2 items, npm: motion, radix-ui, lucide-react)
+✓ voice-input  (3 items, npm: motion, lucide-react)
+✓ weather-widget  (3 items, npm: motion, lucide-react)
+
+All 41 items install and typecheck on their own.
