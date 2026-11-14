@@ -17,7 +17,8 @@ import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
 import { useAudit } from "./audit-data"
-import { prioritiesOn, type Priority } from "./audit"
+import { nodePriorities, type Priority } from "./audit"
+import { screenGraph } from "./map"
 import { PriorityChip } from "./audit-canvas"
 
 const SIDEBAR = 272
@@ -48,7 +49,13 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
   const audit = useAudit(project)
-  const priorities = useMemo(() => (showPriority ? prioritiesOn(audit.issues) : {}), [audit.issues, showPriority])
+  // an issue lists each screen once (as on the Map); every flow screen that is that screen shows it
+  const priorities = useMemo(() => {
+    if (!showPriority) return {}
+    const g = screenGraph(project)
+    const byNode = nodePriorities(audit.issues, g)
+    return Object.fromEntries(Object.entries(g.byScreen).flatMap(([k, n]) => (byNode[n] ? [[k, byNode[n]]] : [])))
+  }, [audit.issues, showPriority, project])
   const [selected, setSelected] = useState<string | null>(focusScreen ?? null)
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
