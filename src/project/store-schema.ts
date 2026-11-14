@@ -39,7 +39,7 @@ export const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
   decisions: (value) =>
     eachRecord(value, (_k, d) => (!isObj(d) ? "must be an object" : !DECISIONS.includes((d.status ?? null) as string | null) ? `status must be one of ${DECISIONS.filter(Boolean).join(", ")}` : !optStr(d.note) ? "note must be text" : null)),
   /** issue → { state: "intentional" | "filed", note?, url?, at } */
-  triage: (value) => eachRecord(value, (_k, t) => (!isObj(t) ? "must be an object" : !["intentional", "filed"].includes(t.state as string) ? "state must be intentional or filed" : !optStr(t.url) || !optStr(t.note) ? "url and note must be text" : null)),
+  triage: (value) => eachRecord(value, (_k, t) => (!isObj(t) ? "must be an object" : !["intentional", "filed"].includes(t.state as string) ? "state must be intentional or filed" : !optStr(t.url) || !optStr(t.note) || !optStr(t.entry) ? "url, note and entry must be text" : null)),
   /** policy (or "policy@theme") → option id */
   policies: (value) => eachRecord(value, (_k, v) => (str(v) ? null : "must be an option id")),
 }

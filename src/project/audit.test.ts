@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { pages, project } from "./__fixtures__/project"
-import { byPriority, checkOf, filterIssues, impactOf, issuesOf, patternsOf, PATTERN_MIN, priorityOf, type AuditInput, type AuditIssue } from "./audit"
+import { byPriority, checkOf, filterIssues, impactOf, issuesOf, patternsOf, PATTERN_MIN, priorityOf, reconcileTriage, type AuditInput, type AuditIssue } from "./audit"
 import type { A11yResult } from "./project-frame"
 import type { Entry } from "./types"
 
@@ -39,6 +39,34 @@ describe("issue ids (AU-1)", () => {
     const x = only.find((i) => i.check === "contrast")!
     expect(x.id).not.toBe("card.contrast")
     expect(x.triage?.url).toBe("https://t/9")
+  })
+  describe("an earlier-scheme decision after a same-named component is added (N02)", () => {
+    const shown: Entry = { id: "place~src/ui/card.tsx~Card", title: "Card", confidence: "assumed", where: "src/ui/card.tsx:1" }
+    const twin: Entry = { id: "place~src/other/card.tsx~Card", title: "Card", confidence: "assumed", where: "src/other/card.tsx:3" }
+    const filed = { state: "filed" as const, url: "https://t/9", at: "t" }
+    const both = (triage: AuditInput["triage"]) => issuesOf({ ...input, entries: [shown, twin], results: { [shown.id]: results.card, [twin.id]: results.card }, triage }).filter((x) => x.check === "contrast")
+    it("is moved to the issue's own id while the match is certain", () => {
+      const only = issuesOf({ ...input, entries: [shown], results: { [shown.id]: results.card }, triage: { "card.contrast": filed } })
+      const x = only.find((i) => i.check === "contrast")!
+      expect(reconcileTriage(only, { "card.contrast": filed }).migrate).toEqual([{ from: "card.contrast", to: x.id, entry: shown.id }])
+    })
+    it("stays with the entry it names", () => {
+      const list = both({ "card.contrast": { ...filed, entry: shown.id } })
+      expect(list.find((x) => x.entry === shown.id)?.status).toBe("filed")
+      expect(list.find((x) => x.entry === twin.id)?.status).toBe("open")
+    })
+    it("that names no entry is not guessed, but listed to reattach", () => {
+      const triage = { "card.contrast": filed }
+      const list = both(triage)
+      expect(list.every((x) => x.status === "open")).toBe(true)
+      const { unmatched, migrate } = reconcileTriage(list, triage)
+      expect(migrate).toEqual([])
+      expect(unmatched).toHaveLength(1)
+      expect(unmatched[0].candidates.map((x) => x.entry).sort()).toEqual([twin.id, shown.id].sort())
+    })
+    it("of an issue that is gone (fixed) is kept quietly", () => {
+      expect(reconcileTriage(both({}), { "header.contrast": filed }).unmatched).toEqual([])
+    })
   })
   it("do not depend on the order entries come in (F07)", () => {
     // a second entry showing Card (in another file): which one comes first must not change either id

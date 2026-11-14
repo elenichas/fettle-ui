@@ -19,7 +19,8 @@ import { screenGraph, slug, type ScreenGraph } from "./map"
 export type Impact = "broken-task" | "accessibility" | "consistency" | "cosmetic"
 export type Severity = "high" | "medium" | "low"
 export type Priority = "P1" | "P2" | "P3" | "P4"
-export type Triage = { state: "intentional" | "filed"; note?: string; url?: string; at: string }
+/** entry: the component entry it was decided on (recorded since a legacy id could stop naming one entry). */
+export type Triage = { state: "intentional" | "filed"; note?: string; url?: string; at: string; entry?: string }
 
 export type AuditIssue = {
   /** "<component>.<check>": stays the same when only counts or values in the finding change. */
@@ -269,7 +270,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const policies = (type?.policies ?? []).map((p) => POLICIES.find((x) => x.id === p)?.title).filter(Boolean)
       const evidence = g.items.map((x) => (x.viewports?.length ? `${x.text.replace(LIVE, "")} (${[...new Set(x.viewports)].join(", ")})` : x.text.replace(LIVE, "")))
       // (an Intentional saved before it was the canvas's Settle still counts)
-      const triage: Triage | undefined = settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : (i.triage?.[id] ?? i.triage?.[`${legacy}.${check}`])
+      const triage: Triage | undefined = settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : (i.triage?.[id] ?? legacyTriage(i.triage, `${legacy}.${check}`, `${name}.${check}`, entry.id))
       const ownership = g.items.find((x) => x.ownership)?.ownership
       out.push({
         id,
@@ -304,6 +305,45 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
     }
   }
   return out.sort(byPriority)
+}
+
+/**
+ * A decision saved under an earlier id. Its own id is read first. A plain-name record also stays with the entry it
+ * names, after a same-named component was added. A plain-name record that names no entry is not guessed: once its
+ * name is shared, reconcileTriage lists it for someone to reattach.
+ */
+function legacyTriage(triage: Record<string, Triage> | undefined, legacy: string, plain: string, entry: string): Triage | undefined {
+  if (!triage) return undefined
+  if (legacy !== plain) {
+    const t = triage[plain]
+    return triage[legacy] ?? (t?.entry === entry ? t : undefined)
+  }
+  const t = triage[legacy]
+  return t && (!t.entry || t.entry === entry) ? t : undefined
+}
+
+/**
+ * Saved decisions against the issues. migrate: records found under an earlier id, to save under the issue's own
+ * id (with its entry) while the match is still certain. unmatched: records whose issue may still exist under a
+ * new id (same name and check), so a person can reattach them. A record whose issue is gone (fixed) is kept quietly.
+ */
+export function reconcileTriage(issues: AuditIssue[], triage: Record<string, Triage>) {
+  const ids = new Set(issues.map((x) => x.id))
+  const migrate: Array<{ from: string; to: string; entry: string }> = []
+  const unmatched: Array<{ key: string; triage: Triage; candidates: AuditIssue[] }> = []
+  for (const [key, t] of Object.entries(triage)) {
+    if (ids.has(key)) continue
+    const owner = issues.find((x) => x.triage === t)
+    if (owner) {
+      if (!triage[owner.id]) migrate.push({ from: key, to: owner.id, entry: owner.entry })
+      continue
+    }
+    const dot = key.indexOf(".")
+    const [name, check] = [key.slice(0, dot).split("~")[0], key.slice(dot + 1)]
+    const candidates = issues.filter((x) => x.check === check && x.id.split(".")[0].split("~")[0] === name && !triage[x.id])
+    if (candidates.length) unmatched.push({ key, triage: t, candidates })
+  }
+  return { migrate, unmatched }
 }
 
 /* ───────────────────────── patterns ───────────────────────── */

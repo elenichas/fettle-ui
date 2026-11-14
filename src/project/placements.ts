@@ -18,7 +18,15 @@ export type Placement = {
 
 export function usePlacements(project: string) {
   const [list, setList] = useState<Placement[]>([])
-  const load = useCallback(() => fetch(`/__canvas/placements?project=${encodeURIComponent(project)}`).then((r) => (r.ok ? r.json() : [])).then(setList, () => {}), [project])
+  /** The saved placements have been read (until then the list is empty, not "none placed"). */
+  const [loaded, setLoaded] = useState(false)
+  const load = useCallback(
+    () =>
+      fetch(`/__canvas/placements?project=${encodeURIComponent(project)}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((l: Placement[]) => (setList(l), setLoaded(true)), () => {}),
+    [project],
+  )
   useEffect(() => {
     load()
     const hot = import.meta.hot
@@ -32,6 +40,7 @@ export function usePlacements(project: string) {
   }
   return {
     list,
+    loaded,
     get: (id: string) => list.find((p) => p.id === id),
     place: (p: Omit<Placement, "placedAt">) => save([...list.filter((x) => x.id !== p.id), { ...p, placedAt: new Date().toISOString() }]),
     unplace: (id: string) => save(list.filter((x) => x.id !== id)),

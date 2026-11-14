@@ -6,6 +6,7 @@
 import * as React from "react"
 import { useEffect } from "react"
 import { drive } from "./drive"
+import { requestInit } from "./request-init"
 
 type Options = {
   /** The project id. */
@@ -34,14 +35,33 @@ async function mount({ project, api = ["/api/"], ready }: Options) {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
     const u = new URL(url, location.href)
     if (!(u.origin === location.origin && api.some((p) => u.pathname.startsWith(p)))) return realFetch(input, init)
-    const r = await realFetch(`/__canvas/page-api/${project}${u.pathname}${u.search}`, init)
+    // A Request carries its own method, headers and body: they go along (init, when given, still wins, as in fetch)
+    const sent = input instanceof Request ? await requestInit(input, init) : init
+    const r = await realFetch(`/__canvas/page-api/${project}${u.pathname}${u.search}`, sent)
     const how = r.headers.get("X-Canvas-Recording")
-    if (how === "none") seen.missing = [...new Set([...seen.missing, `${(init?.method ?? "GET").toUpperCase()} ${u.pathname}${u.search}`])]
+    if (how === "none") seen.missing = [...new Set([...seen.missing, `${(sent?.method ?? "GET").toUpperCase()} ${u.pathname}${u.search}`])]
     else if (how) seen.recorded++
     else seen.live++
     tell()
     return r
   }
+  // the same for XMLHttpRequest (axios and older apps use it): its calls to the backend go to the recorded answers too
+  const xhrOpen = XMLHttpRequest.prototype.open
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
+    const u = new URL(String(url), location.href)
+    if (u.origin === location.origin && api.some((p) => u.pathname.startsWith(p))) {
+      const label = `${method.toUpperCase()} ${u.pathname}${u.search}`
+      this.addEventListener("loadend", () => {
+        const how = this.getResponseHeader("X-Canvas-Recording")
+        if (how === "none") seen.missing = [...new Set([...seen.missing, label])]
+        else if (how) seen.recorded++
+        else if (this.status) seen.live++
+        tell()
+      })
+      url = `/__canvas/page-api/${project}${u.pathname}${u.search}`
+    }
+    return (xhrOpen as (...a: unknown[]) => void).call(this, method, url, ...rest)
+  } as typeof XMLHttpRequest.prototype.open
   const res = await fetch(`${base}/${fixesQuery()}`)
   if (!res.ok) throw new Error(`Cannot load the app's page (${res.status})`)
   const doc = new DOMParser().parseFromString(await res.text(), "text/html")

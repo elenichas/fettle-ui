@@ -26,6 +26,8 @@ export type ExportInput = {
    * the person chose to export anyway: the export then says it is a local snapshot, not the project's saved state.
    */
   unsaved?: string[]
+  /** Earlier decisions the canvas cannot place on one issue (see reconcileTriage): their issues may look open. */
+  unmatched?: Array<{ key: string; triage: Triage; candidates: AuditIssue[] }>
 }
 
 const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n"
@@ -63,10 +65,16 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     /** "saved": every decision in it is saved in the project. "local-unsaved": some are only in the exporter's browser. */
     state: o.unsaved?.length ? ("local-unsaved" as const) : ("saved" as const),
     ...(o.unsaved?.length ? { unsaved: o.unsaved } : {}),
+    ...(o.unmatched?.length ? { unmatchedDecisions: o.unmatched.map((u) => ({ savedAs: u.key, ...u.triage, mayBelongTo: u.candidates.map((c) => c.id) })) } : {}),
   }
   const warning = o.unsaved?.length
     ? [`> **Not the project's saved state.** When this was exported, these were not saved: ${o.unsaved.join("; ")}. Decisions (intentional, filed, settled) in it may not be what the project has. Check the canvas before acting on them.`, ""]
     : []
+  if (o.unmatched?.length)
+    warning.push(
+      `> **${o.unmatched.length === 1 ? "One earlier decision is" : `${o.unmatched.length} earlier decisions are`} not attached to an issue** (saved before same-named components were told apart). Until someone reattaches ${o.unmatched.length === 1 ? "it" : "them"} on the canvas, ${o.unmatched.length === 1 ? "its issues show" : "their issues show"} as open: ${o.unmatched.map((u) => `${u.triage.state}${u.triage.url ? ` (${u.triage.url})` : ""} may belong to ${u.candidates.map((c) => c.id).join(" or ")}`).join("; ")}. Do not file those again: see \`meta.unmatchedDecisions\`.`,
+      "",
+    )
   const files: Record<string, string> = {}
 
   files["llms.txt"] = [

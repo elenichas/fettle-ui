@@ -12,7 +12,9 @@ import { useStoreStatus, type StoreProblem } from "./store"
  * its own version) and says where. Any version downloads as one .tar.gz, to hand to someone without the repo.
  */
 export function ExportForAgents({ project, audit }: { project: Project; audit: Audit }) {
-  const [state, setState] = useState<{ busy?: boolean; dir?: string; count?: number; version?: string; versions?: string[]; error?: string; unsaved?: StoreProblem[] } | null>(null)
+  /** What one export held, kept with it: the confirmation describes the files written, not the audit as it is now. */
+  type Snapshot = { issues: number; open: number; checked: number; total: number; at: string; unsaved: boolean }
+  const [state, setState] = useState<{ busy?: boolean; dir?: string; count?: number; version?: string; versions?: string[]; error?: string; unsaved?: StoreProblem[]; snapshot?: Snapshot } | null>(null)
   const store = useStoreStatus()
   const storeRef = useRef(store)
   storeRef.current = store
@@ -34,8 +36,11 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
     const problems = storeRef.current.problems
     if ((problems.length || storeRef.current.saving) && !anyway) return setState({ unsaved: problems })
     try {
+      const exportedAt = new Date().toISOString()
+      const snapshot: Snapshot = { issues: audit.issues.length, open: audit.issues.filter((x) => x.status === "open").length, checked: audit.live.checked, total: audit.live.total, at: exportedAt, unsaved: anyway }
       const files = buildAgentExport({
         unsaved: anyway ? problems.map((p) => p.error) : undefined,
+        unmatched: audit.unmatchedTriage,
         project,
         issues: audit.issues,
         patterns: audit.patterns,
@@ -43,11 +48,11 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
         decisions: audit.decisions,
         triage: audit.triage,
         live: audit.live,
-        exportedAt: new Date().toISOString(),
+        exportedAt,
       })
       const r = await fetch(`/__canvas/export?project=${encodeURIComponent(project.manifest.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files }) })
       const d = (await r.json().catch(() => ({ error: `The dev server answered ${r.status}.` }))) as { dir?: string; count?: number; version?: string; versions?: string[]; error?: string }
-      setState(r.ok ? { dir: d.dir, count: d.count, version: d.version, versions: d.versions } : { error: plainExportError(d.error) })
+      setState(r.ok ? { dir: d.dir, count: d.count, version: d.version, versions: d.versions, snapshot } : { error: plainExportError(d.error) })
     } catch {
       setState({ error: "Could not reach the canvas's dev server, so nothing was exported. Check that it is running, then try again." })
     }
@@ -85,10 +90,29 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
             <p className="text-red-700">{state.error}</p>
           ) : (
             <>
-              <p className="font-medium">Exported {open} open issue{open === 1 ? "" : "s"} ({state.count} files)</p>
-              <p className="text-muted-foreground mt-1 text-xs leading-snug">
-                {audit.live.checked < audit.live.total ? `Live checks were included for ${audit.live.checked} of ${audit.live.total} components. ` : ""}Point an agent at llms.txt in:
-              </p>
+              {(() => {
+                const snap = state.snapshot!
+                const changed = snap.issues !== audit.issues.length || snap.open !== open || snap.checked !== audit.live.checked
+                return (
+                  <>
+                    <p className="font-medium">
+                      Exported {snap.open} open issue{snap.open === 1 ? "" : "s"}{snap.issues !== snap.open ? ` of ${snap.issues}` : ""} ({state.count} files){snap.unsaved ? ", marked unsaved" : ""}
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-xs leading-snug">
+                      Made {new Date(snap.at).toLocaleTimeString(undefined, { timeStyle: "short" })}. {snap.checked < snap.total ? `Live checks were included for ${snap.checked} of ${snap.total} components. ` : ""}Point an agent at llms.txt in:
+                    </p>
+                    {changed && (
+                      <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-snug text-amber-950" role="status">
+                        Newer results arrived since: the Audit now has {open} open issue{open === 1 ? "" : "s"}
+                        {audit.live.checked !== snap.checked ? ` and live checks for ${audit.live.checked} of ${audit.live.total} components` : ""}. This export does not include them.
+                        <button onClick={() => void run()} className="mt-1.5 block rounded-md border border-amber-300 bg-white px-2 py-1 font-medium hover:bg-amber-100">
+                          Export again
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )
+              })()}
               <div className="bg-muted mt-2 flex items-center gap-2 rounded-md px-2 py-1.5">
                 <code className="min-w-0 flex-1 truncate text-[12px]" title={state.dir}>{state.dir}</code>
                 <button

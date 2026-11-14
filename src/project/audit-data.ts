@@ -14,7 +14,7 @@ import { useStored } from "./store"
 import { draftVersions, listDrafts, repoApi } from "./draft-api"
 import { manualApi } from "./manual"
 import { statusOf, type Applied } from "./review-model"
-import { issuesOf, patternsOf, type Triage } from "./audit"
+import { issuesOf, patternsOf, reconcileTriage, type Triage } from "./audit"
 
 type Saved = { results: Record<string, A11yResult>; firstSeen: Record<string, Record<string, string>> }
 
@@ -61,7 +61,7 @@ export function useAudit(project: Project) {
 
   const decisions = useDecisions(id)
   const dispositions = useDispositions(id)
-  const [triage, setTriageMap] = useStored<Record<string, Triage>>(id, "triage", {})
+  const [triage, setTriageMap, triageLoaded] = useStored<Record<string, Triage>>(id, "triage", {})
   /**
    * Intentional is the canvas's Settle (accepted, with the reason): the findings behind the issue are settled for
    * everyone, so they leave To do too, and settling on the canvas shows here as Intentional. Reopening unsettles them.
@@ -72,7 +72,7 @@ export function useAudit(project: Project) {
       if (t?.state !== "filed") for (const f of issue.findings) dispositions.set(issue.entry, f, t ? { state: "accepted", note: t.note ?? "" } : null, issue.ownership?.owner?.name ?? issue.component)
       setTriageMap((m) => {
         const next = { ...m }
-        if (t?.state === "filed") next[issue.id] = { ...t, at: new Date().toISOString() }
+        if (t?.state === "filed") next[issue.id] = { ...t, entry: issue.entry, at: new Date().toISOString() }
         else delete next[issue.id]
         return next
       })
@@ -104,6 +104,28 @@ export function useAudit(project: Project) {
     [project, entries, saved, dispositions, triage, applied, drafts, versions, manual, decisions.map, incoming],
   )
   const patterns = useMemo(() => patternsOf(issues), [issues])
+  // decisions saved under an earlier id: moved to their issue's own id while the match is certain (so adding a
+  // same-named component later cannot detach them); the ones that can no longer be placed are shown to reattach
+  const reconciled = useMemo(() => reconcileTriage(issues, triage), [issues, triage])
+  useEffect(() => {
+    if (!reconciled.migrate.length || !triageLoaded || !placements.loaded) return
+    setTriageMap((m) => {
+      const next = { ...m }
+      for (const { from, to, entry } of reconciled.migrate) if (next[from] && !next[to]) ((next[to] = { ...next[from], entry }), delete next[from])
+      return next
+    })
+  }, [reconciled.migrate, setTriageMap, triageLoaded, placements.loaded])
+  /** Attach an unmatched earlier decision to one issue (to: null discards it). */
+  const reattach = useCallback(
+    (key: string, to: { id: string; entry: string } | null) =>
+      setTriageMap((m) => {
+        const next = { ...m }
+        if (to && next[key]) next[to.id] = { ...next[key], entry: to.entry }
+        delete next[key]
+        return next
+      }),
+    [setTriageMap],
+  )
   // what can be checked: not proposals or entries the canvas cannot render
   const checkable = entries.filter((e) => !e.proposal && e.confidence !== "not-rendered")
   const unseen = checkable.filter((e) => (saved.results[e.id] as { unseen?: boolean } | undefined)?.unseen).length
@@ -121,7 +143,7 @@ export function useAudit(project: Project) {
   // when the newest measurement was made, for the report's heading
   const lastAt = Math.max(0, ...checkable.map((e) => Number((saved.results[e.id] as { at?: number } | undefined)?.at ?? 0)))
   const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths, themes, lastAt: lastAt || undefined }
-  return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, reload, decisions: decisions.map }
+  return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, unmatchedTriage: reconciled.unmatched, reattach, reload, decisions: decisions.map }
 }
 export type Audit = ReturnType<typeof useAudit>
 /** Coverage of results saved before the width or theme was recorded. */

@@ -125,3 +125,14 @@ describe("priorities on screens (AU-9)", () => {
     expect(Object.values(prioritiesOn(issues.map((x) => ({ ...x, status: "intentional" as const }))))).toEqual([])
   })
 })
+
+describe("an export says which earlier decisions are not attached (N02)", () => {
+  it("lists them in meta, README and llms.txt, so their issues are not filed again", () => {
+    const candidates = issues.slice(0, 2)
+    const out = buildAgentExport({ project, issues, patterns, decisions: {}, triage: {}, live: { checked: 0, total: entries.length }, exportedAt: "2026-11-02T00:00:00.000Z", unmatched: [{ key: "card.contrast", triage: { state: "filed", url: "https://t/9", at: "t" }, candidates }] })
+    const { meta } = JSON.parse(out["issues.json"])
+    expect(meta.unmatchedDecisions).toEqual([{ savedAs: "card.contrast", state: "filed", url: "https://t/9", at: "t", mayBelongTo: candidates.map((c) => c.id) }])
+    for (const f of ["README.md", "llms.txt"]) expect(out[f]).toContain("https://t/9")
+    expect(JSON.parse(files["issues.json"]).meta.unmatchedDecisions).toBeUndefined()
+  })
+})

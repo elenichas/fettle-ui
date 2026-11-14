@@ -171,6 +171,8 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             </label>
           </div>
 
+          {!!audit.unmatchedTriage.length && <UnmatchedDecisions audit={audit} />}
+
           {!shown.length && (
             <div className="bg-background text-muted-foreground flex items-center gap-2 rounded-xl border p-6 text-sm">
               <CircleCheck className="size-4 text-emerald-600" />
@@ -209,6 +211,49 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
         </div>
       </main>
     </div>
+  )
+}
+
+/**
+ * Decisions saved under an earlier id that can no longer be placed on one issue (a same-named component was added,
+ * and the record does not say which one it was made on). Not guessed and not dropped: someone reattaches them.
+ */
+function UnmatchedDecisions({ audit }: { audit: Audit }) {
+  return (
+    <section aria-labelledby="unmatched-decisions" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+      <h2 id="unmatched-decisions" className="font-medium">
+        {audit.unmatchedTriage.length === 1 ? "An earlier decision needs" : `${audit.unmatchedTriage.length} earlier decisions need`} reattaching
+      </h2>
+      <p className="mt-0.5 text-xs leading-snug">
+        {audit.unmatchedTriage.length === 1 ? "It was" : "They were"} saved before components with the same name were told apart, so the canvas cannot tell which one {audit.unmatchedTriage.length === 1 ? "it belongs" : "each belongs"} to. Until reattached, the issues show as open.
+      </p>
+      <ul className="mt-2 space-y-2">
+        {audit.unmatchedTriage.map(({ key, triage, candidates }) => (
+          <li key={key} className="rounded-lg border border-amber-200 bg-white p-2 text-xs">
+            <p>
+              <span className="font-medium">{triage.state === "filed" ? "Filed" : "Intentional"}</span>
+              {triage.state === "filed" && triage.url ? (
+                <>
+                  {" as "}
+                  <a href={triage.url} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2">{triage.url}</a>
+                </>
+              ) : triage.note ? `: ${triage.note}` : ""}
+              <span className="text-muted-foreground"> · {candidates[0].title}</span>
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {candidates.map((c) => (
+                <button key={c.id} onClick={() => audit.reattach(key, c)} className="hover:bg-accent rounded-md border px-2 py-1 font-medium" title={c.id}>
+                  Attach to {c.entryTitle}{c.where ? ` (${c.where})` : ""}
+                </button>
+              ))}
+              <button onClick={() => audit.reattach(key, null)} className="text-muted-foreground hover:bg-accent rounded-md px-2 py-1">
+                Discard it
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
