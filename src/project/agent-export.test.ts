@@ -51,6 +51,51 @@ describe("buildAgentExport (AU-10 to AU-12)", () => {
   })
 })
 
+describe("tickets for any issue id (F01)", () => {
+  const odd = [
+    "field~place-components-aspra-shared-tsx-field.keyboard",
+    "status-pill.renders",
+    "café~ünïcode.target-size",
+    `${"long-name-".repeat(30)}.keyboard`,
+    "a/b\\c?d*e:f.contrast",
+    ".hidden~x.check",
+  ]
+  it("every id gets a file name the dev server accepts", () => {
+    for (const id of odd) expect(safeExportPath(ticketPath(id)), `${id} → ${ticketPath(id)}`).toBe(true)
+  })
+  it("ids that differ never share a ticket", () => {
+    const clash = ["field~a.keyboard", "field-a.keyboard", "field a.keyboard", "field~~a.keyboard"]
+    expect(new Set(clash.map(ticketPath)).size).toBe(clash.length)
+  })
+  it("a plain id keeps its plain name", () => {
+    expect(ticketPath("button.inline-styles")).toBe("tickets/button.inline-styles.md")
+  })
+  it("a whole export with in-place ids is accepted, and every index row resolves to its ticket", () => {
+    const placed = issues.map((x, i) => ({ ...x, id: i % 2 ? `${x.id.split(".")[0]}~place-components-aspra-shared-tsx.${x.check}` : x.id }))
+    const out = buildAgentExport({ project, issues: placed, patterns: [], decisions: {}, triage: {}, live: { checked: 0, total: entries.length }, exportedAt: "2026-11-02T00:00:00.000Z" })
+    expect(checkExport(out).ok).toBe(true)
+    const index = JSON.parse(out["issues-index.json"]) as { issues: Array<{ id: string; ticket: string }> }
+    for (const row of index.issues) {
+      expect(out[row.ticket], row.ticket).toBeDefined()
+      expect(out[row.ticket]).toContain(row.id)
+    }
+  })
+})
+
+describe("an export of unsaved state says so (F03)", () => {
+  it("a normal export is the saved state", () => {
+    expect(JSON.parse(files["issues.json"]).meta.state).toBe("saved")
+    expect(files["README.md"]).not.toContain("Not the project's saved state")
+  })
+  it("one made anyway, with a failed save, is marked as a local snapshot everywhere an agent starts", () => {
+    const out = buildAgentExport({ project, issues, patterns, decisions: {}, triage: {}, live: { checked: 0, total: entries.length }, exportedAt: "2026-11-02T00:00:00.000Z", unsaved: ["Your change to the filed issues is not saved: the server answered 503"] })
+    const { meta } = JSON.parse(out["issues.json"])
+    expect(meta.state).toBe("local-unsaved")
+    expect(meta.unsaved).toHaveLength(1)
+    for (const f of ["README.md", "llms.txt"]) expect(out[f]).toContain("Not the project's saved state")
+  })
+})
+
 describe("export paths", () => {
   it("accepts the export's own layout", () => {
     expect(safeExportPath("llms.txt")).toBe(true)

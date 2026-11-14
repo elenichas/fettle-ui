@@ -5,13 +5,17 @@ import type { Project } from "@/projects"
 import { buildAgentExport } from "./agent-export"
 import { screenGraph } from "./map"
 import type { Audit } from "./audit-data"
+import { useStoreStatus, type StoreProblem } from "./store"
 
 /**
  * Export for agents: writes the audit as files (exports/<id>/agent/ is always the latest; each export is also kept as
  * its own version) and says where. Any version downloads as one .tar.gz, to hand to someone without the repo.
  */
 export function ExportForAgents({ project, audit }: { project: Project; audit: Audit }) {
-  const [state, setState] = useState<{ busy?: boolean; dir?: string; count?: number; version?: string; versions?: string[]; error?: string } | null>(null)
+  const [state, setState] = useState<{ busy?: boolean; dir?: string; count?: number; version?: string; versions?: string[]; error?: string; unsaved?: StoreProblem[] } | null>(null)
+  const store = useStoreStatus()
+  const storeRef = useRef(store)
+  storeRef.current = store
   const [copied, setCopied] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -20,10 +24,18 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
     window.addEventListener("pointerdown", close)
     return () => window.removeEventListener("pointerdown", close)
   }, [state])
-  const run = async () => {
+  /**
+   * The export is a record others act on: it is made from saved state. Saves still travelling are waited for; if one
+   * failed (or saved state could not be read), you choose: fix that first, or export this browser's view, marked so.
+   */
+  const run = async (anyway = false) => {
     setState({ busy: true })
+    for (const until = Date.now() + 10_000; storeRef.current.saving > 0 && Date.now() < until; ) await new Promise((r) => setTimeout(r, 200))
+    const problems = storeRef.current.problems
+    if ((problems.length || storeRef.current.saving) && !anyway) return setState({ unsaved: problems })
     try {
       const files = buildAgentExport({
+        unsaved: anyway ? problems.map((p) => p.error) : undefined,
         project,
         issues: audit.issues,
         patterns: audit.patterns,
@@ -35,7 +47,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
       })
       const r = await fetch(`/__canvas/export?project=${encodeURIComponent(project.manifest.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files }) })
       const d = (await r.json().catch(() => ({ error: `The dev server answered ${r.status}.` }))) as { dir?: string; count?: number; version?: string; versions?: string[]; error?: string }
-      setState(r.ok ? { dir: d.dir, count: d.count, version: d.version, versions: d.versions } : { error: d.error ?? "The export failed." })
+      setState(r.ok ? { dir: d.dir, count: d.count, version: d.version, versions: d.versions } : { error: plainExportError(d.error) })
     } catch {
       setState({ error: "Could not reach the canvas's dev server, so nothing was exported. Check that it is running, then try again." })
     }
@@ -51,7 +63,25 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
       </button>
       {state && !state.busy && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-[min(24rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
-          {state.error ? (
+          {state.unsaved ? (
+            <div>
+              <p className="font-medium">Some review changes are not saved</p>
+              <ul className="text-muted-foreground mt-1 list-disc space-y-0.5 pl-4 text-xs leading-snug">
+                {state.unsaved.length ? state.unsaved.map((p) => <li key={`${p.id}/${p.kind}`}>{p.error}</li>) : <li>A save is still in progress.</li>}
+              </ul>
+              <p className="text-muted-foreground mt-2 text-xs leading-snug">An export is what others act on, so it is made from what the project has saved. Retry the save (bottom of the screen), or export what this browser shows, marked as not saved.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {state.unsaved.map((p) => (
+                  <button key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="bg-primary text-primary-foreground h-8 rounded-md px-2.5 text-[13px] font-medium">
+                    {state.unsaved!.length > 1 ? `Retry saving ${p.key}` : "Retry saving"}
+                  </button>
+                ))}
+                <button onClick={() => void run(true)} className="hover:bg-accent h-8 rounded-md border px-2.5 text-[13px] font-medium">
+                  Export anyway, marked unsaved
+                </button>
+              </div>
+            </div>
+          ) : state.error ? (
             <p className="text-red-700">{state.error}</p>
           ) : (
             <>
@@ -97,4 +127,12 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
       )}
     </div>
   )
+}
+
+/** What went wrong with an export, for the person who pressed it. */
+function plainExportError(error?: string) {
+  if (!error) return "The export failed. Nothing was written."
+  if (/refused path/.test(error)) return `One of the export's files has a name the dev server refuses, so nothing was written (${error.replace(/^refused path: /, "")}). This is a bug in the export: please report it.`
+  if (/too many files|too large/.test(error)) return `The export is too big to write (${error}). Narrow the Audit's filters, or export fewer issues.`
+  return `The export failed, and nothing was written: ${error}`
 }

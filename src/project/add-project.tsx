@@ -26,18 +26,37 @@ export function AddProject({ onClose }: { onClose: () => void }) {
   const [st, setSt] = useState<Status | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
+  /** The dev server has not answered for a while (it may be restarting). */
+  const [unreachable, setUnreachable] = useState(false)
 
   useEffect(() => {
     if (!id) return
     let stop = false
     let misses = 0
     const poll = async () => {
-      // the dev server restarts once while a project is added: keep asking, and say so if it stays away
-      const s = await fetch(`/__canvas/onboard?id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null)
+      // Three answers mean three things. The job: show it. "No such job" (null from a server that answered): it is
+      // gone (records cleared, another server), so start again, keeping the link. No answer: the dev server restarts
+      // once while a project is added, so keep asking, and say so (with a way out) if it stays away.
+      const s: Status | null | "unreachable" = await fetch(`/__canvas/onboard?id=${encodeURIComponent(id)}`)
+        .then((r) => (r.ok ? r.json() : "unreachable"), () => "unreachable")
+        .catch(() => "unreachable")
       if (stop) return
-      if (s) ((misses = 0), setSt(s), setErr(null))
-      else if (++misses === 8) setErr("The dev server is not answering. It may be restarting; this keeps checking.")
-      if (!s || s.state === "running") setTimeout(poll, 1500)
+      if (s === null) {
+        localStorage.removeItem(JOB)
+        setId(null)
+        setSt(null)
+        setUnreachable(false)
+        return setErr("The dev server no longer knows that project's setup (it was restarted with other state, or its records were cleared). Start again: the link is still here.")
+      }
+      if (s === "unreachable") {
+        if (++misses === 8) setUnreachable(true)
+        return void setTimeout(poll, 1500)
+      }
+      misses = 0
+      setUnreachable(false)
+      setSt(s)
+      setErr(null)
+      if (s.state === "running") setTimeout(poll, 1500)
       else localStorage.removeItem(JOB)
     }
     void poll()
@@ -70,6 +89,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     setId(null)
     setSt(null)
     setErr(null)
+    setUnreachable(false)
   }
 
   return (
@@ -89,7 +109,17 @@ export function AddProject({ onClose }: { onClose: () => void }) {
           </button>
         </form>
       )}
-      {err && <p className="mt-2 text-red-700">{err}</p>}
+      <div aria-live="polite">
+        {err && <p className="mt-2 text-red-700">{err}</p>}
+        {unreachable && id && (
+          <div className="mt-2 text-red-700">
+            <p>The dev server is not answering. It may be restarting; this keeps checking, and picks the setup up again when it is back.</p>
+            <button onClick={reset} className="text-foreground hover:bg-background mt-1.5 rounded-md border px-2 py-1 font-medium">
+              Stop waiting and start again
+            </button>
+          </div>
+        )}
+      </div>
       {st && (
         <div className="mt-3 space-y-2">
           <ol className="space-y-1">

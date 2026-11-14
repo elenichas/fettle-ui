@@ -98,10 +98,12 @@ export function BackgroundChecks({ project }: { project: Project }) {
   const id = project.manifest.id
   const placements = usePlacements(id)
   const entries = useMemo(
-    () => componentPages(project, placements.list).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => !e.proposal && e.confidence !== "not-rendered" && !/^screen-/.test(e.id)),
+    () => componentPages(project, placements.list).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => !e.proposal && e.confidence !== "not-rendered"),
     [project, placements.list],
   )
-  const [progress, setProgress] = useState<{ total: number; done: number; now: Record<number, string>; paused: boolean }>({ total: 0, done: 0, now: {}, paused: false })
+  const [progress, setProgress] = useState<{ total: number; done: number; now: Record<number, string>; paused: boolean; failed: string[] }>({ total: 0, done: 0, now: {}, paused: false, failed: [] })
+  /** Bumped by Retry: runs the checks again (what was saved is skipped). */
+  const [round, setRound] = useState(0)
   const left = progress.total - progress.done
   const host = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -111,9 +113,16 @@ export function BackgroundChecks({ project }: { project: Project }) {
       await new Promise((r) => setTimeout(r, 3000))
       if (stop) return
       const saved = await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : { results: {} }), () => ({ results: {} }))
-      // plain components first: one shown in place replays the app on each of its screens, so they wait
-      const queue = entries.filter((e) => !saved.results?.[e.id]).sort((a, b) => Number(!!a.inPlace) - Number(!!b.inPlace))
-      setProgress({ total: queue.length, done: 0, now: {}, paused: false })
+      // what has no result, or one saved before its width was recorded (so the Audit cannot say where it was checked)
+      const due = (e: Entry) => {
+        const r = saved.results?.[e.id] as { viewports?: string[]; unseen?: boolean } | undefined
+        return !r || (!r.unseen && !r.viewports?.length)
+      }
+      // plain components first; one shown in place replays the app on each of its screens, and a whole screen is the
+      // heaviest, so they wait. (Screens count in the Audit's coverage, so they are checked too.)
+      const cost = (e: Entry) => (/^screen-/.test(e.id) ? 2 : e.inPlace ? 1 : 0)
+      const queue = entries.filter(due).sort((a, b) => cost(a) - cost(b))
+      setProgress({ total: queue.length, done: 0, now: {}, paused: false, failed: [] })
       const worker = async (w: number) => {
         for (let e = queue.shift(); e && !stop; e = queue.shift()) {
           if (canvasBusy.busy() > 0 || document.visibilityState !== "visible") {
@@ -132,7 +141,12 @@ export function BackgroundChecks({ project }: { project: Project }) {
           // not on any of its screens is a result too (for this commit): it is not looked for again
           const shown = e.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
           const result = r ? { ...r, shown, theme: project.manifest.themes[0]?.name } : { issues: 0, warnings: 0, findings: [], unseen: true, shown }
-          await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: e.id, result }) }).catch(() => {})
+          // a check counts once its result is kept: one that could not be saved is retried, not called done
+          const ok = await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: e.id, result }) }).then((r) => r.ok, () => false)
+          if (!ok) {
+            setProgress((p) => ({ ...p, failed: [...p.failed, title] }))
+            continue
+          }
           window.dispatchEvent(new CustomEvent(RESULTS_EVENT, { detail: { project: id, entry: e.id } }))
         }
       }
@@ -140,7 +154,7 @@ export function BackgroundChecks({ project }: { project: Project }) {
     }
     void run()
     return () => void (stop = true)
-  }, [id, entries, project])
+  }, [id, entries, project, round])
 
   return (
     <>
@@ -155,6 +169,18 @@ export function BackgroundChecks({ project }: { project: Project }) {
                 : `Checking in the background: ${progress.done} of ${progress.total} done`}
               {!progress.paused && Object.values(progress.now)[0] && <span className="text-muted-foreground/80"> · now {Object.values(progress.now)[0]}</span>}
             </span>
+          </div>
+        </Notice>
+      )}
+      {progress.failed.length > 0 && left === 0 && (
+        <Notice order={21}>
+          <div className="flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[12px] text-amber-900 shadow-sm" role="status">
+            <span title={progress.failed.join(", ")}>
+              {progress.failed.length} background check{progress.failed.length === 1 ? "" : "s"} could not be saved, so {progress.failed.length === 1 ? "it does" : "they do"} not count yet
+            </span>
+            <button onClick={() => setRound((n) => n + 1)} className="rounded-md border border-amber-300 bg-white px-1.5 font-medium hover:bg-amber-100">
+              Retry
+            </button>
           </div>
         </Notice>
       )}

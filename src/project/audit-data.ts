@@ -111,12 +111,20 @@ export function useAudit(project: Project) {
   const widths: Record<string, number> = {}
   const themes: Record<string, number> = {}
   for (const e of checkable) {
-    const r = saved.results[e.id] as { viewports?: string[]; themes?: string[] } | undefined
-    for (const w of r?.viewports ?? []) widths[w] = (widths[w] ?? 0) + 1
-    for (const t of r?.themes ?? []) themes[t] = (themes[t] ?? 0) + 1
+    const r = saved.results[e.id] as { viewports?: string[]; themes?: string[]; unseen?: boolean } | undefined
+    if (!r || r.unseen) continue
+    // a result saved before widths and themes were recorded still counts as checked: said as such, so the
+    // numbers add up (and the background checks measure it again)
+    for (const w of r.viewports?.length ? r.viewports : [UNKNOWN_WIDTH]) widths[w] = (widths[w] ?? 0) + 1
+    for (const t of r.themes?.length ? r.themes : [UNKNOWN_THEME]) themes[t] = (themes[t] ?? 0) + 1
   }
-  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths, themes }
+  // when the newest measurement was made, for the report's heading
+  const lastAt = Math.max(0, ...checkable.map((e) => Number((saved.results[e.id] as { at?: number } | undefined)?.at ?? 0)))
+  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths, themes, lastAt: lastAt || undefined }
   return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, reload, decisions: decisions.map }
 }
 export type Audit = ReturnType<typeof useAudit>
+/** Coverage of results saved before the width or theme was recorded. */
+export const UNKNOWN_WIDTH = "width not recorded"
+export const UNKNOWN_THEME = "theme not recorded"
 

@@ -17,7 +17,7 @@ import { useToolbarHeight } from "./project-toolbar"
 import { ROUTE } from "./issues"
 import { KIND_LABEL, STATUS, type FindingKind } from "./review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
-import { useAudit, type Audit } from "./audit-data"
+import { UNKNOWN_WIDTH, useAudit, type Audit } from "./audit-data"
 import { PatternActions } from "./pattern-actions"
 import { ExportForAgents } from "./agent-export-button"
 
@@ -57,7 +57,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   // an issue opened by a link is scrolled to once the list is there
   useEffect(() => {
     if (!openId) return
-    const t = setTimeout(() => document.querySelector(`[data-issue="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: "center" }), 400)
+    const t = setTimeout(() => document.querySelector(`[data-issue="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: "start" }), 400)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -97,7 +97,14 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
       <main className="absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200" style={{ paddingLeft: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>
         <div className="mx-auto max-w-5xl px-4 pb-24">
           <header className="mb-5">
-            <p className="text-muted-foreground text-sm">{manifest.name}</p>
+            <p className="text-muted-foreground text-sm">
+              {manifest.name}
+              {/* what this report is of: the code it read, and when the checks last measured it */}
+              <span className="ml-2 text-[12px]" title={`Scanned ${new Date(project.scan.scannedAt).toLocaleString()}`}>
+                · code at <code className="font-mono">{String(project.scan.commit).slice(0, 7)}</code>, scanned {new Date(project.scan.scannedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                {audit.live.lastAt ? ` · last checked ${new Date(audit.live.lastAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
+              </span>
+            </p>
             <h1 className="text-2xl font-semibold tracking-tight">Audit</h1>
             <p className="text-muted-foreground mt-1 text-sm">
               {open.length} open issue{open.length === 1 ? "" : "s"}
@@ -116,12 +123,14 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                 <span className="text-muted-foreground block text-[12.5px]">
                   Checked at {Object.entries(audit.live.widths).map(([w, n]) => `${w === "Frame" ? "its own size" : w} (${n})`).join(", ")}
                   {Object.keys(audit.live.themes).length > 0 && `, in ${Object.entries(audit.live.themes).map(([t, n]) => `${t} (${n})`).join(", ")}`}. A width or theme not listed was not checked.
+                  {audit.live.widths[UNKNOWN_WIDTH] > 0 && ` ${audit.live.widths[UNKNOWN_WIDTH]} were checked before widths were recorded; they are being checked again in the background.`}
                 </span>
               )}
             </p>
           </header>
 
-          <div className="bg-background sticky top-0 z-[1] mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm">
+          {/* on a phone the filters wrap to several rows: they scroll away there instead of covering the list */}
+          <div className="bg-background sticky top-0 z-[1] mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm max-sm:static">
             <div role="group" aria-label="Status" className="bg-muted flex items-center rounded-lg p-0.5">
               {STATUSES.map(([id, label]) => (
                 <button key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
@@ -232,7 +241,9 @@ function PatternGroup({ pattern, issues, ...ctx }: { pattern: Pattern; issues: A
           <span className="flex items-center gap-2">
             <span className={cn("rounded px-1.5 text-[12px] font-semibold", PRIORITY_STYLE[pattern.priority])}>{pattern.priority}</span>
             <span className="text-[15px] font-semibold">{pattern.title}</span>
-            <span className="text-muted-foreground text-[12px]">{pattern.kind === "consolidation" ? "Consolidation" : "Pattern"} · {issues.length} issue{issues.length > 1 ? "s" : ""}</span>
+            <span className="text-muted-foreground text-[12px]">
+              {pattern.kind === "consolidation" ? "Consolidation" : "Pattern"} · {issues.length < pattern.children.length ? `${issues.length} of its ${pattern.children.length} issues match` : `${issues.length} issue${issues.length > 1 ? "s" : ""}`}
+            </span>
           </span>
           <span className="text-muted-foreground block text-[13px]">{pattern.goal}</span>
         </span>
@@ -259,7 +270,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
   const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? STATUS[x.entryStatus] : null
   const onMap = project.flows.length > 0 && !!x.screens[0]
   return (
-    <li data-issue={x.id} className={cn(expanded && "bg-accent/30")}>
+    <li data-issue={x.id} className={cn("scroll-mt-40 max-sm:scroll-mt-4", expanded && "bg-accent/30")}>
       <div className="flex items-start gap-3 px-3 py-2.5">
         <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-[12px] font-semibold tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</span>
         <button onClick={() => setOpenId(expanded ? null : x.id)} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
@@ -274,11 +285,12 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
           </span>
         </button>
         <div className="flex shrink-0 items-center gap-1">
-          <button onClick={() => openEntry(x.entry)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`Open ${x.entryTitle} on the Components canvas`}>
-            Open <ArrowUpRight className="size-3.5" />
+          {/* "Open" beside an Open filter read like a status: these say where they go, and whose */}
+          <button onClick={() => openEntry(x.entry)} aria-label={`View ${x.component} on the Components canvas`} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`View ${x.entryTitle} on the Components canvas`}>
+            View <ArrowUpRight className="size-3.5" />
           </button>
           {onMap && (
-            <button onClick={() => openOnMap(x.screens[0].key)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`Show ${x.screens[0].title} on the Map`}>
+            <button onClick={() => openOnMap(x.screens[0].key)} aria-label={`Show ${x.screens[0].title} on the Map`} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`Show ${x.screens[0].title} on the Map`}>
               <Network className="size-3.5" /> Map
             </button>
           )}

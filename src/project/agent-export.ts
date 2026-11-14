@@ -21,10 +21,29 @@ export type ExportInput = {
   /** How many components had live check results when the export was made. */
   live: { checked: number; total: number; unseen?: number; widths?: Record<string, number>; themes?: Record<string, number> }
   exportedAt: string
+  /**
+   * Review state that was not saved when the export was made (a failed save, or state that could not be read), when
+   * the person chose to export anyway: the export then says it is a local snapshot, not the project's saved state.
+   */
+  unsaved?: string[]
 }
 
 const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n"
-export const ticketPath = (id: string) => `tickets/${id}.md`
+/**
+ * Where an issue's ticket goes. An issue id can hold characters a file name may not (a component shown in place is
+ * "field~place-…"), so the name keeps the safe ones; when anything had to change it ends with a short hash of the
+ * real id, so two ids never share a file. The ticket itself says the real id.
+ */
+export function ticketPath(id: string) {
+  let name = id.replace(/[^\w.-]+/g, "-").replace(/^[^\w]+/, "").slice(0, 120)
+  if (name !== id || !name) name = `${name.replace(/[.-]+$/, "") || "issue"}--${hashOf(id)}`
+  return `tickets/${name}.md`
+}
+const hashOf = (text: string) => {
+  let h = 0x811c9dc5
+  for (const b of new TextEncoder().encode(text)) h = Math.imul(h ^ b, 0x01000193) >>> 0
+  return h.toString(16).padStart(8, "0")
+}
 
 export function buildAgentExport(o: ExportInput): Record<string, string> {
   const { project, issues, patterns } = o
@@ -41,13 +60,20 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     exportedAt: o.exportedAt,
     live: { included: o.live.checked > 0, entries: o.live.checked, of: o.live.total, notOnAnyScreen: o.live.unseen ?? 0, widths: o.live.widths ?? {}, themes: o.live.themes ?? {} },
     counts: { issues: issues.length, open: open.length, P1: count("P1"), P2: count("P2"), P3: count("P3"), P4: count("P4"), patterns: patterns.length },
+    /** "saved": every decision in it is saved in the project. "local-unsaved": some are only in the exporter's browser. */
+    state: o.unsaved?.length ? ("local-unsaved" as const) : ("saved" as const),
+    ...(o.unsaved?.length ? { unsaved: o.unsaved } : {}),
   }
+  const warning = o.unsaved?.length
+    ? [`> **Not the project's saved state.** When this was exported, these were not saved: ${o.unsaved.join("; ")}. Decisions (intentional, filed, settled) in it may not be what the project has. Check the canvas before acting on them.`, ""]
+    : []
   const files: Record<string, string> = {}
 
   files["llms.txt"] = [
     `# ${project.manifest.name}: design and accessibility issues`,
     "",
     `> Issues found by the motioncn project canvas in ${project.config.repo} at commit ${meta.commit}, exported ${meta.exportedAt}.`,
+    ...warning,
     `> ${meta.counts.open} open (P1 ${meta.counts.P1}, P2 ${meta.counts.P2}, P3 ${meta.counts.P3}, P4 ${meta.counts.P4}). Live checks were included for ${meta.live.entries} of ${meta.live.of} components${meta.live.entries < meta.live.of ? "; the rest carry review and scan findings only" : ""}${Object.keys(meta.live.widths).length ? ` (checked at ${Object.entries(meta.live.widths).map(([w, n]) => `${w}: ${n}`).join(", ")})` : ""}.`,
     "",
     "## Start here",
@@ -68,6 +94,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     "",
     `Exported from the motioncn project canvas (\`project.html?p=${id}\`) on ${meta.exportedAt}. Repo \`${project.config.repo}\` at commit \`${meta.commit}\`.`,
     "",
+    ...warning,
     "## How to work through it",
     "",
     "1. Read `issues-index.json`. It is sorted by priority: P1 first, then the issues that reach most uses and screens.",
