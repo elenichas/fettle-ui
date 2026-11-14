@@ -16,6 +16,15 @@ import { declared, overrides } from "./swap"
 import { ButtonGroupSpecimen } from "./button-groups"
 import { isGroup } from "@/project/consolidate"
 
+// A project whose packages are bundled on their own (vite.repodeps.ts) gets this frame's React through here, so a
+// frame always has exactly one React.
+import * as SharedReact from "react"
+import * as SharedReactDOM from "react-dom"
+import * as SharedReactDOMClient from "react-dom/client"
+import * as SharedJsx from "react/jsx-runtime"
+import * as SharedJsxDev from "react/jsx-dev-runtime"
+;(globalThis as { __canvasShared?: Record<string, unknown> }).__canvasShared = { react: SharedReact, "react-dom": SharedReactDOM, "react-dom/client": SharedReactDOMClient, "react/jsx-runtime": SharedJsx, "react/jsx-dev-runtime": SharedJsxDev }
+
 const params = new URLSearchParams(location.search)
 const project = projects[params.get("p") ?? ""]
 const id = params.get("id") ?? ""

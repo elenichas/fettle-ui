@@ -14,7 +14,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { execFileSync } from "node:child_process"
-import { detect } from "./detect.mjs"
+import { detect, detectApp, listApps } from "./detect.mjs"
 import { emptySpecimens, exportsOf, findLibrary, install, previewCss, reactParts, reactPreviews, recordBackend, sh, stubFor, tailwindRoles } from "./setup.mjs"
 import { findClaude, writeComponents, writeFlows, writeSpecimens } from "./ai.mjs"
 import { selfCheck } from "./selfcheck.mjs"
@@ -75,9 +75,22 @@ try {
     return `Cloned into ${dir}`
   }).then(() => status.repo)
 
-  /* 2 ── detect ── */
+  /* 2 ── detect (in a monorepo: the app the person picks) ── */
+  const apps = listApps(repo)
+  let app = opt("--app")
+  if (!app && apps.length === 1) app = apps[0].dir
+  if (!app && apps.length > 1) {
+    // several apps: ask which one, then run again with --app
+    status.state = "choose"
+    status.apps = apps
+    status.steps.push({ name: "Choose an app", state: "running", detail: `This repo holds ${apps.length} apps. Which one should the canvas show?` })
+    save()
+    console.log(`\nA monorepo with ${apps.length} apps: ${apps.map((a) => `${a.dir} (${a.kind})`).join(", ")}. Run again with --app <dir>.`)
+    process.exit(0)
+  }
+  if (app && !apps.some((a) => a.dir === app) && !fs.existsSync(path.join(repo, app, "package.json"))) throw new Error(`${app} is not an app in this repo.`)
   const info = await step("Work out the stack", async () => {
-    const d = detect(repo, { id: status.id, url: source })
+    const d = app ? detectApp(repo, app, { id: status.id, url: source }) : detect(repo, { id: status.id, url: source })
     status.notes.push(...d.notes)
     return d
   })

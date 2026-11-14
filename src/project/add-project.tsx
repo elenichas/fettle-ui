@@ -8,7 +8,7 @@ import { Check, CircleAlert, LoaderCircle, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
-type Status = { id: string; state: "running" | "done" | "failed"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string }
+type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
 
 export function AddProject({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState("")
@@ -30,11 +30,12 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     return () => void (stop = true)
   }, [id])
 
-  const start = async () => {
+  const start = async (app?: string) => {
     setErr(null)
-    const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) })
+    const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, app }) })
     const d = await r.json()
     if (!r.ok) return setErr(d.error ?? "Could not start")
+    setSt(null)
     setId(d.id)
   }
 
@@ -69,6 +70,22 @@ export function AddProject({ onClose }: { onClose: () => void }) {
           </ol>
           {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-[10.5px]">{st.log[st.log.length - 1]}</p>}
           {st.state === "failed" && <p className="text-red-700">{st.error}</p>}
+          {st.state === "choose" && (
+            <div className="bg-background rounded-md border p-2">
+              <p className="mb-1.5 font-medium">This repo holds {st.apps?.length} apps. Which one should the canvas show?</p>
+              <ul className="space-y-1">
+                {st.apps?.map((a) => (
+                  <li key={a.dir}>
+                    <button onClick={() => void start(a.dir)} className="hover:bg-accent flex w-full items-baseline gap-2 rounded-md border px-2 py-1 text-left">
+                      <span className="font-mono text-[11px]">{a.dir}</span>
+                      <span className="text-muted-foreground ml-auto text-[11px]">{a.kind}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground mt-1.5 text-[11px]">Add another later the same way: each app is a project of its own.</p>
+            </div>
+          )}
           {st.state === "done" && (
             <div className="bg-background rounded-md border p-2">
               <ul className="space-y-1 leading-snug">

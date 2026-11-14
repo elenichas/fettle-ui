@@ -10,6 +10,7 @@ import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
 import { autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
+import { repoDeps } from "./vite.repodeps.ts"
 import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./vite.pagedraft.ts"
 
 const run = promisify(execFile)
@@ -23,11 +24,17 @@ export type ProjectConfig = {
   repo: string
   /** What "@/" means inside the repo, relative to its root ("src" for most Vite apps; "" when "@/" is the root). */
   aliasRoot?: string
+  /** Other import aliases from its tsconfig: prefix → folder from the repo root ({ "~/": "apps/web/src" }). */
+  aliases?: Record<string, string>
   /** JSX runtime the repo compiles with (e.g. "@emotion/react" for the css prop). */
   jsxImportSource?: string
   publicDir?: string
   stubs?: Record<string, string>
   watch?: { branch?: string; intervalSec?: number }
+  /** "own": the project's packages are pre-bundled from its own node_modules (vite.repodeps.ts), for repos whose versions differ from motioncn's. */
+  deps?: "own"
+  /** In a monorepo: the app's folder in the repo (paths in the config are from the repo root). */
+  appDir?: string
   /** "page": an app that is not built from React components (plain HTML, CSS and scripts); see vite.pagedraft.ts. */
   kind?: "page"
   page?: PageConfig
@@ -137,10 +144,10 @@ export function repoJsx(projects: LoadedProject[]): Plugin {
  * repo this app's pre-bundled copy (the optimizer keys packages by name), and an icon the repo's older version
  * exports would be missing. null when the versions match (the shared copy is fine) or it cannot be worked out.
  */
-function ownPackage(repo: string, source: string): string | null {
+function ownPackage(repo: string, source: string, appDir = ""): string | null {
   const name = source.startsWith("@") ? source.split("/").slice(0, 2).join("/") : source.split("/")[0]
   if (/^(react|react-dom|scheduler)$/.test(name)) return null
-  const dir = path.join(repo, "node_modules", name)
+  const dir = [path.join(repo, appDir, "node_modules", name), path.join(repo, "node_modules", name)].find((d) => fs.existsSync(path.join(d, "package.json"))) ?? path.join(repo, "node_modules", name)
   const pkgFile = path.join(dir, "package.json")
   if (!fs.existsSync(pkgFile)) return null
   const theirs = JSON.parse(fs.readFileSync(pkgFile, "utf8"))
@@ -187,21 +194,31 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       const repoId = source.match(/^@repo\/([\w-]+)\//)?.[1]
       if (repoId && !projects.some((p) => p.id === repoId)) return source.endsWith(".css") ? "\0canvas-missing-repo.css" : "\0canvas-missing-repo"
       const d = draftOf(importer)
+      // a project with its own package bundle: its code (and its drafts and specimens) import from that
+      const bare = !source.startsWith(".") && !source.startsWith("@/") && !source.startsWith("@repo/") && !path.isAbsolute(source) && !source.startsWith("\0") && !source.startsWith("/")
+      const withOwn = bare ? [d, owner(importer)].find((x) => x?.deps === "own") : undefined
+      if (withOwn) {
+        const built = await repoDeps(withOwn, (m) => console.log(`[canvas] ${m}`))
+        const file = built?.files.get(source)
+        if (file) return file
+      }
       if (d && !source.startsWith(".") && !source.startsWith("@/") && !source.startsWith("@repo/") && !path.isAbsolute(source) && !source.startsWith("\0") && fs.existsSync(path.join(d.abs, "node_modules"))) {
-        const theirs = ownPackage(d.abs, source)
+        const theirs = ownPackage(d.abs, source, d.appDir)
         if (theirs) return theirs
         // resolve as if the draft sat in the repo (React stays single through resolve.dedupe)
-        const own = await this.resolve(source, path.join(d.abs, "package.json"), { skipSelf: true }).catch(() => null)
+        const own = await this.resolve(source, path.join(d.abs, d.appDir ?? "", "package.json"), { skipSelf: true }).catch(() => null)
         if (own) return own
       }
       const p = owner(importer)
       if (source.startsWith("@/")) return this.resolve(path.join(p ? path.join(p.abs, p.aliasRoot ?? "") : src, source.slice(2)), importer, { skipSelf: true })
+      const alias = p && Object.entries(p.aliases ?? {}).find(([prefix]) => source.startsWith(prefix))
+      if (p && alias) return this.resolve(path.join(p.abs, alias[1], source.slice(alias[0].length)), importer, { skipSelf: true })
       if (!p) return null
       // A package: the repo's own installed copy when it has one (its versions, its extras like leaflet or emotion),
       // else this app's. React stays single either way (resolve.dedupe in vite.config.ts).
       if (!source.startsWith(".") && !path.isAbsolute(source) && !source.startsWith("\0") && !source.startsWith("/")) {
         if (fs.existsSync(path.join(p.abs, "node_modules"))) {
-          const mine = ownPackage(p.abs, source)
+          const mine = ownPackage(p.abs, source, p.appDir)
           if (mine) return mine
           const own = await this.resolve(source, importer, { skipSelf: true }).catch(() => null)
           if (own) return own
@@ -292,6 +309,7 @@ function draftFromSource(p: LoadedProject, where: string, title: string): string
 
   const toRepo = (spec: string) => {
     if (spec.startsWith("@/")) return `@repo/${p.id}/${path.posix.join(p.aliasRoot ?? "", spec.slice(2))}`
+    for (const [prefix, dir] of Object.entries(p.aliases ?? {})) if (spec.startsWith(prefix)) return `@repo/${p.id}/${path.posix.join(dir, spec.slice(prefix.length))}`
     if (spec.startsWith(".")) return `@repo/${p.id}/${path.posix.join(path.posix.dirname(file), spec)}`
     return spec
   }
@@ -774,7 +792,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   /* ── applying to the repo ── */
 
   const projectConfig = (p: LoadedProject) =>
-    JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "config.json"), "utf8")) as { library?: string[]; checks?: Array<{ name: string; run: string[] }>; checkLinks?: string[] }
+    JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "config.json"), "utf8")) as { library?: string[]; checks?: Array<{ name: string; run: string[]; cwd?: string }>; checkLinks?: string[] }
 
   /**
    * The repo's own checks on a branch, from config.checks (e.g. TypeScript, ESLint on the changed files).
@@ -784,22 +802,24 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
     const checks = projectConfig(p).checks ?? []
     if (!checks.length) return { ok: true, ran: [], output: "This project lists no checks in its config.json." }
     // what the checks run with, borrowed from the clone: its node_modules, or e.g. a Python .venv (config.checkLinks)
-    for (const dep of projectConfig(p).checkLinks ?? ["node_modules"]) {
-      const from = path.join(p.abs, dep)
-      if (!fs.existsSync(from)) return { ok: false, ran: [], output: `Cannot run the repo's checks: ${p.repo} has no ${dep}. Install its dependencies once.` }
+    const links = (projectConfig(p).checkLinks ?? ["node_modules"]).filter((dep) => fs.existsSync(path.join(p.abs, dep)))
+    if (!links.length) return { ok: false, ran: [], output: `Cannot run the repo's checks: ${p.repo} has none of ${(projectConfig(p).checkLinks ?? ["node_modules"]).join(", ")}. Install its dependencies once.` }
+    for (const dep of links) {
       const link = path.join(worktree, dep)
-      if (!fs.existsSync(link)) fs.symlinkSync(from, link)
+      if (!fs.existsSync(link)) fs.symlinkSync(path.join(p.abs, dep), link)
     }
     const code = files.filter((f) => /\.(tsx?|jsx?)$/.test(f) && fs.existsSync(path.join(worktree, f)))
     const ran: string[] = []
     const out: string[] = []
     let ok = true
     for (const c of checks) {
-      const args = c.run.flatMap((a) => (a === "{files}" ? code : [a]))
-      if (c.run.includes("{files}") && !code.length) continue
+      // a monorepo app's checks run in its folder, on its files
+      const mine = c.cwd ? code.filter((f) => f.startsWith(c.cwd + "/")).map((f) => path.relative(c.cwd!, f)) : code
+      const args = c.run.flatMap((a) => (a === "{files}" ? mine : [a]))
+      if (c.run.includes("{files}") && !mine.length) continue
       ran.push(c.name)
       try {
-        await run(args[0], args.slice(1), { cwd: worktree, timeout: 180_000, maxBuffer: 10 * 1024 * 1024 })
+        await run(args[0], args.slice(1), { cwd: path.join(worktree, c.cwd ?? ""), timeout: 180_000, maxBuffer: 10 * 1024 * 1024 })
       } catch (e) {
         ok = false
         const err = e as { stdout?: string; stderr?: string; message: string }
@@ -1047,11 +1067,19 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const body = await readBody(req)
               const link = String(body.url ?? "").trim()
               if (!/^(https:\/\/|git@|\/)[\w@:./~-]+$/.test(link)) return send(400, { error: "Give a git link (https://… or git@…) or a folder path." })
-              const id = (body.id || path.basename(link).replace(/\.git$/, "")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+              let id = (body.id || path.basename(link).replace(/\.git$/, "")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
               if (fs.existsSync(path.join(root, "src/projects", id, "config.json"))) return send(409, { error: `A project called “${id}” exists already.`, id })
+              if (typeof body.app === "string" && !body.id) {
+                // the second run for a monorepo's app gets its own id: <repo>-<app>
+                const withApp = `${id}-${path.basename(body.app)}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+                if (fs.existsSync(path.join(root, "src/projects", withApp, "config.json"))) return send(409, { error: `A project called “${withApp}” exists already.`, id: withApp })
+                body.id = withApp
+                id = withApp
+              }
               const origin = `http://localhost:${server.config.server.port ?? 5173}`
               const { spawn } = await import("node:child_process")
-              const child = spawn(process.execPath, [path.join(root, "scripts/onboard/onboard.mjs"), link, "--id", id, "--server", origin, ...(process.env.CANVAS_ONBOARD_INTO ? ["--into", process.env.CANVAS_ONBOARD_INTO] : [])], { cwd: root, detached: true, stdio: "ignore", env: process.env })
+              const app = typeof body.app === "string" && /^[\w./-]+$/.test(body.app) ? ["--app", body.app] : []
+              const child = spawn(process.execPath, [path.join(root, "scripts/onboard/onboard.mjs"), link, "--id", id, "--server", origin, ...app, ...(process.env.CANVAS_ONBOARD_INTO ? ["--into", process.env.CANVAS_ONBOARD_INTO] : [])], { cwd: root, detached: true, stdio: "ignore", env: process.env })
               child.unref()
               fs.mkdirSync(dir, { recursive: true })
               fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ source: link, id, state: "running", steps: [], notes: [], log: [] }))

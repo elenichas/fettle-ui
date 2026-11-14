@@ -46,7 +46,9 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length
 
 /* ---------- tokens from :root ---------- */
 
-const css = fs.readFileSync(path.join(repo, config.css), "utf8")
+// the app's global stylesheet (an app may have none: then there are no CSS tokens)
+const cssFile = config.css ? path.join(repo, config.css) : null
+const css = cssFile && fs.existsSync(cssFile) ? fs.readFileSync(cssFile, "utf8") : ""
 const rootBlock = css.match(/:root\s*{([\s\S]*?)\n}/)?.[1] ?? ""
 const tokens = [...rootBlock.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => ({ name, value: value.trim() }))
 // Tokens kept as JS constants (export const SUBTITLE_COLOR = "#5b5d63"), as CSS-in-JS apps do. `module` and `export`
@@ -605,6 +607,42 @@ if (!prev || !changes) {
 fs.writeFileSync(changesPath, JSON.stringify(changes, null, 2) + "\n")
 fs.writeFileSync(scanPath, JSON.stringify(out, null, 2) + "\n")
 
+/**
+ * The stylesheet is copied into the project folder, so its references must still point where they did: relative
+ * @import/@source/@plugin/@config paths are rewritten from the project folder, and a package (a monorepo's shared
+ * "@acme/tailwind-config/theme") is resolved through the app's own node_modules.
+ */
+function portable(text) {
+  if (!cssFile) return text
+  const from = path.dirname(cssFile)
+  const toHere = (abs) => path.relative(projectDir, abs).split(path.sep).join("/")
+  const pkgFile = (spec) => {
+    const name = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]
+    const sub = "." + spec.slice(name.length)
+    for (let d = from; d.startsWith(repo); d = path.dirname(d)) {
+      const dir = path.join(d, "node_modules", name)
+      if (!fs.existsSync(path.join(dir, "package.json"))) continue
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))
+      const pick = (e) => (typeof e === "string" ? e : e && typeof e === "object" ? ["style", "import", "default"].map((k) => pick(e[k])).find(Boolean) : null)
+      const exp = pkg.exports && (typeof pkg.exports === "string" ? (sub === "." ? pkg.exports : null) : pkg.exports[sub])
+      const target = pick(exp) ?? (sub === "." ? (pkg.style ?? pkg.main) : sub)
+      const file = target && path.join(fs.realpathSync(dir), target)
+      if (file && fs.existsSync(file)) return file
+      if (d === repo) break
+    }
+    return null
+  }
+  return text.replace(/@(import|source|plugin|config|reference)\s+(["'])([^"']+)\2/g, (m, kind, q, ref) => {
+    if (/^(https?:|data:|tailwindcss$|tw-animate-css$)/.test(ref)) return m
+    if (ref.startsWith(".")) return `@${kind} ${q}${toHere(path.resolve(from, ref))}${q}`
+    if (kind === "import" || kind === "plugin" || kind === "config" || kind === "reference") {
+      const file = pkgFile(ref)
+      if (file) return `@${kind} ${q}${toHere(file)}${q}`
+    }
+    return m
+  })
+}
+
 // The repo's theme, ready to load in preview frames: Tailwind itself is imported by preview.css
 // (the repo's node_modules are not installed here), and @source points Tailwind at the repo's components.
 const fromProject = (p) => path.relative(projectDir, path.join(repo, p)).split(path.sep).join("/")
@@ -614,7 +652,7 @@ fs.writeFileSync(
     config.sourceDirs.map((d) => `@source "${fromProject(d)}";`).join("\n") +
     "\n\n" +
     // Tailwind v4 is imported by preview.css; v3's @tailwind directives have no meaning there
-    css.replace(/^@import\s+['"](tailwindcss|tw-animate-css)['"];\s*$/gm, "").replace(/^@tailwind\s+\w+;\s*$/gm, "").trimStart(),
+    portable(css.replace(/^@import\s+['"](tailwindcss|tw-animate-css)['"];\s*$/gm, "").replace(/^@tailwind\s+\w+;\s*$/gm, "")).trimStart(),
 )
 console.log(
   `${config.name} @ ${commit}: ${files.length} files, ${tokens.length} tokens, ${typeSizes.length} type sizes, ${radii.length} radii, ` +

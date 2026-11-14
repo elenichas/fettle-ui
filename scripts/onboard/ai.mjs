@@ -54,7 +54,7 @@ const failures = (f) =>
 export function writeSpecimens({ root, repo, config, entries, failed }) {
   const file = path.join(root, "src/projects", config.id, "specimens.tsx")
   const prompt = [
-    `You are setting up a design canvas for the React app at ${repo}. Read its code as much as you need.`,
+    `You are setting up a design canvas for the React app at ${config.appDir ? path.join(repo, config.appDir) : repo}${config.appDir ? ` (one app of the monorepo at ${repo}; paths below are from the repo root)` : ""}. Read its code as much as you need.`,
     `Write ${file}: sample content so each of its library components can be shown on the canvas, the way the app really uses it.`,
     "",
     "Components (entry id → component, file):",
@@ -64,7 +64,7 @@ export function writeSpecimens({ root, repo, config, entries, failed }) {
     "The file must:",
     `- export const specimens: Record<string, () => React.ReactNode> = { "<entry id>": function Name() { … }, … }`,
     `- get every library component through the canvas's parts, so a fix can be swapped in: import { useParts } from "./parts", then const P = useParts() and render <P.Button …/> (P has every component listed above by its name)`,
-    `- import anything else from the repo as "@repo/${config.id}/<path from the repo root, without extension>"${config.aliasRoot ? `; the repo's "@/x" is "@repo/${config.id}/${config.aliasRoot}/x"` : `; the repo's "@/x" is "@repo/${config.id}/x"`}, and npm packages normally`,
+    `- import anything else from the repo as "@repo/${config.id}/<path from the repo root, without extension>"${config.aliasRoot ? `; the repo's "@/x" is "@repo/${config.id}/${config.aliasRoot}/x"` : `; the repo's "@/x" is "@repo/${config.id}/x"`}${Object.entries(config.aliases ?? {}).map(([k, v]) => `; its "${k}x" is "@repo/${config.id}/${v}/x"`).join("")}, and npm packages (and the repo's own workspace packages) normally`,
     "- show each component's main states side by side with realistic sample content taken from the app (labels, data shapes from its types and its callers), on a padded container (padding 20)",
     "- provide whatever the component needs to render outside the app: React context providers the app wraps it in, required props, a box with a height for components that fill their parent; callbacks do nothing",
     "- for screen-app: render the app's root with the providers its layout uses, filling the frame (height 100%)",

@@ -28,6 +28,7 @@ export function exportsOf(text) {
  */
 export function findLibrary(repo, config) {
   const stubbed = new Set(Object.keys(config.stubs ?? {}))
+  const shared = (f) => !!config.appDir && !path.relative(repo, f).startsWith(config.appDir + "/") && exportsOf(read(f)).length > 0
   const excluded = (f) => (config.exclude ?? []).some((e) => path.relative(repo, f).startsWith(e))
   const files = config.sourceDirs.flatMap((d) => walk(path.join(repo, d), (f) => /\.(tsx|jsx)$/.test(f))).filter((f) => !excluded(f) && !/\.(test|spec|stories)\./.test(f))
   const alias = path.join(repo, config.aliasRoot ?? "")
@@ -45,10 +46,12 @@ export function findLibrary(repo, config) {
   const pages = (f) => /(^|\/)(app|pages)\/.*(page|layout|route)\.(t|j)sx$/.test(path.relative(repo, f)) || /(^|\/)(tabs|screens|views|routes)\//.test(path.relative(repo, f)) || /(^|\/|-)(App|app|main)\.(t|j)sx$/.test(f)
   return files
     // used from several places, or a small file in a components folder used at all (a screen file is big)
+    // a monorepo's shared package (outside the app's folder) is a library by definition
+    .filter((f) => !shared(f) || exportsOf(read(f)).length)
     // a kit file (ui.tsx, shared.tsx) can be long; any other long file is a screen. Providers alone draw nothing.
     .filter((f) => /(^|\/)(ui|shared|primitives|common|kit)\.(t|j)sx$/.test(f) || read(f).split("\n").length <= 400)
     .filter((f) => !exportsOf(read(f)).every((n) => /Provider$|Context$/.test(n)))
-    .filter((f) => !stubbed.has(path.relative(repo, f)) && !pages(f) && exportsOf(read(f)).length && ((users.get(f)?.size ?? 0) >= 2 || (/(^|\/)components\//.test(path.relative(repo, f)) && (users.get(f)?.size ?? 0) >= 1 && read(f).split("\n").length <= 250)))
+    .filter((f) => shared(f) || (!stubbed.has(path.relative(repo, f)) && !pages(f) && exportsOf(read(f)).length && ((users.get(f)?.size ?? 0) >= 2 || (/(^|\/)components\//.test(path.relative(repo, f)) && (users.get(f)?.size ?? 0) >= 1 && read(f).split("\n").length <= 250))))
     .sort((a, b) => (users.get(b)?.size ?? 0) - (users.get(a)?.size ?? 0))
     .slice(0, 24)
     .map((f) => path.relative(repo, f))
@@ -116,10 +119,16 @@ export function sh(cmd, args, cwd, log, timeout = 600_000) {
 export async function install(repo, info, log) {
   const done = []
   if (fs.existsSync(path.join(repo, "package.json")) && !fs.existsSync(path.join(repo, "node_modules"))) {
-    const pm = fs.existsSync(path.join(repo, "pnpm-lock.yaml")) ? ["pnpm", ["install", "--frozen-lockfile=false"]] : fs.existsSync(path.join(repo, "yarn.lock")) ? ["yarn", ["install"]] : ["npm", ["install", "--no-audit", "--no-fund"]]
+    // the package manager the repo declares (packageManager: "pnpm@10.19.0"), run through npx so it need not be installed
+    const declared = String(JSON.parse(read(path.join(repo, "package.json")) || "{}").packageManager ?? "").split("+")[0]
+    const which = declared.split("@")[0] || (fs.existsSync(path.join(repo, "pnpm-lock.yaml")) ? "pnpm" : fs.existsSync(path.join(repo, "yarn.lock")) ? "yarn" : "npm")
+    const spec = declared || `${which}@latest`
+    const pm =
+      which === "pnpm" ? ["npx", ["--yes", spec, "install", "--frozen-lockfile=false"]] : which === "yarn" ? ["npx", ["--yes", spec, "install"]] : ["npm", ["install", "--no-audit", "--no-fund"]]
     await sh(pm[0], pm[1], repo, log, 900_000).catch(async (e) => {
-      if (pm[0] === "npm") throw e
-      log?.(`${pm[0]} failed, trying npm`)
+      // npm cannot install a pnpm or yarn workspace ("workspace:" links): only fall back for a plain repo
+      if (pm[0] === "npm" || /workspace:/.test(read(path.join(repo, "package.json"))) || fs.existsSync(path.join(repo, "pnpm-workspace.yaml"))) throw e
+      log?.(`${spec} failed, trying npm`)
       await sh("npm", ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"], repo, log, 900_000)
     })
     done.push("node packages")

@@ -7,10 +7,27 @@ import path from "node:path"
 import { execSync } from "node:child_process"
 
 const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "")
+/** JSON with comments and trailing commas (tsconfig): comments are removed outside strings only (a glob in a path is not a comment). */
+export function jsonc(text) {
+  let out = ""
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '"') {
+      let j = i + 1
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1
+      out += text.slice(i, j + 1)
+      i = j
+    } else if (c === "/" && text[i + 1] === "/") while (i < text.length && text[i] !== "\n") i++
+    else if (c === "/" && text[i + 1] === "*") {
+      i = text.indexOf("*/", i + 2) + 1
+      if (i === 0) break
+    } else out += c
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"))
+}
 const json = (f) => {
   try {
-    // tsconfig files allow comments and trailing commas
-    return JSON.parse(read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*$/gm, "$1").replace(/,(\s*[}\]])/g, "$1"))
+    return jsonc(read(f))
   } catch {
     return null
   }
@@ -100,7 +117,7 @@ export function detectThemes(cssFiles, repo) {
 
 /** next/font in the app's layout: the same families from Google Fonts, under the variables the app expects. */
 function nextFonts(repo) {
-  const layout = walk(path.join(repo, "app"), (f) => /layout\.(t|j)sx?$/.test(f))[0]
+  const layout = ["app", "src/app"].flatMap((d) => [path.join(repo, d, "layout.tsx"), path.join(repo, d, "layout.jsx")]).find(fs.existsSync)
   const text = read(layout)
   const fonts = []
   for (const m of text.matchAll(/const\s+\w+\s*=\s*([A-Z][\w]*)\(\s*{([\s\S]*?)}\s*\)/g)) {
@@ -175,12 +192,20 @@ export function detect(repo, { id: wantId, url } = {}) {
     const tsc = [json(path.join(repo, "tsconfig.app.json")), json(path.join(repo, "tsconfig.json"))].filter(Boolean)
     const alias = tsc.map((t) => t.compilerOptions?.paths?.["@/*"]?.[0]).find(Boolean)
     config.aliasRoot = alias ? alias.replace(/^\.\//, "").replace(/\/?\*$/, "") : framework === "vite" ? "src" : ""
+    // other aliases ("~/*": ["./src/*"]): prefix → folder
+    const paths = Object.assign({}, ...tsc.map((t) => t.compilerOptions?.paths ?? {}).reverse())
+    const aliases = Object.fromEntries(Object.entries(paths).filter(([k, v]) => k.endsWith("/*") && k !== "@/*" && Array.isArray(v) && v[0]?.endsWith("/*")).map(([k, v]) => [k.slice(0, -1), v[0].replace(/^\.\//, "").slice(0, -2)]))
+    if (Object.keys(aliases).length) config.aliases = aliases
     const viteCfg = ["vite.config.ts", "vite.config.js", "vite.config.mjs"].map((f) => read(path.join(repo, f))).join("\n")
     const jsxSource = tsc.map((t) => t.compilerOptions?.jsxImportSource).find(Boolean) ?? viteCfg.match(/jsxImportSource\s*:\s*["']([^"']+)["']/)?.[1]
     if (jsxSource && jsxSource !== "react") config.jsxImportSource = jsxSource
     // the global stylesheet the app loads
-    const entry = framework === "next" ? walk(path.join(repo, "app"), (f) => /layout\.(t|j)sx?$/.test(f))[0] : ["src/main.tsx", "src/main.jsx", "src/index.tsx"].map((f) => path.join(repo, f)).find(fs.existsSync)
-    const imported = [...read(entry).matchAll(/import\s+["']([^"']+\.css)["']/g)].map((m) => path.resolve(path.dirname(entry ?? repo), m[1])).find(fs.existsSync)
+    const entry = framework === "next" ? ["app", "src/app"].map((d) => path.join(repo, d, "layout.tsx")).concat(["app", "src/app"].map((d) => path.join(repo, d, "layout.jsx"))).find(fs.existsSync) : ["src/main.tsx", "src/main.jsx", "src/index.tsx"].map((f) => path.join(repo, f)).find(fs.existsSync)
+    const viaAlias = (spec) => {
+      for (const [prefix, dir] of Object.entries({ "@/": config.aliasRoot ?? "", ...(config.aliases ?? {}) })) if (spec.startsWith(prefix)) return path.join(repo, dir, spec.slice(prefix.length))
+      return path.resolve(path.dirname(entry ?? repo), spec)
+    }
+    const imported = [...read(entry).matchAll(/import\s+["']([^"']+\.css)["']/g)].map((m) => viaAlias(m[1])).find(fs.existsSync)
     const css = imported ?? rootCss
     if (css) config.css = path.relative(repo, css)
     if (exists("public")) config.publicDir = "public"
@@ -249,4 +274,87 @@ export function detect(repo, { id: wantId, url } = {}) {
   if (checkLinks.length) config.checkLinks = checkLinks
   notes.push(checks.length ? `Repo checks: ${checks.map((c) => c.name).join(", ")}.` : "No checks found in the repo (types, lint or tests): branches are applied without them.")
   return { config, notes, react, framework, styling, py }
+}
+
+/**
+ * A monorepo's apps: workspace packages (npm/yarn "workspaces", pnpm-workspace.yaml) that are apps (Next.js, or Vite
+ * with an index.html), not libraries. [] when the repo is not a monorepo.
+ */
+/** Every workspace package of a monorepo: its folder and name. */
+export function listWorkspaces(repo) {
+  const pkg = json(path.join(repo, "package.json")) ?? {}
+  const globs = [...(Array.isArray(pkg.workspaces) ? pkg.workspaces : (pkg.workspaces?.packages ?? []))]
+  for (const m of read(path.join(repo, "pnpm-workspace.yaml")).matchAll(/^\s*-\s*["']?([^"'\n#]+?)["']?\s*$/gm)) globs.push(m[1].trim())
+  const dirs = new Set()
+  for (const g of globs.filter((x) => !x.startsWith("!"))) {
+    const base = g.replace(/\/\*\*?$/, "")
+    if (g.endsWith("*")) {
+      const parent = path.join(repo, base)
+      if (fs.existsSync(parent)) for (const d of fs.readdirSync(parent, { withFileTypes: true })) if (d.isDirectory()) dirs.add(path.join(base, d.name))
+    } else dirs.add(base)
+  }
+  return [...dirs].filter((d) => fs.existsSync(path.join(repo, d, "package.json"))).map((d) => ({ dir: d, name: json(path.join(repo, d, "package.json"))?.name }))
+}
+
+export function listApps(repo) {
+  const pkg = json(path.join(repo, "package.json")) ?? {}
+  const globs = [...(Array.isArray(pkg.workspaces) ? pkg.workspaces : (pkg.workspaces?.packages ?? []))]
+  const pnpm = read(path.join(repo, "pnpm-workspace.yaml"))
+  for (const m of pnpm.matchAll(/^\s*-\s*["']?([^"'\n#]+?)["']?\s*$/gm)) globs.push(m[1].trim())
+  if (!globs.length) return []
+  const dirs = new Set()
+  for (const g of globs.filter((x) => !x.startsWith("!"))) {
+    const base = g.replace(/\/\*\*?$/, "")
+    if (g.endsWith("*")) {
+      const parent = path.join(repo, base)
+      if (fs.existsSync(parent)) for (const d of fs.readdirSync(parent, { withFileTypes: true })) if (d.isDirectory()) dirs.add(path.join(base, d.name))
+    } else dirs.add(base)
+  }
+  return [...dirs]
+    .filter((d) => fs.existsSync(path.join(repo, d, "package.json")))
+    .map((d) => {
+      const p = json(path.join(repo, d, "package.json")) ?? {}
+      const deps = { ...(p.dependencies ?? {}), ...(p.devDependencies ?? {}) }
+      const kind = "next" in deps ? "Next.js" : "vite" in deps && fs.existsSync(path.join(repo, d, "index.html")) ? "Vite" : "react-scripts" in deps ? "Create React App" : null
+      return kind ? { dir: d, name: p.name ?? path.basename(d), kind, react: "react" in deps } : null
+    })
+    .filter(Boolean)
+}
+
+/**
+ * Detect one app of a monorepo: the detection runs in the app's folder, and every path it found is then made relative
+ * to the repo root (where git, the canvas branches and the scan work), with the repo's checks run in the app's folder.
+ */
+export function detectApp(repo, appDir, opts) {
+  const d = detect(path.join(repo, appDir), opts)
+  const c = d.config
+  const at = (p) => (p === undefined || p === null ? p : path.posix.join(appDir, p))
+  for (const k of ["css", "tokensFrom", "tailwindConfig", "rules", "unusedKit", "publicDir"]) if (c[k]) c[k] = at(c[k])
+  if (c.aliasRoot !== undefined) c.aliasRoot = at(c.aliasRoot)
+  if (c.aliases) c.aliases = Object.fromEntries(Object.entries(c.aliases).map(([k, v]) => [k, at(v)]))
+  for (const k of ["sourceDirs", "exclude"]) if (c[k]) c[k] = c[k].map(at)
+  if (c.stubs) c.stubs = Object.fromEntries(Object.entries(c.stubs).map(([from, to]) => [at(from), to]))
+  if (c.page) c.page = { ...c.page, html: at(c.page.html), files: c.page.files.map(at), mount: Object.fromEntries(Object.entries(c.page.mount).map(([u, dir]) => [u, at(dir)])) }
+  c.checks = (c.checks ?? []).map((x) => ({ ...x, cwd: appDir }))
+  // packages are installed at the root and in the app (pnpm links an app's own into its folder)
+  if (c.checkLinks) c.checkLinks = [...new Set(c.checkLinks.flatMap((l) => [l, at(l)]))]
+  c.appDir = appDir
+  // the workspace packages the app uses that hold components (a shared packages/ui): their code is the library
+  const appPkg = json(path.join(repo, appDir, "package.json")) ?? {}
+  const uses = new Set(Object.entries({ ...(appPkg.dependencies ?? {}), ...(appPkg.devDependencies ?? {}) }).filter(([, v]) => String(v).startsWith("workspace:")).map(([k]) => k))
+  for (const w of listWorkspaces(repo).filter((w) => uses.has(w.name))) {
+    const src = fs.existsSync(path.join(repo, w.dir, "src")) ? path.posix.join(w.dir, "src") : w.dir
+    if (walk(path.join(repo, src), (f) => /\.(tsx|jsx)$/.test(f)).length) {
+      c.sourceDirs = [...(c.sourceDirs ?? []), src]
+      d.notes.push(`Shared components from ${w.name} (${src}).`)
+    }
+  }
+  d.notes.unshift(`A monorepo: the canvas shows ${appDir}.`)
+  // the default branch is the repo's
+  try {
+    c.watch.branch = execSync("git rev-parse --abbrev-ref origin/HEAD", { cwd: repo }).toString().trim().replace(/^origin\//, "") || c.watch.branch
+  } catch {
+    /* keep */
+  }
+  return d
 }
