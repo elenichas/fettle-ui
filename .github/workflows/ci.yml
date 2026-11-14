@@ -22,3 +22,5 @@ jobs:
       - run: npm run build
       # every registry item installs on its own and typechecks
       - run: npm run registry:verify
+      # pure logic of the project canvas, on hand-written fixtures
+      - run: npm run test:unit
