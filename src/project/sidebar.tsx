@@ -64,6 +64,12 @@ const folderOf = (repo: string) => repo.replace(/\/+$/, "").split("/").pop() || 
 export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas }: Props) {
   const [adding, setAdding] = useState(false)
   const s = status[current]
+  // keeps "checked 12s ago" fresh: here, so only the sidebar redraws every few seconds, not the whole canvas
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 5000)
+    return () => clearInterval(t)
+  }, [])
   // the open project and canvas are in view when the sidebar opens, however long the list
   const nav = useRef<HTMLElement>(null)
   useEffect(() => {

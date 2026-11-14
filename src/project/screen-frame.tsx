@@ -2,6 +2,7 @@
  * One live screen of the app, reached by replaying presses from a starting preview: the frame the User flows and
  * Map canvases share. Select it and point at anything in it to see which component it is; click to pin the trail.
  */
+import { takeScreenSlot } from "./frame-queue"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowUpRight, CircleCheck, CircleX, MousePointerClick, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
@@ -16,37 +17,10 @@ export type ScreenState = { a11y?: { issues: number; warnings: number; findings:
 export type Pinned = { key: string; chain: Located[]; label: string }
 export const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
 
-/**
- * Screens start loading a few at a time. Each is a whole copy of the app driven through its presses; dozens at once
- * run the browser out of connections and none of them finish. A screen gives its turn back once it is reached, or
- * after a while if it never reports.
- */
-const LOADING_AT_ONCE = 4
+/** Screens load a few at a time (each is a whole copy of the app, driven through its presses): see frame-queue. */
+const takeSlot = takeScreenSlot
 /** Whether you have found a component in a screen yet (the hint gets shorter after that). */
 let pinnedOnce = false
-let loading = 0
-const queue: Array<() => void> = []
-function takeSlot(start: () => void): () => void {
-  let stage: "waiting" | "loading" | "done" = "waiting"
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const go = () => {
-    stage = "loading"
-    loading++
-    timer = setTimeout(release, 20_000)
-    start()
-  }
-  function release() {
-    if (stage === "loading") {
-      clearTimeout(timer)
-      loading--
-      queue.shift()?.()
-    } else if (stage === "waiting") queue.splice(queue.indexOf(go) >>> 0, 1)
-    stage = "done"
-  }
-  if (loading < LOADING_AT_ONCE) go()
-  else queue.push(go)
-  return release
-}
 
 export type ScreenFrameProps = {
   /** Comma-separated draft keys swapped into the screen. */
@@ -192,7 +166,8 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
       <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
-          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 text-xl backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")}>
+          // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out
+          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")} style={mounted ? { fontSize: Math.min(20 * k, 56) } : undefined}>
             {mounted ? (
               drive.length ? (
                 <span className="flex w-full max-w-xs flex-col items-center gap-3">

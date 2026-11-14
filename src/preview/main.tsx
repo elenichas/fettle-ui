@@ -4,7 +4,7 @@
  */
 import { Component, StrictMode, type ComponentType, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
-import { draftKey, projects, type PreviewModule } from "@/projects"
+import { draftKey, loadProject, type PreviewModule, type Project } from "@/projects/core"
 import { loadDraft } from "@/projects/drafts"
 import { hex, inspect, scan, setMinText } from "@/lib/a11y"
 import { manualApi, manualCss, type ManualEdit } from "@/project/manual"
@@ -26,7 +26,9 @@ import * as SharedJsxDev from "react/jsx-dev-runtime"
 ;(globalThis as { __canvasShared?: Record<string, unknown> }).__canvasShared = { react: SharedReact, "react-dom": SharedReactDOM, "react-dom/client": SharedReactDOMClient, "react/jsx-runtime": SharedJsx, "react/jsx-dev-runtime": SharedJsxDev }
 
 const params = new URLSearchParams(location.search)
-const project = projects[params.get("p") ?? ""]
+// only this project's files: a frame has no use for the other projects' scans and manifests (megabytes)
+// (an unknown one is undefined, as before: the frame says "Unknown project")
+const project = (await loadProject(params.get("p") ?? "")) as Project
 const id = params.get("id") ?? ""
 const post = (m: FromPreview) => parent !== window && parent.postMessage({ ...m, __preview: true }, location.origin)
 
@@ -215,10 +217,12 @@ function settling() {
   const animating = document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 10_000)
   return images || animating
 }
+/** When the app was first rendered: checks before that measure an empty page, and would read as "no failures". */
+let startedAt = 0
 function audit(delay: number, waited = 0) {
   clearTimeout(auditTimer)
   auditTimer = setTimeout(() => {
-    if (broken) return
+    if (broken || !startedAt) return
     if (settling() && waited < 4000) return audit(250, waited + 250 + delay)
     pendingSince = 0
     // A component shown in place is checked on its own: the rest of the screen belongs to other entries.
@@ -230,9 +234,13 @@ function audit(delay: number, waited = 0) {
     ]
     const layout = focusName ? [] : fitsTheScreen()
     const count = (l: string) => findings.filter((f) => f.level === l).length
+    const blank = nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body])
+    post({ type: "painted", blank })
+    // nothing on screen yet (data still loading): no result, rather than a pass for a page that is not there. A
+    // component that really renders nothing gets its result once it has had time to appear.
+    if (blank && !findings.length && Date.now() - startedAt < 5000) return
     post({ type: "a11y", issues: count("fail") + layout.length, warnings: count("warn"), findings: [...findings, ...layout] })
     post({ type: "layout", metrics: measureLayout() })
-    post({ type: "painted", blank: nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body]) })
   }, delay)
 }
 
@@ -488,6 +496,9 @@ async function main() {
     document.head.append(free)
   }
   const root = createRoot(el)
+  // the reconnect in preview.html stands down: the frame's code loaded
+  ;(window as { __canvasStarted?: boolean }).__canvasStarted = true
+  dispatchEvent(new Event("canvas:started"))
   if (!project) return root.render(<p>Unknown project</p>)
   const theme = project.manifest.themes.find((t) => t.id === params.get("theme"))
   if (theme) applyTheme(theme.vars, theme.attrs)
@@ -515,6 +526,8 @@ async function main() {
       <Boundary>{await content(mod)}</Boundary>
     </StrictMode>,
   )
+  // checks may run from the first frame the app has drawn
+  requestAnimationFrame(() => requestAnimationFrame(() => (startedAt = Date.now())))
   // Height for specimens that size to content; screens use a fixed device height instead.
   const ro = new ResizeObserver(() => post({ type: "size", h: Math.ceil(document.documentElement.scrollHeight) }))
   ro.observe(document.body)

@@ -17,7 +17,6 @@ export type RepoStatus = {
 export function useRepoStatus() {
   const [status, setStatus] = useState<Record<string, RepoStatus>>({})
   const [scanning, setScanning] = useState<string | null>(null)
-  const [, tick] = useState(0)
   useEffect(() => {
     fetch("/__canvas/status")
       .then((r) => (r.ok ? r.json() : {}))
@@ -27,12 +26,9 @@ export function useRepoStatus() {
     const onScan = (d: { project: string }) => setScanning(d.project)
     hot?.on("canvas:status", onStatus)
     hot?.on("canvas:scanning", onScan)
-    // keep "checked 12s ago" fresh
-    const t = setInterval(() => tick((n) => n + 1), 5000)
     return () => {
       hot?.off("canvas:status", onStatus)
       hot?.off("canvas:scanning", onScan)
-      clearInterval(t)
     }
   }, [])
   const checkNow = () =>

@@ -34,8 +34,11 @@ export type ProjectConfig = {
   publicDir?: string
   stubs?: Record<string, string>
   watch?: { branch?: string; intervalSec?: number }
-  /** "own": the project's packages are pre-bundled from its own node_modules (vite.repodeps.ts), for repos whose versions differ from motioncn's. */
-  deps?: "own"
+  /**
+   * "own" (the default for a React project with its own node_modules): its packages are pre-bundled from them
+   * (vite.repodeps.ts), so its versions are the ones it renders with, in a few files. "shared": motioncn's packages.
+   */
+  deps?: "own" | "shared"
   /** In a monorepo: the app's folder in the repo (paths in the config are from the repo root). */
   appDir?: string
   /** "page": an app that is not built from React components (plain HTML, CSS and scripts); see vite.pagedraft.ts. */
@@ -56,6 +59,9 @@ export function loadProjects(): LoadedProject[] {
     // CANVAS_REPO_<ID>=/path points a project at another checkout, e.g. a sandbox clone for testing
     .map((p) => ({ ...p, abs: path.resolve(root, process.env[`CANVAS_REPO_${p.id.toUpperCase()}`] || p.repo) }))
     .filter((p) => fs.existsSync(p.abs))
+    // A React project with its own node_modules gets its own package bundle unless it says "shared": served as loose
+    // files, one icon library alone is some 1,700 requests per frame (and its versions may not be motioncn's)
+    .map((p): LoadedProject => (!isPage(p) && p.deps === undefined && fs.existsSync(path.join(p.abs, p.appDir ?? "", "node_modules")) ? { ...p, deps: "own" } : p))
     .map((p) => (isPage(p) && pageProjects.set(p.id, p), p))
 }
 /** Page projects by id: their drafts are folders of files (vite.pagedraft.ts), not a component copy. */
@@ -196,6 +202,9 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       // it); its previews still get bundled, so their repo imports resolve to an empty stand-in instead of failing.
       const repoId = source.match(/^@repo\/([\w-]+)\//)?.[1]
       if (repoId && !projects.some((p) => p.id === repoId)) return source.endsWith(".css") ? "\0canvas-missing-repo.css" : "\0canvas-missing-repo"
+      // Next.js markers that only guard against importing server code on the client: nothing to run in a frame. As
+      // real packages they break Vite's dependency scan for every project (and each failed scan reloads every page).
+      if (source === "server-only" || source === "client-only") return "\0canvas-empty"
       const d = draftOf(importer)
       // a project with its own package bundle: its code (and its drafts and specimens) import from that
       const bare = !source.startsWith(".") && !source.startsWith("@/") && !source.startsWith("@repo/") && !path.isAbsolute(source) && !source.startsWith("\0") && !source.startsWith("/")
@@ -237,6 +246,7 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       return null
     },
     load(id) {
+      if (id === "\0canvas-empty") return "export {}\n"
       if (id === "\0canvas-missing-repo.css") return ""
       if (id === "\0canvas-missing-repo") return "export default undefined\nexport const __missing = true\n"
       // a project folder whose repo is not checked out: its previews and preview CSS are empty stand-ins, so the
@@ -951,10 +961,18 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   }
 
   /** Each branch with whether main has it (merged) and whether the canvas has rescanned since (scanned). */
+  /** "Is commit a in commit b?" never changes for the same two commits: asked of git once, then remembered. */
+  const ancestry = new Map<string, Promise<boolean>>()
   async function appliedList(server: ViteDevServer, p: LoadedProject) {
-    const watchRef = `origin/${p.watch?.branch ?? "main"}`
+    // the watched branch as a commit, so the answers can be remembered (one git call per list, not two per branch)
+    const watchRef = (await git(p.abs, "rev-parse", "--verify", "--quiet", `origin/${p.watch?.branch ?? "main"}`).then((o) => String(o).trim(), () => "")) || `origin/${p.watch?.branch ?? "main"}`
     const scanned = scannedCommit(p.id)
-    const ancestor = (sha: string, of: string) => git(p.abs, "merge-base", "--is-ancestor", sha, of).then(() => true, () => false)
+    const ancestor = (sha: string, of: string) => {
+      const k = `${p.abs}|${sha}|${of}`
+      if (!/^[0-9a-f]{7,40}$/.test(of)) return git(p.abs, "merge-base", "--is-ancestor", sha, of).then(() => true, () => false)
+      if (!ancestry.has(k)) ancestry.set(k, git(p.abs, "merge-base", "--is-ancestor", sha, of).then(() => true, () => false))
+      return ancestry.get(k)!
+    }
     const list = await Promise.all(
       Object.values(readApplied(p.id)).map(async (r) => {
         const merged = r.state === "done" && !!r.sha && (await ancestor(r.sha, watchRef))

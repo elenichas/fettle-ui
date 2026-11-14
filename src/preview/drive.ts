@@ -129,7 +129,8 @@ export async function drive(steps: string[], onStep?: (i: number) => void): Prom
     centre(el)
     press(el)
     last = el
-    await wait(500)
+    // the next press once the page has stopped changing (not a fixed half second: most steps settle much sooner)
+    await settled(150, 1500)
   }
   await settled()
   return { ok: true, done: steps.length }

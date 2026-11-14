@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&display=swap");
 /* Preview frames for the Aspra canvas: Tailwind + the repo's own theme, nothing from motioncn. */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";

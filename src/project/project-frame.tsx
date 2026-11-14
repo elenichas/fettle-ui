@@ -1,3 +1,4 @@
+import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { SparkleCloud } from "./sparkle-cloud"
@@ -268,14 +269,19 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
 
 function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, inspect, onPicked, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; inspect?: boolean; onPicked?: (p: Picked) => void; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
-  const [autoH, setAutoH] = useState(160)
+  const boxRef = useRef<HTMLDivElement>(null)
+  // it starts at the height it had last time, so the page does not jump as frames load
+  const heightKey = `${project.manifest.id}/${entry.id}/${vp?.id ?? "frame"}${draft ? "/draft" : ""}`
+  const [autoH, setAutoH] = useState(() => lastHeight(heightKey) ?? 160)
   const [error, setError] = useState<string | null>(null)
   /** For a page app: where its API answers came from, shown on the frame (recorded data is not the live app). */
   const [data, setData] = useState<{ recorded: number; live: number; missing: string[] } | null>(null)
   // A component shown in place: the screens that may have it are tried in order until one does.
   const place = entry.inPlace
-  const [attempt, setAttempt] = useState(0)
+  // the screen it was found on last time is tried first, instead of replaying the app on every candidate again
+  const [attempt, setAttempt] = useState(() => Math.max(0, place?.screens.findIndex((x) => foundOn(project.manifest.id, entry.id) === screenKey(x)) ?? 0))
   const [missing, setMissing] = useState(false)
+  const tried = useRef(new Set<number>())
   const at = place?.screens[attempt]
   // The theme in the URL is only the starting one; later changes are posted, so frames keep their state.
   const [startTheme] = useState(theme.id)
@@ -286,6 +292,53 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   // until the preview says it rendered, the frame says it is loading (a white box looks like an empty component)
   const [painted, setPainted] = useState<null | "ok" | "blank" | "error">(null)
   useEffect(() => setPainted(null), [src])
+
+  // Loaded only near the view, six at a time (frame-queue), and unloaded after half a minute far away: a page of a
+  // hundred components is not a hundred copies of the app at once. The selected frame, a fix and a fix being made stay.
+  const keep = selected || draft || !!cloud
+  const [near, setNear] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const release = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    let far: ReturnType<typeof setTimeout> | undefined
+    const io = new IntersectionObserver(
+      ([e]) => {
+        clearTimeout(far)
+        if (e.isIntersecting) setNear(true)
+        else far = setTimeout(() => setNear(false), 30_000)
+      },
+      { rootMargin: "800px" },
+    )
+    io.observe(el)
+    return () => (io.disconnect(), clearTimeout(far))
+  }, [])
+  useEffect(() => {
+    if ((near || keep) && !mounted) {
+      const r = takeFrameSlot(() => setMounted(true))
+      release.current = r
+      return () => (mounted ? undefined : r())
+    }
+    if (!near && !keep && mounted) {
+      release.current?.()
+      release.current = null
+      setMounted(false)
+      setPainted(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [near, keep, mounted])
+  useEffect(() => () => release.current?.(), [])
+  const done = () => (release.current?.(), (release.current = null))
+  // a frame that has not drawn after 20s says so, with a way to try again (a slow frame and a stuck one look alike)
+  const [slow, setSlow] = useState(false)
+  const [reloads, setReloads] = useState(0)
+  useEffect(() => {
+    setSlow(false)
+    if (!mounted || painted !== null) return
+    const t = setTimeout(() => setSlow(true), 20_000)
+    return () => clearTimeout(t)
+  }, [mounted, painted, reloads, src])
   const first = useRef(true)
   const report = useRef(onA11y)
   report.current = onA11y
@@ -301,14 +354,19 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   useEffect(() => {
     const onMsg = (e: MessageEvent<FromPreview & { __preview?: boolean }>) => {
       if (e.source !== ref.current?.contentWindow || !e.data?.__preview) return
-      if (e.data.type === "size" && !h) setAutoH(e.data.h)
+      if (e.data.type === "size" && !h) (setAutoH(e.data.h), rememberHeight(heightKey, e.data.h))
       else if (e.data.type === "a11y") report.current(e.data)
-      else if (e.data.type === "error") (setError(e.data.message), setPainted("error"))
-      else if (e.data.type === "painted") setPainted(e.data.blank ? "blank" : "ok")
+      else if (e.data.type === "error") (setError(e.data.message), setPainted("error"), done())
+      else if (e.data.type === "painted") (setPainted(e.data.blank ? "blank" : "ok"), done(), at && rememberFound(project.manifest.id, entry.id, screenKey(at)))
       else if (e.data.type === "layout") layoutRef.current?.(e.data.metrics)
       else if (e.data.type === "swapped") swappedRef.current?.(e.data.missing)
       else if (e.data.type === "recordings") setData({ recorded: e.data.recorded, live: e.data.live, missing: e.data.missing })
-      else if (e.data.type === "focus" && !e.data.found) setAttempt((n) => (place && n + 1 < place.screens.length ? n + 1 : (setMissing(true), onUnseenRef.current?.(), n)))
+      else if (e.data.type === "focus" && !e.data.found) (rememberFound(project.manifest.id, entry.id, null), setAttempt((n) => {
+        // every candidate once, the remembered one first
+        tried.current.add(n)
+        const next = place?.screens.findIndex((_, i) => !tried.current.has(i)) ?? -1
+        return next >= 0 ? next : (setMissing(true), onUnseenRef.current?.(), n)
+      }))
       else if (e.data.type === "picked") {
         const { type: _t, ...p } = e.data
         picked.current?.(p as Picked)
@@ -350,20 +408,29 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
         </div>
       )}
       <div
+        ref={boxRef}
         className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", draft && "border-2 border-fuchsia-400", error && "border-red-400")}
         style={{ width: w, height: h ?? autoH, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}
       >
-        <iframe
+        {mounted && <iframe
+          key={reloads}
           ref={ref}
           src={src}
           title={`${entry.title}${vp ? ` at ${vp.label}` : ""}`}
           className="block size-full border-0"
           onLoad={() => (sendTheme(), setTimeout(() => (sendFix(), sendPlan()), 300))}
           style={{ pointerEvents: selected ? "auto" : "none" }}
-        />
+        />}
         {(painted === null || painted === "blank") && !missing && (
           <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-[13px]", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
-            {painted === null ? (at ? `Opening ${at.title}…` : "Loading preview…") : "Rendered, but nothing on it is visible"}
+            {painted === null && slow ? (
+              <span className="pointer-events-auto flex flex-col items-center gap-2">
+                Still loading after 20 seconds.
+                <button onClick={() => (setPainted(null), setReloads((n) => n + 1))} className="bg-background text-foreground hover:bg-accent rounded-md border px-2.5 py-1 font-medium">
+                  Reload this preview
+                </button>
+              </span>
+            ) : painted === null ? (!mounted ? (near || keep ? "Waiting to load…" : "Loads when in view") : at ? `Opening ${at.title}…` : "Loading preview…") : "Rendered, but nothing on it is visible"}
           </div>
         )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (
@@ -390,4 +457,30 @@ export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult):
   if (!kept.length) return next
   const findings = [...next.findings, ...kept]
   return { ...next, findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length, viewports: [...new Set([...covered, ...(prev.viewports ?? prev.findings.map(vp))])] }
+}
+
+/* ── where a component shown in place was found ── */
+
+const screenKey = (s: { base: string; drive: string[] }) => `${s.base}>${s.drive.join(">")}`
+const FOUND = "motioncn:found-on"
+function foundMap(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(FOUND) ?? "{}")
+  } catch {
+    return {}
+  }
+}
+/** The screen a component shown in place was last found on (tried first next time), or null when it was not. */
+export const foundOn = (project: string, entry: string): string | null => foundMap()[`${project}/${entry}`] ?? null
+export function rememberFound(project: string, entry: string, screen: string | null) {
+  const m = foundMap()
+  const k = `${project}/${entry}`
+  if ((m[k] ?? null) === screen) return
+  if (screen) m[k] = screen
+  else delete m[k]
+  try {
+    localStorage.setItem(FOUND, JSON.stringify(m))
+  } catch {
+    /* only a nicety */
+  }
 }

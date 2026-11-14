@@ -16,6 +16,10 @@ export default defineConfig({
     // "@/" is resolved by externalRepos() so it can mean a different root inside a scanned repo
     alias: projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
   },
+  optimizeDeps: {
+    // what the canvas itself runs on, bundled up front: finding one of these later reloads every open canvas and frame
+    include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "motion/react", "lucide-react"],
+  },
   server: {
     // One broken draft (a fix with a bad import) must not cover the whole canvas: Vite's error overlay is sent to
     // every open page. Each preview frame reports its own failure instead ("Renders" fails on that component).

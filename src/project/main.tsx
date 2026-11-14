@@ -108,6 +108,9 @@ function Canvases({ project }: { project: Project }) {
   return <ProjectCanvas project={project} focusEntry={focus.entry} focusTab={focus.tab} focusFrom={focus.from} key={focus.entry ?? "all"} openScreen={(screen) => go("flows", { screen })} setCanvas={go} />
 }
 
+// the reconnect in project.html stands down
+;(window as { __canvasStarted?: boolean }).__canvasStarted = true
+dispatchEvent(new Event("canvas:started"))
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {project ? (

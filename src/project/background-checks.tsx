@@ -3,15 +3,22 @@
  * components with no saved result for the scanned commit are checked in hidden frames, two at a time, at phone width,
  * and saved like the canvas saves them. The Audit, To do and every status are then complete. Once all are checked it
  * stops, until the next scan or a component it has not seen.
+ *
+ * It stays out of the way: it waits while the canvas in front is loading frames or the tab is in the background,
+ * checks plain components before ones shown in place (each of those replays the app), tries the screen a component
+ * was last found on first, and gives up on a frame sooner rather than later.
  */
 import { Notice } from "./save-status"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { LoaderCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
 import type { Project } from "@/projects"
 import type { Entry, FromPreview } from "./types"
 import type { A11yResult } from "./project-frame"
 import { usePlacements } from "./placements"
 import { componentPages } from "./pages"
+import { canvasBusy, whenIdle } from "./frame-queue"
+import { foundOn, rememberFound } from "./project-frame"
 
 const AT_ONCE = 2
 const PHONE = { w: 390, h: 844 }
@@ -37,12 +44,18 @@ export function srcOf(project: Project, e: Entry, screen = 0) {
  * A component's check: in its own frame, or for one shown in place, on each of its screens in turn, at phone width and
  * then desktop (some parts only exist on one: a desktop side navigation). null when it is on none of them.
  */
-async function checkComponent(project: Project, e: Entry, host: HTMLElement): Promise<A11yResult | null> {
+async function checkComponent(project: Project, e: Entry, host: HTMLElement, onStep: (s: string) => void): Promise<A11yResult | null> {
   if (!e.inPlace) return checkOne(project, e, host, 0, e.responsive ? PHONE.w : (e.w ?? 420), "Phone")
+  const id = project.manifest.id
+  const candidates = e.inPlace.screens.slice(0, 4).map((s, i) => ({ s, i }))
+  // the screen it was found on last time first
+  const known = foundOn(id, e.id)
+  candidates.sort((a, b) => Number(`${b.s.base}>${b.s.drive.join(">")}` === known) - Number(`${a.s.base}>${a.s.drive.join(">")}` === known))
   for (const [w, label] of [[PHONE.w, "Phone"], [1280, "Desktop"]] as const)
-    for (let i = 0; i < Math.min(4, e.inPlace.screens.length); i++) {
+    for (const [n, { s, i }] of candidates.entries()) {
+      onStep(`${s.title} (${label.toLowerCase()}, screen ${n + 1} of ${candidates.length})`)
       const r = await checkOne(project, e, host, i, w, label)
-      if (r) return r
+      if (r) return (rememberFound(id, e.id, `${s.base}>${s.drive.join(">")}`), r)
     }
   return null
 }
@@ -74,7 +87,7 @@ function checkOne(project: Project, e: Entry, host: HTMLElement, screen: number,
       }
     }
     // a frame that never settles still gives what it has
-    const cap = setTimeout(() => done(last), e.inPlace ? 30000 : 18000)
+    const cap = setTimeout(() => done(last), e.inPlace ? 20000 : 12000)
     window.addEventListener("message", on)
     f.src = srcOf(project, e, screen)
     host.append(f)
@@ -88,30 +101,42 @@ export function BackgroundChecks({ project }: { project: Project }) {
     () => componentPages(project, placements.list).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => !e.proposal && e.confidence !== "not-rendered" && !/^screen-/.test(e.id)),
     [project, placements.list],
   )
-  const [left, setLeft] = useState(0)
+  const [progress, setProgress] = useState<{ total: number; done: number; now: Record<number, string>; paused: boolean }>({ total: 0, done: 0, now: {}, paused: false })
+  const left = progress.total - progress.done
   const host = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let stop = false
     const run = async () => {
       // let the canvas you are looking at load first
-      await new Promise((r) => setTimeout(r, 5000))
+      await new Promise((r) => setTimeout(r, 3000))
       if (stop) return
       const saved = await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : { results: {} }), () => ({ results: {} }))
-      const queue = entries.filter((e) => !saved.results?.[e.id])
-      setLeft(queue.length)
-      const worker = async () => {
+      // plain components first: one shown in place replays the app on each of its screens, so they wait
+      const queue = entries.filter((e) => !saved.results?.[e.id]).sort((a, b) => Number(!!a.inPlace) - Number(!!b.inPlace))
+      setProgress({ total: queue.length, done: 0, now: {}, paused: false })
+      const worker = async (w: number) => {
         for (let e = queue.shift(); e && !stop; e = queue.shift()) {
-          const r = await checkComponent(project, e, host.current ?? document.body)
+          if (canvasBusy.busy() > 0 || document.visibilityState !== "visible") {
+            setProgress((p) => ({ ...p, paused: true }))
+            await whenIdle(canvasBusy)
+            setProgress((p) => ({ ...p, paused: false }))
+          }
           if (stop) return
+          const title = e.title.replace(/ · new$/, "")
+          setProgress((p) => ({ ...p, now: { ...p.now, [w]: title } }))
+          const r = await checkComponent(project, e, host.current ?? document.body, (step) => setProgress((p) => ({ ...p, now: { ...p.now, [w]: `${title} on ${step}` } })))
+          if (stop) return
+          setProgress((p) => ({ ...p, done: p.done + 1, now: Object.fromEntries(Object.entries(p.now).filter(([k]) => Number(k) !== w)) }))
+          // a plain component that showed nothing in time is tried again next time, not saved as a pass
+          if (!r && !e.inPlace) continue
           // not on any of its screens is a result too (for this commit): it is not looked for again
           const shown = e.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
           const result = r ? { ...r, shown, theme: project.manifest.themes[0]?.name } : { issues: 0, warnings: 0, findings: [], unseen: true, shown }
           await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: e.id, result }) }).catch(() => {})
           window.dispatchEvent(new CustomEvent(RESULTS_EVENT, { detail: { project: id, entry: e.id } }))
-          setLeft((n) => Math.max(0, n - 1))
         }
       }
-      await Promise.all(Array.from({ length: AT_ONCE }, worker))
+      await Promise.all(Array.from({ length: AT_ONCE }, (_, w) => worker(w)))
     }
     void run()
     return () => void (stop = true)
@@ -123,7 +148,13 @@ export function BackgroundChecks({ project }: { project: Project }) {
       {left > 0 && (
         <Notice order={20}>
           <div className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] shadow-sm" role="status">
-            <LoaderCircle className="size-3 animate-spin" /> Checking {left} component{left === 1 ? "" : "s"} in the background
+            <LoaderCircle className={cn("size-3", !progress.paused && "animate-spin")} />
+            <span>
+              {progress.paused
+                ? `Background checks paused while the canvas loads · ${progress.done} of ${progress.total} done`
+                : `Checking in the background: ${progress.done} of ${progress.total} done`}
+              {!progress.paused && Object.values(progress.now)[0] && <span className="text-muted-foreground/80"> · now {Object.values(progress.now)[0]}</span>}
+            </span>
           </div>
         </Notice>
       )}
