@@ -9,6 +9,7 @@ import { readPlan } from "./consolidate"
 import { WorkList, type Row } from "./work-list"
 import { BranchesMenu } from "./branches-menu"
 import { PoliciesMenu } from "./policies-panel"
+import { SetupMenu } from "./setup-review"
 import type { Applied } from "./review-model"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
@@ -106,7 +107,7 @@ export function ProjectToolbar(p: Props) {
   )
   return (
     <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
-      <div className={bar}>
+      <div className={cn(bar, "whitespace-nowrap")}>
         <IconBtn label={p.sidebarOpen ? "Hide canvases" : "Show canvases"} active={p.sidebarOpen} onClick={p.toggleSidebar}>
           <PanelLeft />
         </IconBtn>
@@ -130,7 +131,7 @@ export function ProjectToolbar(p: Props) {
         </nav>
       </div>
 
-      <div className={bar}>
+      <div className={cn(bar, "whitespace-nowrap")}>
         <label className="flex items-center gap-1.5 pl-1.5 text-sm">
           <span className="text-muted-foreground text-xs">Theme</span>
           <select value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none" title={p.theme.note}>
@@ -159,6 +160,7 @@ export function ProjectToolbar(p: Props) {
         <IconBtn label="Fit page (Shift+1)" onClick={p.fit}><Maximize /></IconBtn>
         <span className="bg-border mx-0.5 h-5 w-px" />
         <WorkList rows={p.rows} open={p.openEntry} />
+        <SetupMenu project={p.project} />
         <PoliciesMenu
           project={p.project.manifest.id}
           styling={(p.project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}

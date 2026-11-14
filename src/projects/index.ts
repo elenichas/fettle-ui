@@ -36,7 +36,21 @@ export type PreviewModule = {
 /** What a draft fix exports: replacements for library parts, or a whole preview of its own. */
 export type DraftModule = { parts?: Record<string, AnyComponent>; default?: ComponentType }
 
+/** What a person decided when reviewing an onboarded project's setup (saved in its setup.json). */
+export type SetupReview = { reviewed?: boolean; hidden?: string[]; labels?: Record<string, string>; hiddenFlows?: string[]; flowTitles?: Record<string, string> }
+/** setup.json, written by onboarding (scripts/onboard): what it set up, what it noted, and the person's review. */
+export type ProjectSetup = {
+  entries?: Array<{ id: string; title: string }>
+  notes?: string[]
+  failed?: Record<string, string>
+  review?: SetupReview
+  /** Everything onboarding set up, before the review: for the review screen (added by the registry). */
+  all?: { sections: Array<{ page: string; title: string; entries: Array<{ id: string; title: string; where?: string }> }>; flows: Array<{ id: string; title: string; screens: number }> }
+}
+
 export type Project = {
+  /** Present for projects set up by onboarding. */
+  setup?: ProjectSetup
   manifest: Manifest
   scan: Scan
   changes: Changes
@@ -66,6 +80,21 @@ const changeSets = import.meta.glob<Changes>("./*/changes.json", { eager: true, 
 const manifests = import.meta.glob<Manifest>("./*/manifest.ts", { eager: true, import: "manifest" })
 const flowSets = import.meta.glob<Flow[]>("./*/flows.ts", { eager: true, import: "flows" })
 const previewModules = import.meta.glob<PreviewModule>("./*/previews.tsx")
+const setups = import.meta.glob<ProjectSetup>("./*/setup.json", { eager: true, import: "default" })
+
+/** The person's review of an onboarded setup: components and flows left out, and names changed. */
+function reviewed(manifest: Manifest, flows: Flow[], r?: SetupReview): { manifest: Manifest; flows: Flow[] } {
+  if (!r) return { manifest, flows }
+  const hidden = new Set(r.hidden ?? [])
+  const hiddenFlows = new Set(r.hiddenFlows ?? [])
+  return {
+    manifest: {
+      ...manifest,
+      pages: manifest.pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, entries: s.entries.filter((e) => !hidden.has(e.id)).map((e) => (r.labels?.[e.id] ? { ...e, title: r.labels[e.id] } : e)) })).filter((s) => s.entries.length) })),
+    },
+    flows: flows.filter((f) => !hiddenFlows.has(f.id)).map((f) => (r.flowTitles?.[f.id] ? { ...f, title: r.flowTitles[f.id] } : f)),
+  }
+}
 
 export const projects: Record<string, Project> = Object.fromEntries(
   Object.entries(configs)
@@ -73,14 +102,26 @@ export const projects: Record<string, Project> = Object.fromEntries(
     .filter(([dir]) => scans[`./${dir}/scan.json`] && manifests[`./${dir}/manifest.ts`] && previewModules[`./${dir}/previews.tsx`])
     .map(([dir, config]) => {
       const scan = scans[`./${dir}/scan.json`]
+      const raw = current(manifests[`./${dir}/manifest.ts`], scan as { moved?: Record<string, number> })
+      const rawFlows = flowSets[`./${dir}/flows.ts`] ?? []
+      const found = setups[`./${dir}/setup.json`]
+      const setup: ProjectSetup | undefined = found && {
+        ...found,
+        all: {
+          sections: raw.pages.filter((p) => p.id !== "foundations").flatMap((p) => p.sections.map((s) => ({ page: p.title, title: s.title, entries: s.entries.map((e) => ({ id: e.id, title: e.title, where: e.where })) }))),
+          flows: rawFlows.map((f) => ({ id: f.id, title: f.title, screens: f.screens.length })),
+        },
+      }
+      const view = reviewed(raw, rawFlows, setup?.review)
       return [
         config.id,
         {
-          manifest: current(manifests[`./${dir}/manifest.ts`], scan as { moved?: Record<string, number> }),
+          setup,
+          manifest: view.manifest,
           scan,
           changes: changeSets[`./${dir}/changes.json`] ?? { from: null, to: scan.commit, at: scan.scannedAt, commits: [], changedFiles: [], added: [], removed: [] },
           config,
-          flows: flowSets[`./${dir}/flows.ts`] ?? [],
+          flows: view.flows,
           previews: previewModules[`./${dir}/previews.tsx`],
         } satisfies Project,
       ]
