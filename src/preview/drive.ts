@@ -21,7 +21,7 @@ function visible(el: HTMLElement) {
 function find(step: string): HTMLElement | null {
   const tab = step.startsWith("tab:")
   const want = norm(tab ? step.slice(4) : step)
-  const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link']")].filter(visible)
+  const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'], [role='checkbox'], [role='switch']")].filter(visible)
   const name = (el: HTMLElement) => norm(el.getAttribute("aria-label") ?? el.textContent ?? "")
   // The topmost match wins: a sheet's button over one with the same name on the page under it.
   const onTop = (els: HTMLElement[]) =>
@@ -66,6 +66,20 @@ async function drag(spec: string): Promise<boolean> {
   return true
 }
 
+/**
+ * Press a control the way a mouse does: pointer and mouse down, up, then click. Menus and popovers (Radix, Headless UI)
+ * often open on pointer down, which a bare click() never sends.
+ */
+function press(el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true, view: window, button: 0 }
+  el.dispatchEvent(new PointerEvent("pointerdown", { ...at, buttons: 1, pointerId: 1, pointerType: "mouse", isPrimary: true }))
+  el.dispatchEvent(new MouseEvent("mousedown", { ...at, buttons: 1 }))
+  el.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0, pointerId: 1, pointerType: "mouse", isPrimary: true }))
+  el.dispatchEvent(new MouseEvent("mouseup", { ...at, buttons: 0 }))
+  el.click()
+}
+
 /** Resolves once nothing on the page has changed for a moment: entrance animations are over. */
 function settled(quiet = 700, max = 6000) {
   return new Promise<void>((resolve) => {
@@ -83,6 +97,7 @@ function settled(quiet = 700, max = 6000) {
 }
 
 export async function drive(steps: string[]): Promise<{ ok: boolean; done: number; wanted?: string }> {
+  let last: HTMLElement | null = null
   for (let i = 0; i < steps.length; i++) {
     if (steps[i].startsWith("drag:")) {
       if (!(await drag(steps[i].slice(5)))) return { ok: false, done: i, wanted: steps[i] }
@@ -99,10 +114,20 @@ export async function drive(steps: string[]): Promise<{ ok: boolean; done: numbe
       if (!el) await wait(150)
     }
     if (!el && maybe) continue
+    // A menu or popover the previous step opened may have closed again (another frame on the canvas took the focus):
+    // press the previous control once more and look again.
+    if (!el && i > 0 && last) {
+      press(last)
+      for (const until = Date.now() + 3000; !el && Date.now() < until; ) {
+        await wait(150)
+        el = find(step)
+      }
+    }
     if (!el) return { ok: false, done: i, wanted: step.replace(/^tab:/, "") }
     if (see) continue
     centre(el)
-    el.click()
+    press(el)
+    last = el
     await wait(500)
   }
   await settled()

@@ -78,11 +78,12 @@ export function repoDeps(p: P, log: (m: string) => void = () => {}): Promise<Bui
   const lock = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb"].map((f) => path.join(p.abs, f)).find(fs.existsSync)
   const key = createHash("sha1").update(`${specs.join("\n")}\n${lock ? fs.statSync(lock).mtimeMs : ""}`).digest("hex").slice(0, 12)
   const id = `${p.id}/${key}`
-  if (!builds.has(id)) builds.set(id, build(p, specs, key, log).catch((e) => (log(`could not bundle ${p.id}'s packages: ${String(e?.message ?? e).split("\n")[0]}`), null)))
+  if (!builds.has(id)) builds.set(id, build(p, specs, key, log).catch((e) => (log(`could not bundle ${p.id}'s packages, so it uses the shared ones: ${((e?.errors as Array<{ message: string }> | undefined)?.map((x) => x.message).join("; ") ?? String(e?.message ?? e)).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 600)}`), null)))
   return builds.get(id)!
 }
 
-async function build(p: P, specs: string[], key: string, log: (m: string) => void): Promise<Built> {
+async function build(p: P, wanted: string[], key: string, log: (m: string) => void): Promise<Built> {
+  let specs = wanted
   const dir = path.join(root, ".canvas-deps", p.id, key)
   const safe = (s: string) => s.replace(/^@/, "").replace(/[^\w.-]+/g, "_")
   const manifest = path.join(dir, "manifest.json")
@@ -93,6 +94,19 @@ async function build(p: P, specs: string[], key: string, log: (m: string) => voi
   const { build: rolldown } = await import("rolldown")
   const appRoot = path.join(p.abs, p.appDir ?? "")
   const started = Date.now()
+  // an import of types only (csstype, "pkg/dist/types") has no code to bundle and disappears when compiled: drop
+  // entries that cannot be resolved and build again
+  for (let tries = 0; ; tries++) {
+    try {
+      await bundle(specs)
+      break
+    } catch (e) {
+      const missing = ((e as { errors?: Array<{ message: string }> }).errors ?? []).map((x) => x.message.match(/Cannot resolve entry module ([^\s.][^\s]*?)\.?(\s|$)/)?.[1]).filter(Boolean) as string[]
+      if (!missing.length || tries > 4) throw e
+      specs = specs.filter((s) => !missing.includes(s))
+    }
+  }
+  async function bundle(specs: string[]) {
   await rolldown({
     input: Object.fromEntries(specs.map((s) => [safe(s), s])),
     cwd: appRoot,
@@ -116,6 +130,7 @@ async function build(p: P, specs: string[], key: string, log: (m: string) => voi
     output: { dir, format: "esm", entryFileNames: "[name].js", chunkFileNames: "chunk-[hash].js" },
     logLevel: "silent",
   })
+  }
   const files = Object.fromEntries(specs.map((s) => [s, `${safe(s)}.js`]))
   fs.writeFileSync(manifest, JSON.stringify(files, null, 2))
   log(`bundled ${specs.length} of ${p.id}'s packages in ${((Date.now() - started) / 1000).toFixed(1)}s`)
