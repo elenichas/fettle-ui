@@ -171,11 +171,18 @@ export async function recordBackend(repo, config, root, log) {
     if (!up) return { recorded: [], note: "The backend did not start, so API calls show as unavailable." }
     const dir = path.join(root, config.page.fixtures)
     const recorded = []
+    // two URLs whose plain names are the same ("/a/b" and "/a_b") each get their exact name instead, so neither
+    // answers for the other
+    const plain = (g) => {
+      const u = new URL(g, "http://x")
+      return recordingName("GET", u.pathname, u.searchParams)
+    }
+    const clash = new Set(gets.map(plain).filter((n, i, all) => all.indexOf(n) !== i))
     for (const g of gets) {
       const r = await fetch(`http://127.0.0.1:${port}${g}`).catch(() => null)
       if (!r?.ok) continue
       const u = new URL(g, "http://x")
-      write(path.join(dir, `${recordingName("GET", u.pathname, u.searchParams)}.json`), await r.text())
+      write(path.join(dir, `${clash.has(plain(g)) ? exactRecordingName("GET", u.pathname, u.searchParams) : plain(g)}.json`), await r.text())
       recorded.push(g)
     }
     log?.(`recorded ${recorded.join(", ")}`)
@@ -191,6 +198,14 @@ export function recordingName(method, rest, search) {
   const base = `${method.toUpperCase()}_${rest.replace(/^\//, "").replace(/[^\w]+/g, "_").replace(/_+$/, "")}`
   const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
   return q.length ? `${base}__${q.map(([k, v]) => `${k}-${v}`.replace(/[^\w-]+/g, "_")).join("__")}` : base
+}
+/** The name for this exact path and query ("<name>~<hash>"): recordingCandidates in vite.pagedraft.ts reads it first. */
+export function exactRecordingName(method, rest, search) {
+  const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
+  const exact = `${method.toUpperCase()} /${rest.replace(/^\//, "")}${q.length ? `?${new URLSearchParams(q)}` : ""}`
+  let h = 0x811c9dc5
+  for (const b of new TextEncoder().encode(exact)) h = Math.imul(h ^ b, 0x01000193) >>> 0
+  return `${recordingName(method, rest, search)}~${h.toString(16).padStart(8, "0")}`
 }
 
 /** preview.css: the repo's styles for its frames (Tailwind built from its theme, or its global CSS), and its fonts. */

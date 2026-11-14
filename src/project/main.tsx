@@ -1,8 +1,9 @@
+import { setUrlParams, urlParam } from "./url-state"
 import { Component, StrictMode, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import "@/index.css"
 import { projects } from "@/projects"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ProjectCanvas } from "./project-canvas"
 import { FlowsCanvas } from "./flows-canvas"
 import { MapCanvas } from "./map-canvas"
@@ -60,7 +61,7 @@ class Recover extends Component<{ children: ReactNode }, { error: Error | null }
         <p className="text-muted-foreground mt-2 leading-snug">
           Something it reads did not have the shape it expects. That is often a review file in <code>src/projects/{id}/review/</code> edited by hand or by another tool. Nothing was changed.
         </p>
-        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-[11.5px] whitespace-pre-wrap">{this.state.error.message}</pre>
+        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-[12px] whitespace-pre-wrap">{this.state.error.message}</pre>
         <button onClick={() => location.reload()} className="bg-foreground text-background mt-3 rounded-md px-3 py-1.5 font-medium">
           Reload
         </button>
@@ -74,15 +75,25 @@ function Canvases({ project }: { project: Project }) {
     const c = canvasFromUrl()
     return canvasesOf(project).some((x) => x.id === c) ? c : "components"
   })
-  const [focus, setFocus] = useState<Focus>({})
+  // a link to a selected component or screen opens it
+  const [focus, setFocus] = useState<Focus>(() => ({ entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined }))
   const go = (c: CanvasId, f: Focus = {}) => {
-    const q = new URLSearchParams(location.search)
-    if (c === "components") q.delete("c")
-    else q.set("c", c)
-    history.replaceState(null, "", `?${q}${c === "components" ? location.hash : ""}`)
+    // a new canvas is a step Back can return to; what was selected on the old one does not carry over.
+    // The Components page stays in the hash, so coming back to Components lands on the page you left.
+    setUrlParams({ c: c === "components" ? null : c, e: f.entry ?? null, s: f.screen ?? null, i: null }, c !== canvas)
     setFocus(f)
     setCanvasState(c)
   }
+  // Back and Forward: the canvas (and selection) the address now names
+  useEffect(() => {
+    const onPop = () => {
+      const c = canvasFromUrl()
+      setFocus({ entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined })
+      setCanvasState(canvasesOf(project).some((x) => x.id === c) ? c : "components")
+    }
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [project])
   if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("map", { screen })} setCanvas={go} />
   if (canvas === "flows" || canvas === "map") {
     // Components the flows can link to: everything in the manifest, plus new code from main.

@@ -156,7 +156,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
                   const has = !!entries[c.name]
                   return (
                     <span key={`${c.name}${i}`} className="flex items-center gap-1">
-                      {i > 0 && <span className="text-muted-foreground text-[11px]">in</span>}
+                      {i > 0 && <span className="text-muted-foreground text-[12px]">in</span>}
                       <button
                         disabled={!has}
                         onClick={() => open(c.name)}
@@ -179,15 +179,15 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
           {title}
         </span>
         {chips}
-        {failed && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</span>}
+        {failed && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</span>}
         {showA11y && ready && !failed && a && (
-          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", a.issues ? "bg-red-500/15 text-red-600" : a.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
+          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold", a.issues ? "bg-red-500/15 text-red-600" : a.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
             {a.issues ? <CircleX className="size-3" /> : a.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
             {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
           </span>
         )}
-        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
-        {component && <span className="text-muted-foreground shrink-0 font-mono text-[11px]">{component}</span>}
+        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
+        {component && <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{component}</span>}
       </div>
       <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
@@ -270,12 +270,12 @@ export function ScreenChecks({ state, component, entries, uses, onOpen, settle }
       {!!byEye.length && (
         <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50/60 p-2.5">
           <p className="text-[13px] font-semibold">Check by eye <span className="text-muted-foreground font-normal tabular-nums">{byEye.length}</span></p>
-          <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
+          <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
           <ul className="mt-1.5 space-y-1">
             {byEye.map(([what, { text, owner }]) => (
               <li key={what} className="flex items-center gap-2 text-[12px] leading-snug">
                 <span className="min-w-0 flex-1 truncate">{what}</span>
-                <button onClick={() => settle(text, owner)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[11px] font-medium" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
+                <button onClick={() => settle(text, owner)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[12px] font-medium" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
                   Looks fine
                 </button>
               </li>
@@ -283,7 +283,7 @@ export function ScreenChecks({ state, component, entries, uses, onOpen, settle }
           </ul>
         </div>
       )}
-      <p className="text-muted-foreground mt-2 text-[11.5px] leading-snug">A problem seen here is fixed where its code lives. Library fixes are made on the Components canvas and reach every screen that uses the component.</p>
+      <p className="text-muted-foreground mt-2 text-[12px] leading-snug">A problem seen here is fixed where its code lives. Library fixes are made on the Components canvas and reach every screen that uses the component.</p>
     </section>
   )
 }

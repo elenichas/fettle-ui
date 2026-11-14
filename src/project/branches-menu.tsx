@@ -59,7 +59,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Branches the canvas made in the repo">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <GitBranch className="size-4" />} Branches
-        {!!waiting.length && <span className="rounded bg-amber-500/20 px-1 text-[11px] text-amber-800 tabular-nums">{waiting.length}</span>}
+        {!!waiting.length && <span className="rounded bg-amber-500/20 px-1 text-[12px] text-amber-800 tabular-nums">{waiting.length}</span>}
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(26rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 shadow-lg">
@@ -69,7 +69,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
           {!!ready.length && (
             <div className="mt-3 rounded-lg border border-violet-300 bg-violet-50/60 p-2.5">
               <p className="text-[12.5px] font-medium">{ready.length} approved, not in the repo yet</p>
-              <p className="text-muted-foreground text-[11.5px] leading-snug">{ready.map((r) => r.title).join(", ")}</p>
+              <p className="text-muted-foreground text-[12px] leading-snug">{ready.map((r) => r.title).join(", ")}</p>
               <button disabled={applying} onClick={() => (setApplying(true), Promise.all(ready.map((r) => r.apply())).finally(() => setApplying(false)))} className="bg-primary text-primary-foreground mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50">
                 {applying ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />} Apply all {ready.length}: one branch each
               </button>
@@ -82,9 +82,9 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
               {live.map((a) => (
                 <li key={a.entry}>
                   <button onClick={() => (openEntry(a.entry), setOpen(false))} className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]">
-                    <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]">{a.branch}</span>
-                    {a.sha && <span className="text-muted-foreground font-mono text-[11px]">{a.sha}</span>}
-                    <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", a.merged ? "bg-emerald-500/15 text-emerald-700" : a.state === "error" || (a.checks && !a.checks.ok) ? "bg-red-500/15 text-red-700" : "bg-amber-500/15 text-amber-800")}>{state(a)}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{a.branch}</span>
+                    {a.sha && <span className="text-muted-foreground font-mono text-[12px]">{a.sha}</span>}
+                    <span className={cn("rounded-full px-1.5 text-[12px] font-semibold", a.merged ? "bg-emerald-500/15 text-emerald-700" : a.state === "error" || (a.checks && !a.checks.ok) ? "bg-red-500/15 text-red-700" : "bg-amber-500/15 text-amber-800")}>{state(a)}</span>
                   </button>
                 </li>
               ))}
@@ -100,7 +100,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
             <div className="mt-3 rounded-lg border p-2.5 text-xs">
               <p className="flex items-center gap-1.5 font-medium">
                 <GitMerge className="size-3.5" /> <span className="font-mono">{combined.branch}</span> {combined.sha && <span className="text-muted-foreground font-mono">@ {combined.sha}</span>}
-                {combined.merged && <span className="ml-auto rounded-full bg-emerald-600 px-1.5 text-[11px] font-semibold text-white">Merged</span>}
+                {combined.merged && <span className="ml-auto rounded-full bg-emerald-600 px-1.5 text-[12px] font-semibold text-white">Merged</span>}
               </p>
               <p className="text-muted-foreground mt-1">{combined.included.length} branch{combined.included.length === 1 ? "" : "es"} combined · {new Date(combined.at).toLocaleString()}</p>
               {combined.state === "resolving" && (
@@ -121,7 +121,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
                   {combined.checks.ok ? `Repo checks pass on the combined branch${combined.checks.ran.length ? `: ${combined.checks.ran.join(", ")}` : ""}` : "Repo checks fail on the combined branch"}
                 </p>
               )}
-              {combined.checks?.output && !combined.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-[10.5px] whitespace-pre-wrap">{combined.checks.output}</pre>}
+              {combined.checks?.output && !combined.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-[12px] whitespace-pre-wrap">{combined.checks.output}</pre>}
               {!!combined.sha && !combined.merged && (
                 <button onClick={() => navigator.clipboard.writeText(commands).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12px]">
                   {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy push and pull request commands

@@ -24,7 +24,7 @@ export function SetupMenu({ project }: { project: Project }) {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="What onboarding set up: keep, leave out or rename">
         <ClipboardCheck className="size-4" /> Setup
-        {todo && <span className="rounded bg-amber-500/20 px-1 text-[11px] font-semibold text-amber-800">review</span>}
+        {todo && <span className="rounded bg-amber-500/20 px-1 text-[12px] font-semibold text-amber-800">review</span>}
       </button>
       {open && <SetupPanel project={project} onDone={() => setOpen(false)} />}
     </div>
@@ -73,7 +73,7 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
           <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Components · {shown} of {total} kept</h3>
           {all.sections.map((s) => (
             <div key={`${s.page}/${s.title}`} className="mb-3">
-              <p className="text-muted-foreground mb-1 text-[11.5px]">
+              <p className="text-muted-foreground mb-1 text-[12px]">
                 {s.page} › {s.title}
               </p>
               <ul className="space-y-1">
@@ -83,8 +83,8 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
                     <li key={e.id} className={cn("flex items-center gap-2 rounded-md px-1.5 py-1", off && "opacity-50")}>
                       <input type="checkbox" checked={!off} onChange={() => toggle("hidden", e.id)} aria-label={`Keep ${e.title}`} className="accent-zinc-900" />
                       <input value={r.labels?.[e.id] || e.title} onChange={(ev) => name("labels", e.id, ev.target.value, e.title)} aria-label={`Name of ${e.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px]" />
-                      {setup.failed?.[e.id] && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[10.5px] font-semibold text-red-700" title={setup.failed[e.id]}>does not render</span>}
-                      {e.where && <span className="text-muted-foreground max-w-[10rem] min-w-0 truncate font-mono text-[11px]" title={e.where}>{e.where}</span>}
+                      {setup.failed?.[e.id] && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[12px] font-semibold text-red-700" title={setup.failed[e.id]}>does not render</span>}
+                      {e.where && <span className="text-muted-foreground max-w-[10rem] min-w-0 truncate font-mono text-[12px]" title={e.where}>{e.where}</span>}
                     </li>
                   )
                 })}
@@ -102,7 +102,7 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
                   <li key={f.id} className={cn("flex items-center gap-2 rounded-md px-1.5 py-1", off && "opacity-50")}>
                     <input type="checkbox" checked={!off} onChange={() => toggle("hiddenFlows", f.id)} aria-label={`Keep ${f.title}`} className="accent-zinc-900" />
                     <input value={r.flowTitles?.[f.id] || f.title} onChange={(ev) => name("flowTitles", f.id, ev.target.value, f.title)} aria-label={`Name of ${f.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px]" />
-                    <span className="text-muted-foreground shrink-0 text-[11px]">{f.screens} screens</span>
+                    <span className="text-muted-foreground shrink-0 text-[12px]">{f.screens} screens</span>
                   </li>
                 )
               })}

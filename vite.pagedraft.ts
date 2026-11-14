@@ -219,6 +219,35 @@ export function recordingName(method: string, rest: string, search?: URLSearchPa
   return q.length ? `${base}__${q.map(([k, v]) => `${k}-${v}`.replace(/[^\w-]+/g, "_")).join("__")}` : base
 }
 
+/** A short, stable hash (FNV-1a, 8 hex digits). The recorder uses the same one. */
+export function shortHash(text: string) {
+  let h = 0x811c9dc5
+  for (const b of new TextEncoder().encode(text)) h = Math.imul(h ^ b, 0x01000193) >>> 0
+  return h.toString(16).padStart(8, "0")
+}
+/** A JSON body with its keys in order, so the same data sent in another key order is the same request. */
+const canonical = (body: string) => {
+  try {
+    const sort = (v: unknown): unknown => (Array.isArray(v) ? v.map(sort) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, sort(x)])) : v)
+    return JSON.stringify(sort(JSON.parse(body)))
+  } catch {
+    return body
+  }
+}
+/**
+ * The recordings that may answer a request, most specific first:
+ * - with a body (a POST), "<name>__body-<hash>": the answer to that body, so two searches get their own answers;
+ * - "<name>~<hash>": the answer for this exact path and query, for two URLs whose names would be the same ("/a/b" and
+ *   "/a_b" both make "GET_a_b"; the recorder writes these when that happens);
+ * - "<name>": the plain one.
+ */
+export function recordingCandidates(method: string, rest: string, search?: URLSearchParams, body?: string) {
+  const name = recordingName(method, rest, search)
+  const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
+  const exact = `${method.toUpperCase()} /${rest.replace(/^\//, "")}${q.length ? `?${new URLSearchParams(q)}` : ""}`
+  return [...(body ? [`${name}__body-${shortHash(canonical(body))}`] : []), `${name}~${shortHash(exact)}`, name]
+}
+
 const MIME: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".html": "text/html", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2" }
 
 /**
@@ -251,21 +280,22 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
   }
   // API: a recorded answer first (the canvas stays the same every time), then the backend if one is configured
   const method = (req.method ?? "GET").toUpperCase()
-  const name = recordingName(method, rest, search)
+  // the body is part of what was asked (two searches POST different bodies to one URL)
+  const chunks: Buffer[] = []
+  if (method !== "GET" && method !== "HEAD") for await (const c of req) chunks.push(c as Buffer)
+  const body = chunks.length ? Buffer.concat(chunks) : undefined
+  const names = recordingCandidates(method, rest, search, body?.toString("utf8"))
+  const name = names[names.length - 1]
   const dir = cfg.fixtures ? path.join(root, cfg.fixtures) : ""
-  const found = dir && ["json", "txt"].map((x) => path.join(dir, `${name}.${x}`)).find((f) => fs.existsSync(f))
+  const found = dir && names.flatMap((n) => ["json", "txt"].map((x) => path.join(dir, `${n}.${x}`))).find((f) => fs.existsSync(f))
   if (found) {
-    // drain the request body
-    req.resume()
     res.setHeader("X-Canvas-Recording", path.basename(found))
     res.setHeader("Content-Type", found.endsWith(".json") ? "application/json" : "text/event-stream")
     return res.end(fs.readFileSync(found))
   }
   if (cfg.proxy) {
-    const chunks: Buffer[] = []
-    for await (const c of req) chunks.push(c as Buffer)
     try {
-      const r = await fetch(new URL("/" + rest + (search.size ? `?${search}` : ""), cfg.proxy), { method, headers: { "Content-Type": String(req.headers["content-type"] ?? "application/json") }, body: chunks.length ? Buffer.concat(chunks) : undefined })
+      const r = await fetch(new URL("/" + rest + (search.size ? `?${search}` : ""), cfg.proxy), { method, headers: { "Content-Type": String(req.headers["content-type"] ?? "application/json") }, body })
       res.statusCode = r.status
       res.setHeader("Content-Type", r.headers.get("content-type") ?? "application/octet-stream")
       return res.end(Buffer.from(await r.arrayBuffer()))
@@ -276,5 +306,5 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
   res.statusCode = 503
   res.setHeader("Content-Type", "application/json")
   res.setHeader("X-Canvas-Recording", "none")
-  res.end(JSON.stringify({ detail: `No recorded answer for ${method} /${rest}${search.size ? `?${search}` : ""} (add ${name}.json to ${cfg.fixtures ?? "the project's fixtures"}).` }))
+  res.end(JSON.stringify({ detail: `No recorded answer for ${method} /${rest}${search.size ? `?${search}` : ""} (add ${name}.json to ${cfg.fixtures ?? "the project's fixtures"}${body ? `, or ${names[0]}.json for this body only` : ""}).` }))
 }

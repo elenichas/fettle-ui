@@ -180,10 +180,10 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                   <li key={buttonKey(b)} className="rounded-lg border p-2">
                     <div className="flex items-baseline gap-2">
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.label}</span>
-                      <span className="text-muted-foreground shrink-0 font-mono text-[11px]">{b.file.split("/").pop()}:{b.line}</span>
+                      <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{b.file.split("/").pop()}:{b.line}</span>
                     </div>
-                    {b.match && !b.match.exact && <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Shaped like {b.match.component}, but {b.match.notes.join("; ")}.</p>}
-                    {b.match?.exact && !!b.match.notes.length && <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">{b.match.notes.join("; ")}.</p>}
+                    {b.match && !b.match.exact && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Shaped like {b.match.component}, but {b.match.notes.join("; ")}.</p>}
+                    {b.match?.exact && !!b.match.notes.length && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">{b.match.notes.join("; ")}.</p>}
                     <div className="mt-1.5">
                       <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={optionsFor(project, b, g, name, chosen(policies.choices, "consolidation"))} onChange={(c) => choose({ [buttonKey(b)]: c })} />
                     </div>

@@ -200,7 +200,7 @@ export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
   const current = picked ? (manual.find((m) => m.selector === picked.selector)?.styles ?? {}) : {}
   const set = (prop: string, value: string | null) => picked && setManual(setStyle(manual, picked, prop, value))
   const num = (prop: string, unit: string, fallback: number) => parseFloat((current[prop] ?? "").replace(unit, "")) || fallback
-  const chip = (on: boolean) => cn("h-6 rounded-md border px-1.5 text-[11px] tabular-nums", on ? "bg-foreground text-background" : "hover:bg-accent")
+  const chip = (on: boolean) => cn("h-6 rounded-md border px-1.5 text-[12px] tabular-nums", on ? "bg-foreground text-background" : "hover:bg-accent")
   const c = picked?.contrast
   const aa = c ? (c.large ? 3 : 4.5) : 0
 
@@ -218,7 +218,7 @@ export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
           <div className="flex items-center gap-2">
             <span className="truncate font-mono text-[12px]">{picked.label}</span>
             {c && (
-              <span className={cn("ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", c.ratio >= aa ? "bg-emerald-500/15 text-emerald-700" : "bg-red-500/15 text-red-600")} title={`Text ${c.fg} on ${c.bg}`}>
+              <span className={cn("ml-auto shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums", c.ratio >= aa ? "bg-emerald-500/15 text-emerald-700" : "bg-red-500/15 text-red-600")} title={`Text ${c.fg} on ${c.bg}`}>
                 {c.ratio.toFixed(2)}:1 {c.ratio >= aa ? "AA" : "fails AA"}
               </span>
             )}
@@ -231,7 +231,7 @@ export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
           </Row>
           <Row label="Opacity">
             <input type="range" min={10} max={100} value={Math.round(num("opacity", "", 1) * 100)} onChange={(e) => set("opacity", String(Number(e.target.value) / 100))} className="w-32 accent-fuchsia-600" aria-label="Opacity" />
-            <span className="w-9 text-right text-[11px] tabular-nums">{Math.round(num("opacity", "", 1) * 100)}%</span>
+            <span className="w-9 text-right text-[12px] tabular-nums">{Math.round(num("opacity", "", 1) * 100)}%</span>
           </Row>
           <Row label="Border">
             {["none", "1px", "2px"].map((w) => (
@@ -268,7 +268,7 @@ export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
             <p className="text-[12.5px] font-medium text-fuchsia-900">
               {manual.length} edited element{manual.length > 1 ? "s" : ""}, only on the canvas so far
             </p>
-            <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Manual edits are a preview layer. To approve and apply them, write them into the fix&apos;s code: Claude turns them into token classes and changes nothing else.</p>
+            <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Manual edits are a preview layer. To approve and apply them, write them into the fix&apos;s code: Claude turns them into token classes and changes nothing else.</p>
             {fixer && (
               <Btn primary disabled={fixer.busy || fixer.cli === false} onClick={() => fixer.run("Write the reviewer's manual edits into the code with the app's token classes. Change nothing else.")} className="mt-2 bg-fuchsia-600 text-white hover:bg-fuchsia-700">
                 {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {fixer.busy ? "Writing them into the code…" : "Write edits into the code"}

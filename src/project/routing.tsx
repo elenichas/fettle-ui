@@ -83,7 +83,7 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                       : `Fix in ${r.target!.name}`}
                   <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">{r.findings.length}</span>
                 </p>
-                <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">
+                <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">
                   {r.kind === "unknown"
                     ? "It comes from code outside the library and the components the scanner found."
                     : r.kind === "here"
@@ -104,10 +104,10 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                       {f.check} {f.value} <span className="text-muted-foreground">on {f.what}</span>
                     </li>
                   ))}
-                  {r.findings.length > 4 && <li className="text-muted-foreground text-[11.5px]">and {r.findings.length - 4} more</li>}
+                  {r.findings.length > 4 && <li className="text-muted-foreground text-[12px]">and {r.findings.length - 4} more</li>}
                 </ul>
                 {howFor(r).map((h) => (
-                  <p key={h} className="bg-muted/70 mt-2 rounded-md px-2 py-1.5 text-[11.5px] leading-snug">
+                  <p key={h} className="bg-muted/70 mt-2 rounded-md px-2 py-1.5 text-[12px] leading-snug">
                     <span className="font-semibold">How: </span>
                     {h}
                   </p>
@@ -124,7 +124,7 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                     Fix there <ArrowUpRight className="size-3.5" />
                   </button>
                 ) : (
-                  <span className="text-muted-foreground shrink-0 rounded-md border border-dashed px-1.5 py-1 text-[11px]" title={`${r.target!.file}:${r.target!.line}`}>
+                  <span className="text-muted-foreground shrink-0 rounded-md border border-dashed px-1.5 py-1 text-[12px]" title={`${r.target!.file}:${r.target!.line}`}>
                     Not on the canvas
                   </span>
                 ))}

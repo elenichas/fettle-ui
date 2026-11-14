@@ -39,7 +39,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="What the canvas fixes, and how this project fixes it">
         <BookOpenCheck className="size-4" /> Fix guide
-        {!!changed && <span className="bg-muted rounded px-1 text-[11px] tabular-nums">{changed} set</span>}
+        {!!changed && <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{changed} set</span>}
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[75vh] w-[min(34rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
@@ -50,7 +50,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               {ISSUES.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-2 text-[12px]">
                   <span className="min-w-0 truncate" title={i.title}>{i.title}</span>
-                  <span className={cn("shrink-0 rounded-full px-1.5 text-[10.5px] font-semibold", ROUTE[i.route].className)} title={ROUTE[i.route].hint}>{ROUTE[i.route].label}</span>
+                  <span className={cn("shrink-0 rounded-full px-1.5 text-[12px] font-semibold", ROUTE[i.route].className)} title={ROUTE[i.route].hint}>{ROUTE[i.route].label}</span>
                 </li>
               ))}
             </ul>
@@ -68,7 +68,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                     {t.name}
                   </button>
                 ))}
-                {theme && <span className="text-muted-foreground w-full text-[11.5px]">Choices made here apply only to components of this theme; the rest follow the whole app.</span>}
+                {theme && <span className="text-muted-foreground w-full text-[12px]">Choices made here apply only to components of this theme; the rest follow the whole app.</span>}
               </div>
             )}
           </div>
@@ -86,11 +86,11 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                           <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-semibold">
                               {p.title}
-                              {own && <span className="ml-1.5 rounded bg-amber-500/15 px-1 text-[10.5px] font-semibold text-amber-800">this theme&apos;s own</span>}
+                              {own && <span className="ml-1.5 rounded bg-amber-500/15 px-1 text-[12px] font-semibold text-amber-800">this theme&apos;s own</span>}
                             </p>
-                            <p className="text-muted-foreground text-[11.5px] leading-snug">{p.problem}</p>
+                            <p className="text-muted-foreground text-[12px] leading-snug">{p.problem}</p>
                           </div>
-                          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold", p.autofix ? "bg-sky-500/10 text-sky-700" : "bg-fuchsia-500/10 text-fuchsia-700")}>
+                          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[12px] font-semibold", p.autofix ? "bg-sky-500/10 text-sky-700" : "bg-fuchsia-500/10 text-fuchsia-700")}>
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}
                           </span>
                         </div>
@@ -104,7 +104,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                                   {o.label}
                                   {o.id === p.default && <span className="text-muted-foreground font-normal"> · default</span>}
                                 </span>
-                                <span className="text-muted-foreground block text-[11.5px] leading-snug">{(styling === "css" && o.css) || o.rule}</span>
+                                <span className="text-muted-foreground block text-[12px] leading-snug">{(styling === "css" && o.css) || o.rule}</span>
                               </span>
                             </label>
                           ))}

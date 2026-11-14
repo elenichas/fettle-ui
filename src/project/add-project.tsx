@@ -98,12 +98,22 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-sky-600" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-red-600" />}
                 <span>
                   <span className="font-medium">{s.name}</span>
-                  {s.detail && <span className={cn("block text-[11px] leading-snug", s.state === "failed" ? "text-red-700" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>}
+                  {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
+                    <span className="block text-[12px] leading-snug text-red-700">
+                      {plainFailure(s.detail)}
+                      <details className="text-muted-foreground mt-0.5">
+                        <summary className="cursor-pointer">What it said</summary>
+                        <code className="block font-mono text-[12px] break-all">{s.detail.slice(0, 600)}</code>
+                      </details>
+                    </span>
+                  ) : (
+                    s.detail && <span className={cn("block text-[12px] leading-snug", s.state === "failed" ? "text-red-700" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>
+                  )}
                 </span>
               </li>
             ))}
           </ol>
-          {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-[10.5px]">{st.log[st.log.length - 1]}</p>}
+          {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-[12px]">{st.log[st.log.length - 1]}</p>}
           {st.state === "failed" && (
             <div className="text-red-700">
               <p>{st.error}</p>
@@ -117,13 +127,13 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 {st.apps?.map((a) => (
                   <li key={a.dir}>
                     <button onClick={() => void start(a.dir)} className="hover:bg-accent flex w-full items-baseline gap-2 rounded-md border px-2 py-1 text-left">
-                      <span className="font-mono text-[11px]">{a.dir}</span>
-                      <span className="text-muted-foreground ml-auto text-[11px]">{a.kind}</span>
+                      <span className="font-mono text-[12px]">{a.dir}</span>
+                      <span className="text-muted-foreground ml-auto text-[12px]">{a.kind}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="text-muted-foreground mt-1.5 text-[11px]">Add another later the same way: each app is a project of its own.</p>
+              <p className="text-muted-foreground mt-1.5 text-[12px]">Add another later the same way: each app is a project of its own.</p>
             </div>
           )}
           {st.state === "done" && (
@@ -140,4 +150,14 @@ export function AddProject({ onClose }: { onClose: () => void }) {
       )}
     </div>
   )
+}
+
+/** A failed step's raw output (git, npm, the network) in plain words, when it is one we know; its output stays behind "What it said". */
+export function plainFailure(detail: string): string | null {
+  if (/repository not found|not found.*\.git|404/i.test(detail)) return "GitHub says this repo does not exist, or it is private. Check the link; for a private repo, sign in first (gh auth login)."
+  if (/authentication failed|could not read username|permission denied \(publickey\)|terminal prompts disabled/i.test(detail)) return "The repo needs a sign-in this machine does not have. Sign in (gh auth login), then try again."
+  if (/could not resolve host|unable to access|failed to connect|network is unreachable|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(detail)) return "Could not reach the internet (or GitHub, or the package registry). Check the connection, then try again."
+  if (/ENOSPC|no space left/i.test(detail)) return "The disk is full. Free some space, then try again."
+  if (/ERESOLVE|peer dep|unable to resolve dependency tree/i.test(detail)) return "Its packages could not be installed as they are declared (conflicting versions)."
+  return null
 }

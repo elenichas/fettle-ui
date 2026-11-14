@@ -1,6 +1,6 @@
 import { SidebarToggle } from "./sidebar"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, Plus, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, Plus, RotateCcw, SlidersHorizontal, Smartphone, Tablet, Trash2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
@@ -106,6 +106,30 @@ export function ProjectToolbar(p: Props) {
       {badge}
     </button>
   )
+  const viewSettings = (
+    <>
+      <label className="flex items-center gap-1.5 pl-0.5 text-sm">
+        <select aria-label="Theme" value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 max-w-48 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`}>
+          {p.themes.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </select>
+      </label>
+      <span className="bg-border mx-0.5 h-5 w-px" />
+      {VIEWPORT_OPTIONS.map((v) => (
+        <IconBtn key={v.id} label={`${v.label} (screens and sheets)`} active={p.viewport === v.id} onClick={() => p.setViewport(v.id)}>
+          <v.icon />
+        </IconBtn>
+      ))}
+      <span className="bg-border mx-0.5 h-5 w-px" />
+      <IconBtn label={p.onlyMain ? "Showing only what is in main" : "Show only what is in main (hide approved changes the repo does not have yet)"} active={p.onlyMain} onClick={() => p.setOnlyMain(!p.onlyMain)}>
+        <GitBranch />
+      </IconBtn>
+      <IconBtn label="Accessibility badges" active={p.showA11y} onClick={() => p.setShowA11y(!p.showA11y)}>
+        <Accessibility />
+      </IconBtn>
+    </>
+  )
   return (
     <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
       <div className={cn(bar, "whitespace-nowrap")}>
@@ -114,14 +138,14 @@ export function ProjectToolbar(p: Props) {
         <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
         <span className="bg-border mx-1 h-6 w-px" />
         <nav className="flex flex-wrap items-center gap-0.5" aria-label="Pages">
-          <span className="text-muted-foreground px-1 text-[10px] font-semibold tracking-wider uppercase">Library</span>
-          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[11px] tabular-nums">{counts(pg)}</span>))}
+          <span className="text-muted-foreground px-1 text-[11px] font-semibold tracking-wider uppercase">Library</span>
+          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[12px] tabular-nums">{counts(pg)}</span>))}
           {review && (
             <>
               <span className="bg-border mx-1 h-6 w-px" />
               {tab(
                 review,
-                <span className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums", p.reviewCount ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+                <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", p.reviewCount ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
                   {p.reviewCount}
                 </span>,
               )}
@@ -130,34 +154,18 @@ export function ProjectToolbar(p: Props) {
         </nav>
       </div>
 
-      <div className={cn(bar, "whitespace-nowrap")}>
-        <label className="flex items-center gap-1.5 pl-1.5 text-sm">
-          <span className="text-muted-foreground text-xs">Theme</span>
-          <select value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none" title={p.theme.note}>
-            {p.themes.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-        </label>
-        <span className="bg-border mx-0.5 h-5 w-px" />
-        {VIEWPORT_OPTIONS.map((v) => (
-          <IconBtn key={v.id} label={`${v.label} (screens and sheets)`} active={p.viewport === v.id} onClick={() => p.setViewport(v.id)}>
-            <v.icon />
-          </IconBtn>
-        ))}
-        <span className="bg-border mx-0.5 h-5 w-px" />
-        <IconBtn label={p.onlyMain ? "Showing only what is in main" : "Show only what is in main (hide approved changes the repo does not have yet)"} active={p.onlyMain} onClick={() => p.setOnlyMain(!p.onlyMain)}>
-          <GitBranch />
-        </IconBtn>
-        <IconBtn label="Accessibility badges" active={p.showA11y} onClick={() => p.setShowA11y(!p.showA11y)}>
-          <Accessibility />
-        </IconBtn>
+      {/* how you look at the page; on a narrower window the settings fold into View, the zoom stays */}
+      <div className={cn(bar, "whitespace-nowrap")} role="group" aria-label="View">
+        <div className="flex items-center gap-1 max-lg:hidden">{viewSettings}</div>
+        <ViewMenu>{viewSettings}</ViewMenu>
         <span className="bg-border mx-0.5 h-5 w-px" />
         <IconBtn label="Zoom out" onClick={p.zoomOut}><Minus /></IconBtn>
         <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(p.zoom * 100)}%</span>
         <IconBtn label="Zoom in" onClick={p.zoomIn}><Plus /></IconBtn>
         <IconBtn label="Fit page (Shift+1)" onClick={p.fit}><Maximize /></IconBtn>
-        <span className="bg-border mx-0.5 h-5 w-px" />
+      </div>
+      {/* what there is to do, and the tools for it */}
+      <div className={cn(bar, "whitespace-nowrap")} role="group" aria-label="Work">
         <WorkList rows={p.rows} open={p.openEntry} />
         <SetupMenu project={p.project} />
         <PoliciesMenu
@@ -168,6 +176,28 @@ export function ProjectToolbar(p: Props) {
         <BranchesMenu project={p.project} applied={p.applied} openEntry={(k) => p.openEntryByKey(k)} ready={p.ready} />
         <DecisionsMenu {...p} />
       </div>
+    </div>
+  )
+}
+
+/** The view settings in a popover, on windows too narrow to show them in the toolbar. */
+function ViewMenu({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+    window.addEventListener("pointerdown", close)
+    window.addEventListener("keydown", esc)
+    return () => (window.removeEventListener("pointerdown", close), window.removeEventListener("keydown", esc))
+  }, [open])
+  return (
+    <div ref={ref} className="relative lg:hidden">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Theme, widths and what the frames show">
+        <SlidersHorizontal className="size-4" /> View
+      </button>
+      {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-max max-w-[calc(100vw-24px)] flex-wrap items-center gap-1 rounded-xl border p-2 whitespace-normal shadow-lg">{children}</div>}
     </div>
   )
 }
@@ -202,7 +232,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Export the decisions, or clear them">
         <ListChecks className="size-4" /> Decisions
-        <span className="bg-muted rounded px-1 text-[11px] tabular-nums">{n}</span>
+        <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{n}</span>
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(20rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-2 shadow-lg">

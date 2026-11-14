@@ -163,7 +163,7 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
       <button onClick={variants} className={cn(pill, rest.every((e) => decisions.get(e.id)?.status === "variant") ? "bg-sky-600 text-white" : "hover:bg-sky-50 hover:text-sky-800")} title="Keep them all; the others become named variants of A">
         <Layers className="size-3.5" /> Keep all as variants
       </button>
-      <span className="text-muted-foreground flex items-center gap-1 px-1.5 text-[11px]">
+      <span className="text-muted-foreground flex items-center gap-1 px-1.5 text-[12px]">
         <Copy className="size-3" /> A is {first.title}
       </span>
     </>,

@@ -12,7 +12,8 @@ import { autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, resty
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
 import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
-import { checkExport } from "./src/project/export-paths.ts"
+import { checkExport, isVersionName, tarOf, versionName } from "./src/project/export-paths.ts"
+import zlib from "node:zlib"
 import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./vite.pagedraft.ts"
 
 const run = promisify(execFile)
@@ -1211,22 +1212,45 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               return send(200, { ok: true, value: next })
             }
           }
-          if (url.pathname === "/export" && req.method === "POST") {
-            // Export for agents (Audit canvas). The browser builds the files, since only it has the live checks; they
-            // replace the last export in exports/<id>/agent/. Every path is checked first (src/project/export-paths.ts).
+          if (url.pathname === "/export") {
+            // Export for agents (Audit canvas). The browser builds the files, since only it has the live checks. Each
+            // export is kept as its own version (exports/<id>/versions/<when>/, the last ten), and exports/<id>/agent/
+            // is always the latest, for agents pointed at it. Every path is checked first (src/project/export-paths.ts).
+            // GET lists the versions; GET with ?version= downloads one as a .tar.gz.
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
             if (!p || !/^[\w-]+$/.test(p.id)) return send(400, { error: "unknown project" })
+            const base = path.join(root, "exports", p.id)
+            const versionsDir = path.join(base, "versions")
+            const versions = () => (fs.existsSync(versionsDir) ? fs.readdirSync(versionsDir).filter(isVersionName).sort().reverse() : [])
+            if (req.method === "GET") {
+              const v = url.searchParams.get("version")
+              if (!v) return send(200, { versions: versions() })
+              if (!isVersionName(v) || !versions().includes(v)) return send(404, { error: "no such export" })
+              const dir = path.join(versionsDir, v)
+              const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
+              const files = walk(dir).map((f) => [`${p.id}-audit-${v}/${path.relative(dir, f).split(path.sep).join("/")}`, new Uint8Array(fs.readFileSync(f))] as [string, Uint8Array])
+              res.setHeader("Content-Type", "application/gzip")
+              res.setHeader("Content-Disposition", `attachment; filename="${p.id}-audit-${v}.tar.gz"`)
+              return res.end(zlib.gzipSync(tarOf(files)))
+            }
+            if (req.method !== "POST") return send(405, { error: "GET or POST" })
             const checked = checkExport(((await readBody(req)) as unknown as { files?: unknown }).files)
             if (!checked.ok) return send(400, { error: checked.error })
-            const dir = path.join(root, "exports", p.id, "agent")
-            const targets = Object.entries(checked.files).map(([rel, text]) => [path.resolve(dir, rel), text] as const)
-            if (targets.some(([file]) => !file.startsWith(dir + path.sep))) return send(400, { error: "refused path" })
-            fs.rmSync(dir, { recursive: true, force: true })
-            for (const [file, text] of targets) {
-              fs.mkdirSync(path.dirname(file), { recursive: true })
-              fs.writeFileSync(file, text)
+            const version = versionName(new Date())
+            const write = (dir: string) => {
+              const targets = Object.entries(checked.files).map(([rel, text]) => [path.resolve(dir, rel), text] as const)
+              if (targets.some(([file]) => !file.startsWith(dir + path.sep))) return false
+              fs.rmSync(dir, { recursive: true, force: true })
+              for (const [file, text] of targets) {
+                fs.mkdirSync(path.dirname(file), { recursive: true })
+                fs.writeFileSync(file, text)
+              }
+              return true
             }
-            return send(200, { dir, count: targets.length })
+            const latest = path.join(base, "agent")
+            if (!write(path.join(versionsDir, version)) || !write(latest)) return send(400, { error: "refused path" })
+            for (const old of versions().slice(10)) fs.rmSync(path.join(versionsDir, old), { recursive: true, force: true })
+            return send(200, { dir: latest, version, versions: versions(), count: Object.keys(checked.files).length })
           }
           if (url.pathname === "/results") {
             // The last live check of each entry's current version, for the commit it was scanned at. Statuses are then

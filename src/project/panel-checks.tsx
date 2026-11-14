@@ -40,7 +40,7 @@ function ReachSection({ r }: { r: RoutingInfo }) {
       </span>
     )
   const row = "flex flex-wrap items-center gap-1"
-  const label = "text-muted-foreground mr-1 w-full text-[11.5px]"
+  const label = "text-muted-foreground mr-1 w-full text-[12px]"
   return (
     <details className="group" open={reach.uses > 0 || reach.parts.length > 0}>
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
@@ -68,12 +68,12 @@ function ReachSection({ r }: { r: RoutingInfo }) {
                 <li key={s.key}>
                   <button onClick={() => r.openScreen(s.key)} className="flex w-full items-baseline gap-1.5 rounded-md px-1.5 py-1 text-left text-[12.5px] hover:bg-accent">
                     <span className="font-medium">{s.title}</span>
-                    <span className="text-muted-foreground truncate text-[11.5px]">{s.flow}</span>
+                    <span className="text-muted-foreground truncate text-[12px]">{s.flow}</span>
                     <ArrowRight className="text-muted-foreground ml-auto size-3 shrink-0" />
                   </button>
                 </li>
               ))}
-              {reach.screens.length > 8 && <li className="text-muted-foreground px-1.5 text-[11.5px]">and {reach.screens.length - 8} more</li>}
+              {reach.screens.length > 8 && <li className="text-muted-foreground px-1.5 text-[12px]">and {reach.screens.length - 8} more</li>}
             </ul>
           </div>
         )}
@@ -120,7 +120,7 @@ function Settle({ text, settle }: { text: string; settle: Settler }) {
   }
   return (
     <span className="relative shrink-0">
-      <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[11px] font-medium" aria-expanded={open}>
+      <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[12px] font-medium" aria-expanded={open}>
         Settle
       </button>
       {open && (
@@ -128,7 +128,7 @@ function Settle({ text, settle }: { text: string; settle: Settler }) {
           {(["checked", "accepted", "not-an-issue"] as const).map((st) => (
             <button key={st} onClick={() => pick(st)} className="hover:bg-accent rounded-md px-2 py-1.5 text-left text-[12px]">
               <span className="block font-medium">{DISPOSITION_LABEL[st]}</span>
-              <span className="text-muted-foreground block text-[11px] leading-snug">
+              <span className="text-muted-foreground block text-[12px] leading-snug">
                 {st === "checked" ? "I looked at it at every width; it reads fine." : st === "accepted" ? "A real gap, kept on purpose. Needs a reason." : "The check is wrong here. Needs a reason."}
               </span>
             </button>
@@ -160,9 +160,9 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
               <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-zinc-300")}>
                 {f.text.replace(/^Accessibility: /, "")}
                 {f.level === "warn" && /contrast/i.test(f.text) && !struck && <span className="text-muted-foreground"> · over a photo or gradient: check by eye</span>}
-                {src && <span className={cn("ml-1.5 rounded px-1 py-px text-[10px] font-semibold", src === "WCAG" ? "bg-zinc-100 text-zinc-600" : "bg-amber-100 text-amber-800")}>{src}</span>}
+                {src && <span className={cn("ml-1.5 rounded px-1 py-px text-[12px] font-semibold", src === "WCAG" ? "bg-zinc-100 text-zinc-600" : "bg-amber-100 text-amber-800")}>{src}</span>}
                 {!struck && newSince(f.text) && (
-                  <span className="ml-1.5 rounded bg-red-600 px-1 py-px text-[10px] font-semibold text-white" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
+                  <span className="ml-1.5 rounded bg-red-600 px-1 py-px text-[12px] font-semibold text-white" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
                     New in {newSince(f.text)!.commit}
                   </span>
                 )}
@@ -196,12 +196,12 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
             <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
             <span className="min-w-0 flex-1">
               <span className="text-muted-foreground">{k}</span>
-              <span className="block text-[11.5px]">
+              <span className="block text-[12px]">
                 <b>{DISPOSITION_LABEL[d.state]}</b>
                 {d.note && ` · ${d.note}`} <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
               </span>
             </span>
-            <button onClick={() => settle.set(k, null)} className="text-muted-foreground hover:text-foreground shrink-0 text-[11px] underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
+            <button onClick={() => settle.set(k, null)} className="text-muted-foreground hover:text-foreground shrink-0 text-[12px] underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
               Reopen
             </button>
           </li>
@@ -239,11 +239,11 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
             <header className="mb-1.5 flex items-center gap-2">
               <h4 className="text-[13px] font-semibold">{type?.title ?? "Other notes"}</h4>
               <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
-              {route === "eye" && rulesAct && <span className="text-muted-foreground text-[11px]">Autofix strengthens the scrim first</span>}
+              {route === "eye" && rulesAct && <span className="text-muted-foreground text-[12px]">Autofix strengthens the scrim first</span>}
               <button
                 disabled={!go && !(route === "eye" && rulesAct)}
                 onClick={() => (go ? onSuggest?.(go) : route === "eye" && rulesAct && onSuggest?.("autofix"))}
-                className={cn("ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium disabled:cursor-default", R.className)}
+                className={cn("ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium disabled:cursor-default", R.className)}
                 title={R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {R.label}
@@ -375,7 +375,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
             <Check className="size-3.5" /> Nothing open in the checks the canvas runs.
           </p>
         )}
-        {reviewClosed && <p className="text-muted-foreground mt-2 text-[11.5px]">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
+        {reviewClosed && <p className="text-muted-foreground mt-2 text-[12px]">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
       </div>
     )
   } else {
@@ -404,7 +404,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
         {!!unchecked.length && (
           <div>
             <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Review notes to confirm · {unchecked.length}</h3>
-            <p className="text-muted-foreground mb-2 text-[11.5px] leading-snug">No rule can re-check these. Look at the fix and settle each one (it is closed automatically once the fix is merged).</p>
+            <p className="text-muted-foreground mb-2 text-[12px] leading-snug">No rule can re-check these. Look at the fix and settle each one (it is closed automatically once the fix is merged).</p>
             <NoteList notes={unchecked} limit={20} settle={settle} />
           </div>
         )}
@@ -413,7 +413,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
               <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Already in the original · {inherited.length}
             </summary>
-            <p className="text-muted-foreground mt-1 text-[11.5px] leading-snug">The fix did not introduce these, so they do not count against it. Fix them in their own round if they matter.</p>
+            <p className="text-muted-foreground mt-1 text-[12px] leading-snug">The fix did not introduce these, so they do not count against it. Fix them in their own round if they matter.</p>
             <div className="mt-2">
               <NoteList notes={inherited.map((n) => ({ ...n, text: n.text.replace(/ \(already in the original\)$/, "") }))} limit={20} />
             </div>
@@ -442,7 +442,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
       <section>
         <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live checks{fixed ? " · the fix" : ""}</h3>
         <ScanByWidth r={fixed ? a11y?.draft : a11y?.current} before={fixed ? a11y?.current : undefined} />
-        <p className="text-muted-foreground mt-1.5 text-[11.5px] leading-snug">Automated checks: contrast, target size (WCAG AA 24px), names, focus, radio groups, tabs and dialogs, and whether it fits each screen. Passing them is not an accessibility sign-off: screen readers and full keyboard journeys still need a person.</p>
+        <p className="text-muted-foreground mt-1.5 text-[12px] leading-snug">Automated checks: contrast, target size (WCAG AA 24px), names, focus, radio groups, tabs and dialogs, and whether it fits each screen. Passing them is not an accessibility sign-off: screen readers and full keyboard journeys still need a person.</p>
       </section>
       {elsewhere && (
         <section>

@@ -1,3 +1,4 @@
+import { setUrlParams } from "./url-state"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
@@ -183,6 +184,8 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   }, [manifest.id])
   const [showOriginal, setShowOriginal] = useState(false)
   useEffect(() => setShowOriginal(false), [selected])
+  // the selected component is in the address, so a link (or a reload) opens it again
+  useEffect(() => setUrlParams({ e: selected }), [selected])
   const [inspect, setInspect] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [fixTab, setFixTab] = useState<FixType | null>(null)
@@ -450,9 +453,9 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
         <div className="flex flex-col gap-28 p-10" style={{ width: "max-content" }}>
           {!isoEntry && (
             <header data-fit="__header" className="max-w-6xl">
-              <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
+              <div className="text-zinc-600 dark:text-zinc-300 text-3xl font-medium">{manifest.name}</div>
               <h1 className="mt-2 text-8xl font-semibold tracking-tight">{page.title}</h1>
-              <p className="text-muted-foreground mt-5 text-4xl">{page.blurb}</p>
+              <p className="text-zinc-600 dark:text-zinc-300 mt-5 text-4xl">{page.blurb}</p>
             </header>
           )}
           {shownSections.map((s) => (
@@ -460,7 +463,7 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
               {!isoEntry && (
                 <div className="mb-60">
                   <h2 className="text-6xl font-semibold tracking-tight">{s.title}</h2>
-                  {s.blurb && <p className="text-muted-foreground mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
+                  {s.blurb && <p className="text-zinc-600 dark:text-zinc-300 mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
                 </div>
               )}
               <div className="flex flex-wrap items-start gap-x-16 gap-y-56" style={{ maxWidth: viewport === "all" ? 5200 : viewport === "desktop" ? 4200 : 3000 }}>

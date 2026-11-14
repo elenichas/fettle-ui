@@ -70,10 +70,10 @@ export function ActionsTab(p: Props) {
                     on ? "border-foreground bg-foreground text-background" : "hover:bg-accent",
                   )}
                 >
-                  {t.id === rec && <span className={cn("absolute top-2 right-2 rounded-full px-1.5 text-[10px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}>start here</span>}
+                  {t.id === rec && <span className={cn("absolute top-2 right-2 rounded-full px-1.5 text-[12px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}>start here</span>}
                   {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
                   <span className="text-[13px] font-semibold">{t.label}</span>
-                  <span className={cn("text-[11px] leading-snug", on ? "opacity-75" : "text-muted-foreground")}>{t.sub}</span>
+                  <span className={cn("text-[12px] leading-snug", on ? "opacity-75" : "text-muted-foreground")}>{t.sub}</span>
                 </button>
               )
             })}
@@ -120,7 +120,7 @@ function AutofixResult(p: Props) {
     <div className="rounded-lg border p-3 text-xs">
       <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
         {r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}` : "Nothing left that the rules can fix."}
-        {left && <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold", left.issues ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</span>}
+        {left && <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[12px] font-semibold", left.issues ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</span>}
       </div>
       {byRule.map((g) => (
         <details key={g.rule} className="group mb-1">
@@ -131,7 +131,7 @@ function AutofixResult(p: Props) {
             {g.items.map((c, i) => (
               <li key={i}>
                 {c.detail}
-                {c.policy && <span className="ml-1 rounded bg-zinc-100 px-1 text-[10px] text-zinc-600" title="The fix policy this change followed (toolbar › Fix guide)">{POLICIES.find((x) => x.id === c.policy)?.title ?? c.policy}</span>}
+                {c.policy && <span className="ml-1 rounded bg-zinc-100 px-1 text-[12px] text-zinc-600" title="The fix policy this change followed (toolbar › Fix guide)">{POLICIES.find((x) => x.id === c.policy)?.title ?? c.policy}</span>}
               </li>
             ))}
           </ul>
@@ -194,7 +194,7 @@ function Versions(p: Props) {
                 onClick={() => go({ action: "goto", to: i })}
                 aria-current={i === h.index ? "step" : undefined}
                 title={new Date(v.at).toLocaleString()}
-                className={cn("rounded-full border px-2 py-0.5 text-[11.5px]", i === h.index ? "border-foreground bg-foreground text-background" : "hover:bg-accent", i > h.index && "opacity-50")}
+                className={cn("rounded-full border px-2 py-0.5 text-[12px]", i === h.index ? "border-foreground bg-foreground text-background" : "hover:bg-accent", i > h.index && "opacity-50")}
               >
                 {v.label}
               </button>
@@ -278,14 +278,14 @@ function RepoSection(p: Props) {
             {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-amber-600" /> : <GitBranch className="size-4" />}
             <span className="font-mono text-xs">{applied.branch}</span>
             {applied.sha && <span className="text-muted-foreground font-mono text-xs">@ {applied.sha}</span>}
-            {applied.merged ? <span className="ml-auto rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Not merged</span>}
+            {applied.merged ? <span className="ml-auto rounded-full bg-emerald-600 px-2 py-0.5 text-[12px] font-semibold text-white">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-semibold text-amber-700">Not merged</span>}
           </div>
           {applied.state === "running" ? (
             <p className="text-muted-foreground mt-1.5 text-xs">{project.config.kind === "page" && applied.kind === "fix" ? "Merging the fix into the branch in its own worktree" : "Claude is editing the branch in its own worktree"}, then the repo&apos;s checks run. Your clone and main are not touched. This takes a few minutes.</p>
           ) : (
             <>
               {applied.summary && <p className="mt-1.5 text-xs">{applied.summary}</p>}
-              <ul className="text-muted-foreground mt-1.5 font-mono text-[11px]">
+              <ul className="text-muted-foreground mt-1.5 font-mono text-[12px]">
                 {applied.files.map((f) => (
                   <li key={f} className="truncate">{f}</li>
                 ))}
@@ -295,13 +295,13 @@ function RepoSection(p: Props) {
                   <p className="font-medium">
                     {applied.checks.ok ? (applied.checks.ran.length ? `Repo checks pass: ${applied.checks.ran.join(", ")}` : "No repo checks ran") : applied.checks.ran.length ? "Repo checks fail on this branch: do not merge it as it is" : "Repo checks could not run"}
                   </p>
-                  {applied.checks.output && <pre className="mt-1 max-h-40 overflow-auto font-mono text-[10.5px] whitespace-pre-wrap">{applied.checks.output}</pre>}
+                  {applied.checks.output && <pre className="mt-1 max-h-40 overflow-auto font-mono text-[12px] whitespace-pre-wrap">{applied.checks.output}</pre>}
                 </div>
               )}
               {!applied.merged && (
                 <>
                   <p className="mt-2 text-xs font-medium">To finish: push the branch, open a pull request and merge it. The canvas sees the merge on main by itself, rescans, and marks it verified.</p>
-                  <pre className="bg-muted mt-1.5 overflow-x-auto rounded-md p-2 font-mono text-[11px] leading-relaxed">{`cd ${applied.worktree}\ngit push -u origin ${applied.branch}\ngh pr create --fill`}</pre>
+                  <pre className="bg-muted mt-1.5 overflow-x-auto rounded-md p-2 font-mono text-[12px] leading-relaxed">{`cd ${applied.worktree}\ngit push -u origin ${applied.branch}\ngh pr create --fill`}</pre>
                 </>
               )}
               <div className="mt-2 flex flex-wrap gap-2">

@@ -3,6 +3,7 @@
  * Select a screen and point at anything in it to see which component it is; click to pin the trail,
  * double-click to open that component on the Components canvas.
  */
+import { setUrlParams } from "./url-state"
 import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
@@ -58,6 +59,8 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
     return Object.fromEntries(Object.entries(g.byScreen).flatMap(([k, n]) => (byNode[n] ? [[k, byNode[n]]] : [])))
   }, [audit.issues, showPriority, project])
   const [selected, setSelected] = useState<string | null>(focusScreen ?? null)
+  // the selected screen is in the address, so a link (or a reload) opens it again
+  useEffect(() => setUrlParams({ s: selected }), [selected])
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
@@ -154,7 +157,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           {!!notMapped.length && (
             <section className="max-w-5xl">
               <h2 className="text-5xl font-semibold tracking-tight">Not mapped yet · {notMapped.length}</h2>
-              <p className="text-muted-foreground mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
+              <p className="text-zinc-600 dark:text-zinc-300 mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
               <ul className="mt-8 grid grid-cols-2 gap-x-12 gap-y-3 font-mono text-2xl">
                 {notMapped.map((n, i) => (
                   // one line can move the user more than one way (two links on line 56)
@@ -371,9 +374,9 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             <ol className="mt-2 space-y-1">
               {pinned.chain.map((c, i) => (
                 <li key={`${c.name}${i}`} className="flex items-center gap-2 text-[13px]" style={{ paddingLeft: Math.min(i, 5) * 10 }}>
-                  <span className="text-muted-foreground text-[11px]">{i === 0 ? "is" : "in"}</span>
+                  <span className="text-muted-foreground text-[12px]">{i === 0 ? "is" : "in"}</span>
                   <span className="font-medium">{c.name}</span>
-                  <span className="text-muted-foreground text-[11px]">{c.library ? "library" : c.file.split("/").pop()}</span>
+                  <span className="text-muted-foreground text-[12px]">{c.library ? "library" : c.file.split("/").pop()}</span>
                   {entries[c.name] && (
                     <button onClick={() => onOpen(entries[c.name])} className="ml-auto flex items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline">
                       Open <ArrowUpRight className="size-3.5" />
@@ -394,7 +397,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
                 <span>
                   {i === 0 ? <>Starts on <span className="font-medium">{s.title}</span></> : <>{s.action} → <span className="font-medium">{s.title}</span></>}
                   {s.via && (
-                    <span className={cn("block font-mono text-[11px]", viaState(project, s.via) === "changed" ? "text-red-600" : "text-muted-foreground")}>
+                    <span className={cn("block font-mono text-[12px]", viaState(project, s.via) === "changed" ? "text-red-600" : "text-muted-foreground")}>
                       {s.via.call} · {s.via.file.split("/").pop()}
                       {viaState(project, s.via) === "changed" && " · no longer in the repo"}
                     </span>

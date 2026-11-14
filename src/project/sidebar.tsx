@@ -111,8 +111,8 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                 <span className="truncate text-sm font-medium">{p.manifest.name}</span>
                 <Dot s={status[id]} busy={scanning === id} />
               </span>
-              <span className="text-muted-foreground block truncate font-mono text-[11px]" title={p.config.repo}>{folderOf(p.config.repo)}</span>
-              <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
+              <span className="text-muted-foreground block truncate font-mono text-[12px]" title={p.config.repo}>{folderOf(p.config.repo)}</span>
+              <span className="text-muted-foreground mt-0.5 block text-[12px] leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
             </span>
           </a>
           {/* the canvases nested in the open project */}
@@ -127,7 +127,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                   >
                     <c.icon className="size-3.5 shrink-0" />
                     <span className="flex-1">{c.label}</span>
-                    <span className="text-[11px] tabular-nums opacity-70">{countOf(p, c.id)}</span>
+                    <span className="text-[12px] tabular-nums opacity-70">{countOf(p, c.id)}</span>
                   </button>
                 </li>
               ))}
@@ -144,7 +144,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           {s?.error && (
             <details className="text-muted-foreground mt-1">
               <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
-              <code className="mt-1 block font-mono text-[11px] break-all">{s.error}</code>
+              <code className="mt-1 block font-mono text-[12px] break-all">{s.error}</code>
             </details>
           )}
           <p className="text-muted-foreground mt-1 leading-snug">

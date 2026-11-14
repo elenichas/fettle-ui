@@ -96,7 +96,7 @@ function A11yBadge({ r, prefix }: { r: A11yResult; prefix?: string }) {
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold",
         r.issues ? "bg-red-500/15 text-red-600" : r.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700",
       )}
     >
@@ -181,27 +181,28 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         <span className="w-full truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
           {entry.title}
         </span>
-        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>{STATUS[status].label}</span>
-        {hasDraft && showOriginal && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[11px] font-medium text-zinc-600">Showing the original</span>}
-        {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
-        {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
+        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>{STATUS[status].label}</span>
+        {hasDraft && showOriginal && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[12px] font-medium text-zinc-600">Showing the original</span>}
+        {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[12px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
+        {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
         {/* how it was rendered is a detail, not a status: an icon with the assumptions in its tooltip */}
         {entry.confidence === "assumed" && (
           <span className="text-muted-foreground flex shrink-0 items-center" title={`Rendered with assumptions:\n${(entry.assumptions ?? ["sample props"]).join("\n")}`} aria-label="Rendered with assumptions">
             <Info className="size-3.5" />
           </span>
         )}
-        {entry.confidence === "not-rendered" && status !== "not-on-canvas" && status !== "kept" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
+        {entry.confidence === "not-rendered" && status !== "not-on-canvas" && status !== "kept" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
         {entry.proposal && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-700">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[12px] font-medium text-fuchsia-700">
             <Lightbulb className="size-3" /> Proposal
           </span>
         )}
-        {d && d.id !== "apply-fix" && d.id !== "approved" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", DECISION_STYLE[d.id])}>{(d.id === "merge" || d.id === "variant") && decisionNote ? decisionNote : d.label}</span>}
-        {showA11y && shown && <A11yBadge r={shown} />}
-        {responsive && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", VERDICT[responsive.verdict].className)} title={responsive.notes.map((n) => n.text).join("\n") || "Fits and adapts at every width"}>{VERDICT[responsive.verdict].label}</span>}
+        {d && d.id !== "apply-fix" && d.id !== "approved" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", DECISION_STYLE[d.id])}>{(d.id === "merge" || d.id === "variant") && decisionNote ? decisionNote : d.label}</span>}
+        {/* one status chip and one checks chip; a green "No failures" next to a status that already says nothing is open is said twice */}
+        {showA11y && shown && !(!shown.issues && !shown.warnings && (status === "ok" || status === "local-ok" || status === "verified")) && <A11yBadge r={shown} />}
+        {responsive && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", VERDICT[responsive.verdict].className)} title={responsive.notes.map((n) => n.text).join("\n") || "Fits and adapts at every width"}>{VERDICT[responsive.verdict].label}</span>}
         {showA11y && kind === "draft" && beforeIssues !== undefined && beforeIssues !== shown?.issues && (
-          <span className="shrink-0 text-[11px] text-zinc-500">was {beforeIssues ? `${beforeIssues} issue${beforeIssues > 1 ? "s" : ""}` : "no failures"}</span>
+          <span className="shrink-0 text-[12px] text-zinc-500">was {beforeIssues ? `${beforeIssues} issue${beforeIssues > 1 ? "s" : ""}` : "no failures"}</span>
         )}
       </div>
 
@@ -367,7 +368,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
         )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (
           <span
-            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[11px] font-semibold", data.missing.length ? "bg-amber-100 text-amber-900" : "bg-zinc-900/75 text-white")}
+            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[12px] font-semibold", data.missing.length ? "bg-amber-100 text-amber-900" : "bg-zinc-900/75 text-white")}
             title={data.missing.length ? `No recorded answer for: ${data.missing.join(", ")}. The app shows what it does when that call fails.` : `${data.recorded} API call${data.recorded === 1 ? "" : "s"} answered from recordings${data.live ? `, ${data.live} by the live backend` : ""}: this is recorded data, not the live app's.`}
           >
             {data.missing.length ? `${data.missing.length} call${data.missing.length === 1 ? "" : "s"} not recorded` : data.live ? "Recorded and live data" : "Recorded data"}

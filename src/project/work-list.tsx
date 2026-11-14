@@ -53,7 +53,7 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Everything waiting on you, and search (press /)">
         <ListTodo className="size-4" /> To do
-        <span className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums", todo.length ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")}>{todo.length}</span>
+        <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", todo.length ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")}>{todo.length}</span>
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[70vh] w-[min(30rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
@@ -94,9 +94,9 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
                 <button onClick={() => pick(r.entry.id)} className="hover:bg-accent flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left">
                   <span className="flex w-full items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{r.entry.title}</span>
-                    <span className={cn("shrink-0 rounded-full px-1.5 text-[11px] font-semibold", STATUS[r.status].className)}>{STATUS[r.status].label}</span>
+                    <span className={cn("shrink-0 rounded-full px-1.5 text-[12px] font-semibold", STATUS[r.status].className)}>{STATUS[r.status].label}</span>
                   </span>
-                  <span className="text-muted-foreground truncate text-[11.5px]">
+                  <span className="text-muted-foreground truncate text-[12px]">
                     {r.page} · {nextStep(r.entry, r.status)}
                   </span>
                 </button>

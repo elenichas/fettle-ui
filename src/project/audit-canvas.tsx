@@ -3,8 +3,9 @@
  * into patterns (one fix for all of them). Each issue opens on the Components canvas or on the Map, can be marked
  * intentional or filed, and the whole list can be handed to an agent as files.
  */
+import { setUrlParams, urlParam } from "./url-state"
 import { sidebarStartsOpen } from "./store"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, RotateCcw, Search } from "lucide-react"
 import type { Project } from "@/projects"
@@ -43,8 +44,23 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
   const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
-  const [filter, setFilter] = useState<AuditFilter>({ priority: [], impact: "", kind: "", status: "open", q: "" })
-  const [openId, setOpenId] = useState<string | null>(null)
+  // the filters and the open issue live in the address: a link shows the same list, opened at the same issue
+  const [filter, setFilter] = useState<AuditFilter>(() => ({
+    priority: (urlParam("pr") ?? "").split(",").filter((p): p is Priority => /^P[1-4]$/.test(p)),
+    impact: (urlParam("im") ?? "") as Impact | "",
+    kind: (urlParam("k") ?? "") as FindingKind | "",
+    status: (STATUSES.some(([id]) => id === urlParam("st")) ? urlParam("st") : "open") as AuditFilter["status"],
+    q: urlParam("q") ?? "",
+  }))
+  const [openId, setOpenId] = useState<string | null>(() => urlParam("i"))
+  useEffect(() => setUrlParams({ i: openId, pr: filter.priority?.join(",") || null, im: filter.impact || null, k: filter.kind || null, st: filter.status === "open" ? null : filter.status, q: filter.q || null }), [openId, filter])
+  // an issue opened by a link is scrolled to once the list is there
+  useEffect(() => {
+    if (!openId) return
+    const t = setTimeout(() => document.querySelector(`[data-issue="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: "center" }), 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const set = (f: Partial<AuditFilter>) => setFilter((x) => ({ ...x, ...f }))
 
   const all = audit.issues
@@ -110,7 +126,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               {STATUSES.map(([id, label]) => (
                 <button key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                   {label}
-                  <span className="text-[11px] tabular-nums opacity-70">{id === "all" ? Object.values(byStatus).reduce((a, b) => a + (b ?? 0), 0) : (byStatus[id] ?? 0)}</span>
+                  <span className="text-[12px] tabular-nums opacity-70">{id === "all" ? Object.values(byStatus).reduce((a, b) => a + (b ?? 0), 0) : (byStatus[id] ?? 0)}</span>
                 </button>
               ))}
             </div>
@@ -191,7 +207,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
 export function PriorityChip({ p }: { p?: { level: Priority; count: number } }) {
   if (!p) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", PRIORITY_STYLE[p.level])} title={`${p.count} open issue${p.count > 1 ? "s" : ""} on this screen; the highest is ${p.level}. See the Audit canvas.`}>
+    <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums", PRIORITY_STYLE[p.level])} title={`${p.count} open issue${p.count > 1 ? "s" : ""} on this screen; the highest is ${p.level}. See the Audit canvas.`}>
       {p.level} · {p.count} open
     </span>
   )
@@ -214,7 +230,7 @@ function PatternGroup({ pattern, issues, ...ctx }: { pattern: Pattern; issues: A
         <ChevronRight className={cn("text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform", open && "rotate-90")} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className={cn("rounded px-1.5 text-[11px] font-semibold", PRIORITY_STYLE[pattern.priority])}>{pattern.priority}</span>
+            <span className={cn("rounded px-1.5 text-[12px] font-semibold", PRIORITY_STYLE[pattern.priority])}>{pattern.priority}</span>
             <span className="text-[15px] font-semibold">{pattern.title}</span>
             <span className="text-muted-foreground text-[12px]">{pattern.kind === "consolidation" ? "Consolidation" : "Pattern"} · {issues.length} issue{issues.length > 1 ? "s" : ""}</span>
           </span>
@@ -243,17 +259,17 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
   const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? STATUS[x.entryStatus] : null
   const onMap = project.flows.length > 0 && !!x.screens[0]
   return (
-    <li className={cn(expanded && "bg-accent/30")}>
+    <li data-issue={x.id} className={cn(expanded && "bg-accent/30")}>
       <div className="flex items-start gap-3 px-3 py-2.5">
-        <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-[11px] font-semibold tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</span>
+        <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-[12px] font-semibold tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</span>
         <button onClick={() => setOpenId(expanded ? null : x.id)} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
           <span className="block text-[14px] font-medium">{x.title}</span>
           <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
             <span>{IMPACT_LABEL[x.impact]}</span>
-            <span className={cn("rounded-full px-1.5 text-[11px] font-medium", R.className)} title={R.hint}>{R.label}</span>
+            <span className={cn("rounded-full px-1.5 text-[12px] font-medium", R.className)} title={R.hint}>{R.label}</span>
             {x.screens.length > 0 && <span>on {x.screens.length} screen{x.screens.length > 1 ? "s" : ""}</span>}
             {x.reach.uses > 1 && <span>{x.reach.uses} uses</span>}
-            {st && <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", st.className)} title={st.hint}>{st.label}</span>}
+            {st && <span className={cn("rounded-full px-1.5 text-[12px] font-semibold", st.className)} title={st.hint}>{st.label}</span>}
             {x.triage && <TriageChip issue={x} />}
           </span>
         </button>
@@ -276,9 +292,9 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
 function TriageChip({ issue: x }: { issue: AuditIssue }) {
   if (!x.triage) return null
   return x.triage.state === "filed" ? (
-    <span className="rounded-full bg-sky-500/15 px-1.5 text-[11px] font-semibold text-sky-800">Filed</span>
+    <span className="rounded-full bg-sky-500/15 px-1.5 text-[12px] font-semibold text-sky-800">Filed</span>
   ) : (
-    <span className="rounded-full bg-zinc-500/15 px-1.5 text-[11px] font-semibold text-zinc-700" title={x.triage.note}>Intentional</span>
+    <span className="rounded-full bg-zinc-500/15 px-1.5 text-[12px] font-semibold text-zinc-700" title={x.triage.note}>Intentional</span>
   )
 }
 
@@ -389,7 +405,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
             <button onClick={() => setMode("filed")} className="hover:bg-accent h-8 rounded-md border px-3 text-[13px] font-medium" title="A ticket exists for it. Paste the link.">
               Filed…
             </button>
-            <span className="text-muted-foreground font-mono text-[11px]">{x.id}</span>
+            <span className="text-muted-foreground font-mono text-[12px]">{x.id}</span>
           </div>
         )}
       </section>

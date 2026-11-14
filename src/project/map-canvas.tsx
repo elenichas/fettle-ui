@@ -3,6 +3,7 @@
  * what the user does to move between screens, with the state change in the repo behind each. The toolbar says how
  * much of the app's navigation the flows cover, and lists the gaps.
  */
+import { setUrlParams } from "./url-state"
 import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
@@ -62,6 +63,8 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const laid = useMemo(() => layout(graph, { w: vp.w, h: vp.h, gapX: GAP_X }), [graph, vp.w, vp.h])
   const priorities = useMemo(() => nodePriorities(audit.issues, graph), [audit.issues, graph])
   const [selected, setSelected] = useState<string | null>(() => (focusScreen ? (graph.byScreen[focusScreen] ?? (graph.nodes.some((n) => n.id === focusScreen) ? focusScreen : null)) : null))
+  // the selected screen is in the address, so a link (or a reload) opens it again
+  useEffect(() => setUrlParams({ s: selected }), [selected])
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
@@ -137,6 +140,10 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
     const at = sel?.at[0]
     openOnComponents(id, tab, at ? { key: `${at.flow}/${at.screen}`, title: sel!.title } : undefined)
   }
+  // the screen under the pointer (or the selected one): its ways in and out stand out, the rest fade
+  const [hovered, setHovered] = useState<string | null>(null)
+  const focusId = hovered ?? selected
+  const near = useMemo(() => new Set(focusId ? [focusId, ...graph.edges.flatMap((e) => (e.from === focusId ? [e.to] : e.to === focusId ? [e.from] : []))] : []), [focusId, graph.edges])
   const kinds = [...new Set(graph.nodes.filter((n) => !n.terminal).map((n) => n.kind))]
   const screens = graph.nodes.filter((n) => !n.terminal)
   const flowTitle = (id: string) => project.flows.find((f) => f.id === id)?.title ?? id
@@ -152,12 +159,18 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
               {screens.length} screens from {project.flows.length} flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo.
             </p>
           </header>
-          <Edges edges={laid.edges} zoom={view.z} dim={(e) => !!kindFilter && !matches(graph, e, kindFilter)} />
+          <Edges edges={laid.edges} zoom={view.z} dim={(e) => (!!kindFilter && !matches(graph, e, kindFilter)) || (!!focusId && e.from !== focusId && e.to !== focusId)} />
           {graph.nodes.map((n) => {
             const b = laid.boxes[n.id]
-            const faded = !!kindFilter && n.kind !== kindFilter
+            const faded = (!!kindFilter && n.kind !== kindFilter) || (!!focusId && !near.has(n.id))
             return (
-              <div key={`${n.id}-${vpId}-${fixes}`} className={cn("absolute transition-opacity", faded && "opacity-25")} style={{ left: b.x, top: b.y, width: b.w }}>
+              <div
+                key={`${n.id}-${vpId}-${fixes}`}
+                className={cn("absolute transition-opacity", faded && "opacity-25")}
+                style={{ left: b.x, top: b.y, width: b.w }}
+                onPointerEnter={() => setHovered(n.id)}
+                onPointerLeave={() => setHovered((h) => (h === n.id ? null : h))}
+              >
                 {n.terminal ? (
                   <EndNode node={n} box={b} zoom={view.z} selected={selected === n.id} onSelect={() => select(n.id)} />
                 ) : (
@@ -272,7 +285,7 @@ function TB({ label, onClick, active, children }: { label: string; onClick: () =
 function KindChip({ node }: { node: MapNode }) {
   if (node.kind === "page" && node.kindGuessed) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", node.kindGuessed ? "border border-dashed border-zinc-400 text-zinc-600" : "bg-zinc-800 text-white")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
+    <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold", node.kindGuessed ? "border border-dashed border-zinc-400 text-zinc-600" : "bg-zinc-800 text-white")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
       {SCREEN_KIND_LABEL[node.kind]}
     </span>
   )
@@ -318,7 +331,7 @@ function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]
           title={l.edge.vias.map((v) => `${v.call} · ${v.file}`).join("\n")}
         >
           <span className="font-medium">{l.edge.action || "Next"}</span>
-          {l.edge.state === "changed" && <span className="block text-[11px] font-semibold">Changed in the repo: trace again</span>}
+          {l.edge.state === "changed" && <span className="block text-[12px] font-semibold">Changed in the repo: trace again</span>}
         </div>
       ))}
     </>
@@ -385,7 +398,7 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
                 <li key={k} className="hover:bg-accent/60 flex items-start gap-2 rounded-md px-2 py-2">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-[12.5px] font-semibold">{g.call}</span>
-                    <span className="text-muted-foreground block truncate font-mono text-[11px]">
+                    <span className="text-muted-foreground block truncate font-mono text-[12px]">
                       {g.file}:{g.lines.join(", ")}
                       {g.inside && ` · in ${g.inside}`}
                     </span>
@@ -439,7 +452,7 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
         <span className={cn(e.state === "changed" && "text-red-700")}>{e.action || "Next"}</span> <span className="text-muted-foreground">·</span>{" "}
         <button onClick={() => onGo(other)} className="font-medium text-sky-700 hover:underline">{title(other)}</button>
         {e.vias.map((v) => (
-          <span key={`${v.file}${v.call}`} className={cn("block font-mono text-[11px]", e.state === "changed" ? "text-red-600" : "text-muted-foreground")}>
+          <span key={`${v.file}${v.call}`} className={cn("block font-mono text-[12px]", e.state === "changed" ? "text-red-600" : "text-muted-foreground")}>
             {v.call} · {v.file.split("/").pop()}
             {e.state === "changed" && " · no longer in the repo"}
           </span>
@@ -503,7 +516,7 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
               {parts.slice(0, 16).map((n) => (
                 <li key={n} className="flex items-center gap-2 text-[13px]">
                   <span className="min-w-0 flex-1 truncate font-medium">{n}</span>
-                  <span className="text-muted-foreground shrink-0 text-[11px]">{n === node.component ? "this screen" : `${uses(n)} use${uses(n) === 1 ? "" : "s"}`}</span>
+                  <span className="text-muted-foreground shrink-0 text-[12px]">{n === node.component ? "this screen" : `${uses(n)} use${uses(n) === 1 ? "" : "s"}`}</span>
                   <button onClick={() => onOpen(entries[n])} className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline">
                     Open component <ArrowUpRight className="size-3.5" />
                   </button>
@@ -516,7 +529,7 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
         {!node.terminal && !!node.drive.length && (
           <section>
             <h3 className={h}>Presses from the start</h3>
-            <p className="text-muted-foreground font-mono text-[11.5px] leading-relaxed break-words">{node.base} › {node.drive.join(" › ")}</p>
+            <p className="text-muted-foreground font-mono text-[12px] leading-relaxed break-words">{node.base} › {node.drive.join(" › ")}</p>
           </section>
         )}
       </div>

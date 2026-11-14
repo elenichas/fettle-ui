@@ -172,15 +172,15 @@ export function DetailPanel(p: Props) {
           </button>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>
+          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>
             {STATUS[status].label}
           </span>
           {entry.proposal && (
-            <span className="flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-700">
+            <span className="flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[12px] font-medium text-fuchsia-700">
               <Lightbulb className="size-3" /> Proposal
             </span>
           )}
-          {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[11px]">Showing the original</span>}
+          {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[12px]">Showing the original</span>}
         </div>
         <p className="mt-2 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-[12.5px] leading-snug" title={STATUS[status].hint}>
           <span className="font-semibold">Next: </span>
@@ -202,7 +202,7 @@ export function DetailPanel(p: Props) {
               className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-[13px] font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
             >
               <t.icon className="size-3.5" /> {t.label}
-              {!!t.badge && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white tabular-nums">{t.badge}</span>}
+              {!!t.badge && <span className="rounded-full bg-red-500 px-1.5 text-[12px] font-semibold text-white tabular-nums">{t.badge}</span>}
             </button>
           ))}
         </div>
@@ -235,7 +235,7 @@ export function DetailPanel(p: Props) {
           <ActionsTab {...p} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
-      <footer className="text-muted-foreground border-t px-4 py-2 text-[11px]">
+      <footer className="text-muted-foreground border-t px-4 py-2 text-[12px]">
         Scanned {new Date(project.scan.scannedAt).toLocaleString()} at {project.scan.commit}
       </footer>
     </motion.aside>
