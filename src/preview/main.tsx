@@ -280,6 +280,23 @@ function renderFailed(message: string) {
   post({ type: "a11y", issues: 1, warnings: 0, findings: [{ what: "this preview", check: "Renders", value: message.slice(0, 120), level: "fail" }] })
 }
 
+/**
+ * The frame stays the preview. A press that would load another page into it (a link the app's router no longer
+ * handles here, a form sent to the app's own server) would show a page that is not the app (on this dev server,
+ * motioncn's own), and checks would pass it. It is stopped and said instead. A router's own history changes stay.
+ */
+type NavigateEvent = Event & { destination: { url: string; sameDocument: boolean }; hashChange: boolean; downloadRequest: string | null; navigationType: string }
+;(window as { navigation?: EventTarget }).navigation?.addEventListener("navigate", (e) => {
+  const n = e as NavigateEvent
+  const to = new URL(n.destination.url)
+  if (n.destination.sameDocument || n.hashChange || n.downloadRequest !== null || n.navigationType === "reload") return
+  // the preview loading itself again (a retry after a loading hiccup, a reconnect)
+  if (to.origin === location.origin && to.pathname === location.pathname) return
+  if (!n.cancelable) return
+  n.preventDefault()
+  renderFailed(`The app left the preview: it went to ${to.origin === location.origin ? to.pathname + to.search : to.href}, a page outside it (often a link its router does not handle in this preview). What it would have shown is not the app.`)
+})
+
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
   static getDerivedStateFromError(error: Error) {

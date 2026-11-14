@@ -10,6 +10,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { execSync } from "node:child_process"
+import { readCss, rootTokens } from "./css-tokens.mjs"
 
 const id = process.argv[2]
 if (!id) {
@@ -48,9 +49,8 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length
 
 // the app's global stylesheet (an app may have none: then there are no CSS tokens)
 const cssFile = config.css ? path.join(repo, config.css) : null
-const css = cssFile && fs.existsSync(cssFile) ? fs.readFileSync(cssFile, "utf8") : ""
-const rootBlock = css.match(/:root\s*{([\s\S]*?)\n}/)?.[1] ?? ""
-const tokens = [...rootBlock.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => ({ name, value: value.trim() }))
+const css = readCss(cssFile)
+const tokens = rootTokens(css)
 // Tokens kept as JS constants (export const SUBTITLE_COLOR = "#5b5d63"), as CSS-in-JS apps do. `module` and `export`
 // say how code refers to them, so fixes can use the constant instead of a CSS variable.
 if (config.tokensFrom) {

@@ -48,8 +48,9 @@ export function findLibrary(repo, config) {
     // used from several places, or a small file in a components folder used at all (a screen file is big)
     // a monorepo's shared package (outside the app's folder) is a library by definition
     .filter((f) => !shared(f) || exportsOf(read(f)).length)
-    // a kit file (ui.tsx, shared.tsx) can be long; any other long file is a screen. Providers alone draw nothing.
-    .filter((f) => /(^|\/)(ui|shared|primitives|common|kit)\.(t|j)sx$/.test(f) || read(f).split("\n").length <= 400)
+    // a kit file (ui.tsx, shared.tsx, or one many screens import several parts from) can be long; any other long
+    // file is a screen. Providers alone draw nothing.
+    .filter((f) => /(^|\/|-)(ui|shared|primitives|common|kit)\.(t|j)sx$/.test(f) || read(f).split("\n").length <= 400 || ((users.get(f)?.size ?? 0) >= 3 && exportsOf(read(f)).length >= 3))
     .filter((f) => !exportsOf(read(f)).every((n) => /Provider$|Context$/.test(n)))
     .filter((f) => shared(f) || (!stubbed.has(path.relative(repo, f)) && !pages(f) && exportsOf(read(f)).length && ((users.get(f)?.size ?? 0) >= 2 || (/(^|\/)components\//.test(path.relative(repo, f)) && (users.get(f)?.size ?? 0) >= 1 && read(f).split("\n").length <= 250))))
     .sort((a, b) => (users.get(b)?.size ?? 0) - (users.get(a)?.size ?? 0))

@@ -71,6 +71,8 @@ try {
     if (fs.existsSync(source) && fs.statSync(source).isDirectory()) return (status.repo = path.resolve(source)), `Using ${source}`
     const dir = path.join(into, path.basename(source).replace(/\.git$/, ""))
     if (fs.existsSync(path.join(dir, ".git"))) return (status.repo = dir), `Already cloned at ${dir}`
+    // the folder it goes in may not exist yet (git runs in it: a missing one reads as "git not found")
+    fs.mkdirSync(into, { recursive: true })
     await sh("git", ["clone", "--quiet", source, dir], into, log, 600_000)
     status.repo = dir
     return `Cloned into ${dir}`

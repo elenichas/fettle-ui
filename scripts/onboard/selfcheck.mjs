@@ -46,7 +46,8 @@ export async function selfCheck(server, project, targets, { concurrency = 4, log
           while (Date.now() < until) {
             await new Promise((res) => setTimeout(res, 300))
             if (msgs.some((m) => m.type === "error")) break
-            if (msgs.some((m) => m.type === "a11y") && Date.now() > until - (driven ? 22000 : 8000)) break
+            // a driven screen is done once its steps are (a check can come in while they still run)
+            if (msgs.some((m) => m.type === "a11y") && (!driven || msgs.some((m) => m.type === "driven")) && Date.now() > until - (driven ? 22000 : 8000)) break
             if (msgs.some((m) => m.type === "focus" && !m.found) || msgs.some((m) => m.type === "driven" && !m.ok)) break
           }
           const doc = f.contentDocument

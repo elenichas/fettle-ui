@@ -116,8 +116,9 @@ export async function drive(steps: string[], onStep?: (i: number) => void): Prom
     }
     if (!el && maybe) continue
     // A menu or popover the previous step opened may have closed again (another frame on the canvas took the focus):
-    // press the previous control once more and look again.
-    if (!el && i > 0 && last) {
+    // press the previous control once more and look again. Only while it is still on the page: a link the app has
+    // removed (its route changed) would be followed by the browser itself, out of the preview.
+    if (!el && i > 0 && last?.isConnected) {
       press(last)
       for (const until = Date.now() + 3000; !el && Date.now() < until; ) {
         await wait(150)

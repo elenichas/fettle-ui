@@ -67,7 +67,7 @@ export function writeSpecimens({ root, repo, config, entries, failed }) {
     `- import anything else from the repo as "@repo/${config.id}/<path from the repo root, without extension>"${config.aliasRoot ? `; the repo's "@/x" is "@repo/${config.id}/${config.aliasRoot}/x"` : `; the repo's "@/x" is "@repo/${config.id}/x"`}${Object.entries(config.aliases ?? {}).map(([k, v]) => `; its "${k}x" is "@repo/${config.id}/${v}/x"`).join("")}, and npm packages (and the repo's own workspace packages) normally`,
     "- show each component's main states side by side with realistic sample content taken from the app (labels, data shapes from its types and its callers), on a padded container (padding 20)",
     "- provide whatever the component needs to render outside the app: React context providers the app wraps it in, required props, a box with a height for components that fill their parent; callbacks do nothing",
-    "- for screen-app: render the app's root with the providers its layout uses, filling the frame (height 100%)",
+    "- for screen-app: render the app's root with the providers its layout uses, filling the frame (height 100%). Keep every route the app has, so its links and buttons lead where they do in the app (the user flows start here and press through it): reuse its route table as it is; if it uses a browser router (BrowserRouter, createBrowserRouter), render the same routes in a memory router (MemoryRouter, createMemoryRouter) starting at its first screen",
     "- never fetch from the network or read browser storage at module level; if a component needs data, pass sample data",
     ...(config.jsxImportSource ? [`- the repo compiles JSX with ${config.jsxImportSource}: keep its css prop working (it is set up for this file)`] : []),
     ...(config.stubs ? [`- these modules are replaced by placeholders on the canvas, so do not rely on them: ${Object.keys(config.stubs).join(", ")}`] : []),
@@ -111,6 +111,9 @@ export function writeFlows({ root, repo, config, base, components, navigation, f
     'import type { Flow } from "@/project/flows"',
     "export const flows: Flow[] = [{ id, title, goal, screens: [{ id, title, base, drive, component?, action?, via?, note? }], exits?: [{ from, label, to }] }]",
     `- base: always "${base}" (the first screen). drive: every control pressed from the first screen to this one, in order (the full list for each screen, not only the new step).`,
+    ...(base === "screen-app"
+      ? [`- the first screen is what "screen-app" in ${path.join(root, "src/projects", config.id, "specimens.tsx")} renders: read it first (its router's starting route, and what that route shows). Every drive starts there, with nothing pressed: if that is a landing page, the flows begin by pressing through it into the product.`]
+      : []),
     '- a step is a control\'s visible name or aria-label ("Plan a stay"); "tab:Name" for navigation tabs; "see:Name" to wait for a control without pressing it; "maybe:Name" for a control that only exists at some widths (a phone\'s menu); "drag:<css selector>:x1,y1>x2,y2" (percent of the element) to drag.',
     `- component: the component that is this screen, from: ${components.slice(0, 60).join(", ")}.`,
     "- action: what the user does to get here, in a few words. via: { file, call } citing the code that changes the screen, copied exactly from these places the scan found (file is the path alone, without a line number):",

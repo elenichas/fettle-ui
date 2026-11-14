@@ -74,6 +74,13 @@ function blockEnd(s, open) {
  * root with a dark marker is an appearance of it; a block on another selector (".developer-panel") is a theme of
  * its own, for the part of the app inside it.
  */
+/** [data-theme="alder"] (or :root[data-brand=x]): an attribute that names a brand, not a light or dark mode. */
+const brandOf = (s) => {
+  const m = s.match(/^(?::root|html)?\[(data-[\w-]+)=["']?([\w-]+)["']?\]$/)
+  return m && !/^(dark|light)$/.test(m[2]) ? { attr: m[1], value: m[2] } : null
+}
+const titleOf = (v) => v.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase())
+
 export function detectThemes(cssFiles, repo) {
   const blocks = cssFiles.flatMap((f) => variableBlocks(read(f)).map((b) => ({ ...b, file: path.relative(repo, f) })))
   const isRoot = (s) => /^(:root|html|:host)$/.test(s)
@@ -97,6 +104,20 @@ export function detectThemes(cssFiles, repo) {
       const scheme = d?.scheme ?? b.scheme
       if (scheme !== "dark" || appearances.some((a) => a.id === "dark")) continue
       appearances.push({ id: "dark", name: "Dark", selector: b.scheme ? `@media (prefers-color-scheme: dark) ${b.selector}` : b.selector.split(",")[0].trim(), ...(d ? { attrs: d.attrs } : { scheme: "dark" }) })
+    }
+    // brands on the same root: [data-theme="alder"] redefines the app's variables for one tenant, as an appearance
+    // the canvas switches to (the root's own [data-theme="x"], when it names one, is the default brand)
+    const rootNames0 = new Set(root.flatMap((b) => b.vars.map((v) => v.name)))
+    const brands = blocks.filter((b) => !b.scheme && !root.includes(b) && !darkBlocks.includes(b) && brandOf(b.selector.split(",")[0].trim()) && b.vars.filter((v) => rootNames0.has(v.name)).length >= 3)
+    if (brands.length) {
+      const first = brandOf(brands[0].selector.split(",")[0].trim())
+      const own = root.flatMap((r) => r.selector.split(",")).map((x) => brandOf(x.trim())).find((b) => b && b.attr === first.attr)
+      appearances[0] = { ...appearances[0], ...(own ? { id: own.value, name: titleOf(own.value), attrs: { ...appearances[0].attrs, [own.attr]: own.value } } : { attrs: { ...appearances[0].attrs, [first.attr]: "" } }) }
+      for (const b of brands) {
+        const d = brandOf(b.selector.split(",")[0].trim())
+        if (appearances.some((a) => a.id === d.value)) continue
+        appearances.push({ id: d.value, name: titleOf(d.value), selector: b.selector.split(",")[0].trim(), attrs: { [d.attr]: d.value } })
+      }
     }
     themes.push({ id: "app", name: "App", scope: ":root", ...(appearances.length > 1 ? { appearances } : {}) })
   }
