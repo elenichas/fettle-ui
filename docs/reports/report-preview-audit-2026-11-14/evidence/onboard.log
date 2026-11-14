@@ -1,0 +1,21 @@
+▸ Get the code
+▸ Work out the stack
+fatal: ambiguous argument 'origin/HEAD': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+▸ Install what it needs
+▸ Write the canvas setup
+▸ Scan it
+▸ Load it on the canvas
+
+audit-fixture is on the canvas.
+· No React: a page project (the app's own HTML, CSS and scripts run in each frame).
+· Styling: plain CSS.
+· Themes: App on :root.
+· The page is index.html, with 2 stylesheets and scripts.
+· Repo checks: JavaScript syntax.
+· The page's scripts call no API.
+· 0 components, 1 views.
+To decide: whether the library and components are the right ones, and the flows' names. Everything is in src/projects/audit-fixture/ and can be edited.
+
+Open http://localhost:5188/project.html?p=audit-fixture

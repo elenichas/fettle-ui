@@ -1,0 +1,26 @@
+[
+  {
+    "query": "status=active",
+    "status": 200,
+    "output": {
+      "items": [
+        {
+          "id": 1,
+          "status": "active"
+        }
+      ]
+    }
+  },
+  {
+    "query": "status=archived",
+    "status": 200,
+    "output": {
+      "items": [
+        {
+          "id": 1,
+          "status": "active"
+        }
+      ]
+    }
+  }
+]

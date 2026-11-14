@@ -1,0 +1,24 @@
+{
+  "initialClientA": {},
+  "initialClientB": {},
+  "writeA": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  },
+  "writeB": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  },
+  "final": {
+    "value": {
+      "issue-b": {
+        "state": "filed",
+        "url": "https://example.invalid/b"
+      }
+    }
+  }
+}

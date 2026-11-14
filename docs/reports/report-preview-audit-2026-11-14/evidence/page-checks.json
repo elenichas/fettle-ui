@@ -1,0 +1,12 @@
+{
+  "missingAssets": {
+    "fixture-with-missing-js-css": {
+      "ok": true
+    }
+  },
+  "moduleScript": {
+    "fixture-with-module-js": {
+      "ok": true
+    }
+  }
+}

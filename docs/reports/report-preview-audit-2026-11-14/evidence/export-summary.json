@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "schema": 1,
+    "project": "aspra",
+    "name": "Aspra Milos",
+    "repo": "../arden-house-mobile",
+    "commit": "43bdc14",
+    "scannedAt": "2026-11-13T11:37:33.283Z",
+    "exportedAt": "2026-11-14T17:24:02.432Z",
+    "live": {
+      "included": false,
+      "entries": 0,
+      "of": 67
+    },
+    "counts": {
+      "issues": 36,
+      "open": 35,
+      "P1": 5,
+      "P2": 14,
+      "P3": 14,
+      "P4": 2,
+      "patterns": 1
+    }
+  },
+  "files": [
+    "README.md",
+    "decisions.json",
+    "issues-index.json",
+    "issues.json",
+    "issues.jsonl",
+    "journeys.json",
+    "llms.txt",
+    "patterns.json",
+    "screens.json",
+    "tickets"
+  ],
+  "issues": 36,
+  "tickets": 36,
+  "triaged": [
+    {
+      "id": "button.a11y-size-sm-tall-under-touch",
+      "status": "intentional"
+    }
+  ]
+}
