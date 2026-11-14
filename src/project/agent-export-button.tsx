@@ -39,7 +39,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   const open = audit.issues.filter((x) => x.status === "open").length
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => void run()} disabled={state?.busy || !audit.issues.length} className="bg-primary text-primary-foreground flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium disabled:opacity-50" title="Write every issue as files an agent can triage and file from">
+      <button onClick={() => void run()} disabled={state?.busy} className="bg-primary text-primary-foreground flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium disabled:opacity-50" title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
         {state?.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />} Export for agents
       </button>
       {state && !state.busy && (

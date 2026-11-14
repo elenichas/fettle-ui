@@ -67,7 +67,7 @@ function checkOne(project: Project, e: Entry, host: HTMLElement, screen: number,
       if (m.source !== f.contentWindow || !m.data?.__preview) return
       if (m.data.type === "focus" && !m.data.found) return done(null)
       if (m.data.type === "a11y") {
-        last = { issues: m.data.issues, warnings: m.data.warnings, findings: m.data.findings.map((x) => ({ ...x, viewport })), at: Date.now() }
+        last = { issues: m.data.issues, warnings: m.data.warnings, findings: m.data.findings.map((x) => ({ ...x, viewport })), viewports: [viewport], at: Date.now() }
         clearTimeout(quiet)
         quiet = setTimeout(() => done(last), 3500)
       }

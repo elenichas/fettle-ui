@@ -41,7 +41,13 @@ export function useDecisions(projectId: string) {
  * - not-an-issue: the check is wrong here (measured mid-animation, placeholder content, hidden content)
  * A disposition is tied to the finding's wording; if the finding changes, it is open again.
  */
-export type Disposition = { state: "checked" | "accepted" | "not-an-issue"; note: string; at: string }
+export type Disposition = {
+  state: "checked" | "accepted" | "not-an-issue"
+  note: string
+  at: string
+  /** What was measured when it was settled (a contrast ratio, a target's smaller side): a clearly worse one reopens it. */
+  measured?: number
+}
 export const DISPOSITION_LABEL: Record<Disposition["state"], string> = {
   checked: "Checked by eye: fine",
   accepted: "Accepted",
@@ -57,20 +63,57 @@ export const findingKey = (text: string) =>
     .replace(/\d+/g, "#")
     .trim()
 
+/**
+ * The number a live check measured, when a higher one is better: a contrast ratio ("3.1:1"), or a target's smaller
+ * side ("20×32px"). undefined for anything else.
+ */
+export function measuredOf(finding: string): number | undefined {
+  if (/contrast/i.test(finding)) {
+    const m = finding.match(/(\d+(?:\.\d+)?):1/)
+    return m ? Number(m[1]) : undefined
+  }
+  if (/target size/i.test(finding)) {
+    const m = finding.match(/(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)px/)
+    return m ? Math.min(Number(m[1]), Number(m[2])) : undefined
+  }
+  return undefined
+}
+/** Clearly worse than when it was settled: a contrast 0.25 lower, a target 2px smaller. Small drifts stay settled. */
+const worse = (finding: string, then?: number) => {
+  const now = measuredOf(finding)
+  if (now === undefined || then === undefined) return false
+  return /contrast/i.test(finding) ? now < then - 0.25 : now < then - 2
+}
+
+/**
+ * The settlement that applies to a finding: on its entry, or shared by its owner; none when the finding got clearly
+ * worse since it was settled. Pure, for the hook below and for tests.
+ */
+export function lookupDisposition(map: Record<string, Record<string, Disposition>>, entry: string, finding: string, owner?: string): Disposition | undefined {
+  const k = findingKey(finding)
+  const find = (bucket?: Record<string, Disposition>) => bucket && (bucket[k] ?? Object.entries(bucket).find(([x]) => findingKey(x) === k)?.[1])
+  const d = find(map[entry]) ?? (finding.startsWith("Accessibility: ") && owner ? find(map[`*@${owner}`]) : undefined)
+  return d && !worse(finding, d.measured) ? d : undefined
+}
+
 export type Dispositions = ReturnType<typeof useDispositions>
+/**
+ * Settled findings. A live finding (about an element on screen) is the same finding wherever its owner shows: its
+ * component, and every screen with that component. So it is shared under its owner ("*@Button"), never across owners:
+ * accepting Alpha's "Save" button does not accept Beta's. Review notes stay with their entry.
+ */
 export function useDispositions(projectId: string) {
   const [map, setMap] = useStored<Record<string, Record<string, Disposition>>>(projectId, "dispositions", {})
-  // A finding about an element on screen is the same finding wherever that element shows (its component, and every
-  // screen with it), so a live finding settled once is settled everywhere ("*"). Review notes stay with their entry.
-  const shared = (finding: string) => finding.startsWith("Accessibility: ")
+  const live = (finding: string) => finding.startsWith("Accessibility: ")
   const set = useCallback(
-    (entry: string, finding: string, d: Omit<Disposition, "at"> | null) =>
+    (entry: string, finding: string, d: Omit<Disposition, "at" | "measured"> | null, owner?: string) =>
       setMap((m) => {
         const k = findingKey(finding)
         const next = { ...m }
-        for (const key of shared(finding) ? [entry, "*"] : [entry]) {
+        const measured = measuredOf(finding)
+        for (const key of live(finding) && owner ? [entry, `*@${owner}`] : [entry]) {
           const forKey = { ...(next[key] ?? {}) }
-          if (d) forKey[k] = { ...d, at: new Date().toISOString() }
+          if (d) forKey[k] = { ...d, at: new Date().toISOString(), ...(measured !== undefined ? { measured } : {}) }
           else delete forKey[k]
           next[key] = forKey
         }
@@ -80,7 +123,7 @@ export function useDispositions(projectId: string) {
   )
   // keys saved before numbers were ignored still match (findingKey of a key is that key, normalised)
   const byKey = useMemo(() => Object.fromEntries(Object.entries(map).map(([e, d]) => [e, Object.fromEntries(Object.entries(d).map(([k, v]) => [findingKey(k), v]))])), [map])
-  const get = useCallback((entry: string, finding: string) => byKey[entry]?.[findingKey(finding)] ?? (shared(finding) ? byKey["*"]?.[findingKey(finding)] : undefined), [byKey])
+  const get = useCallback((entry: string, finding: string, owner?: string) => lookupDisposition(byKey, entry, finding, owner), [byKey])
   return { map, get, set }
 }
 
@@ -153,4 +196,14 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
   // hand-written buttons the reviewer consolidated, one instruction per button
   lines.push(...consolidationBrief(project, readPlan(project.manifest.id)))
   return lines.join("\n")
+}
+
+/**
+ * Whose a live finding is: the component that drew the element, as the live check reported it; else `fallback` (the
+ * component the entry shows). Settlements of live findings are shared by that owner.
+ */
+export function ownerIn(findings: Array<{ check: string; value: string; what: string; owner?: { name: string } }> | undefined, text: string, fallback: string) {
+  // compared as findings are keyed (a width named after it, a number that drifts, are the same finding)
+  const k = findingKey(text)
+  return findings?.find((f) => findingKey(`Accessibility: ${f.check} ${f.value} on ${f.what}`) === k)?.owner?.name ?? fallback
 }

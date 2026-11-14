@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react"
+import { ownerIn } from "./decisions"
+import { tabKeys } from "./tab-keys"
 import { motion } from "motion/react"
 import { FileCode2, Lightbulb, ListChecks, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
@@ -136,9 +138,12 @@ export function DetailPanel(p: Props) {
 
   const fixed = hasDraft && !p.showOriginal
   const reviewClosed = !!p.applied?.merged && !!p.applied.retired
-  const disposition = (t: string) => p.dispositions.get(entry.id, t)
+  // whose finding it is: the component that drew the element (from the live check), else the one this entry shows
+  const ownerOf = (t: string) =>
+    ownerIn([...(a11y?.current?.findings ?? []), ...(a11y?.draft?.findings ?? [])], t, entry.inPlace?.component ?? entry.title)
+  const disposition = (t: string) => p.dispositions.get(entry.id, t, ownerOf(t))
   const open = openFindings({ entry: fixed ? { ...entry, findings: [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition }).length
-  const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d) }
+  const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
   return (
     <motion.aside
@@ -180,7 +185,7 @@ export function DetailPanel(p: Props) {
           <span className="font-semibold">Next: </span>
           {nextStep(entry, status)}
         </p>
-        <div role="tablist" aria-label="Panel" className="mt-3 -mb-px flex gap-4 border-b">
+        <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
           {(
             [
               { id: "checks", label: "Checks", icon: ListChecks, badge: open },
@@ -191,6 +196,7 @@ export function DetailPanel(p: Props) {
               key={t.id}
               role="tab"
               aria-selected={panelTab === t.id}
+              tabIndex={panelTab === t.id ? 0 : -1}
               onClick={() => setPanelTab(t.id)}
               className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-[13px] font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
             >

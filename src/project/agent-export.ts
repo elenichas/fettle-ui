@@ -19,7 +19,7 @@ export type ExportInput = {
   decisions: Record<string, DecisionRecord>
   triage: Record<string, Triage>
   /** How many components had live check results when the export was made. */
-  live: { checked: number; total: number }
+  live: { checked: number; total: number; unseen?: number; widths?: Record<string, number> }
   exportedAt: string
 }
 
@@ -39,7 +39,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     commit: project.scan.commit,
     scannedAt: project.scan.scannedAt,
     exportedAt: o.exportedAt,
-    live: { included: o.live.checked > 0, entries: o.live.checked, of: o.live.total },
+    live: { included: o.live.checked > 0, entries: o.live.checked, of: o.live.total, notOnAnyScreen: o.live.unseen ?? 0, widths: o.live.widths ?? {} },
     counts: { issues: issues.length, open: open.length, P1: count("P1"), P2: count("P2"), P3: count("P3"), P4: count("P4"), patterns: patterns.length },
   }
   const files: Record<string, string> = {}
@@ -48,7 +48,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     `# ${project.manifest.name}: design and accessibility issues`,
     "",
     `> Issues found by the motioncn project canvas in ${project.config.repo} at commit ${meta.commit}, exported ${meta.exportedAt}.`,
-    `> ${meta.counts.open} open (P1 ${meta.counts.P1}, P2 ${meta.counts.P2}, P3 ${meta.counts.P3}, P4 ${meta.counts.P4}). Live checks were included for ${meta.live.entries} of ${meta.live.of} components${meta.live.entries < meta.live.of ? "; the rest carry review and scan findings only" : ""}.`,
+    `> ${meta.counts.open} open (P1 ${meta.counts.P1}, P2 ${meta.counts.P2}, P3 ${meta.counts.P3}, P4 ${meta.counts.P4}). Live checks were included for ${meta.live.entries} of ${meta.live.of} components${meta.live.entries < meta.live.of ? "; the rest carry review and scan findings only" : ""}${Object.keys(meta.live.widths).length ? ` (checked at ${Object.entries(meta.live.widths).map(([w, n]) => `${w}: ${n}`).join(", ")})` : ""}.`,
     "",
     "## Start here",
     "- README.md: what the files are, and how to work through them",

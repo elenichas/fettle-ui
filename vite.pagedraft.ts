@@ -207,6 +207,18 @@ export async function pageMatchesDraft(p: P, entry: string, worktree: string): P
   return missing.length ? { ok: false, output: `Matches the approved fix: failed. These lines of the approved fix are not in the branch:\n${missing.slice(0, 20).join("\n")}` } : { ok: true }
 }
 
+/** Query parameters that only defeat caches; they do not change the answer. */
+const CACHE_BUSTERS = new Set(["_", "t", "ts", "v", "cache", "nocache", "cb"])
+/**
+ * The recording a request reads: method and path, and the query when there is one (sorted, cache-busters left out), so
+ * ?status=active and ?status=archived each get their own recorded answer. Shared with the recorder (onboarding).
+ */
+export function recordingName(method: string, rest: string, search?: URLSearchParams) {
+  const base = `${method.toUpperCase()}_${rest.replace(/^\//, "").replace(/[^\w]+/g, "_").replace(/_+$/, "")}`
+  const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
+  return q.length ? `${base}__${q.map(([k, v]) => `${k}-${v}`.replace(/[^\w-]+/g, "_")).join("__")}` : base
+}
+
 const MIME: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".html": "text/html", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2" }
 
 /**
@@ -218,7 +230,9 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
   if (kind === "file") {
     const url = "/" + rest
     const mount = Object.entries(cfg.mount).find(([prefix]) => url.startsWith(prefix))
-    const file = url === "/" || url === "/index.html" ? cfg.html : mount ? mount[1] + url.slice(mount[0].length) : null
+    // a URL the page names relative to itself ("styles.css") is next to the page in the repo, as a browser would read it
+    const beside = path.posix.join(path.posix.dirname(cfg.html), url.slice(1))
+    const file = url === "/" || url === "/index.html" ? cfg.html : mount ? mount[1] + url.slice(mount[0].length) : fs.existsSync(path.join(p.abs, beside)) ? beside : null
     const keys = (search.get("fixes") ?? "").split(",").filter((k) => /^[\w-]+$/.test(k))
     const ext = path.extname(file ?? "").toLowerCase()
     if (file && /\.(css|js|html|json|svg)$/.test(file)) {
@@ -237,12 +251,13 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
   }
   // API: a recorded answer first (the canvas stays the same every time), then the backend if one is configured
   const method = (req.method ?? "GET").toUpperCase()
-  const name = `${method}_${rest.replace(/[^\w]+/g, "_").replace(/_+$/, "")}`
+  const name = recordingName(method, rest, search)
   const dir = cfg.fixtures ? path.join(root, cfg.fixtures) : ""
   const found = dir && ["json", "txt"].map((x) => path.join(dir, `${name}.${x}`)).find((f) => fs.existsSync(f))
   if (found) {
     // drain the request body
     req.resume()
+    res.setHeader("X-Canvas-Recording", path.basename(found))
     res.setHeader("Content-Type", found.endsWith(".json") ? "application/json" : "text/event-stream")
     return res.end(fs.readFileSync(found))
   }
@@ -260,5 +275,6 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
   }
   res.statusCode = 503
   res.setHeader("Content-Type", "application/json")
-  res.end(JSON.stringify({ detail: `No recorded answer for ${method} /${rest} (add ${name}.json to ${cfg.fixtures ?? "the project's fixtures"}).` }))
+  res.setHeader("X-Canvas-Recording", "none")
+  res.end(JSON.stringify({ detail: `No recorded answer for ${method} /${rest}${search.size ? `?${search}` : ""} (add ${name}.json to ${cfg.fixtures ?? "the project's fixtures"}).` }))
 }

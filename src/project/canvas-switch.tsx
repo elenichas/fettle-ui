@@ -1,4 +1,5 @@
 import { ClipboardList, Component as ComponentIcon, Network, Workflow } from "lucide-react"
+import { tabKeys } from "./tab-keys"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 
@@ -24,17 +25,20 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
   const list = canvasesOf(project)
   if (list.length < 2) return null
   return (
-    <div role="tablist" aria-label="Canvas" className="bg-muted flex items-center rounded-lg p-0.5">
+    <div role="tablist" aria-label="Canvas" onKeyDown={tabKeys} className="bg-muted flex items-center rounded-lg p-0.5">
       {list.map((c) => (
         <button
           key={c.id}
           role="tab"
           aria-selected={c.id === current}
+          tabIndex={c.id === current ? 0 : -1}
           onClick={() => set(c.id)}
           title={c.hint}
           className={cn("flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors", c.id === current ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
         >
-          <c.icon className="size-3.5" /> {c.label}
+          <c.icon className="size-3.5" aria-hidden="true" />
+          {/* on a narrow screen the four names do not fit: icons, with the name for screen readers and in the tooltip */}
+          <span className="max-sm:sr-only">{c.label}</span>
         </button>
       ))}
     </div>

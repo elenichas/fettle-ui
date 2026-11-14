@@ -11,6 +11,7 @@ import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vit
 import { autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
+import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
 import { checkExport } from "./src/project/export-paths.ts"
 import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./vite.pagedraft.ts"
 
@@ -1172,13 +1173,42 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const k = url.searchParams.get("key") ?? ""
             if (!p || !/^[\w-]+$/.test(k)) return send(400, { error: "unknown project or key" })
             const file = path.join(root, "src/projects", p.id, "review", `${k}.json`)
-            if (req.method === "GET") return send(200, { value: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null })
-            if (req.method === "PUT") {
-              const body = (await readBody(req)) as unknown as { value: unknown; from?: string }
+            // a file that is not JSON, or not the shape its key needs, is reported, never handed over as if it were fine
+            const current = (): { value: unknown; problems: string[] } => {
+              if (!fs.existsSync(file)) return { value: null, problems: [] }
+              try {
+                const value = JSON.parse(fs.readFileSync(file, "utf8"))
+                return { value, problems: problemsOf(k, value) }
+              } catch (e) {
+                return { value: null, problems: [`${path.relative(root, file)} is not valid JSON: ${(e as Error).message}`] }
+              }
+            }
+            // written whole to a temporary file first, so a reader never sees half a file
+            const write = (value: unknown) => {
               fs.mkdirSync(path.dirname(file), { recursive: true })
-              fs.writeFileSync(file, JSON.stringify(body.value, null, 2) + "\n")
+              const tmp = `${file}.${process.pid}.tmp`
+              fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + "\n")
+              fs.renameSync(tmp, file)
+            }
+            if (req.method === "GET") {
+              const c = current()
+              return c.problems.length ? send(422, { error: `The saved ${k} cannot be used: ${c.problems.slice(0, 5).join("; ")}`, problems: c.problems }) : send(200, { value: c.value })
+            }
+            if (req.method === "PUT" || req.method === "PATCH") {
+              const body = (await readBody(req)) as unknown as { value?: unknown; ops?: StoreOp[]; from?: string }
+              let next: unknown
+              if (req.method === "PATCH") {
+                // record by record, on top of what is saved now: changes to different records from two people both stay
+                if (!Array.isArray(body.ops) || body.ops.some((o) => !Array.isArray(o?.path) || o.path.some((x) => typeof x !== "string"))) return send(400, { error: "ops must be a list of { path, value }" })
+                const c = current()
+                if (c.problems.length) return send(409, { error: `The saved ${k} cannot be used, so nothing was changed: ${c.problems.slice(0, 3).join("; ")}` })
+                next = applyOps(c.value, body.ops)
+              } else next = body.value
+              const problems = problemsOf(k, next)
+              if (problems.length) return send(400, { error: `Not saved: ${problems.slice(0, 5).join("; ")}`, problems })
+              write(next)
               live(server).ws.send({ type: "custom", event: "canvas:store", data: { project: p.id, key: k, from: body.from } })
-              return send(200, { ok: true })
+              return send(200, { ok: true, value: next })
             }
           }
           if (url.pathname === "/export" && req.method === "POST") {
@@ -1206,7 +1236,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
             if (!p) return send(400, { error: "unknown project" })
             const file = path.join(stateDir, "results", `${p.id}.json`)
-            type Result = { findings?: Array<{ check: string; what: string; level: string }>; shown?: string }
+            type Finding = { check: string; what: string; level: string; viewport?: string }
+            type Result = { findings?: Finding[]; shown?: string; viewports?: string[]; issues?: number; warnings?: number; at?: number; unseen?: boolean; views?: Record<string, { findings: Finding[]; at?: number }> }
             type Saved = { commit: string; results: Record<string, Result>; previous?: { commit: string; results: Record<string, Result> }; firstSeen: Record<string, Record<string, string>>; logs: Record<string, string[]> }
             const all: Saved = fs.existsSync(file) ? { firstSeen: {}, logs: {}, ...JSON.parse(fs.readFileSync(file, "utf8")) } : { commit: "", results: {}, firstSeen: {}, logs: {} }
             const commit = scannedCommit(p.id)
@@ -1226,6 +1257,19 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             if (req.method === "PUT") {
               const body = (await readBody(req)) as unknown as { entry: string; result: Result }
               if (hiccup(body.result)) return send(200, { ok: true, firstSeen: now.firstSeen[body.entry] ?? {} })
+              // Each width keeps its own result: checking desktop replaces desktop, never phone. A frame says which widths
+              // it covered (one with no findings passed there); the result is all of them together. A frame now showing
+              // another state (shown) starts over.
+              // "on none of its screens" does not erase what was measured where it was found
+              if (body.result.unseen && Object.keys(now.results[body.entry]?.views ?? {}).length) return send(200, { ok: true, firstSeen: now.firstSeen[body.entry] ?? {}, result: now.results[body.entry] })
+              if (!body.result.unseen) {
+                const prev = now.results[body.entry]
+                const views = prev && (prev.shown ?? "") === (body.result.shown ?? "") && !prev.unseen ? { ...(prev.views ?? {}) } : {}
+                const covered = body.result.viewports ?? [...new Set((body.result.findings ?? []).map((f) => f.viewport ?? "Frame"))]
+                for (const vp of covered.length ? covered : ["Frame"]) views[vp] = { findings: (body.result.findings ?? []).filter((f) => (f.viewport ?? "Frame") === vp), at: body.result.at }
+                const findings = Object.values(views).flatMap((v) => v.findings)
+                body.result = { ...body.result, views, viewports: Object.keys(views), findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length }
+              }
               // a frame now showing another state than it did (the canvas changed, not the code) has nothing to compare
               const prior = now.previous?.results[body.entry]
               const before = prior && (prior.shown ?? "") === (body.result.shown ?? "") ? prior : undefined
@@ -1238,7 +1282,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               now.results[body.entry] = body.result
               fs.mkdirSync(path.dirname(file), { recursive: true })
               fs.writeFileSync(file, JSON.stringify(now))
-              return send(200, { ok: true, firstSeen: seen })
+              return send(200, { ok: true, firstSeen: seen, result: now.results[body.entry] })
             }
           }
           if (url.pathname === "/history") {

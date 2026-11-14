@@ -10,33 +10,66 @@ import { cn } from "@/lib/utils"
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
 
+/** The project being added, so closing the panel or reloading the page does not lose track of it. */
+const JOB = "motioncn:onboarding"
+const remembered = () => {
+  try {
+    return JSON.parse(localStorage.getItem(JOB) ?? "null") as { id: string; url: string } | null
+  } catch {
+    return null
+  }
+}
+
 export function AddProject({ onClose }: { onClose: () => void }) {
-  const [url, setUrl] = useState("")
-  const [id, setId] = useState<string | null>(null)
+  const [url, setUrl] = useState(() => remembered()?.url ?? "")
+  const [id, setId] = useState<string | null>(() => remembered()?.id ?? null)
   const [st, setSt] = useState<Status | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
 
   useEffect(() => {
     if (!id) return
     let stop = false
+    let misses = 0
     const poll = async () => {
-      // the dev server restarts once while a project is added: keep asking
-      const s = await fetch(`/__canvas/onboard?id=${encodeURIComponent(id)}`).then((r) => r.json(), () => null)
+      // the dev server restarts once while a project is added: keep asking, and say so if it stays away
+      const s = await fetch(`/__canvas/onboard?id=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : null), () => null).catch(() => null)
       if (stop) return
-      if (s) setSt(s)
+      if (s) ((misses = 0), setSt(s), setErr(null))
+      else if (++misses === 8) setErr("The dev server is not answering. It may be restarting; this keeps checking.")
       if (!s || s.state === "running") setTimeout(poll, 1500)
+      else localStorage.removeItem(JOB)
     }
     void poll()
     return () => void (stop = true)
   }, [id])
 
   const start = async (app?: string) => {
+    if (starting) return
     setErr(null)
-    const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, app }) })
-    const d = await r.json()
-    if (!r.ok) return setErr(d.error ?? "Could not start")
+    setStarting(true)
+    try {
+      const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, app }) })
+      const d = await r.json().catch(() => ({ error: `The dev server answered ${r.status}.` }))
+      if (!r.ok) return setErr(d.error ?? "Could not start.")
+      setSt(null)
+      setId(d.id)
+      try {
+        localStorage.setItem(JOB, JSON.stringify({ id: d.id, url }))
+      } catch {
+        /* private mode: the panel just will not remember */
+      }
+    } catch {
+      setErr("Could not reach the dev server, so nothing was started. Check it is running, then try again.")
+    } finally {
+      setStarting(false)
+    }
+  }
+  const reset = () => {
+    localStorage.removeItem(JOB)
+    setId(null)
     setSt(null)
-    setId(d.id)
+    setErr(null)
   }
 
   return (
@@ -50,8 +83,10 @@ export function AddProject({ onClose }: { onClose: () => void }) {
       {!id && (
         <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex gap-1.5">
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
-          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://github.com/owner/repo" className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1.5 font-mono text-[11px]" />
-          <button disabled={!url.trim()} className="bg-foreground text-background rounded-md px-2.5 font-medium disabled:opacity-40">Add</button>
+          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background min-w-0 flex-1 rounded-md border px-2 py-1.5 font-mono text-[11px]" />
+          <button disabled={!url.trim() || starting} className="bg-foreground text-background flex items-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
+            {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}
+          </button>
         </form>
       )}
       {err && <p className="mt-2 text-red-700">{err}</p>}
@@ -69,7 +104,12 @@ export function AddProject({ onClose }: { onClose: () => void }) {
             ))}
           </ol>
           {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-[10.5px]">{st.log[st.log.length - 1]}</p>}
-          {st.state === "failed" && <p className="text-red-700">{st.error}</p>}
+          {st.state === "failed" && (
+            <div className="text-red-700">
+              <p>{st.error}</p>
+              <button onClick={reset} className="mt-1 underline underline-offset-2">Start again</button>
+            </div>
+          )}
           {st.state === "choose" && (
             <div className="bg-background rounded-md border p-2">
               <p className="mb-1.5 font-medium">This repo holds {st.apps?.length} apps. Which one should the canvas show?</p>

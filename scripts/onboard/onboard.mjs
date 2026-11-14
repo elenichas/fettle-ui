@@ -18,6 +18,7 @@ import { detect, detectApp, listApps } from "./detect.mjs"
 import { emptySpecimens, exportsOf, findLibrary, install, previewCss, reactParts, reactPreviews, recordBackend, sh, stubFor, tailwindRoles } from "./setup.mjs"
 import { findClaude, writeComponents, writeFlows, writeSpecimens } from "./ai.mjs"
 import { selfCheck } from "./selfcheck.mjs"
+import { pruneFlowsSource } from "./prune-flows.mjs"
 
 const root = path.resolve(import.meta.dirname, "../..")
 const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
@@ -209,6 +210,14 @@ try {
     }
     setup.failed = Object.fromEntries(Object.entries(result ?? {}).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
     write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+  } else if (!ai) {
+    // page apps without the AI step: at least the app's own page must start (its files load, its scripts run)
+    await step("Check the app's page starts", async () => {
+      const r = await check([{ key: "First screen", id: "screen-page", width: 1280, fixed: true, theme }])
+      status.lastCheck = r
+      if (!r["First screen"]?.ok) throw new Error(`The app's page does not start on the canvas: ${r["First screen"]?.why ?? "no result"}`)
+      return "The page loads its files and starts"
+    })
   } else if (ai) {
     // page apps: which parts are components, verified by finding each one on the running page
     const css = config.page.files.filter((f) => f.endsWith(".css")).map((f) => read(path.join(repo, f))).join("\n")
@@ -269,7 +278,7 @@ try {
       // keep each flow up to its first screen that cannot be reached; say so
       failed = Object.fromEntries(Object.entries(failed).map(([k, v]) => [k.replace(/ \(phone\)$/, ""), v]))
       const text = read(path.join(dir, "flows.ts"))
-      write(path.join(dir, "flows.ts"), text.replace(/export const flows: Flow\[\] = /, `/** Screens the onboarding check could not reach, left out: ${JSON.stringify(failed)} */\nconst written: Flow[] = `) + `\nconst unreachable = new Set(${JSON.stringify(Object.keys(failed))})\nexport const flows: Flow[] = written\n  .map((f) => ({ ...f, screens: f.screens.slice(0, Math.max(0, f.screens.findIndex((s) => unreachable.has(\`\${f.id}/\${s.id}\`))) === -1 ? f.screens.length : f.screens.findIndex((s) => unreachable.has(\`\${f.id}/\${s.id}\`))) }))\n  .filter((f) => f.screens.length)\n`)
+      write(path.join(dir, "flows.ts"), pruneFlowsSource(text, failed))
       status.notes.push(`Flow screens the canvas could not reach were left out: ${Object.entries(failed).map(([k, v]) => `${k} (${v})`).join("; ")}.`)
     }
   }

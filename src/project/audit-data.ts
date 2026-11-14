@@ -9,7 +9,7 @@ import type { Entry } from "./types"
 import type { A11yResult } from "./project-frame"
 import { usePlacements } from "./placements"
 import { componentPages, newFromMain } from "./pages"
-import { useDecisions, useDispositions } from "./decisions"
+import { ownerIn, useDecisions, useDispositions } from "./decisions"
 import { useStored } from "./store"
 import { draftVersions, listDrafts, repoApi } from "./draft-api"
 import { manualApi } from "./manual"
@@ -68,8 +68,8 @@ export function useAudit(project: Project) {
    * Filed (a link to a tracker) is the audit's own.
    */
   const setTriage = useCallback(
-    (issue: { id: string; entry: string; findings: string[] }, t: Omit<Triage, "at"> | null) => {
-      if (t?.state !== "filed") for (const f of issue.findings) dispositions.set(issue.entry, f, t ? { state: "accepted", note: t.note ?? "" } : null)
+    (issue: { id: string; entry: string; findings: string[]; component: string; ownership?: { owner?: { name: string } } }, t: Omit<Triage, "at"> | null) => {
+      if (t?.state !== "filed") for (const f of issue.findings) dispositions.set(issue.entry, f, t ? { state: "accepted", note: t.note ?? "" } : null, issue.ownership?.owner?.name ?? issue.component)
       setTriageMap((m) => {
         const next = { ...m }
         if (t?.state === "filed") next[issue.id] = { ...t, at: new Date().toISOString() }
@@ -91,15 +91,15 @@ export function useAudit(project: Project) {
       hasDraft: drafts.has(draftKey(e.id)),
       manual: manual.has(draftKey(e.id)) ? 1 : 0,
       draftVersion: versions[draftKey(e.id)],
-      regressed: Object.keys(saved.firstSeen[e.id] ?? {}).filter((k) => !dispositions.get(e.id, `Accessibility: ${k}`)).length,
+      regressed: Object.keys(saved.firstSeen[e.id] ?? {}).filter((k) => !dispositions.get(e.id, `Accessibility: ${k}`, ownerIn(saved.results[e.id]?.findings, `Accessibility: ${k}`, e.inPlace?.component ?? e.title))).length,
       library: !!e.where && library.some((f) => e.where!.startsWith(f + ":")),
       decision: decisions.get(e.id),
       a11y: saved.results[e.id] ? { current: saved.results[e.id] } : undefined,
       applied: applied[draftKey(e.id)],
-      disposition: (text) => dispositions.get(e.id, text),
+      disposition: (text) => dispositions.get(e.id, text, ownerIn(saved.results[e.id]?.findings, text, e.inPlace?.component ?? e.title)),
     })
   const issues = useMemo(
-    () => issuesOf({ project, entries, results: Object.fromEntries(Object.entries(saved.results).filter(([, r]) => !(r as { unseen?: boolean }).unseen)), settled: (e, text) => dispositions.get(e, text), triage, reviewClosed: closed, statusOf: entryStatus }),
+    () => issuesOf({ project, entries, results: Object.fromEntries(Object.entries(saved.results).filter(([, r]) => !(r as { unseen?: boolean }).unseen)), settled: (e, text, owner) => dispositions.get(e, text, owner), triage, reviewClosed: closed, statusOf: entryStatus }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [project, entries, saved, dispositions, triage, applied, drafts, versions, manual, decisions.map, incoming],
   )
@@ -107,7 +107,10 @@ export function useAudit(project: Project) {
   // what can be checked: not proposals or entries the canvas cannot render
   const checkable = entries.filter((e) => !e.proposal && e.confidence !== "not-rendered")
   const unseen = checkable.filter((e) => (saved.results[e.id] as { unseen?: boolean } | undefined)?.unseen).length
-  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen }
+  // at which widths the components were checked (a width checked counts even when it passed)
+  const widths: Record<string, number> = {}
+  for (const e of checkable) for (const w of (saved.results[e.id] as { viewports?: string[] } | undefined)?.viewports ?? []) widths[w] = (widths[w] ?? 0) + 1
+  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths }
   return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, reload, decisions: decisions.map }
 }
 export type Audit = ReturnType<typeof useAudit>

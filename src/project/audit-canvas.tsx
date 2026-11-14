@@ -3,6 +3,7 @@
  * into patterns (one fix for all of them). Each issue opens on the Components canvas or on the Map, can be marked
  * intentional or filed, and the whole list can be handed to an agent as files.
  */
+import { sidebarStartsOpen } from "./store"
 import { useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, PanelLeft, RotateCcw, Search } from "lucide-react"
@@ -41,7 +42,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   const audit = useAudit(project)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
-  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("motioncn:sidebar") !== "false")
+  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
   const [filter, setFilter] = useState<AuditFilter>({ priority: [], impact: "", kind: "", status: "open", q: "" })
   const [openId, setOpenId] = useState<string | null>(null)
   const set = (f: Partial<AuditFilter>) => setFilter((x) => ({ ...x, ...f }))
@@ -94,15 +95,15 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               {!audit.live.checked
                 ? "No live checks yet: these are the review's notes. The live checks are running in the background."
                 : audit.live.checked < audit.live.total
-                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; the rest are being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`
+                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; ${audit.live.total - audit.live.checked === 1 ? "the other is" : "the rest are"} being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`
                   : `Live checks from all ${audit.live.total} components.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`}
             </p>
           </header>
 
           <div className="bg-background sticky top-0 z-[1] mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm">
-            <div role="tablist" aria-label="Status" className="bg-muted flex items-center rounded-lg p-0.5">
+            <div role="group" aria-label="Status" className="bg-muted flex items-center rounded-lg p-0.5">
               {STATUSES.map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={filter.status === id} onClick={() => set({ status: id })} className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                <button key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                   {label}
                   <span className="text-[11px] tabular-nums opacity-70">{id === "all" ? Object.values(byStatus).reduce((a, b) => a + (b ?? 0), 0) : (byStatus[id] ?? 0)}</span>
                 </button>
@@ -143,7 +144,13 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           {!shown.length && (
             <div className="bg-background text-muted-foreground flex items-center gap-2 rounded-xl border p-6 text-sm">
               <CircleCheck className="size-4 text-emerald-600" />
-              {all.length ? "Nothing matches these filters." : "No open issues. The checks the canvas runs find nothing to fix."}
+              {all.length
+                ? "Nothing matches these filters."
+                : !audit.live.checked
+                  ? "Nothing to show yet, and nothing passed yet either: no component has been checked live. The checks are running in the background; their issues appear here as they finish."
+                  : audit.live.checked < audit.live.total
+                    ? `No open issues in the ${audit.live.checked === 1 ? "one component" : `${audit.live.checked} components`} checked so far; ${audit.live.total - audit.live.checked === 1 ? "one is" : `${audit.live.total - audit.live.checked} are`} still being checked.`
+                    : `No open issues: all ${audit.live.total} components were checked live${audit.live.unseen ? ` (${audit.live.unseen} more are on none of their screens and could not be)` : ""}, and nothing in them needs fixing.`}
             </div>
           )}
 
@@ -216,7 +223,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
   const expanded = openId === x.id
   const R = ROUTE[x.fix.route]
   const st = x.entryStatus && x.entryStatus !== "needs-fix" && x.entryStatus !== "regressed" ? STATUS[x.entryStatus] : null
-  const onMap = project.flows.length && x.screens[0]
+  const onMap = project.flows.length > 0 && !!x.screens[0]
   return (
     <li className={cn(expanded && "bg-accent/30")}>
       <div className="flex items-start gap-3 px-3 py-2.5">

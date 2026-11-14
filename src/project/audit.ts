@@ -160,7 +160,7 @@ export type AuditInput = {
   /** The last live check of each entry's current version (from /__canvas/results). */
   results: Record<string, A11yResult | undefined>
   /** What a reviewer settled a finding as (on the canvas, or Intentional here): not an open issue. */
-  settled?: (entry: string, text: string) => { state: string; note: string; at?: string } | undefined
+  settled?: (entry: string, text: string, owner?: string) => { state: string; note: string; at?: string } | undefined
   triage?: Record<string, Triage>
   /** Entries whose fix is merged: their review notes describe code that is gone. */
   reviewClosed?: (entry: string) => boolean
@@ -188,10 +188,18 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
     }
     return [...byNode.values()]
   }
+  // An issue's id must not depend on the order entries come in (an Intentional or a filed ticket would move to another
+  // component): a name used once is the id; a name shared by several entries adds the entry's own id.
+  const named = new Map<string, number>()
+  for (const e of i.entries) {
+    const n = slug(componentOf(project, e) ?? e.id)
+    named.set(n, (named.get(n) ?? 0) + 1)
+  }
   for (const entry of i.entries) {
     const component = componentOf(project, entry) ?? entry.title.replace(/ · new$/, "")
-    let base = slug(componentOf(project, entry) ?? entry.id)
-    for (let n = 2; taken.has(base); n++) base = `${slug(componentOf(project, entry) ?? entry.id)}-${n}`
+    const name = slug(componentOf(project, entry) ?? entry.id)
+    const base = (named.get(name) ?? 0) > 1 ? `${name}~${slug(entry.id)}` : name
+    if (taken.has(base)) continue
     taken.add(base)
 
     // the review's notes, and the live checks (one finding per element and check, whatever the width)
@@ -205,7 +213,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       for (const n of entry.findings ?? []) {
         if (n.level === "info") continue
         const check = checkOf(n)
-        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text) })
+        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component) })
       }
     const live = new Map<string, Item & { check: string }>()
     for (const f of i.results[entry.id]?.findings ?? []) {
@@ -213,7 +221,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const text = `Accessibility: ${f.check} ${f.value} on ${f.what}`
       const prev = live.get(text)
       const vp = f.viewport && f.viewport !== "Frame" ? [f.viewport] : []
-      live.set(text, { text, check: f.check, settled: i.settled?.(entry.id, text), level: prev?.level === "fail" || f.level === "fail" ? "fail" : "warn", ownership: prev?.ownership ?? (f.scope ? { owner: f.owner, via: f.via, scope: f.scope, why: f.why } : undefined), viewports: [...(prev?.viewports ?? []), ...vp] })
+      live.set(text, { text, check: f.check, settled: i.settled?.(entry.id, text, f.owner?.name ?? component), level: prev?.level === "fail" || f.level === "fail" ? "fail" : "warn", ownership: prev?.ownership ?? (f.scope ? { owner: f.owner, via: f.via, scope: f.scope, why: f.why } : undefined), viewports: [...(prev?.viewports ?? []), ...vp] })
     }
     for (const it of live.values()) add(slug(it.check), true, it.check, it)
 
@@ -354,7 +362,7 @@ export const nodePriorities = (issues: AuditIssue[], graph: ScreenGraph) => prio
 
 export const PRIORITY_STYLE: Record<Priority, string> = {
   P1: "bg-red-600 text-white",
-  P2: "bg-orange-500 text-white",
+  P2: "bg-orange-700 text-white",
   P3: "bg-amber-300 text-amber-950",
   P4: "bg-zinc-200 text-zinc-700",
 }

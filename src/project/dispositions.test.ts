@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest"
+import { lookupDisposition, measuredOf, type Disposition } from "./decisions"
+
+const accepted = (measured?: number): Disposition => ({ state: "accepted", note: "brand colour", at: "t", ...(measured !== undefined ? { measured } : {}) })
+
+describe("settled findings are scoped to their owner (F04)", () => {
+  // Alpha and Beta each have a "Save" button that fails contrast; Alpha's was accepted
+  const map = { alpha: { "Text contrast on button “Save”": accepted(3.1) }, "*@Alpha": { "Text contrast on button “Save”": accepted(3.1) } }
+  it("accepting Alpha's Save button does not accept Beta's", () => {
+    expect(lookupDisposition(map, "alpha", "Accessibility: Text contrast 3.1:1 on button “Save”", "Alpha")).toBeDefined()
+    expect(lookupDisposition(map, "beta", "Accessibility: Text contrast 1.2:1 on button “Save”", "Beta")).toBeUndefined()
+  })
+  it("is shared with every screen that shows the same owner", () => {
+    expect(lookupDisposition(map, "booking/review", "Accessibility: Text contrast 3.1:1 on button “Save”", "Alpha")).toBeDefined()
+  })
+  it("a clearly worse result reopens it; a small drift does not", () => {
+    expect(lookupDisposition(map, "alpha", "Accessibility: Text contrast 3.0:1 on button “Save”", "Alpha")).toBeDefined()
+    expect(lookupDisposition(map, "alpha", "Accessibility: Text contrast 2.1:1 on button “Save”", "Alpha")).toBeUndefined()
+  })
+  it("reads target sizes by their smaller side", () => {
+    expect(measuredOf("Accessibility: Target size 20×32px on button “x”")).toBe(20)
+    const t = { e: { "Target size on button “x”": accepted(20) } }
+    expect(lookupDisposition(t, "e", "Accessibility: Target size 14×32px on button “x”")).toBeUndefined()
+    expect(lookupDisposition(t, "e", "Accessibility: Target size 19×32px on button “x”")).toBeDefined()
+  })
+  it("review notes stay with their entry", () => {
+    const notes = { card: { "Uses none of the theme's tokens": accepted() } }
+    expect(lookupDisposition(notes, "card", "Uses none of the theme's tokens")).toBeDefined()
+    expect(lookupDisposition(notes, "other", "Uses none of the theme's tokens", "Card")).toBeUndefined()
+  })
+})
+
+import { ownerIn } from "./decisions"
+describe("whose finding it is", () => {
+  it("matches a finding however the canvas words it (a width after it, a drifting number)", () => {
+    const findings = [{ check: "Text contrast", value: "3.34:1", what: "text “202 days to Milos”", owner: { name: "BeforeStay" } }]
+    expect(ownerIn(findings, "Accessibility: Text contrast 3.34:1 on text “209 days to Milos” (Phone)", "TodayTab")).toBe("BeforeStay")
+    expect(ownerIn(findings, "Accessibility: Target size 20×20px on button “x”", "TodayTab")).toBe("TodayTab")
+  })
+})

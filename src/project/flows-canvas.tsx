@@ -3,6 +3,7 @@
  * Select a screen and point at anything in it to see which component it is; click to pin the trail,
  * double-click to open that component on the Components canvas.
  */
+import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, Flag, FileCode2, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, X } from "lucide-react"
@@ -44,7 +45,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
-  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("motioncn:sidebar") !== "false")
+  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
   const [showA11y, setShowA11y] = useState(true)
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
@@ -169,11 +170,11 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="flows" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
           <TB label={sidebarOpen ? "Hide canvases" : "Show canvases"} active={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))}><PanelLeft /></TB>
           <CanvasSwitch project={project} current="flows" set={setCanvas} />
           <span className="bg-border mx-1 h-6 w-px" />
-          <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
+          <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
             <option value="" disabled>Jump to a flow…</option>
             {flows.map((f, i) => (
               <option key={f.id} value={f.id}>{i + 1}. {f.title}</option>
@@ -220,7 +221,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             uses={uses}
             onOpen={(e, tab) => openEntry(e.id, tab)}
             onClose={() => setSelected(null)}
-            settle={(text) => dispositions.set("*", text, { state: "checked", note: `Looked at on ${sel.s.title} (${vp.label})` })}
+            settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.s.title} (${vp.label})` }, owner)}
           />
         )}
       </AnimatePresence>
@@ -338,7 +339,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
 
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
-function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string) => void }) {
+function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"

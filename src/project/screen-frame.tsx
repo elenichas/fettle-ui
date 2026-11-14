@@ -226,7 +226,7 @@ export function useScreenStates(projectId: string) {
         out[k] = st
         continue
       }
-      const findings = st.a11y.findings.filter((f) => !dispositions.get("*", `Accessibility: ${f.check} ${f.value} on ${f.what}`))
+      const findings = st.a11y.findings.filter((f) => !dispositions.get(k, `Accessibility: ${f.check} ${f.value} on ${f.what}`, f.owner?.name))
       out[k] = { ...st, a11y: { findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length } }
     }
     return out
@@ -235,9 +235,9 @@ export function useScreenStates(projectId: string) {
 }
 
 /** A screen's live checks, sorted by where each fix belongs, and what only a person can judge. */
-export function ScreenChecks({ state, component, entries, uses, onOpen, settle }: { state: ScreenState; component?: string; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; settle: (findingText: string) => void }) {
+export function ScreenChecks({ state, component, entries, uses, onOpen, settle }: { state: ScreenState; component?: string; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; settle: (findingText: string, owner?: string) => void }) {
   const own = component ? entries[component] : undefined
-  const byEye = [...new Map((state.a11y?.findings ?? []).filter((f) => f.level === "warn" && /contrast/i.test(f.check)).map((f) => [f.what, `Accessibility: ${f.check} ${f.value} on ${f.what}`])).entries()]
+  const byEye = [...new Map((state.a11y?.findings ?? []).filter((f) => f.level === "warn" && /contrast/i.test(f.check)).map((f) => [f.what, { text: `Accessibility: ${f.check} ${f.value} on ${f.what}`, owner: f.owner?.name }])).entries()]
   const routes = routeFindings(state.a11y?.findings ?? [], component)
   return (
     <section>
@@ -254,10 +254,10 @@ export function ScreenChecks({ state, component, entries, uses, onOpen, settle }
           <p className="text-[13px] font-semibold">Check by eye <span className="text-muted-foreground font-normal tabular-nums">{byEye.length}</span></p>
           <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
           <ul className="mt-1.5 space-y-1">
-            {byEye.map(([what, text]) => (
+            {byEye.map(([what, { text, owner }]) => (
               <li key={what} className="flex items-center gap-2 text-[12px] leading-snug">
                 <span className="min-w-0 flex-1 truncate">{what}</span>
-                <button onClick={() => settle(text)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[11px] font-medium" title="I looked at it at this width and it reads fine. Saved for every screen and component that shows it.">
+                <button onClick={() => settle(text, owner)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[11px] font-medium" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
                   Looks fine
                 </button>
               </li>

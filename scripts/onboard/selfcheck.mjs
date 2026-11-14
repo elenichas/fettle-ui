@@ -78,16 +78,29 @@ export async function selfCheck(server, project, targets, { concurrency = 4, log
                 : !r.shown
                   ? "renders nothing visible"
                   : null
-      if (why && retry && /Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(why)) {
+      if (why && retry && /Failed to fetch dynamically imported module|error loading dynamically imported module|Execution context was destroyed/i.test(why)) {
         await new Promise((res) => setTimeout(res, 2000))
         return one(t, false)
       }
       out[t.key] = why ? { ok: false, why } : { ok: true }
       log?.(`${why ? "✗" : "✓"} ${t.key}${why ? `: ${why}` : ""}`)
     }
+    // the dev server reloads open pages when a project is added: the check's own page with them. Wait for it, try again.
+    const settle = async () => {
+      await page.waitForLoadState("load").catch(() => {})
+      if (!page.url().includes("preview.html")) await page.goto(`${server}/preview.html?p=none`)
+    }
     await Promise.all(
       Array.from({ length: concurrency }, async () => {
-        for (let t = queue.shift(); t; t = queue.shift()) await one(t).catch((e) => (out[t.key] = { ok: false, why: String(e.message ?? e).slice(0, 200) }))
+        for (let t = queue.shift(); t; t = queue.shift())
+          await one(t).catch(async (e) => {
+            if (/Execution context was destroyed|navigation/i.test(String(e.message ?? e))) {
+              await new Promise((r) => setTimeout(r, 2500))
+              await settle()
+              return one(t, false).catch((e2) => (out[t.key] = { ok: false, why: String(e2.message ?? e2).slice(0, 200) }))
+            }
+            out[t.key] = { ok: false, why: String(e.message ?? e).slice(0, 200) }
+          })
       }),
     )
   } finally {

@@ -1,4 +1,4 @@
-import { StrictMode } from "react"
+import { Component, StrictMode, type ReactNode } from "react"
 import { createRoot } from "react-dom/client"
 import "@/index.css"
 import { projects } from "@/projects"
@@ -8,6 +8,7 @@ import { FlowsCanvas } from "./flows-canvas"
 import { MapCanvas } from "./map-canvas"
 import { AuditCanvas } from "./audit-canvas"
 import { BackgroundChecks } from "./background-checks"
+import { SaveStatus } from "./save-status"
 import { canvasFromUrl, canvasesOf, type CanvasId } from "./canvas-switch"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
@@ -36,10 +37,36 @@ type Focus = { entry?: string; screen?: string; tab?: "checks" | "actions"; from
 function Workspace({ project }: { project: Project }) {
   return (
     <>
-      <Canvases project={project} />
-      <BackgroundChecks project={project} />
+      <Recover>
+        <Canvases project={project} />
+        <BackgroundChecks project={project} />
+      </Recover>
+      <SaveStatus />
     </>
   )
+}
+
+/** Something on a canvas failed: say so and offer a way back, instead of an empty page. */
+class Recover extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div role="alert" className="mx-auto mt-16 max-w-lg rounded-xl border p-5 text-sm">
+        <h1 className="text-base font-semibold">This canvas could not be shown</h1>
+        <p className="text-muted-foreground mt-2 leading-snug">
+          Something it reads did not have the shape it expects. That is often a review file in <code>src/projects/{id}/review/</code> edited by hand or by another tool. Nothing was changed.
+        </p>
+        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-[11.5px] whitespace-pre-wrap">{this.state.error.message}</pre>
+        <button onClick={() => location.reload()} className="bg-foreground text-background mt-3 rounded-md px-3 py-1.5 font-medium">
+          Reload
+        </button>
+      </div>
+    )
+  }
 }
 
 function Canvases({ project }: { project: Project }) {

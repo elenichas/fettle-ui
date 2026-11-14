@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -9,7 +10,7 @@ import { componentPages, newFromMain } from "./pages"
 import { ProjectFrame, type FrameA11y } from "./project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "./project-toolbar"
 import { DetailPanel } from "./detail-panel"
-import { useDecisions, useDispositions } from "./decisions"
+import { ownerIn, useDecisions, useDispositions } from "./decisions"
 import { Sidebar } from "./sidebar"
 import { UpdateBanner } from "./update-banner"
 import { useRepoStatus } from "./repo-status"
@@ -81,7 +82,7 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   const [themeId, setThemeId] = useState<string>(() => readLocal(`${key}:theme`, manifest.themes[0].id))
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [viewport, setViewport] = useState<ViewportMode>(() => readLocal(`${key}:viewport`, "phone"))
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => readLocal("motioncn:sidebar", true))
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => sidebarStartsOpen() && readLocal("motioncn:sidebar", true))
   const [showA11y, setShowA11y] = useState(true)
   /** Show only what main has: hides things decided on the canvas that the repo has not caught up with, and proposals. */
   const [onlyMain, setOnlyMain] = useState(false)
@@ -207,12 +208,12 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
       hasDraft: drafts.has(draftKey(e.id)),
       manual: manual[draftKey(e.id)]?.length ?? 0,
       draftVersion: versions[draftKey(e.id)],
-      regressed: Object.keys(seen.firstSeen[e.id] ?? {}).filter((k) => !dispositions.get(e.id, `Accessibility: ${k}`)).length,
+      regressed: Object.keys(seen.firstSeen[e.id] ?? {}).filter((k) => !dispositions.get(e.id, `Accessibility: ${k}`, ownerIn(a11y[e.id]?.current?.findings, `Accessibility: ${k}`, e.inPlace?.component ?? e.title))).length,
       library: !!e.where && libraryFiles.some((f) => e.where!.startsWith(f + ":")),
       decision: decisions.get(e.id),
       a11y: a11y[e.id],
       applied: applied[draftKey(e.id)],
-      disposition: (text) => dispositions.get(e.id, text),
+      disposition: (text) => dispositions.get(e.id, text, ownerIn(a11y[e.id]?.current?.findings, text, e.inPlace?.component ?? e.title)),
     })
   /** Apply in repo for one approved entry, the same request its Actions tab would send; null when it cannot be applied. */
   const applyFor = (e: Entry) => {
@@ -343,18 +344,24 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
       clearTimeout(saveTimers.current[id])
       // what the frame shows (a component in place: the screens it is driven to). When that changes, a new failure
       // comes from the canvas showing another state, not from a merge.
+      // a what-if palette (vars only, not the repo's own theme) is not the app: its results are not saved
+      if (theme.id !== manifest.themes[0].id && !theme.attrs) return
       const shown = all.find((e) => e.id === id)?.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
       const result = { ...r.current, shown }
       saveTimers.current[id] = setTimeout(
         () =>
           void fetch(`/__canvas/results?project=${encodeURIComponent(manifest.id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: id, result }) })
             .then((r) => r.json())
-            .then((d: { firstSeen?: Record<string, string> }) => d.firstSeen && setSeen((h) => ({ ...h, firstSeen: { ...h.firstSeen, [id]: d.firstSeen! } })), () => {}),
+            .then((d: { firstSeen?: Record<string, string>; result?: FrameA11y["current"] }) => {
+              if (d.firstSeen) setSeen((h) => ({ ...h, firstSeen: { ...h.firstSeen, [id]: d.firstSeen! } }))
+              // what counts is every width measured, not only the ones on screen now: a desktop pass keeps a phone failure
+              if (d.result) setA11y((m) => ({ ...m, [id]: { ...m[id], current: d.result } }))
+            }, () => {}),
         1500,
       )
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [manifest.id, pages],
+    [manifest.id, pages, theme],
   )
   // When each failing check first appeared (a commit), and the commits each merge brought: regressions.
   useEffect(() => {

@@ -24,6 +24,16 @@ const issues = issuesOf(input)
 const get = (id: string) => issues.find((x) => x.id === id)!
 
 describe("issue ids (AU-1)", () => {
+  it("do not depend on the order entries come in (F07)", () => {
+    // a second entry showing Card (in another file): which one comes first must not change either id
+    const card = entries.find((e) => e.id === "card")!
+    const twin: Entry = { ...card, id: "card-copy", where: "src/other/card.tsx:3" }
+    const idsBy = (list: Entry[]) => Object.fromEntries(issuesOf({ ...input, entries: list, results: { ...results, "card-copy": results.card } }).map((x) => [x.id, x.entry]))
+    const forward = idsBy([...entries, twin])
+    const reversed = idsBy([twin, ...[...entries].reverse()])
+    expect(reversed).toEqual(forward)
+    expect(new Set(Object.values(forward).filter((e) => e === "card" || e === "card-copy"))).toEqual(new Set(["card", "card-copy"]))
+  })
   it("are <component>.<check>", () => {
     expect(issues.map((x) => x.id).sort()).toEqual([
       "button.hard-coded-colours",

@@ -2,6 +2,7 @@
  * The work list: every component on the canvas with its status and what to do next, the ones waiting on you first.
  * It doubles as search, so any component is one keystroke away (press "/" to open it).
  */
+import { tabKeys } from "./tab-keys"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ListTodo, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -72,7 +73,7 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
             />
           </div>
           {!q && (
-            <div role="tablist" aria-label="Show" className="flex gap-1 border-b px-2 py-1.5">
+            <div role="tablist" aria-label="Show" onKeyDown={tabKeys} className="flex gap-1 border-b px-2 py-1.5">
               {(
                 [
                   ["todo", `Needs you · ${todo.length}`],
@@ -80,7 +81,7 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
                   ["all", `All · ${rows.length}`],
                 ] as const
               ).map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={show === id} onClick={() => setShow(id)} className={cn("rounded-md px-2 py-1 text-[12px] font-medium", show === id ? "bg-accent" : "text-muted-foreground hover:text-foreground")}>
+                <button key={id} role="tab" aria-selected={show === id} tabIndex={show === id ? 0 : -1} onClick={() => setShow(id)} className={cn("rounded-md px-2 py-1 text-[12px] font-medium", show === id ? "bg-accent" : "text-muted-foreground hover:text-foreground")}>
                   {label}
                 </button>
               ))}

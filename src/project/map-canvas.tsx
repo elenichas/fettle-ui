@@ -3,6 +3,7 @@
  * what the user does to move between screens, with the state change in the repo behind each. The toolbar says how
  * much of the app's navigation the flows cover, and lists the gaps.
  */
+import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Accessibility, ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Maximize, Minus, Monitor, PanelLeft, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
@@ -51,7 +52,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
-  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("motioncn:sidebar") !== "false")
+  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
   const [showA11y, setShowA11y] = useState(true)
   const [kindFilter, setKindFilter] = useState<ScreenKind | "">("")
   // priorities on screens: each screen's highest open issue (from the audit)
@@ -178,13 +179,13 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="map" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
           <TB label={sidebarOpen ? "Hide canvases" : "Show canvases"} active={sidebarOpen} onClick={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))}><PanelLeft /></TB>
           <CanvasSwitch project={project} current="map" set={setCanvas} />
           <span className="bg-border mx-1 h-6 w-px" />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
           {kinds.length > 1 && (
-            <select aria-label="Show a kind of screen" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as ScreenKind | "")} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
+            <select aria-label="Show a kind of screen" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as ScreenKind | "")} className="hover:bg-accent h-8 max-w-44 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
               <option value="">All kinds</option>
               {kinds.map((k) => (
                 <option key={k} value={k}>{SCREEN_KIND_LABEL[k]} · {screens.filter((n) => n.kind === k).length}</option>
@@ -238,7 +239,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
             onOpen={(e, tab) => openEntry(e.id, tab)}
             openScreen={openScreen}
             onClose={() => setSelected(null)}
-            settle={(text) => dispositions.set("*", text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` })}
+            settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` }, owner)}
           />
         )}
       </AnimatePresence>
@@ -404,7 +405,7 @@ type PanelProps = {
   onOpen: (e: Entry, tab?: "checks" | "actions") => void
   openScreen: (key: string) => void
   onClose: () => void
-  settle: (findingText: string) => void
+  settle: (findingText: string, owner?: string) => void
 }
 
 function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo, onOpen, openScreen, onClose, settle }: PanelProps) {

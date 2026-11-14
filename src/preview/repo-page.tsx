@@ -40,12 +40,13 @@ async function mount({ project, api = ["/api/"] }: Options) {
   }
   // head: the page's stylesheets (with the fixes), and its inline scripts (an appearance bootstrap, say)
   const sheets: Promise<unknown>[] = []
+  const failures: string[] = []
   for (const el of [...doc.head.children]) {
     if (el instanceof HTMLLinkElement && el.rel === "stylesheet") {
       const link = document.createElement("link")
       link.rel = "stylesheet"
       link.href = url(el.getAttribute("href")!)
-      sheets.push(new Promise((r) => ((link.onload = r), (link.onerror = r))))
+      sheets.push(new Promise((r) => ((link.onload = r), (link.onerror = () => (failures.push(`${el.getAttribute("href")} could not be loaded`), r(null))))))
       document.head.append(link)
     } else if (el instanceof HTMLScriptElement && !el.src) {
       const s = document.createElement("script")
@@ -60,14 +61,34 @@ async function mount({ project, api = ["/api/"] }: Options) {
   const nodes = [...doc.body.childNodes].filter((n) => !(n instanceof HTMLScriptElement))
   document.body.prepend(...nodes)
   await Promise.all(sheets)
-  // scripts in order, as the browser runs deferred scripts
+  // An error thrown by the app's own code while it starts means the preview is not the app: say so, never pass it.
+  const onError = (e: ErrorEvent) => {
+    if (e.filename?.includes(`/__canvas/page/${project}/`)) failures.push(`${e.message} (${e.filename.split("/").pop()?.split("?")[0]}:${e.lineno})`)
+  }
+  window.addEventListener("error", onError)
+  // scripts in order, as the browser runs deferred scripts, with their own type (module scripts stay modules)
   for (const el of [...doc.querySelectorAll("script[src]")]) {
     const s = document.createElement("script")
+    const type = el.getAttribute("type")
+    if (type) s.type = type
     s.src = url(el.getAttribute("src")!)
     s.async = false
-    await new Promise((r) => ((s.onload = r), (s.onerror = r), document.body.append(s)))
+    const loaded = await new Promise<boolean>((r) => ((s.onload = () => r(true)), (s.onerror = () => r(false)), document.body.append(s)))
+    if (!loaded) failures.push(`${el.getAttribute("src")} could not be loaded`)
+  }
+  // inline scripts in the body run too (after the files, as they were written)
+  for (const el of [...doc.body.querySelectorAll("script:not([src])")]) {
+    const s = document.createElement("script")
+    const type = el.getAttribute("type")
+    if (type) s.type = type
+    s.textContent = el.textContent
+    document.body.append(s)
   }
   document.dispatchEvent(new Event("DOMContentLoaded"))
+  // a moment for start-up code to run (module scripts run after the rest)
+  await new Promise((r) => setTimeout(r, 300))
+  window.removeEventListener("error", onError)
+  if (failures.length) throw new Error(`The app's page did not start: ${failures.slice(0, 3).join("; ")}`)
 }
 
 /** A specimen that is the app itself. Mounts once per frame. */

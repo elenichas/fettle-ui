@@ -16,7 +16,8 @@ const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
 import { DECISIONS, type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
-export type A11yResult = { issues: number; warnings: number; at?: number; findings: Array<LiveFinding & { viewport?: string }> }
+/** `viewports`: the widths this result covers (a width with no findings passed there). */
+export type A11yResult = { issues: number; warnings: number; at?: number; findings: Array<LiveFinding & { viewport?: string }>; viewports?: string[] }
 
 export const CONFIDENCE = {
   rendered: { label: "Rendered", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
@@ -87,6 +88,7 @@ const merge = (rs: Record<string, A11yResult>): A11yResult | undefined => {
     issues: Math.max(...list.map(([, r]) => r.issues)),
     warnings: Math.max(...list.map(([, r]) => r.warnings)),
     findings: list.flatMap(([vp, r]) => r.findings.map((f) => ({ ...f, viewport: vp }))),
+    viewports: list.map(([vp]) => vp),
   }
 }
 
