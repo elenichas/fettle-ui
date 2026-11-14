@@ -39,7 +39,9 @@ export const screenKey = (flow: string, screen: string) => `${flow}/${screen}`
 
 type Nav = Project["scan"]["navigation"][number]
 const literal = (call: string) => /"|\(true\)$|^event |^#/.test(call)
-const cites = (n: Nav, via: Via) => n.file === via.file && n.call === via.call
+// a citation may carry a line ("theme.tsx:172"): the call is what is checked, wherever in the file it now is
+const fileOf = (f: string) => f.replace(/:\d+$/, "")
+const cites = (n: Nav, via: Via) => n.file === fileOf(via.file) && n.call === via.call
 
 /**
  * Does the latest scan still find the state change a step cites?

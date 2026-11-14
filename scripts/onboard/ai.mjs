@@ -113,7 +113,7 @@ export function writeFlows({ root, repo, config, base, components, navigation, f
     `- base: always "${base}" (the first screen). drive: every control pressed from the first screen to this one, in order (the full list for each screen, not only the new step).`,
     '- a step is a control\'s visible name or aria-label ("Plan a stay"); "tab:Name" for navigation tabs; "see:Name" to wait for a control without pressing it; "maybe:Name" for a control that only exists at some widths (a phone\'s menu); "drag:<css selector>:x1,y1>x2,y2" (percent of the element) to drag.',
     `- component: the component that is this screen, from: ${components.slice(0, 60).join(", ")}.`,
-    "- action: what the user does to get here, in a few words. via: { file, call } citing the code that changes the screen, from these places the scan found:",
+    "- action: what the user does to get here, in a few words. via: { file, call } citing the code that changes the screen, copied exactly from these places the scan found (file is the path alone, without a line number):",
     ...navigation.slice(0, 40).map((n) => `  ${n.file}:${n.line} ${n.call}`),
     "- only screens the app can reach without a network service or a login it does not have; list the rest as exits ({ from, label, to: \"… · not driven: why\" }).",
     ...failures(failed),
