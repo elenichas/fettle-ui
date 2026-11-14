@@ -30,6 +30,8 @@ export type AuditIssue = {
   summary: string
   /** Each finding behind the issue, as the canvas words it. */
   evidence: string[]
+  /** The findings exactly as the canvas keys them (to settle them: Intentional is the canvas's Settle). */
+  findings: string[]
   evidenceType: "review" | "live-check"
   check: string
   kind: FindingKind
@@ -157,15 +159,15 @@ export type AuditInput = {
   entries: Entry[]
   /** The last live check of each entry's current version (from /__canvas/results). */
   results: Record<string, A11yResult | undefined>
-  /** A finding a reviewer settled is not an issue. */
-  settled?: (entry: string, text: string) => unknown
+  /** What a reviewer settled a finding as (on the canvas, or Intentional here): not an open issue. */
+  settled?: (entry: string, text: string) => { state: string; note: string; at?: string } | undefined
   triage?: Record<string, Triage>
   /** Entries whose fix is merged: their review notes describe code that is gone. */
   reviewClosed?: (entry: string) => boolean
   statusOf?: (entry: Entry) => Status
 }
 
-type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[] }
+type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[]; settled?: { state: string; note: string; at?: string } }
 
 export function issuesOf(i: AuditInput): AuditIssue[] {
   const { project } = i
@@ -201,26 +203,29 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
     }
     if (!i.reviewClosed?.(entry.id))
       for (const n of entry.findings ?? []) {
-        if (n.level === "info" || i.settled?.(entry.id, n.text)) continue
+        if (n.level === "info") continue
         const check = checkOf(n)
-        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[kindOf(n)]), { text: n.text, level: n.level })
+        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text) })
       }
     const live = new Map<string, Item & { check: string }>()
     for (const f of i.results[entry.id]?.findings ?? []) {
       if (f.level !== "fail" && f.level !== "warn") continue
       const text = `Accessibility: ${f.check} ${f.value} on ${f.what}`
-      if (i.settled?.(entry.id, text)) continue
       const prev = live.get(text)
       const vp = f.viewport && f.viewport !== "Frame" ? [f.viewport] : []
-      live.set(text, { text, check: f.check, level: prev?.level === "fail" || f.level === "fail" ? "fail" : "warn", ownership: prev?.ownership ?? (f.scope ? { owner: f.owner, via: f.via, scope: f.scope, why: f.why } : undefined), viewports: [...(prev?.viewports ?? []), ...vp] })
+      live.set(text, { text, check: f.check, settled: i.settled?.(entry.id, text), level: prev?.level === "fail" || f.level === "fail" ? "fail" : "warn", ownership: prev?.ownership ?? (f.scope ? { owner: f.owner, via: f.via, scope: f.scope, why: f.why } : undefined), viewports: [...(prev?.viewports ?? []), ...vp] })
     }
     for (const it of live.values()) add(slug(it.check), true, it.check, it)
 
     if (!groups.size) continue
     const reach = componentOf(project, entry) ? reachOf(project, component) : { uses: 0, usedIn: [], parts: [], screens: [] }
     const screens = distinct(reach.screens)
-    for (const [check, g] of groups) {
+    for (const [check, all] of groups) {
       const id = `${base}.${check}`
+      // what is still open makes the issue; when everything in it was settled, it is an intentional one, with the reason
+      const open = all.items.filter((x) => !x.settled)
+      const settledAs = open.length ? undefined : all.items.find((x) => x.settled)?.settled
+      const g = { ...all, items: open.length ? open : all.items }
       const severity: Severity = g.items.some((x) => SEVERITY[x.level] === "high") ? "high" : g.items.some((x) => SEVERITY[x.level] === "medium") ? "medium" : "low"
       const kind = kindOf({ level: "issue", text: g.items[0].text })
       const impact = impactOf(kind, severity)
@@ -230,7 +235,8 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const route = type?.route ?? "other"
       const policies = (type?.policies ?? []).map((p) => POLICIES.find((x) => x.id === p)?.title).filter(Boolean)
       const evidence = g.items.map((x) => (x.viewports?.length ? `${x.text.replace(LIVE, "")} (${[...new Set(x.viewports)].join(", ")})` : x.text.replace(LIVE, "")))
-      const triage = i.triage?.[id]
+      // (an Intentional saved before it was the canvas's Settle still counts)
+      const triage: Triage | undefined = settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : i.triage?.[id]
       const ownership = g.items.find((x) => x.ownership)?.ownership
       out.push({
         id,
@@ -238,6 +244,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
         title: `${g.title} · ${component}`,
         summary: g.live ? `${g.items.length === 1 ? "One element" : `${g.items.length} elements`} in ${component} ${severity === "high" ? (g.items.length === 1 ? "fails" : "fail") : g.items.length === 1 ? "needs a look for" : "need a look for"} the ${g.title} check.` : g.items[0].text,
         evidence,
+        findings: g.items.map((x) => x.text),
         evidenceType: g.live ? "live-check" : "review",
         check,
         kind,

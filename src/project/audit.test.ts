@@ -64,11 +64,18 @@ describe("one issue per check and component", () => {
     expect(c.severity).toBe("high")
     expect(c.evidenceType).toBe("live-check")
   })
-  it("leaves out settled findings and info notes", () => {
-    const settled = issuesOf({ ...input, settled: (_e, text) => text.includes("Target size") || text.includes("inline style") })
-    expect(settled.some((x) => x.id === "card.target-size")).toBe(false)
-    expect(settled.some((x) => x.id === "button.inline-styles")).toBe(false)
+  it("shows settled findings as intentional issues, with the reason, and leaves out info notes", () => {
+    const reason = { state: "accepted", note: "A resize handle: arrow keys work" }
+    const settled = issuesOf({ ...input, settled: (_e, text) => (text.includes("Target size") || text.includes("inline style") ? reason : undefined) })
+    const target = settled.find((x) => x.id === "card.target-size")!
+    expect(target.status).toBe("intentional")
+    expect(target.triage?.note).toBe(reason.note)
+    expect(settled.find((x) => x.id === "button.inline-styles")?.status).toBe("intentional")
+    expect(settled.find((x) => x.id === "card.contrast")?.status).toBe("open")
     expect(issues.some((x) => x.evidence.some((e) => e.includes("Used on two screens")))).toBe(false)
+  })
+  it("keeps the findings' own wording, so Intentional can settle them on the canvas", () => {
+    expect(get("card.contrast").findings.every((f) => f.startsWith("Accessibility: "))).toBe(true)
   })
   it("leaves out review notes once a fix is merged, but keeps live checks", () => {
     const closed = issuesOf({ ...input, reviewClosed: (e) => e === "card" })

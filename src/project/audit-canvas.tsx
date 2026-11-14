@@ -16,6 +16,7 @@ import { ROUTE } from "./issues"
 import { KIND_LABEL, STATUS, type FindingKind } from "./review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
 import { useAudit, type Audit } from "./audit-data"
+import { PatternActions } from "./pattern-actions"
 import { ExportForAgents } from "./agent-export-button"
 
 type Props = {
@@ -91,10 +92,10 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               }).join("")}
               .{" "}
               {!audit.live.checked
-                ? "No live checks yet: these are the review's notes. Open the Components canvas to run the checks."
+                ? "No live checks yet: these are the review's notes. The live checks are running in the background."
                 : audit.live.checked < audit.live.total
-                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components. The rest show their review notes until their page on the Components canvas is opened.`
-                  : `Live checks from all ${audit.live.total} components.`}
+                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; the rest are being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`
+                  : `Live checks from all ${audit.live.total} components.${audit.live.unseen ? ` ${audit.live.unseen} shown in place are on none of their mapped screens, so only their review notes count.` : ""}`}
             </p>
           </header>
 
@@ -199,6 +200,7 @@ function PatternGroup({ pattern, issues, ...ctx }: { pattern: Pattern; issues: A
           <span className="text-muted-foreground block text-[13px]">{pattern.goal}</span>
         </span>
       </button>
+      {pattern.kind === "check" && <div className="mb-2 ml-6"><PatternActions project={ctx.project} issues={issues} /></div>}
       {open && (
         <ul className="bg-background divide-y overflow-hidden rounded-xl border">
           {issues.map((x) => (
@@ -260,8 +262,8 @@ function IssueDetail({ issue: x, audit }: { issue: AuditIssue; audit: Audit }) {
   const [text, setText] = useState("")
   const h = "mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
   const save = () => {
-    if (mode === "filed") audit.setTriage(x.id, { state: "filed", url: text.trim() })
-    else if (mode === "intentional") audit.setTriage(x.id, { state: "intentional", note: text.trim() })
+    if (mode === "filed") audit.setTriage(x, { state: "filed", url: text.trim() })
+    else if (mode === "intentional") audit.setTriage(x, { state: "intentional", note: text.trim() })
     setMode(null)
     setText("")
   }
@@ -316,7 +318,7 @@ function IssueDetail({ issue: x, audit }: { issue: AuditIssue; audit: Audit }) {
               </a>
             )}
             {x.triage.note && <span className="text-muted-foreground">“{x.triage.note}”</span>}
-            <button onClick={() => audit.setTriage(x.id, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium">
+            <button onClick={() => audit.setTriage(x, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium">
               <RotateCcw className="size-3.5" /> Reopen
             </button>
           </div>
@@ -341,7 +343,7 @@ function IssueDetail({ issue: x, audit }: { issue: AuditIssue; audit: Audit }) {
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => setMode("intentional")} className="hover:bg-accent h-8 rounded-md border px-3 text-[13px] font-medium" title="It is meant to be this way. It leaves the open list and the export says so.">
+            <button onClick={() => setMode("intentional")} className="hover:bg-accent h-8 rounded-md border px-3 text-[13px] font-medium" title="It is meant to be this way. It is settled on the canvas too (Accepted, with your reason): it leaves the open list and To do, and the export says so.">
               Intentional…
             </button>
             <button onClick={() => setMode("filed")} className="hover:bg-accent h-8 rounded-md border px-3 text-[13px] font-medium" title="A ticket exists for it. Paste the link.">

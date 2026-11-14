@@ -358,13 +358,21 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   )
   // When each failing check first appeared (a commit), and the commits each merge brought: regressions.
   useEffect(() => {
-    fetch(`/__canvas/results?project=${encodeURIComponent(manifest.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((saved: { results: Record<string, FrameA11y["current"]>; firstSeen: Record<string, Record<string, string>>; logs: Record<string, string[]> } | null) => {
-        if (!saved) return
-        setA11y((m) => ({ ...Object.fromEntries(Object.entries(saved.results).map(([id, current]) => [id, { current }])), ...m }))
-        setSeen({ firstSeen: saved.firstSeen ?? {}, logs: saved.logs ?? {} })
-      }, () => {})
+    const load = () =>
+      fetch(`/__canvas/results?project=${encodeURIComponent(manifest.id)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((saved: { results: Record<string, FrameA11y["current"]>; firstSeen: Record<string, Record<string, string>>; logs: Record<string, string[]> } | null) => {
+          if (!saved) return
+          // what the frames on screen report wins; saved results fill in the rest (background checks among them)
+          // a component the background checks found on none of its screens is shown as such, not as passing
+          setA11y((m) => ({ ...Object.fromEntries(Object.entries(saved.results).map(([id, current]) => [id, (current as { unseen?: boolean } | undefined)?.unseen ? { unseen: true } : { current }])), ...m }))
+          setSeen({ firstSeen: saved.firstSeen ?? {}, logs: saved.logs ?? {} })
+        }, () => {})
+    void load()
+    let t: ReturnType<typeof setTimeout> | undefined
+    const fresh = () => (clearTimeout(t), (t = setTimeout(load, 1500)))
+    window.addEventListener("canvas:results", fresh)
+    return () => window.removeEventListener("canvas:results", fresh)
   }, [manifest.id, project.scan.commit])
   const widths = viewport === "all" ? VIEWPORTS : VIEWPORTS.filter((v) => v.id === viewport)
 

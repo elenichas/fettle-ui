@@ -47,7 +47,12 @@ export function useAudit(project: Project) {
     hot?.on("canvas:applied", on)
     hot?.on("canvas:status", on)
     window.addEventListener("focus", reload)
+    // the background checks save results as they go (background-checks.tsx)
+    let t: ReturnType<typeof setTimeout> | undefined
+    const fresh = () => (clearTimeout(t), (t = setTimeout(reload, 800)))
+    window.addEventListener("canvas:results", fresh)
     return () => {
+      window.removeEventListener("canvas:results", fresh)
       hot?.off("canvas:applied", on)
       hot?.off("canvas:status", on)
       window.removeEventListener("focus", reload)
@@ -57,15 +62,23 @@ export function useAudit(project: Project) {
   const decisions = useDecisions(id)
   const dispositions = useDispositions(id)
   const [triage, setTriageMap] = useStored<Record<string, Triage>>(id, "triage", {})
+  /**
+   * Intentional is the canvas's Settle (accepted, with the reason): the findings behind the issue are settled for
+   * everyone, so they leave To do too, and settling on the canvas shows here as Intentional. Reopening unsettles them.
+   * Filed (a link to a tracker) is the audit's own.
+   */
   const setTriage = useCallback(
-    (issue: string, t: Omit<Triage, "at"> | null) =>
+    (issue: { id: string; entry: string; findings: string[] }, t: Omit<Triage, "at"> | null) => {
+      if (t?.state !== "filed") for (const f of issue.findings) dispositions.set(issue.entry, f, t ? { state: "accepted", note: t.note ?? "" } : null)
       setTriageMap((m) => {
         const next = { ...m }
-        if (t) next[issue] = { ...t, at: new Date().toISOString() }
-        else delete next[issue]
+        if (t?.state === "filed") next[issue.id] = { ...t, at: new Date().toISOString() }
+        else delete next[issue.id]
         return next
-      }),
-    [setTriageMap],
+      })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [setTriageMap, dispositions.set],
   )
 
   const incoming = useMemo(() => new Set((newFromMain(project)?.entries.map((e) => e.id) ?? []).filter((e) => !placements.get(e))), [project, placements])
@@ -86,12 +99,15 @@ export function useAudit(project: Project) {
       disposition: (text) => dispositions.get(e.id, text),
     })
   const issues = useMemo(
-    () => issuesOf({ project, entries, results: saved.results, settled: (e, text) => dispositions.get(e, text), triage, reviewClosed: closed, statusOf: entryStatus }),
+    () => issuesOf({ project, entries, results: Object.fromEntries(Object.entries(saved.results).filter(([, r]) => !(r as { unseen?: boolean }).unseen)), settled: (e, text) => dispositions.get(e, text), triage, reviewClosed: closed, statusOf: entryStatus }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [project, entries, saved, dispositions, triage, applied, drafts, versions, manual, decisions.map, incoming],
   )
   const patterns = useMemo(() => patternsOf(issues), [issues])
-  const live = { checked: entries.filter((e) => saved.results[e.id]).length, total: entries.length }
+  // what can be checked: not proposals or entries the canvas cannot render
+  const checkable = entries.filter((e) => !e.proposal && e.confidence !== "not-rendered")
+  const unseen = checkable.filter((e) => (saved.results[e.id] as { unseen?: boolean } | undefined)?.unseen).length
+  const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen }
   return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, reload, decisions: decisions.map }
 }
 export type Audit = ReturnType<typeof useAudit>

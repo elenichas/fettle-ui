@@ -103,3 +103,26 @@ verify-before-filing). `meta` records project, repo, commit, export time, schema
 - The `/export` route is a dev-server route like `/store`: if the dev server is exposed with `--host`, anyone on the
   network can write (checked) files under `exports/`. Worth the security review the plan asks for, together with the
   other write routes.
+
+## Coordination with the canvas (follow-up)
+
+Three changes make the Audit a place to work from, not a report:
+
+1. **One "settled".** Intentional in the Audit is the canvas's Settle (Accepted, with the reason): the findings behind
+   the issue are settled for everyone, so they leave To do; settling on the canvas shows in the Audit as Intentional;
+   Reopen unsettles. Filed (a tracker link) stays the Audit's own.
+2. **Act on a pattern.** A pattern (the same check in several components) has **Autofix all** or **AI fix all**. It
+   drafts a fix for every component without one; if the rules can change nothing for some, **AI fix the N left** gives
+   those to Claude. Approval stays per component on the canvas, where the fix is checked live; then Branches › Apply all.
+3. **Always complete.** While any canvas of a project is open, components with no live result for the scanned commit
+   are checked in the background (`background-checks.tsx`), two at a time, in each of their screens at phone and then
+   desktop width. A component on none of its screens is recorded as such (not as passing), once per commit.
+
+Tested in the sandbox as a user:
+- **Intentional → canvas → Reopen:** settled findings went 0 → 4 → 0, and the canvas showed them settled with the reason.
+- **Autofix all** on 10 components: 5 drafted, 5 reported as nothing to change.
+- **Autofix all, then AI fix the 2 left**, on Paper & Parcel: 3 drafts in about a minute, all shown as "Fix drafted" in
+  the Audit.
+- **Background checks** filled Aspra's results without opening pages.
+- **Regression:** all four canvases on 8 projects with no page errors; the hand-written flows still reached (33, 9, 11
+  screens); 50 unit tests.

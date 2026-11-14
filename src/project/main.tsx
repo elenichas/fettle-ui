@@ -7,6 +7,7 @@ import { ProjectCanvas } from "./project-canvas"
 import { FlowsCanvas } from "./flows-canvas"
 import { MapCanvas } from "./map-canvas"
 import { AuditCanvas } from "./audit-canvas"
+import { BackgroundChecks } from "./background-checks"
 import { canvasFromUrl, canvasesOf, type CanvasId } from "./canvas-switch"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
@@ -31,7 +32,17 @@ document.title = project ? `${project.manifest.name} · project canvas` : "Proje
  */
 type Focus = { entry?: string; screen?: string; tab?: "checks" | "actions"; from?: { key: string; title: string } }
 
+/** Every canvas, with the live checks of components nobody has opened yet running behind it. */
 function Workspace({ project }: { project: Project }) {
+  return (
+    <>
+      <Canvases project={project} />
+      <BackgroundChecks project={project} />
+    </>
+  )
+}
+
+function Canvases({ project }: { project: Project }) {
   const [canvas, setCanvasState] = useState<CanvasId>(() => {
     const c = canvasFromUrl()
     return canvasesOf(project).some((x) => x.id === c) ? c : "components"
