@@ -7,6 +7,8 @@ import type { Entry, Page } from "./types"
 
 /** The state change in the repo that makes a step happen: 'setStage("trip")' in a file. */
 export type Via = { file: string; call: string }
+/** What a screen is, as the Map shows it. Inferred from the step's state change when not given (see map.ts). */
+export type ScreenKind = "page" | "sheet" | "modal" | "drawer" | "menu" | "toast" | "form-state" | "validation-error" | "empty-state" | "confirmation"
 export type FlowScreen = {
   id: string
   title: string
@@ -20,6 +22,14 @@ export type FlowScreen = {
   action?: string
   via?: Via
   note?: string
+  /** What kind of screen this is, when the guess from `via` is wrong (Map canvas). */
+  kind?: ScreenKind
+  /**
+   * The Map shows the same screen once, whichever flows pass through it. Screens are the same when they start from
+   * the same preview with the same presses, or show the same component under the same title. Give two screens the
+   * same mapId to merge them anyway, or different ones to keep them apart.
+   */
+  mapId?: string
 }
 /** A way out of the flow's main line: another flow, a sheet, or something the canvas cannot show. */
 export type FlowExit = { from: string; label: string; to: string; /** "<flow id>/<screen id>" */ toScreen?: string; via?: Via }
@@ -71,7 +81,7 @@ export function entriesByComponent(project: Project, pages: Page[]): Record<stri
 }
 
 /** Everything a component is built from, directly or through what it uses. */
-function builtFrom(project: Project, name: string): Set<string> {
+export function builtFrom(project: Project, name: string): Set<string> {
   const seen = new Set<string>([name])
   const queue = [name]
   while (queue.length) {

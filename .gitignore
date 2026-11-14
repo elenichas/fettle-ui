@@ -5,3 +5,5 @@ dist
 .netlify
 .canvas
 .canvas-deps/
+# Export for agents (Audit canvas)
+exports

@@ -215,10 +215,11 @@ export function scanPage({ id, root, projectDir, config, repo }) {
       }
     return [...map.values()].sort((a, b) => b.count - a.count)
   }
-  // how the user moves around: links to views (#sales) and the controls the scripts listen to
+  // how the user moves around: links to views (#sales) and the controls the scripts listen to.
+  // An SVG <use href="#icon"> points at a sprite, not a place: it is not navigation.
   const navigation = []
   for (const [f, text] of Object.entries(markupText))
-    for (const m of text.matchAll(/href="#([\w-]+)"|location\.hash\s*=\s*["']([\w-]+)["']|data-view="([\w-]+)"/g))
+    for (const m of text.matchAll(/(?<!<use\b[^>]*)href="#([\w-]+)"|location\.hash\s*=\s*["']([\w-]+)["']|data-view="([\w-]+)"/g))
       navigation.push({ call: `#${m[1] ?? m[2] ?? m[3]}`, file: f, line: lineOf(text, m.index), inside: null })
 
   const out = {

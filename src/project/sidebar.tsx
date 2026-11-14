@@ -5,7 +5,9 @@ import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
 import { ago, type RepoStatus } from "./repo-status"
-import { CANVASES, type CanvasId } from "./canvas-switch"
+import { canvasesOf, type CanvasId } from "./canvas-switch"
+import { screenGraph } from "./map"
+import type { Project } from "@/projects"
 
 type Props = {
   current: string
@@ -26,6 +28,15 @@ function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
       <span className={cn("relative size-2.5 rounded-full", color)} />
     </span>
   )
+}
+
+/** What the number next to each canvas counts: components, flows, screens. */
+function countOf(p: Project, c: CanvasId) {
+  if (c === "flows") return p.flows.length
+  if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
+  // the audit's count needs the live checks: shown on the canvas itself
+  if (c === "audit") return null
+  return p.manifest.pages.reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
 }
 
 const describe = (s?: RepoStatus) =>
@@ -83,7 +94,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           {/* the canvases nested in the open project */}
           {id === current && setCanvas && (
             <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
-              {CANVASES.filter((c) => c.id !== "flows" || p.flows.length).map((c) => (
+              {canvasesOf(p).map((c) => (
                 <li key={c.id}>
                   <button
                     onClick={() => setCanvas(c.id)}
@@ -92,7 +103,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                   >
                     <c.icon className="size-3.5 shrink-0" />
                     <span className="flex-1">{c.label}</span>
-                    <span className="text-[11px] tabular-nums opacity-70">{c.id === "flows" ? p.flows.length : p.manifest.pages.reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)}</span>
+                    <span className="text-[11px] tabular-nums opacity-70">{countOf(p, c.id)}</span>
                   </button>
                 </li>
               ))}

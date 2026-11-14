@@ -1,18 +1,31 @@
-import { Component as ComponentIcon, Workflow } from "lucide-react"
+import { ClipboardList, Component as ComponentIcon, Network, Workflow } from "lucide-react"
+import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 
 /** The canvases nested in a project. */
-export type CanvasId = "components" | "flows"
+export type CanvasId = "components" | "flows" | "map" | "audit"
 export const CANVASES = [
-  { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon },
-  { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow },
+  { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
+  { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow, needsFlows: true },
+  { id: "map" as const, label: "Map", hint: "Every screen once, and every way between them", icon: Network, needsFlows: true },
+  { id: "audit" as const, label: "Audit", hint: "Every open issue, by priority, ready to triage and hand to an agent", icon: ClipboardList, needsFlows: false },
 ]
+/** The canvases a project has: flows and the map need traced flows. */
+export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)
+
+/** Read the canvas from the address (?c=flows). */
+export const canvasFromUrl = (): CanvasId => {
+  const c = new URLSearchParams(location.search).get("c")
+  return CANVASES.some((x) => x.id === c) ? (c as CanvasId) : "components"
+}
 
 /** Switch between a project's canvases (toolbar). */
-export function CanvasSwitch({ current, set }: { current: CanvasId; set: (c: CanvasId) => void }) {
+export function CanvasSwitch({ project, current, set }: { project: Project; current: CanvasId; set: (c: CanvasId) => void }) {
+  const list = canvasesOf(project)
+  if (list.length < 2) return null
   return (
     <div role="tablist" aria-label="Canvas" className="bg-muted flex items-center rounded-lg p-0.5">
-      {CANVASES.map((c) => (
+      {list.map((c) => (
         <button
           key={c.id}
           role="tab"
