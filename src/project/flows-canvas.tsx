@@ -7,8 +7,8 @@ import { setUrlParams } from "./url-state"
 import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Wand2, ArrowUpRight, CornerDownRight, Flag, FileCode2, Maximize, Minus, Monitor, Plus, Smartphone, Tablet, X } from "lucide-react"
-import { Canvas, WheelModeButton, zoomAt, type View } from "@/canvas/canvas"
+import { Wand2, ArrowUpRight, CornerDownRight, Flag, FileCode2, Monitor, Smartphone, Tablet, X } from "lucide-react"
+import { Canvas, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
@@ -16,6 +16,7 @@ import { entriesByComponent, screenKey, untraced, viaState, type Flow, type Flow
 import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
 import { ChecksSwitch, useChecksShown } from "./checks-switch"
+import { ZoomWidget } from "./zoom-widget"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
@@ -207,14 +208,9 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Flag /> Priorities
           </button>
-          <span className="bg-border mx-0.5 h-5 w-px" />
-          <WheelModeButton />
-          <TB label="Zoom out" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}><Minus /></TB>
-          <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(view.z * 100)}%</span>
-          <TB label="Zoom in" onClick={() => setView((v) => zoomAt(v, 1.2, innerWidth / 2, innerHeight / 2))}><Plus /></TB>
-          <TB label="Fit all flows (Shift+1)" onClick={() => fit()}><Maximize /></TB>
         </div>
       </div>
+      <ZoomWidget zoom={view.z} zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))} zoomIn={() => setView((v) => zoomAt(v, 1.2, innerWidth / 2, innerHeight / 2))} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" left={sidebarOpen ? 284 : 12} />
 
       <AnimatePresence>
         {sel && (

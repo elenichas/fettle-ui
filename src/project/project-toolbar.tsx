@@ -1,6 +1,6 @@
 import { SidebarToggle } from "./sidebar"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Check, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, Plus, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { Check, ClipboardCopy, Columns3, Download, ListChecks, Monitor, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
@@ -12,7 +12,7 @@ import { BranchesMenu } from "./branches-menu"
 import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
 import type { Applied } from "./review-model"
-import { WheelModeButton } from "@/canvas/canvas"
+import { ZoomWidget } from "./zoom-widget"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -51,20 +51,6 @@ type Props = {
 }
 
 const bar = "bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
-
-function IconBtn({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: ReactNode }) {
-  return (
-    <button
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn("flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
-    >
-      {children}
-    </button>
-  )
-}
 
 const VIEWPORT_OPTIONS: Array<{ id: ViewportMode; label: string; icon: typeof Monitor }> = [
   { id: "phone", label: "Phone 390", icon: Smartphone },
@@ -110,7 +96,8 @@ export function ProjectToolbar(p: Props) {
   const current = VIEWPORT_OPTIONS.find((v) => v.id === p.viewport) ?? VIEWPORT_OPTIONS[0]
   const sep = <span className="bg-border mx-1 h-6 w-px shrink-0" aria-hidden="true" />
   return (
-    // one row, in sections: where you are (canvas, page) · how you look at it (view, zoom) · tools
+    // one row, in sections: where you are (canvas, page) · how you look at it (view) · tools; zoom is on the canvas
+    <>
     <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
       {/* menus open below it, so it does not scroll: on a narrow window it wraps instead */}
       <div className={cn(bar, "w-fit flex-nowrap whitespace-nowrap max-md:flex-wrap")}>
@@ -161,11 +148,6 @@ export function ProjectToolbar(p: Props) {
               <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-foreground" /> Accessibility checks on the components
             </label>
           </ViewMenu>
-          <WheelModeButton />
-          <IconBtn label="Zoom out" onClick={p.zoomOut}><Minus /></IconBtn>
-          <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(p.zoom * 100)}%</span>
-          <IconBtn label="Zoom in" onClick={p.zoomIn}><Plus /></IconBtn>
-          <IconBtn label="Fit page (Shift+1)" onClick={p.fit}><Maximize /></IconBtn>
         </div>
         {sep}
         <div className="ml-auto flex items-center gap-0.5" role="group" aria-label="Tools">
@@ -180,10 +162,11 @@ export function ProjectToolbar(p: Props) {
         </div>
       </div>
     </div>
+    <ZoomWidget zoom={p.zoom} zoomIn={p.zoomIn} zoomOut={p.zoomOut} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
+    </>
   )
 }
 
-/** The view settings in a popover, on windows too narrow to show them in the toolbar. */
 /** Theme, widths and what the frames show, in one menu; its button shows the width in use. */
 function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
