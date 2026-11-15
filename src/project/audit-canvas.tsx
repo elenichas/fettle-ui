@@ -21,6 +21,7 @@ import { useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "./ai-activity"
 import { PatternActions } from "./pattern-actions"
 import { POLICIES, chosen } from "./policies"
+import { plainFix } from "./plain-fix"
 import { PoliciesMenu, openFixGuide, usePolicies } from "./policies-panel"
 import { FamilyDecision } from "./family-decision"
 import { ExportForAgents } from "./agent-export-button"
@@ -296,31 +297,23 @@ export function checkGroups(issues: AuditIssue[], patterns: Pattern[], sort: "pl
 }
 
 /** For an Autofix kind: in one line, what the rules will do, as the project's policies say (changed in the Fix guide). */
-function HowFixed({ project, policies }: { project: Project; policies: string[] }) {
+function HowFixed({ project, policies, type }: { project: Project; policies: string[]; type?: string }) {
   const { choices } = usePolicies(project.manifest.id)
-  const rules = policies
-    .map((id) => {
-      const p = POLICIES.find((x) => x.id === id)
-      const o = p?.options.find((x) => x.id === chosen(choices, id))
-      return p && o ? { id, title: p.title, rule: o.rule } : null
-    })
-    .filter((x): x is { id: string; title: string; rule: string } => !!x)
-  if (!rules.length) return null
+  const how = plainFix(type, (id) => chosen(choices, id))
+  if (!how) return null
+  const titles = policies.map((id) => POLICIES.find((x) => x.id === id)?.title).filter(Boolean)
   return (
     <p className="text-muted-foreground -mt-1 flex items-start gap-2 px-9 pb-2.5 text-[13px] leading-snug">
       <Wand2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="text-foreground font-medium">How: </span>
-        {rules.map((r, i) => (
-          <span key={r.id} title={`Policy: ${r.title}`}>
-            {i > 0 && " "}
-            {r.rule}
-          </span>
-        ))}
+        <span className="text-foreground font-medium">Autofix: </span>
+        {how}
       </span>
-      <button onClick={() => openFixGuide(rules.map((r) => r.id))} className="hover:text-foreground shrink-0 text-[12px] font-medium underline underline-offset-2" title="Open the Fix guide at this policy">
-        Change policy
-      </button>
+      {!!policies.length && (
+        <button onClick={() => openFixGuide(policies)} className="hover:text-foreground shrink-0 text-[12px] font-medium underline underline-offset-2" title={`Choose how it is fixed: ${titles.join(", ")} (Fix guide)`}>
+          Change
+        </button>
+      )}
     </p>
   )
 }
@@ -366,7 +359,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
         )}
       </div>
       {g.consolidation && <p className="text-muted-foreground -mt-1 px-9 pb-2.5 text-[13px]">{g.consolidation.goal}</p>}
-      {route === "autofix" && !g.consolidation && <HowFixed project={ctx.project} policies={g.issues[0].fix.policies ?? []} />}
+      {route === "autofix" && !g.consolidation && <HowFixed project={ctx.project} policies={g.issues[0].fix.policies ?? []} type={g.issues[0].fix.type} />}
       {g.id.startsWith("check.consistency-") && <div className="px-9 pb-2.5"><FamilyDecision project={ctx.project} audit={ctx.audit} check={g.id.slice("check.".length)} /></div>}
       {open && (
         <ul className="divide-y border-t">
