@@ -309,7 +309,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
           </div>
         ) : (
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
-            <Check className="size-3.5" /> Nothing open in the checks the canvas runs.
+            <Check className="size-3.5" /> No issues: every check passes, or what was found is settled.
           </p>
         )}
         {reviewClosed && <p className="text-muted-foreground mt-2 text-[12px]">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
@@ -336,7 +336,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
             </div>
           ) : (
             <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
-              <Check className="size-3.5" /> Nothing open in the fix: it passes the scanner&apos;s rules and the live checks.
+              <Check className="size-3.5" /> No issues in the fix: every check passes.
             </p>
           )}
         </div>
