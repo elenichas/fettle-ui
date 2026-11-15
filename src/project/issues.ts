@@ -35,6 +35,7 @@ export const ISSUES: IssueType[] = [
   { id: "theme", title: "Theme scope", route: "ai", policies: ["colour-tokens", "theme-alignment"], match: (n) => /^Accessibility: Theme |another theme's colours|outside [^ ]+ ?(scope|so the)|theme's variables do not reach|none of the [\w ]+ theme's variables/i.test(t(n)) },
   { id: "tokens", title: "Colours, radii and spacing off the theme", route: "autofix", policies: ["colour-tokens", "shape", "theme-alignment"], match: (n) => /hard-coded|inline style|tokens?\b|radi(us|i)|own font|rgb values|rounded-|colours? not in the/i.test(t(n)) },
   { id: "media", title: "Images and clickable divs", route: "autofix", policies: ["images"], match: (n) => /alt text|clickable div/i.test(t(n)) },
+  { id: "fits", title: "Wider than the screen", route: "ai", policies: [], match: (n) => /^Accessibility: Fits the screen /.test(t(n)) },
   { id: "scroll", title: "Scrolling areas", route: "autofix", policies: ["scroll-region"], match: (n) => /scrolls but can't be reached|scrollable/i.test(t(n)) },
   { id: "keyboard", title: "Keyboard and names", route: "ai", policies: ["keyboard"], match: (n) => /Tab stops?|tab stop|Focus |dialog|\bARIA\b|Accessible name|arrow-key|radiogroup|keyboard|focus/i.test(t(n)) },
   { id: "states", title: "Missing states", route: "ai", policies: ["disabled-state"], match: (n) => /disabled|loading|pending|state\b|states\b/i.test(t(n)) },
@@ -49,5 +50,5 @@ export const ROUTE: Record<Route | "other", { label: string; className: string; 
   ai: { label: "AI fix", className: "bg-fuchsia-500/10 text-fuchsia-700", hint: "This changes how code behaves: AI fix, guided by the policies." },
   consolidate: { label: "Consolidate", className: "bg-violet-500/10 text-violet-700", hint: "Copies of a library component: decide a plan, then apply it." },
   eye: { label: "Check by eye", className: "bg-amber-500/15 text-amber-800", hint: "Over a photo the scan can only estimate. Autofix strengthens scrims; then look and settle it." },
-  other: { label: "Your call", className: "bg-zinc-100 text-zinc-600", hint: "Outside what the canvas fixes: settle it, or change it with written instructions." },
+  other: { label: "No automatic fix", className: "bg-zinc-100 text-zinc-600", hint: "Neither Autofix nor AI fix covers this kind. If it is real, describe the change in Actions (written instructions); if not, Settle it." },
 }
