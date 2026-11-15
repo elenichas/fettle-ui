@@ -133,9 +133,13 @@ function KindChips({ notes, quiet, checked }: { notes: Parameters<typeof countKi
   )
 }
 
-/** The review's notes under a component, grouped by kind under a heading that says what they are. */
+/** The review's notes under a component (not its code lint: that is in the Checks tab), grouped by kind under a heading that says what they are. */
 function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>; maxWidth: number }) {
-  const groups = KIND_ORDER.map((k) => ({ k, list: notes.filter((n) => kindOf(n) === k) })).filter((g) => g.list.length)
+  // code lint is only counted on the card (its chip); the lines themselves are in the Checks tab
+  const groups = KIND_ORDER.filter((k) => k !== "code")
+    .map((k) => ({ k, list: notes.filter((n) => kindOf(n) === k) }))
+    .filter((g) => g.list.length)
+  if (!groups.length) return null
   return (
     <div className="mt-5 space-y-4" style={{ maxWidth }}>
       {groups.map(({ k, list }) => (
