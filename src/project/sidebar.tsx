@@ -5,7 +5,7 @@ import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
 import { ago, type RepoStatus } from "./repo-status"
-import { useCanvasTabs, type CanvasId } from "./canvas-switch"
+import { BusyMark, tabTitle, useCanvasTabs, type CanvasId } from "./canvas-switch"
 import { screenGraph } from "./map"
 import { componentPages } from "./pages"
 import type { Project } from "@/projects"
@@ -160,14 +160,17 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
             onClick={() => !c.pending && setCanvas(c.id)}
             aria-current={c.id === canvas ? "page" : undefined}
             aria-disabled={c.pending ? true : undefined}
-            title={c.pending}
+            title={tabTitle(c)}
             className={cn(
               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]",
               c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}
-            <span className="flex-1">{c.label}</span>
+            <span className="flex flex-1 items-center gap-1">
+              {c.label}
+              <BusyMark c={c} />
+            </span>
             <span className="text-[12px] opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
           </button>
         </li>

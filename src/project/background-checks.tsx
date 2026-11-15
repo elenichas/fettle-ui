@@ -19,6 +19,7 @@ import { usePlacements } from "./placements"
 import { componentPages } from "./pages"
 import { canvasBusy, whenIdle } from "./frame-queue"
 import { foundOn, rememberFound } from "./project-frame"
+import { setPending } from "./pending"
 
 const AT_ONCE = 2
 const PHONE = { w: 390, h: 844 }
@@ -53,7 +54,7 @@ async function checkComponent(project: Project, e: Entry, host: HTMLElement, onS
   candidates.sort((a, b) => Number(`${b.s.base}>${b.s.drive.join(">")}` === known) - Number(`${a.s.base}>${a.s.drive.join(">")}` === known))
   for (const [w, label] of [[PHONE.w, "Phone"], [1280, "Desktop"]] as const)
     for (const [n, { s, i }] of candidates.entries()) {
-      onStep(`${s.title} (${label.toLowerCase()}, screen ${n + 1} of ${candidates.length})`)
+      onStep(`“${s.title}” at ${label.toLowerCase()} width (screen ${n + 1} of ${candidates.length} it may be on)`)
       const r = await checkOne(project, e, host, i, w, label)
       if (r) return (rememberFound(id, e.id, `${s.base}>${s.drive.join(">")}`), r)
     }
@@ -106,6 +107,11 @@ export function BackgroundChecks({ project }: { project: Project }) {
   const [round, setRound] = useState(0)
   const left = progress.total - progress.done
   const host = useRef<HTMLDivElement>(null)
+  // the tabs of what these checks change say so (canvas-switch)
+  useEffect(() => {
+    setPending(id, "background-checks", left > 0 ? { canvases: ["components", "audit"], label: `Checking components for accessibility issues: ${progress.done} of ${progress.total} done` } : null)
+  }, [id, left, progress.done, progress.total])
+  useEffect(() => () => setPending(id, "background-checks", null), [id])
   useEffect(() => {
     let stop = false
     const run = async () => {
@@ -133,7 +139,7 @@ export function BackgroundChecks({ project }: { project: Project }) {
           if (stop) return
           const title = e.title.replace(/ · new$/, "")
           setProgress((p) => ({ ...p, now: { ...p.now, [w]: title } }))
-          const r = await checkComponent(project, e, host.current ?? document.body, (step) => setProgress((p) => ({ ...p, now: { ...p.now, [w]: `${title} on ${step}` } })))
+          const r = await checkComponent(project, e, host.current ?? document.body, (step) => setProgress((p) => ({ ...p, now: { ...p.now, [w]: `${title}, looking for it on ${step}` } })))
           if (stop) return
           setProgress((p) => ({ ...p, done: p.done + 1, now: Object.fromEntries(Object.entries(p.now).filter(([k]) => Number(k) !== w)) }))
           // a plain component that showed nothing in time is tried again next time, not saved as a pass
@@ -161,12 +167,12 @@ export function BackgroundChecks({ project }: { project: Project }) {
       <div ref={host} aria-hidden="true" />
       {left > 0 && (
         <Notice order={20}>
-          <div className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] shadow-sm" role="status">
+          <div className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] shadow-sm" role="status" title="Every component is checked for accessibility issues in a hidden frame, so the Audit and the Components canvas list them without you opening each one. A component that only exists inside the app is looked for on the user-flow screens it appears on. The Components and Audit tabs show a blue dot until this is done.">
             <LoaderCircle className={cn("size-3", !progress.paused && "animate-spin")} />
             <span>
               {progress.paused
-                ? `Background checks paused while the canvas loads · ${progress.done} of ${progress.total} done`
-                : `Checking in the background: ${progress.done} of ${progress.total} done`}
+                ? `Component checks for the Audit paused while the canvas loads · ${progress.done} of ${progress.total} done`
+                : `Checking components for the Audit: ${progress.done} of ${progress.total} done`}
               {!progress.paused && Object.values(progress.now)[0] && <span className="text-muted-foreground/80"> · now {Object.values(progress.now)[0]}</span>}
             </span>
           </div>
