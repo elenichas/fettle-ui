@@ -18,6 +18,12 @@ export function usePolicies(project: string) {
  * `themes`: an app with several themes can let one theme choose differently (a dense developer panel used with a
  * mouse, say): its choices are saved as "<policy>@<theme>" and apply to that theme's components.
  */
+/** Opens the Fix guide from anywhere (the Actions tab's results), scrolled to these policies and highlighting them. */
+export const OPEN_FIX_GUIDE = "canvas:open-fix-guide"
+export function openFixGuide(policies: string[] = []) {
+  window.dispatchEvent(new CustomEvent(OPEN_FIX_GUIDE, { detail: { policies } }))
+}
+
 export function PoliciesMenu({ project, styling, themes = [] }: { project: string; styling?: Styling; themes?: Array<{ id: string; name: string }> }) {
   const { choices, choose: setChoice } = usePolicies(project)
   const [theme, setTheme] = useState<string>("")
@@ -25,9 +31,22 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
   const shown = forTheme(choices, theme || undefined)
   const choose = (id: string, option: string) => setChoice(theme ? `${id}@${theme}` : id, option)
   const [open, setOpen] = useState(false)
+  /** Policies to point at, when opened from a fix's result. */
+  const [focus, setFocus] = useState<string[]>([])
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!open) return
+    const on = (e: Event) => {
+      const ids = (e as CustomEvent<{ policies: string[] }>).detail?.policies ?? []
+      setFocus(ids)
+      setOpen(true)
+      // after it renders: bring the first one into view
+      setTimeout(() => ref.current?.querySelector(`[data-policy="${ids[0]}"]`)?.scrollIntoView({ block: "nearest" }), 50)
+    }
+    window.addEventListener(OPEN_FIX_GUIDE, on)
+    return () => window.removeEventListener(OPEN_FIX_GUIDE, on)
+  }, [])
+  useEffect(() => {
+    if (!open) return setFocus([])
     const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
     window.addEventListener("pointerdown", close)
     return () => window.removeEventListener("pointerdown", close)
@@ -81,7 +100,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                     const now = chosen(shown, p.id)
                     const own = theme && choices[`${p.id}@${theme}`] !== undefined
                     return (
-                      <li key={p.id} className="rounded-lg border p-2.5">
+                      <li key={p.id} data-policy={p.id} className={cn("rounded-lg border p-2.5", focus.includes(p.id) && "border-sky-500 ring-2 ring-sky-500/30")}>
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-semibold">

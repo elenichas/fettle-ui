@@ -3,12 +3,13 @@
  * (undo / redo), and applying an approved fix to the repo. Decisions themselves are made on the canvas.
  */
 import { useEffect, useState } from "react"
-import { Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LoaderCircle, MousePointerClick, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
+import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LoaderCircle, MousePointerClick, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
 import { DECISIONS } from "./types"
 import type { AutofixPreview } from "./panel-checks"
 import { POLICIES } from "./policies"
+import { openFixGuide } from "./policies-panel"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
 import { AiTab, Btn, ManualTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
@@ -201,7 +202,16 @@ function AutofixResult(p: Props) {
         </details>
       ))}
       {!!left?.issues && <p className="mt-2 text-amber-700">Rules cannot fix the rest. Use Manual edit or AI fix.</p>}
-      <p className="text-muted-foreground mt-2">Each change follows the project&apos;s fix policies (toolbar › Fix guide). Change a policy and run Autofix again to get the other fix.</p>
+      <div className="mt-2 flex items-start gap-2">
+        <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
+        <button
+          onClick={() => openFixGuide([...new Set(r.changes.map((c) => c.policy).filter((x): x is string => !!x))])}
+          className="hover:bg-accent flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[12px] font-medium"
+          title="Open the Fix guide at the policies these changes followed"
+        >
+          <BookOpenCheck className="size-3.5" /> Open policies
+        </button>
+      </div>
     </div>
   )
 }
