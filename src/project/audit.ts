@@ -15,12 +15,13 @@ import { POLICIES } from "./policies"
 import { KIND_LABEL, kindOf, type FindingKind, type Status } from "./review-model"
 import { componentOf, reachOf, type Reach } from "./flows"
 import { screenGraph, slug, type ScreenGraph } from "./map"
+import { choiceBrief, familyOfCheck, type FamilyChoices } from "./families"
 
 export type Impact = "broken-task" | "accessibility" | "consistency" | "cosmetic"
 export type Severity = "high" | "medium" | "low"
 export type Priority = "P1" | "P2" | "P3" | "P4"
 /** entry: the component entry it was decided on (recorded since a legacy id could stop naming one entry). */
-export type Triage = { state: "intentional" | "filed"; note?: string; url?: string; at: string; entry?: string }
+export type Triage = { state: "intentional" | "filed"; note?: string; url?: string; at: string; entry?: string; /** settled by a decision for its whole family (families.ts), not on its own */ by?: "family" }
 
 export type AuditIssue = {
   /** "<component>.<check>": stays the same when only counts or values in the finding change. */
@@ -184,6 +185,8 @@ export type AuditInput = {
   /** What a reviewer settled a finding as (on the canvas, or Intentional here): not an open issue. */
   settled?: (entry: string, text: string, owner?: string) => { state: string; note: string; at?: string } | undefined
   triage?: Record<string, Triage>
+  /** Decisions per family of the consistency check (families.ts). */
+  families?: FamilyChoices
   /** Entries whose fix is merged: their review notes describe code that is gone. */
   reviewClosed?: (entry: string) => boolean
   statusOf?: (entry: Entry) => Status
@@ -192,6 +195,12 @@ export type AuditInput = {
 type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[]; settled?: { state: string; note: string; at?: string }; /** a typed check (lint-…, consistency-…) */ check?: string }
 
 /** The kind of a finding whose check is typed (the linter's, the consistency check's): not guessed from its words. */
+/** A consistency finding names its family and what differs ("Card uses: border differs"), so two of them on a screen read apart. */
+function familyTitle(n: { check?: string; text: string }): string | undefined {
+  if (!n.check?.startsWith("consistency-")) return
+  const m = /^Consistency: (.+?): this one has .* for its (\w+);/.exec(n.text)
+  return m ? `${m[1]}: ${m[2]} differs from the family` : undefined
+}
 function typedKind(n: { check?: string }): FindingKind | null {
   if (n.check === "lint-no-restyle") return "structure"
   if (n.check?.startsWith("lint-")) return "tokens"
@@ -247,7 +256,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       for (const n of entry.findings ?? []) {
         if (n.level === "info") continue
         const check = checkOf(n)
-        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[typedKind(n) ?? kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component), check: n.check })
+        add(check, false, familyTitle(n) ?? checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[typedKind(n) ?? kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component), check: n.check })
       }
     const live = new Map<string, Item & { check: string }>()
     for (const f of i.results[entry.id]?.findings ?? []) {
@@ -274,11 +283,15 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const level = priorityOf(impact, severity)
       const first = g.items[0]
       const type = issueOf({ level: (first.level === "fail" ? "issue" : first.level) as Level, text: first.text, check: first.check })
-      const route = type?.route ?? "other"
+      // a consistency finding whose family was decided: kept (settled below), aligned (Autofix), or made a variant (AI)
+      const famKey = familyOfCheck(first.check ? slug(first.check) : undefined)
+      const famChoice = famKey ? i.families?.[famKey] : undefined
+      const famBrief = famChoice ? choiceBrief(famChoice, first.text.replace(/^Consistency: /, "").split(":")[0]) : ""
+      const route = famChoice?.choice === "variant" ? "ai" : famChoice?.choice === "align" ? "autofix" : (type?.route ?? "other")
       const policies = (type?.policies ?? []).map((p) => POLICIES.find((x) => x.id === p)?.title).filter(Boolean)
       const evidence = g.items.map((x) => (x.viewports?.length ? `${x.text.replace(LIVE, "")} (${[...new Set(x.viewports)].join(", ")})` : x.text.replace(LIVE, "")))
       // (an Intentional saved before it was the canvas's Settle still counts)
-      const triage: Triage | undefined = settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : (i.triage?.[id] ?? legacyTriage(i.triage, `${legacy}.${check}`, `${name}.${check}`, entry.id))
+      const triage: Triage | undefined = famChoice?.choice === "keep" ? { state: "intentional", note: famChoice.note || "Kept for the whole family", at: famChoice.at, by: "family" } : settledAs ? { state: "intentional", note: settledAs.note, at: settledAs.at ?? "" } : (i.triage?.[id] ?? legacyTriage(i.triage, `${legacy}.${check}`, `${name}.${check}`, entry.id))
       const ownership = g.items.find((x) => x.ownership)?.ownership
       out.push({
         id,
@@ -286,7 +299,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
         title: issueTitle(g.title, component, entry.id),
         summary: g.live ? `${g.items.length === 1 ? "One element" : `${g.items.length} elements`} in ${component} ${severity === "high" ? (g.items.length === 1 ? "fails" : "fail") : g.items.length === 1 ? "needs a look for" : "need a look for"} the ${g.title} check.` : g.items[0].text,
         evidence,
-        findings: g.items.map((x) => x.text),
+        findings: [...g.items.map((x) => x.text), ...(famChoice?.choice === "variant" ? [famBrief] : [])],
         evidenceType: g.live ? "live-check" : "review",
         check,
         kind,
@@ -301,7 +314,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
         reach: { uses: reach.uses, screens: screens.length },
         screens,
         reproduce: reproduceSteps(project, entry, screens, component),
-        fix: { route, label: ROUTE[route].label, hypothesis: `${ROUTE[route].hint}${policies.length ? ` Policies: ${policies.join("; ")}.` : ""}` },
+        fix: { route, label: ROUTE[route].label, hypothesis: famChoice ? (famChoice.choice === "keep" ? famBrief : `${famBrief} ${ROUTE[route].hint}`) : `${ROUTE[route].hint}${policies.length ? ` Policies: ${policies.join("; ")}.` : ""}` },
         acceptance: g.live
           ? [`The ${g.title} check passes on ${component} at phone, tablet and desktop widths.`, ...(screens.length ? [`It passes on every screen that shows it (${screens.length}).`] : []), "No other check on it starts failing."]
           : [`A rescan (npm run scan ${project.manifest.id}) no longer reports this on ${component}.`, "Its live checks on the canvas still pass.", ...(reach.uses > 1 ? [`Its ${reach.uses} uses still look right.`] : [])],

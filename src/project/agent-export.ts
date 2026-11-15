@@ -7,6 +7,7 @@ import type { Project } from "@/projects"
 import type { DecisionRecord } from "./decisions"
 import { IMPACT_LABEL, type AuditIssue, type Pattern, type Triage } from "./audit"
 import { SCREEN_KIND_LABEL, type ScreenGraph } from "./map"
+import type { FamilyChoices } from "./families"
 
 export const EXPORT_SCHEMA = 1
 
@@ -28,6 +29,8 @@ export type ExportInput = {
   unsaved?: string[]
   /** Earlier decisions the canvas cannot place on one issue (see reconcileTriage): their issues may look open. */
   unmatched?: Array<{ key: string; triage: Triage; candidates: AuditIssue[] }>
+  /** Decisions per consistency family (families.ts). */
+  families?: FamilyChoices
 }
 
 const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n"
@@ -145,6 +148,8 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
       meta: { project: id, commit: meta.commit },
       lint: scan.lint ? { tool: scan.lint.tool, version: scan.lint.version ?? null, ran: scan.lint.ran, reason: scan.lint.reason ?? null, findings: scan.lint.findings } : null,
       consistency: scan.consistency ?? null,
+      // one decision for a whole family: align (Autofix), keep (intended), or make it a named variant
+      familyDecisions: o.families ?? {},
     })
   }
   const row = (x: AuditIssue) => ({ id: x.id, priority: x.priority.level, impact: x.impact, title: x.title, component: x.component, where: x.where ?? null, status: x.status, patterns: x.patterns, ticket: ticketPath(x.id), dedupeKey: x.dedupeKey })

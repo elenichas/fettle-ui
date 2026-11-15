@@ -3,6 +3,7 @@
  * component whose code they are in, as findings like the scan's own. No AI involved.
  */
 import type { Level, Note } from "./types"
+import { familyCheck, familyKey } from "./families"
 
 export type LintFinding = { file: string; line: number; column: number; rule: string; message: string; hint?: string }
 export type ScanLint = { ran: boolean; tool: string; version?: string; reason?: string; findings: LintFinding[] }
@@ -51,5 +52,5 @@ export function within(f: { file: string; line: number }, components: Array<{ fi
 export function consistencyNotes(deviations: ScanDeviation[] | undefined, components: Array<{ file: string; line: number }>, where?: string, files?: string[]): Note[] {
   return (deviations ?? [])
     .filter((d) => within(d, components, where, files))
-    .map((d) => ({ level: "warn" as const, text: `Consistency: ${d.label}: this one has ${d.value} for its ${d.prop}; ${d.agree} of ${d.of} have ${d.majority}.`, where: `${d.file}:${d.line}`, check: `consistency-${d.family}-${d.prop}` }))
+    .map((d) => ({ level: "warn" as const, text: `Consistency: ${d.label}: this one has ${d.value} for its ${d.prop}; ${d.agree} of ${d.of} have ${d.majority}.`, where: `${d.file}:${d.line}`, check: familyCheck(familyKey(d)) }))
 }

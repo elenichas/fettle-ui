@@ -310,7 +310,12 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
     return (
       <div style={{ padding: 16, font: "13px ui-monospace, monospace", color: "#b42318", background: "#fef3f2", minHeight: "100%" }}>
         <strong>This preview didn't render</strong>
-        <p style={{ margin: "4px 0 0", font: "13px system-ui, sans-serif", color: "#7a271a" }}>The component threw an error with this preview's props. Its checks list it as "doesn't render".</p>
+        <p style={{ margin: "4px 0 0", font: "13px system-ui, sans-serif", color: "#7a271a" }}>
+          {this.state.error.name === "UnloadableError"
+            ? "The file this component comes from could not be loaded, so nothing from it renders. The project's other components are not affected."
+            : "The component threw an error with this preview's props."}{" "}
+          Its checks list it as "doesn't render".
+        </p>
         <details style={{ marginTop: 8 }}>
           <summary style={{ cursor: "pointer", font: "13px system-ui, sans-serif" }}>Show the error</summary>
           <pre style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{this.state.error.message}</pre>

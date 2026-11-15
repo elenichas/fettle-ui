@@ -46,4 +46,14 @@ describe("aligning with the family (Autofix, policy consistency)", () => {
     expect(r.code).toContain(`className="bg-popover rounded-xl p-4"`)
     expect(r.changes[0]).toMatchObject({ rule: "Consistency", policy: "consistency" })
   })
+  it("aligns a class list that differs in two properties, both", () => {
+    const cls = "mb-8 border-0 shadow-none"
+    const base = { family: "component-Card", label: "Card uses", agree: 10, of: 12, file: "a.tsx", line: 1, cls, value: "" }
+    const { code, changes } = alignToFamilies(`<Card className="${cls}" />`, [
+      { ...base, prop: "border", majority: "its own border" },
+      { ...base, prop: "shadow", majority: "its own shadow" },
+    ])
+    expect(code).toBe('<Card className="mb-8" />')
+    expect(changes).toHaveLength(2)
+  })
 })

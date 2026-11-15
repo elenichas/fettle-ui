@@ -76,10 +76,30 @@ General changes, for any repo:
 - saas-starter's code-only flows: all 6 screens render and are checked.
 - No console errors on any canvas.
 
+## Follow-up: isolated loading, and a decision per family
+
+**One broken file no longer stops every component.** `parts.tsx` used to import every library file at once, so one file that failed to load (a syntax error, or an import that throws at load, like the server action that pulled in `dotenv`) left the whole project blank. Now (`src/preview/parts-loader.ts`):
+- Each library file loads on its own. A file that fails breaks only its own components. Each of those renders as a failure that names the file and the reason, for example "Avatar comes from components/ui/avatar.tsx, which could not be loaded: [PARSE_ERROR] …". The reason is read from the dev server's error page, since the browser only says "failed to fetch".
+- The checks list them as "doesn't render".
+- A broken `specimens.tsx` no longer stops the canvas either: every component renders with no props, under a line that says why.
+- A loading hiccup still reloads the frame once before calling it broken.
+
+Tested on saas-starter by breaking `avatar.tsx` two ways (a syntax error, then a throw at load). Only Avatar failed, with the right reason, and the other 15 components and 6 screens rendered. After the file was fixed, Avatar rendered again.
+
+**Deciding per family in the Audit** (`families.ts`, `family-decision.tsx`). Each consistency issue, and its pattern when it spans three or more components, shows the family ("Card uses, border · 10 of 12 have its own border; 2 differ") and one decision for all its members:
+- **Align with the majority:** Autofix aligns them, even when the policy is "Report only".
+- **Keep the difference** (with a reason): every member's issue is settled as intentional, and Autofix leaves it alone.
+- **Make it a variant** (with a name): the issues go to AI fix, which is told to add the named variant and use it there.
+
+A family without a decision follows the consistency policy. Decisions are saved in `review/families.json` and go into the export (`code-checks.json`, `familyDecisions`). Consistency issues are now titled by family and property ("Card uses: border differs from the family"), so two on one screen read apart.
+
+Also fixed: Autofix aligned only the first property of a class list that differed in two (border and shadow).
+
+Tested in the sandbox by giving 2 of saas-starter's 12 Card uses `border-0` (one also `shadow-none`). The Audit showed both families. Each decision was saved, and Autofix's dry run followed it: kept → only the shadow is changed; variant → AI fix with the name; align → both. The clone was restored afterwards.
+
 ## Not done yet
 
-- Making `parts.tsx` load each file lazily, so one broken file breaks only its own components.
-- Choosing per family in the Audit (align, keep, or make it a variant).
 - Applying the linter's own suggested fixes as an Autofix.
 - Answering a Next app's own `/api` calls from recordings, as plain-page apps already do.
 - Code-only flows within a page (dialogs, tabs).
+- The pattern-level family control is in place but untested on a real repo: no tested repo has a family that differs in three or more components.

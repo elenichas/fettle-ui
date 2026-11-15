@@ -4,6 +4,7 @@
  * - canvasApi(): draft fixes on disk, and a watcher that follows each repo's main branch
  */
 import { serverActionStub } from "./vite.stubs"
+import { toAlign, type FamilyChoices } from "./src/project/families.ts"
 import fs from "node:fs"
 import path from "node:path"
 import { execFile } from "node:child_process"
@@ -351,6 +352,16 @@ const writeDraft = (id: string, entry: string, code: string | null) => {
 function familyDeviations(project: string): FamilyDeviation[] {
   const file = path.join(root, "src/projects", project, "scan.json")
   return fs.existsSync(file) ? ((JSON.parse(fs.readFileSync(file, "utf8")) as { consistency?: { deviations: FamilyDeviation[] } }).consistency?.deviations ?? []) : []
+}
+/** The differences Autofix aligns: each family's decision (review/families.json) first, the consistency policy for the rest. */
+function deviationsToAlign(project: string, policies: PolicyChoices): FamilyDeviation[] {
+  let choices: FamilyChoices = {}
+  try {
+    choices = (JSON.parse(fs.readFileSync(path.join(root, "src/projects", project, "review", "families.json"), "utf8")) ?? {}) as FamilyChoices
+  } catch {
+    // no decisions yet
+  }
+  return toAlign(familyDeviations(project), choices, chosen(policies, "consistency"))
 }
 
 function draftFromSource(p: LoadedProject, where: string, title: string): string {
@@ -1498,7 +1509,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               if (cfgFile.autofix.styling === "css-in-js") return send(200, { created: false, dry: true, changes: autofixCssInJs(code, tokens, p.id).changes })
               const one = autofixCode(code, tokens, cfgFile.autofix, policies)
               const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
-              const three = chosen(policies, "consistency") === "keep" ? { changes: [] } : alignToFamilies(two.code, familyDeviations(p.id))
+              const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
               return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes] })
             }
             beforeFix(p.id, body.entry)
@@ -1514,7 +1525,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             // then, if the theme-alignment policy says so, give inline-styled elements the app's styling for their role
             const second = !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] }
             // then the consistency policy: class lists that differ from their family, aligned with the majority
-            const third = !cssInJs && chosen(policies, "consistency") !== "keep" ? alignToFamilies(second.code, familyDeviations(p.id)) : { code: second.code, changes: [] }
+            const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
             const result = { code: third.code, changes: [...first.changes, ...second.changes, ...third.changes] }
             const broken = result.code !== before ? await parseError(result.code, file) : null
             if (broken) {

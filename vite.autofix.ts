@@ -737,11 +737,16 @@ export function alignClasses(cls: string, prop: FamilyDeviation["prop"], majorit
 export function alignToFamilies(code: string, deviations: FamilyDeviation[]): { code: string; changes: Change[] } {
   const changes: Change[] = []
   let out = code
+  // a class list can differ in several properties (no border and no shadow): each alignment starts from what the
+  // previous one left
+  const now = new Map<string, string>()
   for (const d of deviations) {
-    const from = `"${d.cls}"`
+    const cls = now.get(d.cls) ?? d.cls
+    const from = `"${cls}"`
     if (!out.includes(from)) continue
-    const next = alignClasses(d.cls, d.prop, d.majority)
-    if (next === d.cls) continue
+    const next = alignClasses(cls, d.prop, d.majority)
+    if (next === cls) continue
+    now.set(d.cls, next)
     out = out.split(from).join(`"${next}"`)
     changes.push({ rule: "Consistency", detail: `${d.label}: ${d.value} → ${d.majority} (as ${d.agree} of ${d.of} have it)`, policy: "consistency" })
   }

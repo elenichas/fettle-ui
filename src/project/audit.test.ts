@@ -226,3 +226,37 @@ describe("filters and triage (AU-6, AU-8)", () => {
     expect(filterIssues(triaged, { status: "all" })).toHaveLength(issues.length)
   })
 })
+
+describe("decisions per consistency family", () => {
+  const check = "consistency-surface-bg-popover-rounded-xl-border"
+  const note = { level: "warn" as const, text: "Consistency: Surface bg-popover, rounded-xl: this one has border border-border for its border; 7 of 10 have no border.", where: "src/ui/card.tsx:4", check }
+  const card = entries.find((e) => e.id === "card")!
+  const withNote: Entry = { ...card, findings: [...(card.findings ?? []), note] }
+  const run = (families?: AuditInput["families"]) => issuesOf({ ...input, entries: [withNote], families }).find((x) => x.check === check)!
+  it("without one, the issue follows the consistency policy (Autofix)", () => {
+    const x = run()
+    expect(x.status).toBe("open")
+    expect(x.fix.route).toBe("autofix")
+  })
+  it("keep settles it as intentional, for the family", () => {
+    const x = run({ "surface-bg-popover-rounded-xl-border": { choice: "keep", note: "the marketing popups are framed", at: "t" } })
+    expect(x.status).toBe("intentional")
+    expect(x.triage).toMatchObject({ by: "family", note: "the marketing popups are framed" })
+  })
+  it("variant sends it to AI fix, with the variant's name in what the fix is given", () => {
+    const x = run({ "surface-bg-popover-rounded-xl-border": { choice: "variant", variant: "bordered", at: "t" } })
+    expect(x.status).toBe("open")
+    expect(x.fix.route).toBe("ai")
+    expect(x.findings.at(-1)).toMatch(/named variant "bordered"/)
+    expect(x.fix.hypothesis).toMatch(/^Decided for the whole family \(Surface bg-popover, rounded-xl\)/)
+  })
+})
+
+describe("consistency issue titles", () => {
+  it("name the family and what differs", () => {
+    const card = entries.find((e) => e.id === "card")!
+    const n = (prop: string) => ({ level: "warn" as const, text: `Consistency: Card uses: this one has no ${prop} for its ${prop}; 10 of 12 have its own ${prop}.`, check: `consistency-component-card-${prop}` })
+    const list = issuesOf({ ...input, entries: [{ ...card, findings: [n("border"), n("shadow")] }] }).filter((x) => x.check.startsWith("consistency-"))
+    expect(list.map((x) => x.title).sort()).toEqual(["Card uses: border differs from the family: Card", "Card uses: shadow differs from the family: Card"])
+  })
+})

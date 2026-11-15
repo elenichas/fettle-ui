@@ -15,6 +15,7 @@ import { draftVersions, listDrafts, repoApi } from "./draft-api"
 import { manualApi } from "./manual"
 import { statusOf, type Applied } from "./review-model"
 import { issuesOf, patternsOf, reconcileTriage, type Triage } from "./audit"
+import type { FamilyChoice, FamilyChoices } from "./families"
 
 type Saved = { results: Record<string, A11yResult>; firstSeen: Record<string, Record<string, string>> }
 
@@ -62,6 +63,18 @@ export function useAudit(project: Project) {
   const decisions = useDecisions(id)
   const dispositions = useDispositions(id)
   const [triage, setTriageMap, triageLoaded] = useStored<Record<string, Triage>>(id, "triage", {})
+  /** Decisions per consistency family (families.ts): one for all its members; null removes it (the policy applies). */
+  const [families, setFamilies] = useStored<FamilyChoices>(id, "families", {})
+  const setFamily = useCallback(
+    (key: string, c: Omit<FamilyChoice, "at"> | null) =>
+      setFamilies((m) => {
+        const next = { ...m }
+        if (c) next[key] = { ...c, at: new Date().toISOString() }
+        else delete next[key]
+        return next
+      }),
+    [setFamilies],
+  )
   /**
    * Intentional is the canvas's Settle (accepted, with the reason): the findings behind the issue are settled for
    * everyone, so they leave To do too, and settling on the canvas shows here as Intentional. Reopening unsettles them.
@@ -99,9 +112,9 @@ export function useAudit(project: Project) {
       disposition: (text) => dispositions.get(e.id, text, ownerIn(saved.results[e.id]?.findings, text, e.inPlace?.component ?? e.title)),
     })
   const issues = useMemo(
-    () => issuesOf({ project, entries, results: Object.fromEntries(Object.entries(saved.results).filter(([, r]) => !(r as { unseen?: boolean }).unseen)), settled: (e, text, owner) => dispositions.get(e, text, owner), triage, reviewClosed: closed, statusOf: entryStatus }),
+    () => issuesOf({ project, entries, results: Object.fromEntries(Object.entries(saved.results).filter(([, r]) => !(r as { unseen?: boolean }).unseen)), settled: (e, text, owner) => dispositions.get(e, text, owner), triage, families, reviewClosed: closed, statusOf: entryStatus }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [project, entries, saved, dispositions, triage, applied, drafts, versions, manual, decisions.map, incoming],
+    [project, entries, saved, dispositions, triage, families, applied, drafts, versions, manual, decisions.map, incoming],
   )
   const patterns = useMemo(() => patternsOf(issues), [issues])
   // decisions saved under an earlier id: moved to their issue's own id while the match is certain (so adding a
@@ -143,7 +156,7 @@ export function useAudit(project: Project) {
   // when the newest measurement was made, for the report's heading
   const lastAt = Math.max(0, ...checkable.map((e) => Number((saved.results[e.id] as { at?: number } | undefined)?.at ?? 0)))
   const live = { checked: checkable.filter((e) => saved.results[e.id]).length - unseen, unseen, total: checkable.length - unseen, widths, themes, lastAt: lastAt || undefined }
-  return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, unmatchedTriage: reconciled.unmatched, reattach, reload, decisions: decisions.map }
+  return { pages, entries, pageOf, issues, patterns, live, results: saved.results, triage, setTriage, families, setFamily, unmatchedTriage: reconciled.unmatched, reattach, reload, decisions: decisions.map }
 }
 export type Audit = ReturnType<typeof useAudit>
 /** Coverage of results saved before the width or theme was recorded. */

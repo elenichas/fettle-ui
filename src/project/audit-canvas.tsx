@@ -20,6 +20,7 @@ import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, 
 import { UNKNOWN_WIDTH, useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "./ai-activity"
 import { PatternActions } from "./pattern-actions"
+import { FamilyDecision } from "./family-decision"
 import { ExportForAgents } from "./agent-export-button"
 
 type Props = {
@@ -314,6 +315,7 @@ function PatternGroup({ pattern, issues, ...ctx }: { pattern: Pattern; issues: A
           <span className="text-muted-foreground block text-[13px]">{pattern.goal}</span>
         </span>
       </button>
+      {pattern.kind === "check" && pattern.id.startsWith("pattern.consistency-") && <div className="mb-2 ml-6"><FamilyDecision project={ctx.project} audit={ctx.audit} check={pattern.id.slice("pattern.".length)} /></div>}
       {pattern.kind === "check" && <div className="mb-2 ml-6"><PatternActions project={ctx.project} issues={issues} /></div>}
       {open && (
         <ul className="bg-background divide-y overflow-hidden rounded-xl border">
@@ -434,6 +436,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
       <section>
         <h3 className={h}>How to fix</h3>
         <p className="text-[12.5px]">{x.fix.hypothesis}</p>
+        {x.check.startsWith("consistency-") && <div className="mt-2"><FamilyDecision project={project} audit={audit} check={x.check} /></div>}
         {x.status === "open" && <PatternActions project={project} issues={[x]} />}
       </section>
       <section>
@@ -452,9 +455,13 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
               </a>
             )}
             {x.triage.note && <span className="text-muted-foreground">“{x.triage.note}”</span>}
-            <button onClick={() => audit.setTriage(x, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium">
-              <RotateCcw className="size-3.5" /> Reopen
-            </button>
+            {x.triage.by === "family" ? (
+              <span className="text-muted-foreground">Kept for its whole family: change it under How to fix.</span>
+            ) : (
+              <button onClick={() => audit.setTriage(x, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium">
+                <RotateCcw className="size-3.5" /> Reopen
+              </button>
+            )}
           </div>
         ) : mode ? (
           <form onSubmit={(e) => (e.preventDefault(), save())} className="flex flex-wrap items-center gap-2">

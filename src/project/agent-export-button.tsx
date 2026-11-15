@@ -41,6 +41,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
       const files = buildAgentExport({
         unsaved: anyway ? problems.map((p) => p.error) : undefined,
         unmatched: audit.unmatchedTriage,
+        families: audit.families,
         project,
         issues: audit.issues,
         patterns: audit.patterns,
