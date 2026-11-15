@@ -17,7 +17,7 @@ import { useToolbarHeight } from "./project-toolbar"
 import { ROUTE } from "./issues"
 import { KIND_LABEL, STATUS, type FindingKind } from "./review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
-import { UNKNOWN_WIDTH, useAudit, type Audit } from "./audit-data"
+import { useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "./ai-activity"
 import { PatternActions } from "./pattern-actions"
 import { FamilyDecision } from "./family-decision"
@@ -105,28 +105,6 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               </span>
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">Audit</h1>
-            <p className="text-muted-foreground mt-1 text-sm">
-              {open.length} open issue{open.length === 1 ? "" : "s"}
-              {PRIORITIES.map((p) => {
-                const n = open.filter((x) => x.priority.level === p).length
-                return n ? ` · ${n} ${p}` : ""
-              }).join("")}
-              .{" "}
-              {!audit.live.checked
-                ? "No live checks yet: these are the review's notes. The live checks are running in the background."
-                : audit.live.checked < audit.live.total
-                  ? `Live checks from ${audit.live.checked} of ${audit.live.total} components; ${audit.live.total - audit.live.checked === 1 ? "the other is" : "the rest are"} being checked in the background.${audit.live.unseen ? ` ${audit.live.unseen} could not be checked: they are on none of the mapped screens.` : ""}`
-                  : `Live checks from all ${audit.live.total} components.${audit.live.unseen ? ` ${audit.live.unseen} could not be checked: they are on none of the mapped screens.` : ""}`}
-              {/* what "checked" covers: which widths and themes were measured, and how many components each */}
-              {audit.live.checked > 0 && Object.keys(audit.live.widths).length > 0 && (
-                <span className="text-muted-foreground block text-[12.5px]">
-                  Checked at {Object.entries(audit.live.widths).map(([w, n]) => `${w === "Frame" ? "its own size" : w} (${n})`).join(", ")}
-                  {Object.keys(audit.live.themes).length > 0 && `, in ${Object.entries(audit.live.themes).map(([t, n]) => `${t} (${n})`).join(", ")}`}. A width or theme not listed was not checked.
-                  {audit.live.widths[UNKNOWN_WIDTH] > 0 && ` ${audit.live.widths[UNKNOWN_WIDTH]} were checked before widths were recorded; they are being checked again in the background.`}
-                </span>
-              )}
-              <CodeChecks project={project} issues={audit.issues} />
-            </p>
           </header>
 
           {/* on a phone the filters wrap to several rows: they scroll away there instead of covering the list */}
@@ -263,23 +241,6 @@ function UnmatchedDecisions({ audit }: { audit: Audit }) {
   )
 }
 
-/** What the scan's code checks covered: the design-system linter and the consistency check (no AI). */
-function CodeChecks({ project, issues }: { project: Project; issues: AuditIssue[] }) {
-  const scan = project.scan as unknown as { lint?: { ran: boolean; tool: string; version?: string; reason?: string; findings: unknown[] }; consistency?: { families: unknown[]; deviations: unknown[] } }
-  const placed = (prefix: string) => issues.filter((x) => x.check.startsWith(prefix)).reduce((n, x) => n + x.findings.length, 0)
-  const parts: string[] = []
-  if (scan.lint?.ran) {
-    const n = scan.lint.findings.length
-    const here = placed("lint-")
-    parts.push(`Design-system lint (${scan.lint.tool} ${scan.lint.version}): ${n} finding${n === 1 ? "" : "s"}, ${here} on components and screens here${n > here ? `; the other ${n - here} are in files the canvas does not show, and in the export (code-checks.json)` : ""}.`)
-  } else if (scan.lint) parts.push(`Design-system lint not run: ${scan.lint.reason}.`)
-  if (scan.consistency) {
-    const n = scan.consistency.deviations.length
-    parts.push(`Consistency: ${scan.consistency.families.length} families of look-alike surfaces and component uses, ${n ? `${n} that differ from the rest (${placed("consistency-")} here)` : "none differing from the rest"}.`)
-  }
-  if (!parts.length) return null
-  return <span className="text-muted-foreground block text-[12.5px]">{parts.join(" ")}</span>
-}
 
 /** Priorities on screens ("dev mode"): the highest open priority of the issues each screen shows, and how many. */
 export function PriorityChip({ p }: { p?: { level: Priority; count: number } }) {
