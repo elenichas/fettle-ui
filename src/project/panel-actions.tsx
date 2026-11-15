@@ -44,66 +44,129 @@ export function ActionsTab(p: Props) {
   const fixable = entry.confidence !== "not-rendered" && import.meta.env.DEV
   const blocked = autofixBlocked(entry)
 
+  const hasFix = p.hasCode
+  const approved = (p.decision?.status === "apply-fix" || p.decision?.status === "approved") && p.status !== "fix-drafted"
+  const live = !!p.applied && (p.applied.state === "done" || p.applied.state === "running") && !p.applied.retired
+  const failing = p.a11y?.draft?.issues ?? 0
+  const s1: StepState = hasFix || approved ? "done" : "current"
+  const s2: StepState = approved ? "done" : hasFix ? "current" : "locked"
+  const s3: StepState = live ? (p.applied?.merged ? "done" : "current") : approved ? "current" : "locked"
+
   return (
-    <div className="space-y-6">
-      {fixable ? (
-        <section>
-          <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Fix it on the canvas</h3>
-          <div className="grid grid-cols-3 gap-2">
-            {TOOLS.map((t) => {
-              const busy = (t.id === "autofix" && autofixBusy) || (t.id === "ai" && fixer.busy)
-              const on = tool === t.id
-              return (
-                <button
-                  key={t.id}
-                  aria-pressed={on}
-                  disabled={(t.id === "autofix" && (autofixBusy || !!blocked)) || (t.id === "ai" && fixer.cli === false)}
-                  title={t.id === "autofix" && blocked ? `Autofix is off: ${blocked}` : undefined}
-                  onClick={() => {
-                    setTool(t.id)
-                    if (t.id === "autofix") p.runAutofix()
-                    if (t.id === "manual") p.setInspect(true)
-                    else p.setInspect(false)
-                  }}
-                  className={cn(
-                    "relative flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors disabled:opacity-50",
-                    on ? "border-foreground bg-foreground text-background" : "hover:bg-accent",
-                  )}
-                >
-                  {t.id === rec && <span className={cn("absolute top-2 right-2 rounded-full px-1.5 text-[12px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}>start here</span>}
-                  {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
-                  <span className="text-[13px] font-semibold">{t.label}</span>
-                  <span className={cn("text-[12px] leading-snug", on ? "opacity-75" : "text-muted-foreground")}>{t.sub}</span>
-                </button>
+    <ol className="space-y-3">
+      <Step n={1} title="Fix it" state={s1} status={hasFix ? "A fix is drafted" : fixable ? "Pick a way to fix it" : "Not on the canvas"}>
+        {fixable ? (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              {TOOLS.map((t) => {
+                const busy = (t.id === "autofix" && autofixBusy) || (t.id === "ai" && fixer.busy)
+                const on = tool === t.id
+                return (
+                  <button
+                    key={t.id}
+                    aria-pressed={on}
+                    disabled={(t.id === "autofix" && (autofixBusy || !!blocked)) || (t.id === "ai" && fixer.cli === false)}
+                    title={t.id === "autofix" && blocked ? `Autofix is off: ${blocked}` : t.sub}
+                    onClick={() => {
+                      setTool(t.id)
+                      if (t.id === "autofix") p.runAutofix()
+                      if (t.id === "manual") p.setInspect(true)
+                      else p.setInspect(false)
+                    }}
+                    className={cn(
+                      "relative flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50",
+                      on ? "border-foreground bg-foreground text-background" : "hover:bg-accent",
+                    )}
+                  >
+                    {t.id === rec && <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 text-[11px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}>start here</span>}
+                    {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
+                    <span className="text-[13px] font-semibold">{t.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {blocked ? (
+              <p className="text-muted-foreground mt-2 text-xs leading-snug">Autofix is off: {blocked}</p>
+            ) : (
+              p.preview &&
+              !tool && (
+                <p className="text-muted-foreground mt-2 text-xs leading-snug">
+                  {p.preview.changes.length
+                    ? `Autofix would make ${p.preview.changes.length} change${p.preview.changes.length > 1 ? "s" : ""} here. Start with it; use AI fix for what is left.`
+                    : "Autofix's rules have nothing to change here: use AI fix, or settle what is not real in Checks."}
+                </p>
               )
-            })}
+            )}
+            {tool && (
+              <div className="mt-3">
+                {tool === "manual" && <ManualTab {...p} fixer={fixer} />}
+                {tool === "autofix" && <AutofixResult {...p} />}
+                {tool === "ai" && <AiTab {...p} />}
+              </div>
+            )}
+            <Versions {...p} />
+          </>
+        ) : (
+          <p className="text-muted-foreground text-[13px]">This one is not rendered on the canvas, so it cannot be fixed here. Approve or remove it on the canvas.</p>
+        )}
+      </Step>
+
+      <Step n={2} title="Compare and approve" state={s2} status={approved ? (hasFix ? "Fix approved" : "Approved") : hasFix ? "Waiting for you" : "After a fix"}>
+        {s2 === "locked" ? (
+          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and approve it here.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {hasFix && (
+              <label className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-foreground" />
+                Show the original on the canvas, to compare
+              </label>
+            )}
+            {hasFix && p.a11y?.draft && (
+              <p className={cn("text-[12.5px]", failing ? "text-amber-700" : "text-emerald-700")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {approved ? (
+                <>
+                  <span className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+                    <Check className="size-4" /> {hasFix ? "Fix approved" : "Approved"}
+                  </span>
+                  <Btn className="ml-auto" onClick={() => p.setDecision(null)} title="Take the approval back">
+                    Unapprove
+                  </Btn>
+                </>
+              ) : (
+                <Btn primary disabled={!hasFix} onClick={() => (!failing || confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) && p.setDecision("apply-fix")}>
+                  <Check className="size-3.5" /> Approve fix
+                </Btn>
+              )}
+            </div>
           </div>
+        )}
+      </Step>
 
-          {blocked ? (
-            <p className="text-muted-foreground mt-2 text-xs leading-snug">Autofix is off: {blocked}</p>
-          ) : (
-            p.preview && tool !== "autofix" && (
-              <p className="text-muted-foreground mt-2 text-xs leading-snug">
-                {p.preview.changes.length
-                  ? `Autofix would make ${p.preview.changes.length} change${p.preview.changes.length > 1 ? "s" : ""} here, following ${[...new Set(p.preview.changes.map((c) => POLICIES.find((x) => x.id === c.policy)?.title).filter(Boolean))].join(", ") || "the policies"}. Run it first; use AI fix for what is left.`
-                  : "Autofix's rules have nothing to change here. What is open needs AI fix (or settling)."}
-              </p>
-            )
-          )}
-          <div className="mt-3">
-            {tool === "manual" && <ManualTab {...p} fixer={fixer} />}
-            {tool === "autofix" && <AutofixResult {...p} />}
-            {tool === "ai" && <AiTab {...p} />}
-          </div>
-        </section>
-      ) : (
-        <p className="text-muted-foreground text-[13px]">This one is not rendered on the canvas, so it cannot be fixed here. Approve or remove it on the canvas.</p>
-      )}
+      <Step n={3} title="Apply to the repo" state={s3} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Working…" : "On a branch") : approved ? "Ready" : "After approval"}>
+        <RepoSection {...p} />
+      </Step>
+    </ol>
+  )
+}
 
-      {fixable && <Versions {...p} />}
+type StepState = "done" | "current" | "locked"
 
-      <RepoSection {...p} />
-    </div>
+/** One step of the Actions tab: its number (a tick once done), title and where it stands, then what to do in it. */
+function Step({ n, title, state, status, children }: { n: number; title: string; state: StepState; status: string; children: React.ReactNode }) {
+  return (
+    <li className={cn("rounded-xl border", state === "current" && "border-foreground/25 shadow-sm")} aria-current={state === "current" ? "step" : undefined}>
+      <header className="flex items-center gap-2.5 px-3 py-2.5">
+        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold", state === "done" ? "bg-emerald-600 text-white" : state === "current" ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
+          {state === "done" ? <Check className="size-3.5" aria-label="Done" /> : n}
+        </span>
+        <h3 className={cn("text-[13.5px] font-semibold", state === "locked" && "text-muted-foreground")}>{title}</h3>
+        <span className="text-muted-foreground ml-auto text-[12px]">{status}</span>
+      </header>
+      <div className={cn("border-t px-3 py-3", state === "locked" && "opacity-70")}>{children}</div>
+    </li>
   )
 }
 
@@ -148,7 +211,7 @@ function AutofixResult(p: Props) {
 type HistoryView = { index: number; versions: Array<{ label: string; at: string; original: boolean }> }
 
 function Versions(p: Props) {
-  const { project, entry, onDraftsChanged, hasDraft } = p
+  const { project, entry, onDraftsChanged } = p
   const key = draftKey(entry.id)
   const [h, setH] = useState<HistoryView>({ index: 0, versions: [] })
   const load = () => fetch(`/__canvas/history?project=${encodeURIComponent(project.manifest.id)}&entry=${encodeURIComponent(key)}`).then((r) => r.json()).then(setH, () => {})
@@ -167,42 +230,34 @@ function Versions(p: Props) {
     p.onVersion()
     onDraftsChanged()
   }
-  if (!h.versions.length && !hasDraft) return null
+  if (h.versions.length < 2) return null
   return (
-    <section>
-      <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Versions</h3>
-      <div className="flex items-center gap-2">
-        <Btn disabled={h.index <= 0} onClick={() => go({ action: "undo" })} title="Undo the last fix">
-          <Undo2 className="size-3.5" /> Undo
-        </Btn>
-        <Btn disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} title="Redo">
-          <Redo2 className="size-3.5" /> Redo
-        </Btn>
-        {hasDraft && (
-          <label className="ml-auto flex items-center gap-1.5 text-xs">
-            <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-fuchsia-600" />
-            Peek at the original
-          </label>
-        )}
-      </div>
-      {!!h.versions.length && (
-        <ol className="mt-2.5 flex flex-wrap items-center gap-1">
-          {h.versions.map((v, i) => (
-            <li key={i} className="flex items-center gap-1">
-              {i > 0 && <span className="text-muted-foreground text-xs">→</span>}
-              <button
-                onClick={() => go({ action: "goto", to: i })}
-                aria-current={i === h.index ? "step" : undefined}
-                title={new Date(v.at).toLocaleString()}
-                className={cn("rounded-full border px-2 py-0.5 text-[12px]", i === h.index ? "border-foreground bg-foreground text-background" : "hover:bg-accent", i > h.index && "opacity-50")}
-              >
-                {v.label}
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
+      <span className="text-muted-foreground mr-1 text-[12px]" title="Every fix is a version: step back and forth between them">History</span>
+      <ol className="flex flex-wrap items-center gap-1">
+        {h.versions.map((v, i) => (
+          <li key={i} className="flex items-center gap-1">
+            {i > 0 && <span className="text-muted-foreground text-xs">→</span>}
+            <button
+              onClick={() => go({ action: "goto", to: i })}
+              aria-current={i === h.index ? "step" : undefined}
+              title={`${v.label} · ${new Date(v.at).toLocaleString()}`}
+              className={cn("rounded-full border px-2 py-0.5 text-[12px]", i === h.index ? "border-foreground bg-foreground text-background" : "hover:bg-accent", i > h.index && "opacity-50")}
+            >
+              {v.label}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <span className="ml-auto flex gap-1">
+        <button disabled={h.index <= 0} onClick={() => go({ action: "undo" })} title="Undo the last fix" aria-label="Undo" className="hover:bg-accent flex size-7 items-center justify-center rounded-md border disabled:opacity-40">
+          <Undo2 className="size-3.5" />
+        </button>
+        <button disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} title="Redo" aria-label="Redo" className="hover:bg-accent flex size-7 items-center justify-center rounded-md border disabled:opacity-40">
+          <Redo2 className="size-3.5" />
+        </button>
+      </span>
+    </div>
   )
 }
 
@@ -218,8 +273,8 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
     return { kind: "brief", label: "Remove it in the repo", removes: true, brief: `Remove ${entry.title}${entry.where ? ` (${entry.where})` : ""} and every use of it. Where it is used, replace it with what the reviewer says, or remove the use when the screen works without it.${decision?.note ? `\nReviewer: ${decision.note}` : ""}` }
   if ((d === "merge" || d === "variant") && !hasDraft)
     return { kind: "brief", label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo", brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.` }
-  if (status === "fix-drafted" && d) return { blocked: "The fix changed after you approved it. Look at it again and press Approve fix above the component: only an approved version is applied." }
-  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "fix-drafted" ? "Approve the fix first: press Approve fix above the component." : status === "needs-fix" || status === "regressed" ? "Fix it first, above: Autofix or AI fix drafts a fix. Approve the fix above the component, and it can be applied here." : "Nothing to apply yet: approve it (Approve above the component) and it can be applied here." }
+  if (status === "fix-drafted" && d) return { blocked: "The fix changed after you approved it. Look at it again and approve it in step 2: only an approved version is applied." }
+  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "fix-drafted" ? "Approve the fix first, in step 2." : status === "needs-fix" || status === "regressed" ? "Fix it in step 1 and approve the fix in step 2; then it can be applied here." : "Nothing to apply yet: approve it (Approve above the component) first." }
   if (!hasDraft)
     return entry.proposal
       ? { blocked: "There is no code yet. Draft it with AI fix above, then apply." }
@@ -261,11 +316,15 @@ function RepoSection(p: Props) {
 
   return (
     <section>
-      <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Apply to the repo</h3>
-      <p className="text-muted-foreground mb-2 text-xs">
-        {direct
-          ? <>The fix&apos;s edits to the app&apos;s files are merged into a local branch of {repo} as they are (no AI), then the canvas runs the repo&apos;s checks. Nothing is pushed.</>
-          : <><span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>Claude (through Claude Code on this machine, with your Claude account) writes the change into the code on a local branch of {repo}, then the canvas runs the repo&apos;s checks; if they fail, Claude gets one go at fixing them. Nothing is pushed. Each call is listed under AI activity.</>}
+      <p className="text-muted-foreground mb-2.5 text-xs leading-snug">
+        {direct ? (
+          <>The fix is merged into a local branch of {repo} as it is (no AI), then the repo&apos;s checks run. Nothing is pushed.</>
+        ) : (
+          <span title="Claude Code on this machine (your Claude account) writes the change; if the repo's checks fail, it gets one go at fixing them. Each call is listed under AI activity.">
+            <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
+            Claude writes the approved fix into a local branch of {repo}, then the repo&apos;s checks run. Nothing is pushed.
+          </span>
+        )}
       </p>
       {applied?.retired && applied.merged && (
         <p className="mb-2 flex items-center gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-[12.5px] text-emerald-800">
@@ -333,7 +392,10 @@ function RepoSection(p: Props) {
         </div>
       ) : "blocked" in plan ? (
         <>
-          {!(newRound && !decision?.status) && <p className="bg-muted/60 rounded-lg p-2.5 text-[12.5px]">{plan.blocked}</p>}
+          <Btn primary disabled title={plan.blocked}>
+            <GitBranch className="size-3.5" /> Apply the fix
+          </Btn>
+          {!(newRound && !decision?.status) && <p className="text-muted-foreground mt-2 text-[12.5px]">{plan.blocked}</p>}
           {!p.hasCode && !p.manual.length && <Instruct {...p} onApplied={onAppliedChanged} />}
         </>
       ) : (

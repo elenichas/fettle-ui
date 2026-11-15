@@ -617,7 +617,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             onAppliedChanged={refreshApplied}
             onDraftsChanged={refreshDrafts}
             decision={decisions.get(selectedEntry.id)}
-            setDecision={(status: Decision | null, note?: string) => decisions.set(selectedEntry.id, status, note)}
+            // approving a fix records the version approved, as the Approve above the frame does
+            setDecision={(status: Decision | null, note?: string) => decisions.set(selectedEntry.id, status, note, undefined, status === "apply-fix" ? versions[draftKey(selectedEntry.id)] : undefined)}
             onClose={() => setSelected(null)}
             panelTab={panelTab}
             setPanelTab={setPanelTab}
