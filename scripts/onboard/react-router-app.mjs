@@ -191,7 +191,8 @@ export function routerApp(repo, config) {
     // the component the route shows: the innermost one that comes from a file of the repo (wrappers are outside it)
     const names = [...element.matchAll(/<([A-Z]\w*)/g)].map((m) => m[1]).filter((n) => fromFile.has(n))
     const page = names.length ? fromFile.get(names[names.length - 1]) : entry
-    if (!routes.some((r) => r.path === full)) routes.push({ path: full, page, layouts: [] })
+    // (the component's name too: a routed page is often a named export, several to a file)
+    if (!routes.some((r) => r.path === full)) routes.push({ path: full, page, layouts: [], ...(names.length ? { component: names[names.length - 1] } : {}) })
   }
   for (const m of text.matchAll(/<Route\b([^>]*?)\bpath=["']([^"']+)["']/g)) {
     // the element may be before or after the path, and span several lines: read to this <Route>'s end

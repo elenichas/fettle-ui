@@ -80,6 +80,67 @@ const distance = (a: RGB, b: RGB) => {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 }
 
+/**
+ * A tag's attributes with classes added, without ever writing a second className: a string gets them appended, a
+ * class-merging call (cn, clsx, twMerge…) takes them as one more argument (on its own line when the call is written
+ * over several), and any other expression is wrapped in a template so its result keeps them.
+ */
+export function addClassTo(attrs: string, cls: string): string {
+  if (/className="/.test(attrs)) return attrs.replace(/className="([^"]*)"/, (_s, c) => `className="${c} ${cls}"`)
+  const at = attrs.indexOf("className={")
+  if (at < 0) return ` className="${cls}"` + attrs
+  let depth = 0
+  for (let i = at + "className=".length; i < attrs.length; i++) {
+    if (attrs[i] === "{") depth++
+    else if (attrs[i] === "}" && --depth === 0) {
+      const expr = attrs.slice(at + "className={".length, i)
+      const call = /^(\s*(?:cn|clsx|cx|twMerge|classNames)\()([\s\S]*?)(,?)(\s*)\)\s*$/.exec(expr)
+      const merged = call ? (/\n/.test(call[4]) ? `${call[1]}${call[2]},${call[4]}  "${cls}"${call[3]}${call[4]})` : `${call[1]}${call[2]}, "${cls}")`) : `\`\${${expr}} ${cls}\``
+      return attrs.slice(0, at) + `className={${merged}}` + attrs.slice(i + 1)
+    }
+  }
+  return attrs
+}
+
+/**
+ * Policy "touch-target", from what the live check measured: the links and buttons it found too small to tap, by the
+ * name it read for each ("Case study", "Reset demo"). The rule reads no sizes from the code (a link may get its size
+ * from a stylesheet, or have no class at all), so it only touches the controls a measurement says are too small:
+ * the one with that label, or with that text inside it. Each gets a minimum size (44px under "grow", 24px under
+ * "wcag") or a larger hit area that leaves its look alone ("hit-area").
+ */
+export function growTargets(code: string, names: string[], choices: PolicyChoices = {}): { code: string; changes: Change[] } {
+  const changes: Change[] = []
+  const policy = chosen(choices, "touch-target")
+  const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
+  if (!wanted.length) return { code, changes }
+  const done = new Set<string>()
+  let out = ""
+  let from = 0
+  const open = /<(a|Link|NavLink|button|Button)\b/g
+  for (let m = open.exec(code); m; m = open.exec(code)) {
+    const { end, selfClosing } = tagEnd(code, m.index)
+    const attrs = code.slice(m.index + m[0].length, end - (selfClosing ? 2 : 1))
+    const close = selfClosing ? -1 : code.indexOf(`</${m[1]}>`, end)
+    const inner = close < 0 ? "" : code.slice(end, close)
+    const label = /aria-label=["']([^"']+)["']/.exec(attrs)?.[1]
+    // its words: plain text, and the strings an expression may show ({open ? "Hide" : "Show"})
+    const text = inner.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")
+    const name = wanted.find((n) => !done.has(n) && (label === n || (!label && (text.trim() === n || text.includes(`"${n}"`) || text.includes(`'${n}'`) || new RegExp(`(^|[>}\\s])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([<{\\s]|$)`).test(inner)))))
+    if (!name || /\bmin-h-(6|11)\b|after:absolute/.test(attrs)) continue
+    done.add(name)
+    const iconOnly = !!label && !text.trim()
+    const cls =
+      policy === "hit-area"
+        ? "relative after:absolute after:top-1/2 after:left-1/2 after:size-full after:min-h-11 after:min-w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
+        : `inline-flex ${policy === "wcag" ? "min-h-6 min-w-6" : "min-h-11 min-w-11"} items-center${iconOnly ? " justify-center" : ""}`
+    out += code.slice(from, m.index + m[0].length) + addClassTo(attrs, cls)
+    from = end - (selfClosing ? 2 : 1)
+    changes.push({ rule: "Accessibility", detail: `${m[1] === "a" || /Link/.test(m[1]) ? "link" : "button"} “${name}” ${policy === "hit-area" ? "keeps its size, with a 44px hit area" : `gets a ${policy === "wcag" ? "24px" : "44px"} minimum size`} (the live check measured it too small)`, policy: "touch-target" })
+  }
+  return { code: out + code.slice(from), changes }
+}
+
 /* ───────────────────────── JSX scanning ───────────────────────── */
 
 /** Index just past the ">" that ends the opening tag starting at `start`, skipping braces and strings. */
@@ -295,24 +356,7 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
       /* accessibility: things you click are buttons, at least 44px */
       // Adds classes without ever writing a second className: a string gets them appended, an expression
       // (cn(...), a condition) is wrapped so its result keeps them.
-      const addClass = (cls: string) => {
-        if (/className="/.test(attrs)) return void (attrs = attrs.replace(/className="([^"]*)"/, (_s, c) => `className="${c} ${cls}"`))
-        const at = attrs.indexOf("className={")
-        if (at < 0) return void (attrs = ` className="${cls}"` + attrs)
-        let depth = 0
-        for (let i = at + "className=".length; i < attrs.length; i++) {
-          if (attrs[i] === "{") depth++
-          else if (attrs[i] === "}" && --depth === 0) {
-            const expr = attrs.slice(at + "className={".length, i)
-            // a class-merging call (cn, clsx, twMerge…) takes them as one more argument, on its own line when the
-            // call is written over several; anything else is wrapped in a template so its result keeps them
-            const call = /^(\s*(?:cn|clsx|cx|twMerge|classNames)\()([\s\S]*?)(,?)(\s*)\)\s*$/.exec(expr)
-            const merged = call ? (/\n/.test(call[4]) ? `${call[1]}${call[2]},${call[4]}  "${cls}"${call[3]}${call[4]})` : `${call[1]}${call[2]}, "${cls}")`) : `\`\${${expr}} ${cls}\``
-            attrs = attrs.slice(0, at) + `className={${merged}}` + attrs.slice(i + 1)
-            return
-          }
-        }
-      }
+      const addClass = (cls: string) => void (attrs = addClassTo(attrs, cls))
       const target = pol("touch-target") === "hit-area" ? "relative after:absolute after:-inset-1 after:content-['']" : "min-h-11 min-w-11"
       if ((name === "div" || name === "span") && /\bonClick=/.test(attrs) && !/\brole=/.test(attrs)) {
         rename = "button"
@@ -664,9 +708,25 @@ export function inScope(rootSelector: string, theme: Theme) {
   return rootSelector.split(",").every((part) => scopes.some((sc) => part.trim() === sc || part.trim().startsWith(`${sc} `) || part.includes(` ${sc} `)))
 }
 
+/** The job a theme variable's name says it does: a surface to draw on, a line, or (anything else that is a colour) text and marks. */
+export function cssTokenRole(name: string): "text" | "surface" | "border" {
+  if (/(border|separator|divider|line|outline|ring|stroke)/.test(name)) return "border"
+  if (/(background|(^|-)bg($|-)|surface|canvas|card|panel|paper|soft|material|popover|solid|wash|fill)/.test(name) || name === "muted") return "surface"
+  return "text"
+}
+/** Is a selector about something you press: a button, a link, a tab, a field (by its element or its class's name)? */
+export function cssControl(selector: string): boolean {
+  const last = selector.trim().split(/\s+|>/).pop() ?? ""
+  return /^(button|a|select|input|summary|textarea)\b/.test(last) || /(button|btn|link|tab|chip|toggle|nav-item|control|trigger|action|close|pill)/.test(last)
+}
+
 /**
  * Autofix for an app styled with plain CSS, on one component's rules, within its own theme:
- * a hard-coded colour that is exactly one of the theme's variables becomes that variable (policy: colour-tokens).
+ * - a hard-coded colour that is exactly one of the theme's variables becomes that variable (policy: colour-tokens),
+ *   and one that is near a variable doing the same job (text, surface, border) becomes that one;
+ * - text too faint to read on the theme's surfaces becomes the nearest text colour that can be read (text-contrast),
+ *   unless the component draws its own surface, which the rule cannot see through;
+ * - a control held under 44px by its own min-height gets 44px (touch-target), and text under 12px gets 12px (type-size).
  * Only where the variable reaches the element (the rule is inside the theme's scope), and never with another
  * theme's variables. In a theme with several appearances (light, dark), the literal must be the variable's value in
  * the first one: then the component keeps its look there and follows the others.
@@ -685,17 +745,73 @@ export function autofixCss(css: string, o: { selector: string; rules?: string[];
   const notes = new Set<string>()
   // the component's rules as the scan found them (its classes, limited to its theme's copy of shared ones)
   const own = o.rules ? new Set(o.rules.map((x) => x.replace(/\s+/g, " ").trim())) : null
-  for (const r of cssRules(css)) {
-    if (own ? !own.has(r.selector.replace(/\s+/g, " ").trim()) : !stylesComponent(r.selector, classes)) continue
-    // the theme's own definitions are not usages
-    if (r.selector === theme.scope || theme.appearances.some((a) => a.selector === r.selector)) continue
+  const mine = cssRules(css).filter((r) => (own ? own.has(r.selector.replace(/\s+/g, " ").trim()) : stylesComponent(r.selector, classes)) && r.selector !== theme.scope && !theme.appearances.some((a) => a.selector === r.selector))
+  // The theme's colours by the job their name says they do (cssTokenRole), for a literal that is no token's value:
+  // a colour is only ever replaced by a token of the same job (text by a text colour, a fill by a surface).
+  const roles = { text: [] as Array<{ name: string; rgb: RGB }>, surface: [] as Array<{ name: string; rgb: RGB }>, border: [] as Array<{ name: string; rgb: RGB }> }
+  for (const t of theme.appearances[0]?.tokens ?? []) {
+    const k = colourKey(t.value)?.split(",").map(Number)
+    if (k && k[3] === 1) roles[cssTokenRole(t.name)].push({ name: t.name, rgb: [k[0], k[1], k[2]] })
+  }
+  // what text sits on, when the component draws no surface of its own: the theme's page and card surfaces
+  const pageSurfaces = roles.surface.filter((t) => /^(background|bg|surface|canvas|card|page|paper)$/.test(t.name))
+  // (a surface the component draws itself: in the rule the text colour is in, or in its root's own rule. A hover or
+  // selected state's fill says nothing about what the resting text sits on.)
+  const drawsSurface = (body: string) => /(?:^|[;\s])background(?:-color)?\s*:\s*(?!\s|transparent|none|inherit|initial|unset)/.test(body)
+  const rootDraws = mine.some((r) => r.selector.split(",").some((x) => x.trim() === o.selector) && drawsSurface(r.body))
+  const contrastPolicy = chosen(o.policies, "text-contrast")
+  const nearest = (rgb: RGB, list: Array<{ name: string; rgb: RGB }>) => list.map((t) => ({ t, d: distance(rgb, t.rgb) })).sort((x, y) => x.d - y.d)[0]
+  for (const r of mine) {
+    const where = r.selector.split(",")[0].trim()
+    const ownSurface = rootDraws || drawsSurface(r.body)
     for (const d of r.body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
       const prop = d[1]
       if (prop.startsWith("--")) continue
+      const valueAt = r.bodyStart + d.index! + d[0].indexOf(d[2])
+      // policy "touch-target" (grow): a control whose own rule holds it under 44px is given 44px
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(d[2].trim())
+      if (prop === "min-height" && px && +px[1] >= 16 && +px[1] < 44 && cssControl(where) && chosen(o.policies, "touch-target") === "grow") {
+        edits.push({ at: valueAt, len: d[2].length, text: d[2].replace(px[0], "44px") })
+        changes.push({ rule: "Accessibility", detail: `${where} { min-height }: ${px[0]} → 44px, so it is easy to tap`, policy: "touch-target" })
+        continue
+      }
+      // policy "type-size": text under 12px goes up to 12px (both options do this)
+      if (prop === "font-size") {
+        const rem = /^(0?\.\d+)rem$/.exec(d[2].trim())
+        const small = px && +px[1] < 12 ? "12px" : rem && +rem[1] < 0.75 ? ".75rem" : null
+        if (small) {
+          edits.push({ at: valueAt, len: d[2].length, text: d[2].replace((px ?? rem)![0], small) })
+          changes.push({ rule: "Accessibility", detail: `${where} { font-size }: ${(px ?? rem)![0]} → ${small} (the smallest size that reads)`, policy: "type-size" })
+          continue
+        }
+      }
+      const role = prop === "color" ? "text" : /^background(-color)?$/.test(prop) ? "surface" : /^(border|outline)(-\w+)*(-color)?$/.test(prop) ? "border" : null
       for (const lit of d[2].matchAll(COLOUR_LITERAL)) {
         const key = colourKey(lit[0])
         const name = key && byValue.get(key)
-        if (!name) continue
+        if (!name) {
+          // not one of the theme's values: its nearest colour for the same job, when it is near, or (for text that
+          // cannot be read on the theme's surfaces) the nearest text colour that can
+          const k = key?.split(",").map(Number)
+          if (!k || k[3] !== 1 || !role || !inScope(o.selector, theme)) continue
+          const rgb: RGB = [k[0], k[1], k[2]]
+          const at = valueAt + lit.index!
+          if (role === "text" && !ownSurface && pageSurfaces.length && contrastPolicy !== "darken-surface" && pageSurfaces.some((sf) => contrast(rgb, sf.rgb) < 4.5)) {
+            const readable = roles.text.filter((t) => pageSurfaces.every((sf) => contrast(t.rgb, sf.rgb) >= 4.5))
+            const pick = contrastPolicy === "strongest-token" ? readable.map((t) => ({ t, d: -Math.min(...pageSurfaces.map((sf) => contrast(t.rgb, sf.rgb))) })).sort((x, y) => x.d - y.d)[0] : nearest(rgb, readable)
+            if (pick) {
+              edits.push({ at, len: lit[0].length, text: `var(--${pick.t.name})` })
+              changes.push({ rule: "Accessibility", detail: `${where} { color }: ${lit[0]} is too faint on the theme's surfaces → var(--${pick.t.name})`, policy: "text-contrast" })
+            }
+            continue
+          }
+          const near = nearest(rgb, roles[role])
+          if (near && near.d <= 0.05) {
+            edits.push({ at, len: lit[0].length, text: `var(--${near.t.name})` })
+            changes.push({ rule: "Theme colour", detail: `${where} { ${prop} }: ${lit[0]} → var(--${near.t.name}) (the theme's nearest ${role} colour)`, policy: "colour-tokens" })
+          }
+          continue
+        }
         if (!inScope(o.selector, theme)) {
           notes.add(`${r.selector.split(",")[0].trim()} is outside ${theme.scope}, where the ${theme.name} theme's variables are defined, so ${lit[0]} cannot become var(--${name}) here. Bring it into the theme's scope (AI fix).`)
           continue

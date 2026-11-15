@@ -153,7 +153,7 @@ try {
       const routes = config.framework === "next" ? nextRoutes(repo, config) : (router?.routes ?? [])
       write(path.join(dir, "routes.tsx"), routesModule(config, config.framework === "next" ? routes : []))
       const shown = routes.filter((r) => !r.server && !r.path.includes("["))
-      setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts] })) : [{ id: "screen-app", title: "The app" }]
+      setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts], ...(r.component ? { component: r.component } : {}) })) : [{ id: "screen-app", title: "The app" }]
       if (!shown.some((r) => r.path === "/")) setup.screens.unshift({ id: "screen-app", title: "The app", ...(shown.length ? { route: "/" } : {}) })
       if (routes.length && config.framework === "next") status.notes.push(`Pages: ${routes.length} in app/ (${shown.length} shown as screens${routes.length > shown.length ? `; ${routes.length - shown.length} need the server or a parameter: ${routes.filter((r) => !shown.includes(r)).map((r) => r.path).join(", ")}` : ""}).`)
       write(path.join(dir, "parts.tsx"), reactParts(config, config.library, repo))

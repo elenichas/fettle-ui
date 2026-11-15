@@ -10,7 +10,7 @@ import path from "node:path"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
-import { alignToFamilies, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
+import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
 import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
@@ -382,6 +382,28 @@ function deviationsToAlign(project: string, policies: PolicyChoices): FamilyDevi
 }
 
 /** The design-system linter's findings in a component's source file (scan.json › lint), for Autofix's lint rule. */
+/**
+ * The controls the last live check of an entry measured as too small to tap, by the name it read for each: what the
+ * touch-target rule may change (vite.autofix.ts growTargets). Read from the saved measurements, so the rule acts on
+ * evidence and not on a guess from class names.
+ */
+function smallTargets(project: string, entries: Array<string | undefined>, code: string): string[] {
+  try {
+    const saved = JSON.parse(fs.readFileSync(path.join(stateDir, "results", `${project}.json`), "utf8")) as { results?: Record<string, { findings?: Array<{ check: string; what: string; level: string; owner?: { name?: string } }> }> }
+    // only what this code draws: a control another component drew (the sample content's own trigger, a part imported
+    // from elsewhere) may carry the same words, and is not this fix's to change
+    const declares = (name?: string) => !name || new RegExp(`(?:function|const)\\s+${name}\\b`).test(code)
+    return entries
+      .filter((e): e is string => !!e)
+      .flatMap((e) => saved.results?.[e]?.findings ?? [])
+      .filter((f) => f.check === "Target size" && f.level === "fail" && declares(f.owner?.name))
+      .map((f) => /“([^”]+)”/.exec(f.what)?.[1] ?? "")
+      .filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
 function lintFor(project: string, where: string | undefined): LintFinding[] {
   const file = where?.replace(/:\d+$/, "")
   if (!file) return []
@@ -466,17 +488,31 @@ function draftFromSource(p: LoadedProject, where: string, title: string): string
   ].join("\n")
 }
 
+/** Pages that show the design system itself: a theme gallery, a style guide, a kitchen sink. */
+export const SHOWCASE = /(^|[\/_.-])(themes?|design-system|styleguide|style-guide|kitchen-sink|storybook|ds|tokens|swatches)([\/_.-]|$)/i
+
 /** A screen built from one of the app's own pages: where its page component is ("file:line"), from setup.json. */
 function screenWhere(p: LoadedProject, entry: string): string | null {
   try {
-    const setup = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "setup.json"), "utf8")) as { screens?: Array<{ id: string; files?: string[] }> }
-    const file = setup.screens?.find((s) => s.id === entry)?.files?.[0]
+    const setup = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "setup.json"), "utf8")) as { screens?: Array<{ id: string; files?: string[]; component?: string }> }
+    const screen = setup.screens?.find((s) => s.id === entry)
+    const file = screen?.files?.[0]
     if (!file) return null
+    // A page that shows the design system itself (a theme gallery, a style guide) hard-codes values on purpose: its
+    // swatches are the point. The rules would "fix" the specimens, so they do not run there.
+    if (SHOWCASE.test((screen as { route?: string }).route ?? "") || SHOWCASE.test(file)) throw new Error("This page shows the design system itself (a theme or style-guide page), where values are hard-coded on purpose. The rules do not run on it: settle its findings, or change it by hand.")
     const text = fs.readFileSync(path.join(p.abs, file), "utf8")
+    // a routed page (React Router) is the component its route names, wherever in the file it is declared
+    if (screen.component) {
+      const named = new RegExp(`^(?:export\\s+(?:default\\s+)?)?(?:function|const)\\s+${screen.component}\\b`, "m").exec(text)
+      if (named) return `${file}:${text.slice(0, named.index).split("\n").length}`
+    }
     // a server component (async) cannot be drawn or swapped on the canvas: no rule-based fix for it here
     const m = /^export default function ([A-Z]\w*)/m.exec(text)
     return m ? `${file}:${text.slice(0, m.index).split("\n").length}` : null
-  } catch {
+  } catch (e) {
+    // (the one reason that is said rather than swallowed: the page is a showcase)
+    if (/shows the design system itself/.test(String((e as Error).message))) throw e
     return null
   }
 }
@@ -1677,7 +1713,12 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             }
             // copy the source first: if it cannot be read, fail before recording anything in the history
             // a screen that is one of the app's own pages: its page component, found from setup.json
-            const where = body.where && /:\d+$/.test(body.where) ? body.where : (screenWhere(p, body.entry) ?? undefined)
+            let where: string | undefined
+            try {
+              where = body.where && /:\d+$/.test(body.where) ? body.where : (screenWhere(p, body.entry) ?? undefined)
+            } catch (e) {
+              return send(body.dry ? 200 : 400, body.dry ? { created: false, dry: true, changes: [], blocked: String((e as Error).message) } : { error: String((e as Error).message) })
+            }
             const copied = created ? (where ? draftFromSource(p, where, body.title ?? body.entry) : null) : null
             if (created && !copied) return send(400, { error: "The rules cannot reach this one: it is not a component or a page with its own file (a server-rendered page, or the whole app)." })
             // Dry run: what the rules would change on the version shown (the draft, or the source), writing nothing.
@@ -1690,7 +1731,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
               const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
               const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name))
-              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes], left: four.left })
+              const five = growTargets(four.code, smallTargets(p.id, [body.entry, body.id], four.code), policies)
+              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes], left: four.left })
             }
             beforeFix(p.id, body.entry)
             if (created && copied) {
@@ -1708,7 +1750,9 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
             // then the design-system linter's own replacements (same value always; nearest step under a "snap" policy)
             const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name)) : { code: third.code, changes: [], left: [] as string[] }
-            const result = { code: fourth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes] }
+            // then the controls the live check measured as too small to tap
+            const fifth = !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] }
+            const result = { code: fifth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes] }
             const broken = result.code !== before ? await parseError(result.code, file) : null
             if (broken) {
               if (created) fs.rmSync(file)

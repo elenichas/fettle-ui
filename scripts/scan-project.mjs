@@ -622,6 +622,15 @@ if (!prev || !changes) {
 }
 // shadcn's design-system linter, when installed: one more detector, its findings kept with the commit they describe
 out.lint = await uiLint(repo, { dirs: config.sourceDirs, cssFile })
+// "text-link is not a declared theme color": the linter reads class names as Tailwind utilities, so a class the app's
+// own stylesheet declares (.text-link { … }) looks like a colour that does not exist. Those are not findings.
+if (out.lint.ran) {
+  const own = (cls) => new RegExp(`\\.${cls.replace(/[-]/g, "\\-")}(?![\\w-])[^{}]*\\{`).test(css)
+  out.lint.findings = out.lint.findings.filter((f) => {
+    const cls = /^"([\w-]+)" is not a declared theme color/.exec(f.message)?.[1]
+    return !(cls && own(cls))
+  })
+}
 // The linter could not run this time (not installed, or it failed): keep what it last found, marked stale. The Audit
 // must not look cleaner because a detector was missing; the canvas says the findings are old wherever they show.
 if (!out.lint.ran && prev?.lint?.findings?.length)
