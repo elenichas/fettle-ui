@@ -10,7 +10,7 @@ import type { FrameA11y } from "./project-frame"
 import type { DecisionRecord, Dispositions } from "./decisions"
 import { autofixCodeApi } from "./draft-api"
 import { useAiFixer, type AutofixReport } from "./fix-step"
-import { STATUS, autofixBlocked, nextStep, openFindings, type Applied, type FixType, type Status } from "./review-model"
+import { STATUS, autofixBlocked, openFindings, type Applied, type FixType, type Status } from "./review-model"
 import type { ManualEdit, Picked } from "./manual"
 import { ChecksTab, type AutofixPreview } from "./panel-checks"
 import { ActionsTab } from "./panel-actions"
@@ -182,10 +182,6 @@ export function DetailPanel(p: Props) {
           )}
           {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[12px]">Showing the original</span>}
         </div>
-        <p className="mt-2 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-[12.5px] leading-snug" title={STATUS[status].hint}>
-          <span className="font-semibold">Next: </span>
-          {nextStep(entry, status)}
-        </p>
         <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
           {(
             [
