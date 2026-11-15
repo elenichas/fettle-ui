@@ -20,6 +20,9 @@ export type AutofixConfig = {
   border: string[]
   /** Type scale steps in px; text snaps to the nearest step, never below minText. */
   typeScale: number[]
+  /** Tailwind: the theme's named text steps (sm: 14): a snapped size is written as its name (text-sm), as the
+   *  design-system linter wants, not as another arbitrary value. */
+  typeSteps?: Record<string, number>
   minText: number
   /** Corner radius steps in px. */
   radius: number[]
@@ -128,7 +131,8 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
     return ok.length ? nearest(rgb, ok) : strongest(bgs)
   }
   const snapType = (px: number) => (pol("type-size") === "keep" ? Math.max(px, cfg.minText) : snapTypeStep(px))
-  const snapTypeStep = (px: number) => cfg.typeScale.filter((s) => s >= cfg.minText).reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a))
+  // halfway between two steps: the larger, so text never gets harder to read
+  const snapTypeStep = (px: number) => [...cfg.typeScale].sort((x, y) => x - y).filter((s) => s >= cfg.minText).reduce((a, b) => (Math.abs(b - px) <= Math.abs(a - px) ? b : a))
   const snapRadius = (px: number) => cfg.radius.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a))
   const snapGrid = (px: number) => Math.max(cfg.grid, Math.round(px / cfg.grid) * cfg.grid)
 
@@ -281,9 +285,11 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
       })
       attrs = attrs.replace(/\btext-\[(\d+(?:\.\d+)?)px\]/g, (s, n) => {
         const v = snapType(Number(n))
-        if (v === Number(n)) return s
-        note(Number(n) < cfg.minText ? "Accessibility" : "Tokens and brand", `${label} text-[${n}px] → text-[${v}px]`, "type-size")
-        return `text-[${v}px]`
+        const name = Object.entries(cfg.typeSteps ?? {}).find(([, px]) => px === v)?.[0]
+        if (v === Number(n) && !name) return s
+        const to = name ? `text-${name}` : `text-[${v}px]`
+        note(Number(n) < cfg.minText ? "Accessibility" : "Tokens and brand", `${label} text-[${n}px] → ${to}${v === Number(n) ? " (same size, on the scale)" : ""}`, "type-size")
+        return to
       })
 
       /* accessibility: things you click are buttons, at least 44px */

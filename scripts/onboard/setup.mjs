@@ -58,6 +58,19 @@ export function findLibrary(repo, config) {
     .map((f) => path.relative(repo, f))
 }
 
+/** Tailwind's text steps in px, with the theme's own (--text-<name> in rem or px) replacing or adding to them. */
+const TAILWIND_TEXT = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, "2xl": 24, "3xl": 30, "4xl": 36, "5xl": 48, "6xl": 60, "7xl": 72, "8xl": 96, "9xl": 128 }
+export function typeSteps(tokens) {
+  const own = {}
+  for (const t of tokens ?? []) {
+    const m = /^text-([\w-]+)$/.exec(t.name)
+    if (!m || /--/.test(m[1]) || /line-height|letter-spacing|font-weight/.test(m[1])) continue
+    const v = /^([\d.]+)(rem|px)$/.exec(String(t.value).trim())
+    if (v) own[m[1]] = v[2] === "rem" ? +v[1] * 16 : +v[1]
+  }
+  return { ...TAILWIND_TEXT, ...own }
+}
+
 /** For Tailwind: which tokens the app uses as text, surface and border colours, and its type and radius steps. */
 export function tailwindRoles(repo, config, tokens) {
   const names = tokens.map((t) => t.name).filter((n) => !/^(radius|font|shadow|spacing|breakpoint|ease|animate)/.test(n)).map((n) => n.replace(/^color-/, ""))
@@ -72,7 +85,10 @@ export function tailwindRoles(repo, config, tokens) {
     text: count("text").slice(0, 8),
     surface: surface.slice(0, 12),
     border: count("border").slice(0, 6),
-    typeScale: steps(sizes).length ? steps(sizes) : [12, 14, 16, 18, 24, 32],
+    // the theme's named text steps (Tailwind's, with the theme's own --text-* on top): the same scale the design-system
+    // linter checks against, so Autofix and the linter agree on what is "on the scale"
+    typeScale: [...new Set(Object.values(typeSteps(tokens)))].sort((a, b) => a - b),
+    typeSteps: typeSteps(tokens),
     minText: 12,
     radius: steps(radii, 1).length ? steps(radii, 1) : [8, 12, 16],
     grid: 4,
