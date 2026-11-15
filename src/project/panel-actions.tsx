@@ -451,6 +451,21 @@ function RepoSection(p: Props) {
 }
 
 /**
+ * The library file a component would most naturally move into: the one nearest to where it lives now (the longest
+ * shared folder path), and among equals the one that already holds the most components.
+ */
+export function suggestLibraryFile(library: string[], from: string, components: Array<{ name: string; file: string }>): string {
+  const shared = (a: string, b: string) => {
+    const [x, y] = [a.split("/").slice(0, -1), b.split("/").slice(0, -1)]
+    let n = 0
+    while (n < x.length && n < y.length && x[n] === y[n]) n++
+    return n
+  }
+  const size = (f: string) => components.filter((c) => c.file === f).length
+  return [...library].sort((a, b) => shared(b, from) - shared(a, from) || size(b) - size(a))[0] ?? ""
+}
+
+/**
  * A component that lives inside a screen's file (or any file that is not part of the library) can be promoted: moved
  * into a library file and imported from there everywhere it is used. Moving code between files is a change to the
  * repo that rules cannot make, so Claude does it on a branch like any other decision; main then has a new library
@@ -460,11 +475,17 @@ function Promote(p: Props & { live: boolean }) {
   const { project, entry } = p
   const library = project.config.library ?? []
   const file = entry.where?.replace(/:\d+$/, "")
-  const [to, setTo] = useState(library[0] ?? "")
+  const name = entry.inPlace?.component ?? entry.title
+  const scan = project.scan as unknown as { usage?: Array<{ name: string; file: string }>; components?: Array<{ name: string; file: string }> }
+  // where it is used now: what the move touches
+  const usedIn = [...new Set((scan.usage ?? []).filter((u) => u.name === name).map((u) => u.file))]
+  const uses = (scan.usage ?? []).filter((u) => u.name === name).length
+  const [to, setTo] = useState(() => suggestLibraryFile(library, file ?? "", scan.components ?? []))
+  // a library file that already has a component of this name cannot take another
+  const clash = (scan.components ?? []).some((c) => c.file === to && c.name === name)
   const [open, setOpen] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const name = entry.inPlace?.component ?? entry.title
   // only for code the repo has, outside the library, that is one component (not a screen, a group or a proposal);
   // and not while it has a branch on its way (step 2 shows that one, the promotion included)
   if (p.live || !file || !library.length || library.includes(file) || entry.proposal || /^(screen-|buttons~|themes$)/.test(entry.id) || project.config.kind === "page" || !import.meta.env.DEV) return null
@@ -494,6 +515,15 @@ function Promote(p: Props & { live: boolean }) {
           <p className="text-muted-foreground leading-snug">
             {name} is written in <code className="font-mono text-[12px]">{file}</code>, not in the library. Promoting moves it into a library file and imports it from there everywhere it is used, so every screen shares one version.
           </p>
+          <p className="leading-snug">
+            {uses ? (
+              <>
+                Used <b>{uses}</b> time{uses === 1 ? "" : "s"} in {usedIn.length} file{usedIn.length === 1 ? "" : "s"}: <span className="text-muted-foreground font-mono text-[12px]">{usedIn.slice(0, 4).map((f) => f.split("/").pop()).join(", ")}{usedIn.length > 4 ? `, +${usedIn.length - 4}` : ""}</span>. {usedIn.length > 1 ? "Those files change with it." : "Only its own file changes, besides the library."}
+              </>
+            ) : (
+              <span className="text-amber-700">The scan finds no use of it. Removing it may be the better decision than promoting it.</span>
+            )}
+          </p>
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground shrink-0">Into</span>
             <select value={to} onChange={(e) => setTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 font-mono text-[12px]" aria-label="The library file it moves into">
@@ -506,7 +536,8 @@ function Promote(p: Props & { live: boolean }) {
             <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
             Claude moves the code on branch canvas/{draftKey(entry.id)}, then the repo&apos;s checks run. Nothing is pushed. Once merged, it arrives on Review as a new library component.
           </p>
-          <Btn primary disabled={busy || p.live} onClick={go} title={p.live ? "This component already has a branch (step 2): merge or discard it first." : undefined}>
+          {clash && <p className="text-amber-700">{to.split("/").pop()} already has a component called {name}. Choose another file, or merge the two instead (Shift-click both on the canvas).</p>}
+          <Btn primary disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component already has a branch (step 2): merge or discard it first." : undefined}>
             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LibraryBig className="size-3.5" />} Promote {name}
           </Btn>
           {err && <p className="text-xs text-red-600">{err}</p>}

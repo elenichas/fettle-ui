@@ -144,7 +144,7 @@ export function growTargets(code: string, names: string[], choices: PolicyChoice
 /* ───────────────────────── JSX scanning ───────────────────────── */
 
 /** Index just past the ">" that ends the opening tag starting at `start`, skipping braces and strings. */
-function tagEnd(code: string, start: number): { end: number; selfClosing: boolean } {
+export function tagEnd(code: string, start: number): { end: number; selfClosing: boolean } {
   let depth = 0
   let quote: string | null = null
   for (let i = start; i < code.length; i++) {

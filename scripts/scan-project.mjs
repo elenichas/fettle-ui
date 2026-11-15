@@ -487,7 +487,27 @@ if (config.unusedKit) {
   const kitDir = path.join(repo, config.unusedKit)
   const kitFiles = fs.existsSync(kitDir) ? walk(kitDir) : []
   const alias = "@/" + config.unusedKit
-  const imports = files.filter((f) => src[f].includes(alias)).map(rel)
+  // Who imports it, anywhere in the repo: not only in the folders the canvas shows. A hook or a provider outside
+  // them (hooks/use-toast.ts) is still a use, and "nothing imports it" must be true before anyone deletes it.
+  const everywhere = (dir, out = []) => {
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (d.name === "node_modules" || d.name.startsWith(".") || d.name === "dist" || d.name === "build") continue
+      const f = path.join(dir, d.name)
+      if (d.isDirectory()) everywhere(f, out)
+      else if (/\.(tsx?|jsx?|mjs)$/.test(d.name)) out.push(f)
+    }
+    return out
+  }
+  const kitRel = config.unusedKit.replace(/\/$/, "")
+  const imports = everywhere(repo)
+    .filter((f) => !f.startsWith(kitDir + path.sep))
+    .filter((f) => {
+      const text = fs.readFileSync(f, "utf8")
+      if (text.includes(alias)) return true
+      // or by a relative path that lands in the kit
+      return [...text.matchAll(/from\s+["'](\.{1,2}\/[^"']+)["']/g)].some((m) => path.relative(repo, path.resolve(path.dirname(f), m[1])).split(path.sep).join("/").startsWith(kitRel + "/"))
+    })
+    .map(rel)
   unusedKit = { dir: config.unusedKit, files: kitFiles.length, importedBy: imports }
 }
 

@@ -13,12 +13,14 @@ import { consistencyNotes, hasLint, lintNotes, type ScanDeviation, type ScanLint
 /** Components that arrived from main since the scan before last, as Review entries rendered with no props. */
 export function newFromMain(project: Project): Section | null {
   const c = project.changes
-  if (!c.added.length) return null
+  // a component promoted to the library is not news to review: it goes straight to its library page (promotedEntries)
+  const added = c.added.filter((x) => !isPromotion(project, x))
+  if (!added.length) return null
   const by = c.commits[0]
   return {
     title: "New from main",
     blurb: `${c.commits.length} commit${c.commits.length > 1 ? "s" : ""} since the last review (${c.from} → ${c.to}). New components are rendered with no props, so check what they need.`,
-    entries: c.added.map(
+    entries: added.map(
       (a): Entry => ({
         id: autoId(a.file, a.name),
         title: `${a.name} · new`,
@@ -35,6 +37,41 @@ export function newFromMain(project: Project): Section | null {
   }
 }
 
+/** A component main gained in a library file while losing one of the same name elsewhere: it was moved in (promoted). */
+const isPromotion = (project: Project, a: { name: string; file: string }) =>
+  (project.config.library ?? []).includes(a.file) && project.changes.removed.some((r) => r.name === a.name && r.file !== a.file)
+
+/**
+ * Promoted components, placed where they now live: in the section of the library page that already shows that
+ * file's components (or a section of their own), with a note of where they came from. Nothing to decide.
+ */
+function withPromoted(project: Project, pages: Page[]): Page[] {
+  const moved = project.changes.added.filter((a) => isPromotion(project, a))
+  if (!moved.length) return pages
+  const known = new Set(pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).map((e) => e.where?.replace(/:\d+$/, "") + "~" + e.title))
+  const target = pages.find((p) => p.id === "components") ?? pages.find((p) => p.kind !== "review")
+  if (!target) return pages
+  return pages.map((p) => {
+    if (p !== target) return p
+    let sections = p.sections
+    for (const a of moved) {
+      if (known.has(`${a.file}~${a.name}`)) continue
+      const from = project.changes.removed.find((r) => r.name === a.name)?.file
+      const entry: Entry = {
+        id: autoId(a.file, a.name),
+        title: a.name,
+        where: `${a.file}:${a.line}`,
+        confidence: "assumed",
+        assumptions: ["Rendered with no props: it has no sample content yet"],
+        findings: [{ level: "info", text: `Promoted to the library${from ? ` from ${from}` : ""} (${project.changes.to}). Give it sample content to see its states.` }],
+      }
+      const at = sections.findIndex((sec) => sec.entries.some((e) => e.where?.startsWith(`${a.file}:`)))
+      sections = at >= 0 ? sections.map((sec, i) => (i === at ? { ...sec, entries: [...sec.entries, entry] } : sec)) : [...sections, { title: "Promoted", entries: [entry] }]
+    }
+    return { ...p, sections }
+  })
+}
+
 /**
  * The Review page gets new components from main on top of what the manifest lists. Approved components are placed on
  * a library page (placements.json); they leave Review and stay put there whatever later scans say. A component from
@@ -46,7 +83,7 @@ const shown = (p: Page) => p.kind !== "review" || p.sections.some((s) => s.entri
 function pagesOf(project: Project, placements: Placement[]): Page[] {
   const fresh = newFromMain(project)
   let base = project.manifest.pages.map((p) => (p.kind === "review" && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
-  base = withButtonGroups(project, base)
+  base = withPromoted(project, withButtonGroups(project, base))
   if (!placements.length) return withFound(project, base).filter(shown)
   const placed = new Set(placements.map((p) => p.id))
   const known = new Map(base.flatMap((p) => p.sections.flatMap((s) => s.entries)).map((e) => [e.id, e]))

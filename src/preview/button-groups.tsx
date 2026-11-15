@@ -3,9 +3,10 @@
  * (its states) on the left, and what the reviewer's decision turns it into on the right.
  * Buttons are rebuilt from their class lists with their real labels; the "after" is the real library component.
  */
-import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import type { Project } from "@/projects"
 import { buttonGroups, buttonKey, describe, groupId, lookName, mainLook, type Choice, type Plan, type RawButton } from "@/project/consolidate"
+import { LOOK_PROPS, measurable, proofOf, type Look, type Proof } from "@/project/look-proof"
 
 // Positioning and outer spacing belong to where the button sits, not to what it looks like.
 const tidy = (cls: string) =>
@@ -81,6 +82,62 @@ function After({ b, choice, parts }: { b: RawButton; choice?: Choice; parts: Rec
   )
 }
 
+/**
+ * What each button would be replaced with (the reviewer's choice, else the suggestion), drawn next to the button as
+ * the repo has it and measured: the proof that they look the same, or what differs (look-proof.ts). The pairs are
+ * laid out but not shown, with the same words on both, in the frame's own theme.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function Proofs({ group, buttons, plan, parts }: { group: string; buttons: RawButton[]; plan: Plan; parts: Record<string, ComponentType<any>> }) {
+  const host = useRef<HTMLDivElement>(null)
+  const targets = buttons.flatMap((b) => {
+    const c = plan.choices[buttonKey(b)]
+    const t = c?.action === "replace" ? (c.addVariant ? null : { component: c.component, props: c.props }) : !c && b.match ? { component: b.match.component, props: (b.match.props ?? {}) as Record<string, string> } : null
+    return t && parts[t.component] && measurable(mainLook(b).cls) ? [{ b, ...t }] : []
+  })
+  const signature = targets.map((t) => `${buttonKey(t.b)}>${t.component}${JSON.stringify(t.props)}`).join("|")
+  useEffect(() => {
+    let alive = true
+    const read = (el: Element | null | undefined): Look | null => {
+      if (!el) return null
+      const cs = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      return { ...Object.fromEntries(LOOK_PROPS.map((p) => [p, cs.getPropertyValue(p)])), width: `${r.width}px`, height: `${r.height}px` }
+    }
+    const measure = () => {
+      if (!alive || !host.current) return
+      const proofs: Record<string, Proof> = {}
+      for (const row of host.current.querySelectorAll<HTMLElement>("[data-proof]")) {
+        const before = read(row.querySelector("[data-before] > *"))
+        const after = read(row.querySelector("[data-after] button, [data-after] a, [data-after] [role=button]") ?? row.querySelector("[data-after] > *"))
+        if (before && after) proofs[row.dataset.proof!] = proofOf(row.dataset.target!, before, after)
+      }
+      parent !== window && parent.postMessage({ __preview: true, type: "proof", group, proofs }, location.origin)
+    }
+    // once fonts are in (they change every width), and again shortly after for styles that arrive late
+    void document.fonts?.ready.then(() => requestAnimationFrame(measure))
+    const t = setTimeout(measure, 900)
+    return () => ((alive = false), clearTimeout(t))
+  }, [group, signature])
+  return (
+    <div ref={host} aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", pointerEvents: "none" }}>
+      {targets.map(({ b, component, props }) => {
+        const C = parts[component]
+        return (
+          <div key={buttonKey(b)} data-proof={buttonKey(b)} data-target={describe({ action: "replace", component, props })} style={{ display: "flex", gap: 24, padding: 8 }}>
+            <span data-before style={{ display: "inline-flex" }}>
+              <button type="button" tabIndex={-1} className={tidy(mainLook(b).cls)}>{words(b)}</button>
+            </span>
+            <span data-after style={{ display: "inline-flex" }}>
+              <C {...props} label={b.label} onClick={() => {}} tabIndex={-1}>{words(b)}</C>
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function ButtonGroupSpecimen({ project, id, parts }: { project: Project; id: string; parts: Record<string, ComponentType<any>> }) {
   // The reviewer's plan is posted by the canvas (frames have their own storage).
@@ -94,7 +151,8 @@ export function ButtonGroupSpecimen({ project, id, parts }: { project: Project; 
   if (!g) return <p style={{ padding: 16 }}>No button group “{id}”.</p>
   const th: CSSProperties = { ...mono, textAlign: "left", padding: "10px 14px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }
   return (
-    <div style={{ background: "#f6f7f9", padding: 20 }}>
+    <div style={{ background: "#f6f7f9", padding: 20, position: "relative" }}>
+      <Proofs group={id} buttons={g.buttons} plan={plan} parts={parts} />
       {g.looks.map((l) => (
         <div key={l.sig} style={{ background: "#fff", borderRadius: 14, border: "1px solid #e5e7eb", marginBottom: 16, overflow: "hidden" }}>
           <div style={{ padding: "10px 14px", font: "600 13px/1.3 ui-sans-serif, system-ui, sans-serif", color: "#111827", display: "flex", gap: 8, alignItems: "baseline" }}>

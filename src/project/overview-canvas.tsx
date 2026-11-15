@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Wand2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
+import { buttonGroups } from "./consolidate"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { Sidebar, SidebarToggle } from "./sidebar"
@@ -31,6 +32,16 @@ export function coverageOf(entries: Array<{ id: string; title: string }>, result
     const broken = !!r?.findings?.some((f) => f.check === "Renders" && f.level === "fail")
     return { id: e.id, title: e.title, page: pageOf(e.id), state: !r ? "waiting" : r.unseen ? "unreached" : broken ? "broken" : "checked", widths: r?.viewports ?? [], themes: r?.themes ?? [], issues: r?.issues ?? 0 }
   })
+}
+
+/** How much of the app's UI comes from its library, from the scan: the figure consolidation moves. */
+export type LibraryHealth = { fromLibrary: number; byHand: number; share: number | null; groups: number; duplicates: number; unused: { dir: string; files: number } | null }
+export function libraryHealth(scan: { rawButtons?: unknown[]; libraryButtons?: Array<{ name: string }>; usage?: Array<{ name: string }>; duplicates?: unknown[]; unusedKit?: { dir: string; files: number; importedBy: unknown[] } | null }, groups: number): LibraryHealth {
+  const names = new Set((scan.libraryButtons ?? []).map((l) => l.name))
+  const fromLibrary = (scan.usage ?? []).filter((u) => names.has(u.name)).length
+  const byHand = scan.rawButtons?.length ?? 0
+  const unused = scan.unusedKit && scan.unusedKit.files > 0 && !scan.unusedKit.importedBy.length ? { dir: scan.unusedKit.dir, files: scan.unusedKit.files } : null
+  return { fromLibrary, byHand, share: fromLibrary + byHand ? Math.round((fromLibrary / (fromLibrary + byHand)) * 100) : null, groups, duplicates: scan.duplicates?.length ?? 0, unused }
 }
 
 /** The one thing to do next, from where the work stands. */
@@ -75,6 +86,20 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const next = nextStep({ setup: problems.length, open: open.length, fixable, drafts: drafts.length, branches: live.length, unmerged, waiting: count("waiting") })
   const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=draft`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
+  const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
+  const review = `${projectPath(manifest.id, "components", "review")}`
+  const cleanup = applied.find((a) => a.entry === "unused-kit" && !a.retired)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const removeUnused = () => {
+    if (!health.unused || !confirm(`Make a branch that deletes ${health.unused.dir} (${health.unused.files} files nothing imports)? The repo's checks run on it, and nothing is pushed.`)) return
+    setRemoving("")
+    repoApi
+      .apply({ project: manifest.id, entry: "unused-kit", id: "unused-kit", title: `Remove unused ${health.unused.dir}`, kind: "brief", brief: `Remove ${health.unused.dir}: nothing imports it.`, ops: [{ op: "remove", path: health.unused.dir }] })
+      .then(() => {
+        const poll = () => void repoApi.list(manifest.id).then((l) => (setApplied(l), l.find((a) => a.entry === "unused-kit")?.state === "running" ? setTimeout(poll, 2500) : setRemoving(null)))
+        poll()
+      }, (e) => setRemoving(String((e as Error).message)))
+  }
   const rows = gapsOnly ? coverage.filter((c) => c.state !== "checked") : coverage
   const STATE: Record<Coverage["state"], { label: string; className: string; why: string }> = {
     checked: { label: "Checked", className: "bg-emerald-500/15 text-emerald-700", why: "Measured on the rendered component." },
@@ -138,6 +163,74 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
             <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`branch${unmerged === 1 ? "" : "es"} to merge`} onClick={() => setCanvas("components")}>committed locally</Stat>
             <Stat icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
           </section>
+
+          {/* the library: how much of the UI comes from it, and what would bring more of it in */}
+          {(health.share !== null || health.duplicates > 0 || health.unused) && (
+            <section aria-label="Library" className="bg-background rounded-xl border shadow-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b p-4">
+                <h2 className="text-[15px] font-semibold">Library</h2>
+                {health.share !== null && (
+                  <p className="text-muted-foreground text-[13px]">
+                    <b className="text-foreground tabular-nums">{health.share}%</b> of the app&apos;s buttons come from the library
+                    <span className="ml-1">({health.fromLibrary} uses of library buttons, {health.byHand} written by hand)</span>
+                  </p>
+                )}
+              </div>
+              {health.share !== null && (
+                <div className="px-4 pt-3" aria-hidden="true">
+                  <div className="bg-muted flex h-2 overflow-hidden rounded-full">
+                    <span className="bg-foreground" style={{ width: `${health.share}%` }} />
+                    <span className="bg-amber-400" style={{ width: `${100 - health.share}%` }} />
+                  </div>
+                </div>
+              )}
+              <ul className="divide-y text-[13px]">
+                {health.byHand > 0 && (
+                  <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <b className="tabular-nums">{health.byHand}</b> button{health.byHand === 1 ? "" : "s"} written by hand, in {health.groups} group{health.groups === 1 ? "" : "s"} by type.
+                      <span className="text-muted-foreground"> Each is measured against the library component it could be, so you see what replacing it changes.</span>
+                    </span>
+                    {health.groups > 0 && <a href={review} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">Decide on Review <ArrowRight className="size-3.5" /></a>}
+                  </li>
+                )}
+                {health.duplicates > 0 && (
+                  <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <b className="tabular-nums">{health.duplicates}</b> component{health.duplicates === 1 ? "" : "s"} written twice under two names.
+                      <span className="text-muted-foreground"> Shift-click both on the Components canvas to compare, then keep one.</span>
+                    </span>
+                    <button onClick={() => setCanvas("audit")} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">See in the Audit <ArrowRight className="size-3.5" /></button>
+                  </li>
+                )}
+                {health.unused && (
+                  <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <b className="tabular-nums">{health.unused.files}</b> files in <code className="font-mono text-[12px]">{health.unused.dir}</code> that nothing imports.
+                      <span className="text-muted-foreground"> A kit that was installed and never used: it reads as the library and is not.</span>
+                      {cleanup && (
+                        <span className={cn("mt-1 block text-[12.5px]", cleanup.state === "error" || (cleanup.checks && !cleanup.checks.ok) ? "text-red-700" : "text-emerald-700")}>
+                          {cleanup.state === "running"
+                            ? "Removing them on a branch…"
+                            : cleanup.state === "error"
+                              ? `The removal did not finish: ${cleanup.error}`
+                              : cleanup.merged
+                                ? `Removed: ${cleanup.branch} is merged.`
+                                : `${cleanup.branch} @ ${cleanup.sha} removes them. ${cleanup.checks?.ok ? `The repo's checks pass (${cleanup.checks.ran.join(", ")}): push and merge it from Branches.` : "The repo's checks fail without them, so something does use them: do not merge it."}`}
+                        </span>
+                      )}
+                      {removing && <span className="mt-1 block text-[12.5px] text-red-700">{removing}</span>}
+                    </span>
+                    {(!cleanup || cleanup.state === "error") && (
+                      <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Makes a local branch that deletes the folder, with no AI, then the repo's checks run. Nothing is pushed.">
+                        <Trash2 className="size-3.5" /> Remove on a branch
+                      </button>
+                    )}
+                  </li>
+                )}
+              </ul>
+            </section>
+          )}
 
           {/* coverage: what "no issues" covers */}
           <section aria-label="Coverage" className="bg-background rounded-xl border shadow-sm">

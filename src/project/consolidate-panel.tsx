@@ -3,7 +3,7 @@
  * Decide for the whole group, for every button with the same look, or one by one; the frame on the canvas
  * shows the result next to the original as you go.
  */
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { motion } from "motion/react"
 import { Check, ClipboardCopy, Combine, Eraser, GitBranch, LoaderCircle, Sparkles, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
@@ -13,6 +13,7 @@ import { usePolicies } from "./policies-panel"
 import type { Applied } from "./review-model"
 import { cn } from "@/lib/utils"
 import type { Entry } from "./types"
+import { describeDiffs, measurable, type Proof } from "./look-proof"
 import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook, outcome, primitiveName, suggest, type ButtonGroup, type Choice, type Consolidation, type RawButton } from "./consolidate"
 
 type Props = {
@@ -75,10 +76,53 @@ function Pick({ value, options, onChange, label }: { value?: Choice; options: Ch
   )
 }
 
+/** The proofs the group's preview measured: each button next to what it would become (look-proof.ts). */
+function useProofs(group: string) {
+  const [proofs, setProofs] = useState<Record<string, Proof>>({})
+  useEffect(() => {
+    const on = (e: MessageEvent) => e.origin === location.origin && e.data?.__preview && e.data.type === "proof" && e.data.group === group && setProofs(e.data.proofs)
+    window.addEventListener("message", on)
+    return () => window.removeEventListener("message", on)
+  }, [group])
+  return proofs
+}
+
+/** What the proof says about a button and what it would become, in one line under its choice. */
+function ProofLine({ proof, states }: { proof?: Proof; states: number }) {
+  if (!proof) return null
+  return proof.identical ? (
+    <p className="mt-1 flex items-start gap-1 text-[12px] leading-snug text-emerald-700">
+      <Check className="mt-0.5 size-3 shrink-0" />
+      <span>
+        Measured: looks identical to <code className="font-mono">{proof.target}</code>.{states ? " It has states in code, so which prop each becomes needs AI." : ""}
+      </span>
+    </p>
+  ) : (
+    <p className="mt-1 text-[12px] leading-snug text-amber-700" title={proof.diffs.map((d) => `${d.prop}: ${d.before} → ${d.after}`).join("\n")}>
+      Measured against <code className="font-mono">{proof.target}</code>: replacing it changes its {describeDiffs(proof.diffs)}.{states ? " It also has states in code, so the change needs AI." : ""}
+    </p>
+  )
+}
+
 export function ConsolidatePanel({ project, entry, group: g, consolidation, confirmed, setConfirmed, onClose, applied, onAppliedChanged }: Props) {
   const [applyErr, setApplyErr] = useState<string | null>(null)
   const policies = usePolicies(project.manifest.id)
   const { plan, choose, setRule } = consolidation
+  const proofs = useProofs(entry.id)
+  // A decision the canvas can carry out by itself: a plain <button> with no states in code, replaced by a library
+  // component. The edit is the same whatever the two look like; what the measurement adds is that the reviewer
+  // decides knowing exactly what changes. When every decided button is such an edit, the plan needs no AI.
+  const libraryFile = (name: string) => (project.scan.libraryButtons as Array<{ name: string; file: string }>).find((l) => l.name === name)?.file
+  const mechanical = (b: RawButton) => {
+    const c = plan.choices[buttonKey(b)]
+    const proof = proofs[buttonKey(b)]
+    // (measured against exactly this replacement: without that, nobody knows what the edit changes)
+    return !!c && c.action === "replace" && !c.addVariant && !b.states.length && !!libraryFile(c.component) && proof?.target === describe(c)
+  }
+  const proven = (b: RawButton) => proofs[buttonKey(b)]?.target === describe(plan.choices[buttonKey(b)] as Choice) ? proofs[buttonKey(b)] : undefined
+  const changing = g.buttons.filter((b) => plan.choices[buttonKey(b)] && plan.choices[buttonKey(b)].action !== "keep")
+  const byHand = changing.filter((b) => !mechanical(b))
+  const direct = changing.length > 0 && !byHand.length
   const [name, setName] = useState(() => (g.buttons.map((b) => plan.choices[buttonKey(b)]).find((c) => c?.action === "new") as { name: string } | undefined)?.name ?? primitiveName(g.kind))
   const [copied, setCopied] = useState(false)
   const o = outcome(g, plan)
@@ -90,7 +134,13 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
   const briefText = () => consolidationBrief(project, { choices: Object.fromEntries(g.buttons.map((b) => [buttonKey(b), plan.choices[buttonKey(b)]]).filter(([, c]) => c)), rules: { [g.kind]: plan.rules[g.kind] ?? "" } }).join("\n")
   const applyPlan = () => {
     setApplyErr(null)
-    repoApi.apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText() }).then(onAppliedChanged, (e) => setApplyErr(String((e as Error).message)))
+    const ops = direct
+      ? changing.map((b) => {
+          const c = plan.choices[buttonKey(b)] as Extract<Choice, { action: "replace" }>
+          return { op: "replace-button" as const, file: b.file, line: b.line, component: c.component, props: c.props, from: libraryFile(c.component)! }
+        })
+      : undefined
+    repoApi.apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText(), ops }).then(onAppliedChanged, (e) => setApplyErr(String((e as Error).message)))
   }
   const copy = async () => {
     await navigator.clipboard.writeText(briefText())
@@ -182,11 +232,14 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.label}</span>
                       <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{b.file.split("/").pop()}:{b.line}</span>
                     </div>
-                    {b.match && !b.match.exact && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Shaped like {b.match.component}, but {b.match.notes.join("; ")}.</p>}
-                    {b.match?.exact && !!b.match.notes.length && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">{b.match.notes.join("; ")}.</p>}
+                    {/* what the scan read from the classes, until the preview has measured the pair: then the measurement speaks */}
+                    {!proofs[buttonKey(b)] && b.match && !b.match.exact && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Shaped like {b.match.component}, but {b.match.notes.join("; ")}.</p>}
+                    {!proofs[buttonKey(b)] && b.match?.exact && !!b.match.notes.length && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">{b.match.notes.join("; ")}.</p>}
                     <div className="mt-1.5">
                       <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={optionsFor(project, b, g, name, chosen(policies.choices, "consolidation"))} onChange={(c) => choose({ [buttonKey(b)]: c })} />
                     </div>
+                    <ProofLine proof={proofs[buttonKey(b)]} states={b.states.length} />
+                    {!measurable(mainLook(b).cls) && <p className="text-muted-foreground mt-1 text-[12px] leading-snug">Its look comes from a stylesheet rule around it, not from its own classes, so it cannot be measured out of place. Compare it by eye in the app.</p>}
                   </li>
                 ))}
               </ul>
@@ -243,7 +296,22 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                 <button onClick={applyPlan} className="bg-primary text-primary-foreground flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium">
                   <GitBranch className="size-3.5" /> Apply the plan in the repo
                 </button>
-                <p className="text-muted-foreground mt-1">Claude makes branch canvas/{draftKey(entry.id)} from main with every button changed as planned, then the repo&apos;s checks run.</p>
+                {direct ? (
+                  <p className="text-muted-foreground mt-1">
+                    <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
+                    {changing.length === 1 ? "This button is" : `These ${changing.length} buttons are`} replaced by an edit to branch canvas/{draftKey(entry.id)}: the tag, its props and the import; classes that say where it sits are kept. Then the repo&apos;s checks run.{" "}
+                    {(() => {
+                      const differ = changing.filter((b) => proven(b) && !proven(b)!.identical).length
+                      const same = changing.filter((b) => proven(b)?.identical).length
+                      return differ ? `${differ} will look different, as measured above${same ? `; ${same} will look the same` : ""}.` : same === changing.length ? "All were measured to look the same." : ""
+                    })()}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground mt-1">
+                    <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
+                    Claude makes branch canvas/{draftKey(entry.id)} from main with every button changed as planned, then the repo&apos;s checks run. {byHand.length} of {changing.length} cannot be done by an edit alone: {byHand.length === 1 ? "it has" : "they have"} states in code, could not be measured, {byHand.length === 1 ? "is" : "are"} removed, or {byHand.length === 1 ? "needs" : "need"} something new in the library.
+                  </p>
+                )}
                 {applied?.state === "error" && <p className="mt-1 text-red-600">Last attempt failed: {applied.error}</p>}
               </>
             )}

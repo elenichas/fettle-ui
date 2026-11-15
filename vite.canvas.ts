@@ -10,6 +10,7 @@ import path from "node:path"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
+import { applyOps as applyRepoOps, type Op } from "./vite.ops.ts"
 import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
@@ -890,7 +891,7 @@ export type AppliedRecord = {
  * - brief: follow written instructions (remove a component, merge duplicates, consolidate buttons, move a helper into the library)
  */
 export type ApplyKind = "fix" | "new" | "brief"
-type ApplyRequest = { project: string; entry: string; id?: string; title?: string; where?: string; note?: string; kind: ApplyKind; brief?: string; /** It deletes the component: once merged there is nothing left to check. */ removes?: boolean }
+type ApplyRequest = { project: string; entry: string; id?: string; title?: string; where?: string; note?: string; kind: ApplyKind; brief?: string; /** It deletes the component: once merged there is nothing left to check. */ removes?: boolean; /** changes written in without AI (vite.ops.ts): when given, they are the whole change */ ops?: Op[] }
 const appliedFile = (id: string) => path.join(stateDir, "applied", `${id}.json`)
 function readApplied(id: string): Record<string, AppliedRecord> {
   try {
@@ -1176,9 +1177,12 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       const direct = isPage(p) && body.kind === "fix" && !!draft
       // A React fix that only changes code inside declarations the file already has is written in as it is, too.
       const plan = !isPage(p) && body.kind === "fix" && draft ? directPlan(p, draft, worktree) : null
-      const written = !!plan && "edits" in plan
+      // a change the canvas can write by itself (a proven replacement, files nothing uses): vite.ops.ts
+      const ops = Array.isArray(body.ops) && body.ops.length ? body.ops : null
+      const written = (!!plan && "edits" in plan) || !!ops
       let stdout = ""
-      if (direct) {
+      if (ops) stdout = applyRepoOps(ops, worktree, p.aliasRoot)
+      else if (direct) {
         const merged = await applyPageDraft(p, body.entry, worktree)
         if (merged.conflicts.length) throw new Error(`The fix no longer merges cleanly into ${merged.conflicts.join(", ")}: main changed the same lines since it was drafted. Open the fix and run it again on the current code.`)
         stdout = `Merged the approved fix into ${merged.files.join(", ")}.`
@@ -1936,11 +1940,14 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const hasDraft = fs.existsSync(draft)
             if ((body.kind === "fix" || body.kind === "new") && !hasDraft) return send(400, { error: "There is no fix to apply: draft one on the canvas first (Autofix or AI fix)." })
             if (readManual(p.id, body.entry).length) return send(400, { error: "Your manual edits are not in the fix's code yet. Write them into the code first (Actions › Manual edit), so the repo gets what you approved." })
-            if (body.kind === "brief" && !body.brief?.trim()) return send(400, { error: "Nothing to apply: the decision has no instructions." })
+            const hasOps = Array.isArray(body.ops) && body.ops.length > 0
+            if (body.kind === "brief" && !body.brief?.trim() && !hasOps) return send(400, { error: "Nothing to apply: the decision has no instructions." })
+            // a removal may only take what the scan found unused
+            if (hasOps && body.ops!.some((o) => o.op === "remove" && o.path !== (readScan(p.id) as { unusedKit?: { dir?: string } }).unusedKit?.dir)) return send(400, { error: "Only the files the scan found unused can be removed this way." })
             if (isPage(p) && body.kind === "fix" && !(await pageDraftHash(p, body.entry))) return send(400, { error: "The fix changes nothing in the app's files yet." })
             // a page project's fix is merged as it is: Claude is only needed if the repo's checks fail and want a repair
             const simple = !isPage(p) && body.kind === "fix" && hasDraft ? directPlan(p, draft, p.abs) : null
-            const bin = findClaude() ?? ((isPage(p) && body.kind === "fix") || (simple && "edits" in simple) ? "" : null)
+            const bin = findClaude() ?? ((isPage(p) && body.kind === "fix") || (simple && "edits" in simple) || hasOps ? "" : null)
             if (bin === null) return send(501, { error: "claude-cli-missing", reason: simple && "reason" in simple ? simple.reason : undefined })
             const records = readApplied(p.id)
             if (records[body.entry]?.state === "running") return send(409, { error: "already applying" })
