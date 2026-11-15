@@ -5,7 +5,7 @@ import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
 import { ago, type RepoStatus } from "./repo-status"
-import { canvasesOf, type CanvasId } from "./canvas-switch"
+import { useCanvasTabs, type CanvasId } from "./canvas-switch"
 import { screenGraph } from "./map"
 import { componentPages } from "./pages"
 import type { Project } from "@/projects"
@@ -117,21 +117,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           </a>
           {/* the canvases nested in the open project */}
           {id === current && setCanvas && (
-            <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
-              {canvasesOf(p).map((c) => (
-                <li key={c.id}>
-                  <button
-                    onClick={() => setCanvas(c.id)}
-                    aria-current={c.id === canvas ? "page" : undefined}
-                    className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]", c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
-                  >
-                    <c.icon className="size-3.5 shrink-0" />
-                    <span className="flex-1">{c.label}</span>
-                    <span className="text-[12px] tabular-nums opacity-70">{countOf(p, c.id)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <CanvasList p={p} canvas={canvas} setCanvas={setCanvas} />
           )}
           </div>
         ))}
@@ -163,6 +149,33 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
  * Shows and hides the canvases sidebar. One fixed name, "Canvases", that says whether the sidebar is expanded (a
  * "Hide canvases" button that is "pressed" reads backwards to a screen reader).
  */
+/** The canvases nested in the open project; while onboarding still makes some, they show as pending. */
+function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; setCanvas: (c: CanvasId) => void }) {
+  const tabs = useCanvasTabs(p)
+  return (
+    <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
+      {tabs.map((c) => (
+        <li key={c.id}>
+          <button
+            onClick={() => !c.pending && setCanvas(c.id)}
+            aria-current={c.id === canvas ? "page" : undefined}
+            aria-disabled={c.pending ? true : undefined}
+            title={c.pending}
+            className={cn(
+              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]",
+              c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}
+            <span className="flex-1">{c.label}</span>
+            <span className="text-[12px] opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <button

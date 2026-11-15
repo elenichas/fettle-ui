@@ -1,6 +1,7 @@
-import { ClipboardList, Component as ComponentIcon, Network, Workflow } from "lucide-react"
+import { ClipboardList, Component as ComponentIcon, LoaderCircle, Network, Workflow } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { tabKeys } from "./tab-keys"
+import { useOnboarding } from "./onboarding-status"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 
@@ -15,13 +16,26 @@ export const CANVASES = [
 /** The canvases a project has: flows and the map need traced flows. */
 export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)
 
+export type CanvasTab = (typeof CANVASES)[number] & { /** still being made by onboarding: shown, but not open yet */ pending?: string }
+/**
+ * The canvases to show for a project: those it has, and, while its onboarding still runs, the ones it will have
+ * (user flows, the map) as pending, so it is clear they are on the way.
+ */
+export function useCanvasTabs(project: Project): CanvasTab[] {
+  const onboarding = useOnboarding(project.config.id)
+  const running = onboarding?.state === "running"
+  return CANVASES.flatMap((c): CanvasTab[] =>
+    !c.needsFlows || project.flows.length ? [c] : running ? [{ ...c, pending: `Not ready yet: onboarding is still running${onboarding?.step ? ` (${onboarding.step})` : ""}. ${c.label} open once the flows are traced.` }] : [],
+  )
+}
+
 
 /** Switching canvas by keyboard replaces the whole canvas: the new one's switch takes the focus back. */
 let refocus = false
 
 /** Switch between a project's canvases (toolbar). */
 export function CanvasSwitch({ project, current, set }: { project: Project; current: CanvasId; set: (c: CanvasId) => void }) {
-  const list = canvasesOf(project)
+  const list = useCanvasTabs(project)
   const own = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!refocus) return
@@ -47,14 +61,19 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
           key={c.id}
           role="tab"
           aria-selected={c.id === current}
+          aria-disabled={c.pending ? true : undefined}
           tabIndex={c.id === current ? 0 : -1}
-          onClick={() => set(c.id)}
-          title={c.hint}
-          className={cn("flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors", c.id === current ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+          onClick={() => !c.pending && set(c.id)}
+          title={c.pending ?? c.hint}
+          className={cn(
+            "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+            c.pending ? "text-muted-foreground/60 cursor-default" : c.id === current ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          <c.icon className="size-3.5" aria-hidden="true" />
+          {c.pending ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5" aria-hidden="true" />}
           {/* on a narrow screen the four names do not fit: icons, with the name for screen readers and in the tooltip */}
           <span className="max-sm:sr-only">{c.label}</span>
+          {c.pending && <span className="sr-only"> (not ready yet)</span>}
         </button>
       ))}
     </div>

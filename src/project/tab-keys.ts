@@ -6,7 +6,7 @@
 import type { KeyboardEvent } from "react"
 
 export function tabKeys(e: KeyboardEvent<HTMLElement>) {
-  const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')]
+  const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]:not([aria-disabled="true"])')]
   const at = tabs.indexOf(document.activeElement as HTMLElement)
   if (at < 0) return
   const to = e.key === "ArrowRight" || e.key === "ArrowDown" ? (at + 1) % tabs.length : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (at - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1
