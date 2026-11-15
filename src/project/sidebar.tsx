@@ -37,7 +37,7 @@ function countOf(p: Project, c: CanvasId) {
   if (c === "flows") return p.flows.length
   if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
   // the audit's count needs the live checks: shown on the canvas itself
-  if (c === "audit") return null
+  if (c === "audit" || c === "overview") return null
   // the same pages the Components canvas shows (with what is new from main and the button groups), so the numbers agree
   return componentPages(p, []).reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
 }
@@ -103,7 +103,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         {Object.entries(projects).map(([id, p]) => (
           <div key={id}>
           <a
-            href={projectPath(id)}
+            href={projectPath(id, "overview")}
             aria-current={id === current ? "page" : undefined}
             className={cn("flex items-start gap-2.5 rounded-lg px-2 py-2", id === current ? "bg-accent" : "hover:bg-accent")}
           >

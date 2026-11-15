@@ -9,6 +9,7 @@ import { ProjectCanvas } from "./project-canvas"
 import { FlowsCanvas } from "./flows-canvas"
 import { MapCanvas } from "./map-canvas"
 import { AuditCanvas } from "./audit-canvas"
+import { OverviewCanvas } from "./overview-canvas"
 import { BackgroundChecks } from "./background-checks"
 import { SaveStatus } from "./save-status"
 import { HealthNotice } from "./project-health"
@@ -100,6 +101,7 @@ function Canvases({ project }: { project: Project }) {
     const to = projectPath(id, "components", page)
     if (to !== location.pathname) navigate(`${to}${location.search}`, { replace: true })
   }
+  if (canvas === "overview") return <OverviewCanvas project={project} setCanvas={go} />
   if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("map", { screen })} setCanvas={go} />
   if (canvas === "flows" || canvas === "map") {
     // Components the flows can link to: everything in the manifest, plus new code from main.
@@ -152,7 +154,8 @@ function Unknown() {
 
 const first = Object.keys(projects)[0]
 const router = createBrowserRouter([
-  { path: "/", element: first ? <Navigate to={projectPath(first)} replace /> : <NoProject /> },
+  // a project opens on its Overview (its home); /p/<project> alone is still its Components canvas, as old links expect
+  { path: "/", element: first ? <Navigate to={projectPath(first, "overview")} replace /> : <NoProject /> },
   { path: "/p/:project/*", element: <ProjectRoute /> },
   { path: "*", element: <Unknown /> },
 ])

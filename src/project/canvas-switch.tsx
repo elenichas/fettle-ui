@@ -1,4 +1,4 @@
-import { ClipboardList, Component as ComponentIcon, LoaderCircle, Network, Workflow } from "lucide-react"
+import { ClipboardList, Component as ComponentIcon, LayoutDashboard, LoaderCircle, Network, Workflow } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { tabKeys } from "./tab-keys"
 import { useOnboarding } from "./onboarding-status"
@@ -7,8 +7,9 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 
 /** The canvases nested in a project. */
-export type CanvasId = "components" | "audit" | "flows" | "map"
+export type CanvasId = "overview" | "components" | "audit" | "flows" | "map"
 export const CANVASES = [
+  { id: "overview" as const, label: "Overview", hint: "The project's home: setup, where the work stands, what was checked, and what to do next", icon: LayoutDashboard, needsFlows: false },
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
   { id: "audit" as const, label: "Audit", hint: "Each kind of problem across all components, how many places it is in, and fixing it everywhere at once", icon: ClipboardList, needsFlows: false },
   { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow, needsFlows: true },
@@ -24,7 +25,7 @@ export type CanvasTab = (typeof CANVASES)[number] & {
   busy: string[]
 }
 /** Which canvases an onboarding step changes: tracing and repairing flows → flows and map; the rest → components and the Audit. */
-const stepCanvases = (step: string): CanvasId[] => (/flow/i.test(step) ? ["flows", "map"] : ["components", "audit"])
+const stepCanvases = (step: string): CanvasId[] => (/flow/i.test(step) ? ["flows", "map"] : ["overview", "components", "audit"])
 
 /**
  * The canvases to show for a project, each with the work still running that will change it: those it has, and, while
