@@ -13,6 +13,7 @@ import { BackgroundChecks } from "./background-checks"
 import { SaveStatus } from "./save-status"
 import { canvasesOf, type CanvasId } from "./canvas-switch"
 import { parsePath, projectPath } from "./routes"
+import { AddProject } from "./add-project"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./types"
@@ -134,7 +135,10 @@ function NoProject({ id }: { id?: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground mt-2">Add one with npm run onboard &lt;repo link&gt;.</p>
+        <div className="mt-4 max-w-md rounded-xl border p-3">
+          <p className="text-muted-foreground mb-2 text-sm">Add a repo to review: its components, user flows and an audit of every issue.</p>
+          <AddProject onClose={() => {}} />
+        </div>
       )}
     </div>
   )

@@ -3,7 +3,7 @@
  * - externalRepos(): runs a scanned repo's code inside this app without installing that repo
  * - canvasApi(): draft fixes on disk, and a watcher that follows each repo's main branch
  */
-import { serverActionStub } from "./vite.stubs"
+import { serverActionStub } from "./vite.stubs.ts"
 import { toAlign, type FamilyChoices } from "./src/project/families.ts"
 import fs from "node:fs"
 import path from "node:path"
@@ -826,6 +826,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   }
 
   async function check(server: ViteDevServer, p: LoadedProject) {
+    // a project removed while the server runs: never fetch or rescan it back into existence
+    if (!fs.existsSync(path.join(root, "src/projects", p.id, "config.json"))) return
     const watch = p.watch?.branch ?? "main"
     try {
       const branch = await git(p.abs, "rev-parse", "--abbrev-ref", "HEAD")
