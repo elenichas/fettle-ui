@@ -4,6 +4,7 @@
  * what it found at an older commit). A canvas must never look cleaner because a detector did not run.
  */
 import { useState } from "react"
+import { useLocation } from "react-router"
 import { AlertTriangle, Check, Copy, X } from "lucide-react"
 import type { Project } from "@/projects"
 import { Notice } from "./save-status"
@@ -103,7 +104,9 @@ export function HealthNotice({ project }: { project: Project }) {
   const problems = healthOf(project, status[project.manifest.id])
   const [closed, setClosed] = useState("")
   const key = problems.map((p) => p.id).join("+")
-  if (!problems.length || closed === key) return null
+  // the Audit lists them in full at its top (HealthList): no second copy floating over it
+  const onAudit = /\/audit\/?$/.test(useLocation().pathname)
+  if (!problems.length || closed === key || onAudit) return null
   return (
     <Notice order={5}>
       <div role="alert" className="flex max-w-[min(760px,calc(100vw-24px))] items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950 shadow-md">

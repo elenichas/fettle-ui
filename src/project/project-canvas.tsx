@@ -465,7 +465,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // A long page is laid out wider, so it is not a thin column that "Fit page" shrinks until nothing can be read:
   // about as many frames across as rows down.
   const shownCount = shownSections.reduce((n, s) => n + s.entries.length, 0)
-  const worldWidth = Math.max(viewport === "all" ? 5200 : viewport === "desktop" ? 4200 : 3000, Math.min(9600, Math.round(Math.sqrt(shownCount) * 760)))
+  const worldWidth = Math.max(viewport === "all" ? 5200 : viewport === "desktop" ? 4200 : 3000, Math.min(12000, Math.round(Math.sqrt(shownCount) * 1300)))
   const selfName = selectedEntry ? componentOf(project, selectedEntry) : null
   const routing = {
     self: selfName,
@@ -493,8 +493,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               <button onClick={() => setShow("all")} className="underline underline-offset-4">Show all</button>
             </p>
           )}
+          {/* sections flow like words: short ones (a file with two components) sit side by side, a long one takes a row */}
+          <div className="flex flex-wrap items-start gap-x-40 gap-y-28" style={{ maxWidth: worldWidth }}>
           {shownSections.map((s) => (
-            <section key={s.title || isolated}>
+            <section key={s.title || isolated} className="min-w-0">
               {!isoEntry && (
                 <div className="mb-60">
                   <h2 className="text-6xl font-semibold tracking-tight">{s.title}</h2>
@@ -535,6 +537,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               </div>
             </section>
           ))}
+          </div>
         </div>
       </Canvas>
 
@@ -579,7 +582,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       />
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
-      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage ? () => setPageId(reviewPage.id) : undefined} />}
+      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
 
       {isoEntry && (
         <div className="pointer-events-none absolute right-[444px] flex justify-center transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>

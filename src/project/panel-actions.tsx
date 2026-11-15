@@ -264,6 +264,9 @@ function Versions(p: Props) {
 export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "manual" | "status">): { kind: "fix" | "new" | "brief"; brief?: string; label: string; removes?: boolean } | { blocked: string } {
   const { entry, decision, hasCode: hasDraft, manual, status } = p
   const d = decision?.status
+  // a screen that is one of the app's own pages has a source (its page file) though its entry names none: its fix is a
+  // fix to that page, not something new for the library
+  const noSource = !entry.where && !/^screen-/.test(entry.id)
   if (manual.length) return { blocked: "Your manual edits are not in the fix's code yet. Write them into the code (Manual edit), then apply." }
   if (d === "deprecate" && entry.proposal) return { blocked: "A dropped proposal was never in the repo: there is nothing to apply." }
   if (d === "deprecate")
@@ -277,7 +280,7 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
       brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.${hasDraft ? ` A fix for ${entry.title} was approved on the canvas: its code is the draft in the added directory (${draftKey(entry.id)}.tsx). Carry that version over, not the one in the repo.` : ""}`,
     }
   // a drafted fix is applied as it is shown: applying it is the approval (recorded with its version)
-  if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || !entry.where ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
+  if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
   if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then the fix can be applied here." : "Nothing to apply: there is no fix." }
   if (!hasDraft)
     return entry.proposal
@@ -286,7 +289,7 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
         status === "needs-fix" || status === "regressed"
         ? { blocked: status === "regressed" ? "This was approved, then a merge broke it. Fix it again above (Autofix or AI fix) and approve the fix." : "This was approved as it is, but its checks now find something open. Fix it above (Autofix or AI fix), or settle what is not real in Checks." }
         : { blocked: "Approved as it is: nothing in the repo needs to change." }
-  return entry.proposal || !entry.where ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
+  return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
 }
 
 function RepoSection(p: Props) {
@@ -462,8 +465,9 @@ function Promote(p: Props & { live: boolean }) {
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const name = entry.inPlace?.component ?? entry.title
-  // only for code the repo has, outside the library, that is one component (not a screen, a group or a proposal)
-  if (!file || !library.length || library.includes(file) || entry.proposal || /^(screen-|buttons~|themes$)/.test(entry.id) || project.config.kind === "page" || !import.meta.env.DEV) return null
+  // only for code the repo has, outside the library, that is one component (not a screen, a group or a proposal);
+  // and not while it has a branch on its way (step 2 shows that one, the promotion included)
+  if (p.live || !file || !library.length || library.includes(file) || entry.proposal || /^(screen-|buttons~|themes$)/.test(entry.id) || project.config.kind === "page" || !import.meta.env.DEV) return null
   const go = () => {
     if (p.hasCode && !confirm(`${name} has a drafted fix. Promoting moves the code the repo has now: apply the fix first, or it will have to be drafted again after the move. Promote anyway?`)) return
     setErr(null)
