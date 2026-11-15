@@ -23,7 +23,7 @@ const specimens: Record<string, () => React.ReactNode> = await import("./specime
     return {}
   },
 )
-const scan = Object.values(import.meta.glob<{ tokens?: Array<{ name: string; value: string }> }>("./scan.json", { eager: true, import: "default" }))[0]
+const scan = Object.values(import.meta.glob<{ tokens?: Array<{ name: string; value: string }>; typeSizes?: Array<{ value: string; count: number; at?: string[] }>; radii?: Array<{ value: string; count: number; at?: string[] }> }>("./scan.json", { eager: true, import: "default" }))[0]
 export const modules = import.meta.glob<Record<string, unknown>>(["@repo/arden-house-mobile/components/**/*.tsx", "@repo/arden-house-mobile/app/**/*.tsx"])
 export function AutoFrame({ children }: { children: React.ReactNode }) {
   return <div style={{ padding: 20, minHeight: "100%", boxSizing: "border-box" }}>{children}</div>
@@ -44,7 +44,7 @@ function SampleFailed({ name }: { name: string }): React.ReactNode {
 }
 /** Each specimen renders as a component of its own, so it can use hooks (the parts context). */
 export const previews: Record<string, () => React.ReactNode> = {
-  themes: () => <ThemeSwatches themes={[{ id: "app", name: "arden-house-mobile", scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} />,
+  themes: () => <ThemeSwatches themes={[{ id: "app", name: "arden-house-mobile", scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} usage={scan} />,
   ...Object.fromEntries(setup.entries.map((e) => [e.id, () => (specimensFailed && (e as { specimen?: boolean }).specimen ? <SampleFailed name={e.title} /> : <Bare name={e.title} />)])),
   // a Next.js app's pages (routes.tsx, read from its app/ folder): the app itself, starting at each page
   ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => <NextApp routes={routes} start={s.route} />])),

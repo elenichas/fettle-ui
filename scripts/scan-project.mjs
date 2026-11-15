@@ -295,23 +295,71 @@ for (const [f, text] of Object.entries(src)) {
 
 /* ---------- the library's own buttons, and the nearest one for each hand-written button ---------- */
 
-// Library components that render a <button>, with their variants read from the same kind of className.
+/**
+ * A cva() recipe by name: its base classes and its variants ({ variant: { default: "…", outline: "…" }, size: { … } }),
+ * read from the source as written (strings, possibly on the line after their key).
+ */
+function cvaRecipe(text, name) {
+  const at = text.search(new RegExp(`\\b${name}\\s*=\\s*cva\\(`))
+  if (at < 0) return null
+  const from = text.indexOf("cva(", at) + 4
+  const base = /^\s*(["'`])([\s\S]*?)\1/.exec(text.slice(from))?.[2]?.replace(/\s+/g, " ").trim() ?? ""
+  const v = text.indexOf("variants:", from)
+  const variants = {}
+  if (v > 0) {
+    // the variants object, to its closing brace
+    const open = text.indexOf("{", v)
+    let depth = 0
+    let end = open
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === "{") depth++
+      else if (text[i] === "}" && --depth === 0) { end = i; break }
+    }
+    const block = text.slice(open + 1, end)
+    for (const g of block.matchAll(/(?:^|[\s,{])["']?([\w-]+)["']?\s*:\s*\{([^{}]*)\}/g)) {
+      const values = {}
+      for (const e of g[2].matchAll(/["']?([\w-]+)["']?\s*:\s*(["'`])([\s\S]*?)\2/g)) values[e[1]] = e[3].replace(/\s+/g, " ").trim()
+      if (Object.keys(values).length) variants[g[1]] = values
+    }
+  }
+  return { base, variants }
+}
+
+// Library components that ARE a button (their outermost element is one), with their variants.
 const libraryButtons = []
 for (const [f, text] of Object.entries(src)) {
   if (!isLibrary(f)) continue
   const decls = [...text.matchAll(/^(?:export )?(?:const (\w+)\s*=\s*React\.forwardRef|function (\w+))/gm)].map((m) => ({ name: m[1] ?? m[2], at: m.index }))
   decls.forEach((d, i) => {
     const body = text.slice(d.at, decls[i + 1]?.at ?? text.length)
-    const b = body.search(/<(?:motion\.)?button\b/)
-    if (b < 0 || !/^[A-Z]/.test(d.name)) return
-    const r = readButton(body, b)
-    // 'variant === "dark"' → prop "variant", value "dark"
+    if (!/^[A-Z]/.test(d.name)) return
+    // A button component is one whose outermost element is the button: what it returns first. A screen, a sheet or a
+    // bar that has a button somewhere inside it is not one, and must never be suggested in a button's place.
+    const root = /\breturn\s*\(?\s*<([\w.]+)/.exec(body)
+    if (!root) return
+    const literal = /^(?:motion\.)?button$/.test(root[1])
+    // shadcn's shape: const Comp = asChild ? Slot : "button", styled by a cva() recipe
+    const polymorphic = /^(Comp|Component|Tag|Slot(\.\w+)?)$/.test(root[1]) && /["']button["']/.test(body)
+    if (!literal && !polymorphic) return
     const props = {}
-    for (const s of r.states) {
-      const m = s.when.match(/^(\w+) === "([\w-]+)"$/)
-      if (m) (props[m[1]] ??= {})[m[2]] = { cls: s.cls, ...lookOf(`${r.base} ${s.cls}`) }
-    }
-    libraryButtons.push({ name: d.name, file: rel(f), line: lineOf(text, d.at), base: r.base, props })
+    let base = ""
+    const recipe = /className=\{[^}]*?\b(\w+)\(\s*\{/.exec(body.slice(root.index))?.[1]
+    const cva = recipe ? cvaRecipe(text, recipe) : null
+    if (cva) {
+      base = cva.base
+      for (const [prop, values] of Object.entries(cva.variants)) for (const [value, cls] of Object.entries(values)) (props[prop] ??= {})[value] = { cls, ...lookOf(`${cva.base} ${cls}`) }
+    } else if (literal) {
+      const r = readButton(body, root.index + root[0].lastIndexOf("<"))
+      base = r.base
+      // 'variant === "dark"' → prop "variant", value "dark"
+      for (const st of r.states) {
+        const m = st.when.match(/^(\w+) === "([\w-]+)"$/)
+        if (m) (props[m[1]] ??= {})[m[2]] = { cls: st.cls, ...lookOf(`${r.base} ${st.cls}`) }
+      }
+    } else return
+    // one that covers the screen (a splash to tap through, a scrim) is a button in the markup, not a button to reuse
+    if (/(?<![\w-])(fixed|absolute)(?![\w-])/.test(base) && /(?<![\w-])inset-0(?![\w-])/.test(base)) return
+    libraryButtons.push({ name: d.name, file: rel(f), line: lineOf(text, d.at), base, props })
   })
 }
 

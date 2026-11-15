@@ -61,7 +61,8 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
         {!!changed && <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{changed} set</span>}
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[75vh] w-[min(34rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
+        // the project's rulebook is a panel down the side of the window, not a small menu: fifteen policies need the room
+        <div role="dialog" aria-label="Fix guide" className="bg-popover text-popover-foreground fixed top-3 right-3 bottom-3 z-40 flex w-[min(38rem,calc(100vw-24px))] flex-col rounded-xl border whitespace-normal shadow-xl">
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
