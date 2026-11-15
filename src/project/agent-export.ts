@@ -105,7 +105,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
   files["README.md"] = [
     `# Agent export: ${project.manifest.name}`,
     "",
-    `Exported from the motioncn project canvas (\`project.html?p=${id}\`) on ${meta.exportedAt}. Repo \`${project.config.repo}\` at commit \`${meta.commit}\`.`,
+    `Exported from the motioncn project canvas (\`/p/${id}\`) on ${meta.exportedAt}. Repo \`${project.config.repo}\` at commit \`${meta.commit}\`.`,
     "",
     ...warning,
     "## How to work through it",

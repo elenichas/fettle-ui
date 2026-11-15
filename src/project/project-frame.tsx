@@ -287,8 +287,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   const [startTheme] = useState(theme.id)
   const applied = fixes?.length ? `&fixes=${fixes.join(",")}` : ""
   const src = at
-    ? `preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
-    : `preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
+    ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
+    : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
   // until the preview says it rendered, the frame says it is loading (a white box looks like an empty component)
   const [painted, setPainted] = useState<null | "ok" | "blank" | "error">(null)
   useEffect(() => setPainted(null), [src])

@@ -77,7 +77,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   }, [wanted])
   // reached (or failed): the next screen can start
   useEffect(() => void ((state.driven || state.error) && release.current()), [state.driven, state.error])
-  const [src] = useState(() => `preview.html?p=${project.manifest.id}&id=${encodeURIComponent(base)}&theme=${theme.id}&fixed=1&drive=${encodeURIComponent(JSON.stringify(drive))}${fixes ? `&fixes=${fixes}` : ""}`)
+  const [src] = useState(() => `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(base)}&theme=${theme.id}&fixed=1&drive=${encodeURIComponent(JSON.stringify(drive))}${fixes ? `&fixes=${fixes}` : ""}`)
   const cb = useRef({ report, onLocated })
   cb.current = { report, onLocated }
   useEffect(() => {

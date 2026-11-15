@@ -37,7 +37,7 @@ export function srcOf(project: Project, e: Entry, screen = 0) {
     p.set("id", e.id)
     if (e.responsive) p.set("fixed", "1")
   }
-  return `preview.html?${p}`
+  return `/preview.html?${p}`
 }
 
 /**

@@ -61,9 +61,12 @@ type CanvasProps = {
   /** Open a flow screen ("<flow>/<screen>") on the User flows canvas. */
   openScreen: (key: string) => void
   setCanvas: (c: CanvasId) => void
+  /** The page the address names (/p/<project>/components/<page>), and how to put one there. */
+  page?: string
+  setPage: (page: string) => void
 }
 
-export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openScreen, setCanvas }: CanvasProps) {
+export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, focusTab, focusFrom, openScreen, setCanvas }: CanvasProps) {
   const { manifest } = project
   const key = `motioncn:project:${manifest.id}`
   const worldRef = useRef<HTMLDivElement>(null)
@@ -73,7 +76,7 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   const placements = usePlacements(manifest.id)
   const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list])
   const pageOf = (id: string) => pages.find((p) => p.sections.some((s) => s.entries.some((e) => e.id === id)))
-  const [pageId, setPageId] = useState(() => (focusEntry && pageOf(focusEntry)?.id) || location.hash.slice(1) || pages[0].id)
+  const [pageId, setPageId] = useState(() => (focusEntry && pageOf(focusEntry)?.id) || routePage || pages[0].id)
   /** An entry to select and zoom to once its page is on screen. */
   const pendingFocus = useRef<string | null>(focusEntry ?? null)
   /**
@@ -231,14 +234,12 @@ export function ProjectCanvas({ project, focusEntry, focusTab, focusFrom, openSc
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
   useEffect(() => writeLocal("motioncn:sidebar", sidebarOpen), [sidebarOpen])
+  // the page shown is in the address; an address that names another page (Back, a link) shows that one
+  useEffect(() => setPage(page.id), [page.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    history.replaceState(null, "", `${location.search}#${page.id}`)
-  }, [page.id])
-  useEffect(() => {
-    const onHash = () => setPageId(location.hash.slice(1))
-    window.addEventListener("hashchange", onHash)
-    return () => window.removeEventListener("hashchange", onHash)
-  }, [])
+    if (routePage) setPageId(routePage)
+    else setPage(page.id) // an address that names no page (Components pressed again): put this one back
+  }, [routePage]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Fit frames (all on the page, or the given ids) into the area between the sidebar and the detail panel. */
   const fit = useCallback(

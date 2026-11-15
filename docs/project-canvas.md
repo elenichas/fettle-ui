@@ -1,6 +1,6 @@
 # Project canvas: Map and Audit
 
-The project canvas (`project.html?p=<id>`) shows a scanned repo on four canvases, reachable from the sidebar and
+The project canvas (`/p/<id>`, for example `/p/<id>/audit` or `/p/<id>/components/<page>`) shows a scanned repo on four canvases, reachable from the sidebar and
 the switch in the toolbar (`?c=components`, `flows`, `map`, `audit`). This page covers the two added last. The Map
 and User flows need traced flows (`src/projects/<id>/flows.ts`); the Audit works for every project, React or page.
 

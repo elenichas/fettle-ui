@@ -15,11 +15,6 @@ export const CANVASES = [
 /** The canvases a project has: flows and the map need traced flows. */
 export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)
 
-/** Read the canvas from the address (?c=flows). */
-export const canvasFromUrl = (): CanvasId => {
-  const c = new URLSearchParams(location.search).get("c")
-  return CANVASES.some((x) => x.id === c) ? (c as CanvasId) : "components"
-}
 
 /** Switching canvas by keyboard replaces the whole canvas: the new one's switch takes the focus back. */
 let refocus = false

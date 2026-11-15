@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react"
 import { Check, CircleAlert, LoaderCircle, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { projectPath } from "./routes"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
@@ -181,7 +182,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                   <li key={i} className={i === 0 ? "font-medium" : "text-muted-foreground"}>{l}</li>
                 ))}
               </ul>
-              <a href={`project.html?p=${st.id}`} className="bg-foreground text-background mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
+              <a href={projectPath(st.id)} className="bg-foreground text-background mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
             </div>
           )}
         </div>

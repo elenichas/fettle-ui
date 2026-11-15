@@ -170,7 +170,7 @@ function reproduceSteps(project: Project, entry: Entry, screens: AuditIssue["scr
     })
     .filter((x): x is NonNullable<typeof x> => !!x)
     .sort((a, b) => a.screen.drive.length - b.screen.drive.length)[0]
-  if (!occ) return [`Open the project canvas (project.html?p=${project.manifest.id}) and select “${entry.title}” on the Components canvas.`, "Look at its Checks tab."]
+  if (!occ) return [`Open the project canvas (/p/${project.manifest.id}) and select “${entry.title}” on the Components canvas.`, "Look at its Checks tab."]
   return [`Open the app at its “${occ.screen.base}” start (on the canvas: User flows › ${occ.s.flow}).`, ...occ.screen.drive.map(pressStep), `You are on “${occ.s.title}”. Look at ${component}.`]
 }
 

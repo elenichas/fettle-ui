@@ -8,7 +8,8 @@ import { canvasApi, canvasSwap, externalRepos, loadProjects, repoJsx } from "./v
 const projects = loadProjects()
 
 export default defineConfig({
-  base: "./",
+  // the canvas has routes (/p/<project>/<canvas>/<page>): assets come from the root, whatever the path
+  base: "/",
   plugins: [externalRepos(projects), repoJsx(projects), canvasSwap(projects), canvasApi(projects), react(), tailwindcss()],
   resolve: {
     // A scanned repo has its own node_modules; one React for everything, or hooks fail in its components
@@ -30,13 +31,11 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Project canvases need their repos checked out next to this one, so hosted builds
-      // (where they are not) ship only the playground.
+      // the canvas (every route), the frames' page, and the redirect for old project.html links
       input: {
         main: path.resolve(import.meta.dirname, "index.html"),
-        ...(projects.length
-          ? { project: path.resolve(import.meta.dirname, "project.html"), preview: path.resolve(import.meta.dirname, "preview.html") }
-          : {}),
+        preview: path.resolve(import.meta.dirname, "preview.html"),
+        project: path.resolve(import.meta.dirname, "project.html"),
       },
     },
   },

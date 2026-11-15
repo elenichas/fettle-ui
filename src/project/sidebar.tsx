@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { motion } from "motion/react"
-import { FolderGit2, LoaderCircle, PanelLeft, Plus, RefreshCw, Sparkles } from "lucide-react"
+import { FolderGit2, LoaderCircle, PanelLeft, Plus, RefreshCw } from "lucide-react"
 import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -9,6 +9,7 @@ import { canvasesOf, type CanvasId } from "./canvas-switch"
 import { screenGraph } from "./map"
 import { componentPages } from "./pages"
 import type { Project } from "@/projects"
+import { projectPath } from "./routes"
 
 type Props = {
   current: string
@@ -90,14 +91,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         <div className="text-muted-foreground text-xs">Canvases</div>
       </div>
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
-        <a href="./" className="hover:bg-accent flex items-start gap-2.5 rounded-lg px-2 py-2">
-          <Sparkles className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">
-            <span className="block text-sm font-medium">Animated components</span>
-            <span className="text-muted-foreground block text-xs">The motioncn playground</span>
-          </span>
-        </a>
-        <div className="flex items-center justify-between px-2 pt-4 pb-1">
+        <div className="flex items-center justify-between px-2 pt-2 pb-1">
           <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Projects</span>
           <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" title="Add a project from a repo link" className={cn("flex size-6 items-center justify-center rounded-md", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Plus className="size-4" />
@@ -107,7 +101,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         {Object.entries(projects).map(([id, p]) => (
           <div key={id}>
           <a
-            href={`project.html?p=${id}`}
+            href={projectPath(id)}
             aria-current={id === current ? "page" : undefined}
             className={cn("flex items-start gap-2.5 rounded-lg px-2 py-2", id === current ? "bg-accent" : "hover:bg-accent")}
           >

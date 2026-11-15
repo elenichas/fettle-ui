@@ -353,7 +353,7 @@ try {
   status.state = "done"
   status.summary = summarise(dir, config, info)
   save()
-  console.log(`\n${status.summary.join("\n")}\n\nOpen ${server}/project.html?p=${config.id}`)
+  console.log(`\n${status.summary.join("\n")}\n\nOpen ${server}/p/${config.id}`)
 } catch (e) {
   status.state = "failed"
   status.error = String(e.message ?? e).slice(0, 1500)
