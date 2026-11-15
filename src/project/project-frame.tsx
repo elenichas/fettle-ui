@@ -2,20 +2,21 @@ import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { SparkleCloud } from "./sparkle-cloud"
-import { VERDICT, judgeResponsive, type ResponsiveResult } from "./responsive"
+import { judgeResponsive, type ResponsiveResult } from "./responsive"
 import type { LayoutMetrics, LiveFinding } from "./types"
-import { CircleCheck, CircleX, EyeOff, Info, Lightbulb, TriangleAlert } from "lucide-react"
+import { CircleCheck, CircleX, EyeOff, Info, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { PENDING, STATUS, openFindings, type Status } from "./review-model"
-import { KINDS, countKinds, kindLabel, kindOf, KIND_ORDER } from "./finding-kinds"
+import { PENDING, openFindings, type Status } from "./review-model"
+import { KINDS, kindOf, KIND_ORDER } from "./finding-kinds"
+import { Badges } from "./badges"
 import type { ManualEdit, Picked } from "./manual"
 import type { Plan } from "./consolidate"
 
 /** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
 export const SELECT = "#0d99ff"
 const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
-import { DECISIONS, type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
+import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
 /** `viewports`: the widths this result covers (a width with no findings passed there). */
@@ -60,6 +61,8 @@ type Props = {
   onFocus: () => void
   /** Whether there is a fix (a draft or manual edits, or you are about to make some): it replaces the original. */
   hasDraft: boolean
+  /** The last saved check of the component (all widths, background checks among them): what the badges count until this frame has measured. */
+  saved?: A11yResult
   /** Show the original instead of the fix, for comparing. */
   showOriginal?: boolean
   /** A fix is running: the sparkly cloud covers the component until the new version has rendered. */
@@ -94,44 +97,7 @@ const merge = (rs: Record<string, A11yResult>): A11yResult | undefined => {
   }
 }
 
-function A11yBadge({ r, prefix }: { r: A11yResult; prefix?: string }) {
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold",
-        r.issues ? "bg-red-500/15 text-red-600" : r.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700",
-      )}
-    >
-      {r.issues ? <CircleX className="size-3" /> : r.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
-      {prefix}
-      {r.issues ? `${r.issues} a11y issue${r.issues > 1 ? "s" : ""}` : r.warnings ? `${r.warnings} to check by eye`  : "No failures"}
-    </span>
-  )
-}
 
-/**
- * What is open on a component, one chip per kind (finding-kinds.ts), with the same words and counts as the Checks
- * tab. Nothing open: one green chip, unless the status already says so.
- */
-function KindChips({ notes, quiet, checked }: { notes: Parameters<typeof countKinds>[0]; quiet: boolean; checked: boolean }) {
-  const counts = countKinds(notes).filter((c) => c.kind !== "info")
-  if (!counts.length)
-    return checked && !quiet ? (
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-700">
-        <CircleCheck className="size-3" /> No failures
-      </span>
-    ) : null
-  return (
-    <>
-      {counts.map(({ kind, n }) => (
-        <span key={kind} title={KINDS[kind].hint} className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold", KINDS[kind].className)}>
-          {kind === "render" || kind === "a11y" ? <CircleX className="size-3" /> : kind === "eye" ? <TriangleAlert className="size-3" /> : null}
-          {kindLabel(kind, n)}
-        </span>
-      ))}
-    </>
-  )
-}
 
 /** About the preview (how it was made, sample content by AI, assumptions): an info icon by the name, read on hover or focus. */
 function InfoTip({ lines }: { lines: string[] }) {
@@ -189,7 +155,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, inspect, onPicked, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, inspect, onPicked, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -242,9 +208,6 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
 
   /** Approved fixes the running app could not swap in: this frame does not show them. */
   const [notShown, setNotShown] = useState<string[]>([])
-  const d = DECISIONS.find((x) => x.id === decision)
-  const before = results.current
-  const beforeIssues = merge(before)?.issues
   return (
     <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width }} onPointerDown={onSelect}>
       {/* Label: counter-scaled so it stays readable when zoomed out (capped, so it never outgrows the frame) */}
@@ -263,29 +226,21 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           <span className="min-w-0 truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
             {entry.title}
           </span>
-          <InfoTip lines={[...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text), ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : [])]} />
+          <InfoTip
+            lines={[
+              ...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text),
+              ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : []),
+              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} you approved; the repo does not have them yet.`] : []),
+              ...(notShown.length ? [`The running app could not take these fixes, so this shows the repo's version of them: ${notShown.join(", ")}.`] : []),
+            ]}
+          />
         </span>
-        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>{STATUS[status].label}</span>
-        {compare && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[12px] font-medium text-zinc-600">Comparing with the original</span>}
-        {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[12px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
-        {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
-        {entry.confidence === "not-rendered" && status !== "not-on-canvas" && status !== "kept" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
-        {entry.proposal && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[12px] font-medium text-fuchsia-700">
-            <Lightbulb className="size-3" /> Proposal
-          </span>
-        )}
-        {d && d.id !== "apply-fix" && d.id !== "approved" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", DECISION_STYLE[d.id])}>{(d.id === "merge" || d.id === "variant") && decisionNote ? decisionNote : d.label}</span>}
-        {/* one status chip and one checks chip; a green "No failures" next to a status that already says nothing is open is said twice */}
-        {kind === "draft" ? (
-          showA11y && shown && <A11yBadge r={shown} />
-        ) : (
-          <KindChips notes={openFindings({ entry, result: showA11y ? shown : undefined, reviewClosed: !!reviewClosed })} quiet={status === "ok" || status === "local-ok" || status === "verified"} checked={showA11y && !!shown} />
-        )}
-        {responsive && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", VERDICT[responsive.verdict].className)} title={responsive.notes.map((n) => n.text).join("\n") || "Fits and adapts at every width"}>{VERDICT[responsive.verdict].label}</span>}
-        {showA11y && kind === "draft" && beforeIssues !== undefined && beforeIssues !== shown?.issues && (
-          <span className="shrink-0 text-[12px] text-zinc-500">was {beforeIssues ? `${beforeIssues} issue${beforeIssues > 1 ? "s" : ""}` : "no failures"}</span>
-        )}
+        {/* five colours, as few words as possible (badges.tsx): the state, then what is open (of the fix, when there is one) */}
+        <Badges
+          status={status}
+          decision={decision ? { status: decision, note: decisionNote } : undefined}
+          notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
+        />
       </div>
 
       {entry.confidence === "not-rendered" ? (

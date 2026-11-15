@@ -15,11 +15,12 @@ import { useRepoStatus } from "./repo-status"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { useToolbarHeight } from "./project-toolbar"
 import { ROUTE } from "./issues"
-import { KIND_LABEL, STATUS, type FindingKind } from "./review-model"
+import { KIND_LABEL, type FindingKind } from "./review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
 import { useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "./ai-activity"
 import { PatternActions } from "./pattern-actions"
+import { BadgeView, stateBadge } from "./badges"
 import { POLICIES, chosen } from "./policies"
 import { plainFix } from "./plain-fix"
 import { PoliciesMenu, openFixGuide, usePolicies } from "./policies-panel"
@@ -343,7 +344,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
                 <b className="text-foreground tabular-nums">{g.places}</b> place{g.places === 1 ? "" : "s"} in <b className="text-foreground tabular-nums">{g.components}</b> component{g.components === 1 ? "" : "s"}
               </span>
               {!g.consolidation && <span className={cn("rounded-full px-1.5 text-[12px] font-medium", R.className)} title={R.hint}>{R.label}</span>}
-              {underway > 0 && <span className="rounded-full bg-fuchsia-500/15 px-1.5 text-[12px] font-semibold text-fuchsia-700">{underway} with a fix under way</span>}
+              {underway > 0 && <BadgeView b={{ tone: "purple", text: `${underway} in progress`, hint: "Components where a fix is drafted, approved, or on its way to the repo." }} />}
             </span>
           </span>
         </button>
@@ -378,7 +379,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
   const expanded = openId === x.id
   // the component's own status only when it says how a fix is getting on: "Nothing open" or "In library" on a row that
   // is an open issue would contradict it
-  const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? STATUS[x.entryStatus] : null
+  const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? stateBadge(x.entryStatus) : null
   const onMap = project.flows.length > 0 && !!x.screens[0]
   return (
     <li data-issue={x.id} className={cn("scroll-mt-40 max-sm:scroll-mt-4", expanded && "bg-accent/30")}>
@@ -391,7 +392,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
             <span>{IMPACT_LABEL[x.impact]}</span>
             {x.screens.length > 0 && <span>on {x.screens.length} screen{x.screens.length > 1 ? "s" : ""}</span>}
             {x.reach.uses > 1 && <span>{x.reach.uses} uses</span>}
-            {st && <span className={cn("rounded-full px-1.5 text-[12px] font-semibold", st.className)} title={st.hint}>{st.label}</span>}
+            {st && <BadgeView b={st} />}
             {x.triage && <TriageChip issue={x} />}
           </span>
         </button>

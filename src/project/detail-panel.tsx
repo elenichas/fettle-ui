@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { ownerIn } from "./decisions"
 import { tabKeys } from "./tab-keys"
 import { motion } from "motion/react"
-import { FileCode2, Lightbulb, ListChecks, Wrench, X } from "lucide-react"
+import { FileCode2, ListChecks, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Decision, Entry } from "./types"
@@ -10,9 +10,10 @@ import type { FrameA11y } from "./project-frame"
 import type { DecisionRecord, Dispositions } from "./decisions"
 import { autofixCodeApi } from "./draft-api"
 import { useAiFixer, type AutofixReport } from "./fix-step"
-import { STATUS, autofixBlocked, openFindings, type Applied, type FixType, type Status } from "./review-model"
+import { autofixBlocked, openFindings, type Applied, type FixType, type Status } from "./review-model"
 import type { ManualEdit, Picked } from "./manual"
 import { ChecksTab, type AutofixPreview } from "./panel-checks"
+import { Badges } from "./badges"
 import { ActionsTab } from "./panel-actions"
 import type { ResponsiveResult } from "./responsive"
 import type { RoutingInfo } from "./panel-checks"
@@ -142,7 +143,8 @@ export function DetailPanel(p: Props) {
   const ownerOf = (t: string) =>
     ownerIn([...(a11y?.current?.findings ?? []), ...(a11y?.draft?.findings ?? [])], t, entry.inPlace?.component ?? entry.title)
   const disposition = (t: string) => p.dispositions.get(entry.id, t, ownerOf(t))
-  const open = openFindings({ entry: fixed ? { ...entry, findings: [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition }).length
+  const openNotes = openFindings({ entry: fixed ? { ...entry, findings: [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition })
+  const open = openNotes.length
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
   return (
@@ -172,15 +174,7 @@ export function DetailPanel(p: Props) {
           </button>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>
-            {STATUS[status].label}
-          </span>
-          {entry.proposal && (
-            <span className="flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[12px] font-medium text-fuchsia-700">
-              <Lightbulb className="size-3" /> Proposal
-            </span>
-          )}
-          {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[12px]">Comparing with the original</span>}
+          <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} />
         </div>
         <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
           {(

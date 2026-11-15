@@ -1,0 +1,38 @@
+# Badges
+
+Every component on the canvas shows a few short badges under its name. There are five colours. Hover any badge for
+a longer explanation; the Checks tab of the component lists every issue behind them.
+
+| Colour | Badge | Means | What to do |
+|---|---|---|---|
+| Green | **No issues** | Every check passes, or what was found was settled. | Nothing. |
+| Red | **2 a11y** | Accessibility problems in the rendered component: low contrast, small tap targets, missing names, focus, text too small. The count includes what only a person can judge ("to check by eye"); the hover says how many are which. | Open Checks; fix with Autofix or AI fix, or Settle what is not real. |
+| Red | **Broken** | The component throws an error, so nothing else about it could be checked. | Fix the error (often the sample content), then it is checked again. |
+| Blue | **3 lint** | Its code breaks the design system's rules: one-off values like `text-[15px]`, raw palette colours, inconsistent with its family. Found by reading the code, not by rendering it. | Usually Autofix. |
+| Purple | the state | Where a fix or a decision stands (below). | What the hover says. |
+| Grey | **Not checked** | Nothing could be measured: it is still loading, the canvas cannot render it, or no traced flow reaches the screen it lives on. Not the same as "No issues". | Wait, or test it in the app. |
+
+A card shows at most one green, purple or grey badge, and a red and a blue one when there are issues. Red and blue
+can appear together. While a fix is drafted, red and blue describe the fix, not the original.
+
+## Purple: the state
+
+| Badge | Means |
+|---|---|
+| **New** | Arrived with a commit on main; not reviewed yet. |
+| **Proposal** | Drawn on the canvas from existing parts; no code in the repo yet. |
+| **Draft** | A fix is drafted on the canvas (Autofix, AI fix or manual edits) and not approved. The repo is unchanged. |
+| **Approved** | You approved the fix; the repo does not have it yet. Apply it (Actions, step 3). |
+| **Applying** | Claude is writing the fix on a branch of the repo. |
+| **Apply failed** | The last attempt to change the repo did not finish. |
+| **In branch** | Committed on a local branch. Push it and merge it; the canvas notices the merge. |
+| **Merged** | Main has the fix; the canvas is rescanning. It turns green once main passes. |
+| **Merge** / **Variant** | You decided it should be merged into, or kept as a variant of, another component. |
+| **To remove** / **Removed** | You decided it should go; Removed once main no longer has it. |
+| **Dropped** | A proposal you decided not to build. |
+| **Flagged** | Sent back to its author. |
+
+## In the Audit
+
+The Audit uses the same words. A row's purple **N in progress** counts the components where a fix is drafted,
+approved or on its way to the repo.

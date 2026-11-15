@@ -478,6 +478,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     zoom={view.z}
                     selected={selection.includes(e.id)}
                     showA11y={showA11y}
+                    saved={a11y[e.id]?.current}
                     decision={decisions.get(e.id)?.status}
                     decisionNote={decisions.get(e.id)?.note}
                     hasDraft={hasFix(e.id)}
