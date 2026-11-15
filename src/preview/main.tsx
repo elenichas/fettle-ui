@@ -232,7 +232,9 @@ function audit(delay: number, waited = 0) {
       ...inEveryAppearance(() => (roots.length ? roots : [document.body]).flatMap((el) => scan(el, ownership).findings)),
       ...(focusName ? themeScope(focusName, roots) : []),
     ]
-    const layout = focusName ? [] : fitsTheScreen()
+    // only a frame that stands for a screen (a screen, or a component shown at the app's widths) has a screen to
+    // fit; a specimen frame's width is just room for the sample states the canvas lays out side by side
+    const layout = focusName || new URLSearchParams(location.search).get("fixed") !== "1" ? [] : fitsTheScreen()
     const count = (l: string) => findings.filter((f) => f.level === l).length
     const blank = nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body])
     post({ type: "painted", blank })
