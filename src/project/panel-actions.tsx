@@ -120,7 +120,7 @@ export function ActionsTab(p: Props) {
             {hasFix && (
               <label className="flex items-center gap-2 text-[13px]">
                 <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-foreground" />
-                Show the original on the canvas, to compare
+                Compare with the original (side by side on the canvas)
               </label>
             )}
             {hasFix && p.a11y?.draft && (

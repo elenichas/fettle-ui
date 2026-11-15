@@ -193,8 +193,12 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
-  const width = entry.confidence === "not-rendered" ? (entry.w ?? 380) : frames.reduce((s, f) => s + f.w, 0) + (frames.length - 1) * 32
-  const kind: "current" | "draft" = hasDraft && !showOriginal ? "draft" : "current"
+  // Comparing: the original and the fix side by side (the fix stays the version the chips and checks describe)
+  const compare = hasDraft && !!showOriginal
+  const one = frames.reduce((s, f) => s + f.w, 0) + (frames.length - 1) * 32
+  const width = entry.confidence === "not-rendered" ? (entry.w ?? 380) : compare ? one * 2 + 48 : one
+  const kind: "current" | "draft" = hasDraft ? "draft" : "current"
+  const versions: Array<"current" | "draft"> = compare ? ["current", "draft"] : [kind]
   const [results, setResults] = useState<{ current: Record<string, A11yResult>; draft: Record<string, A11yResult> }>({ current: {}, draft: {} })
   const shown = merge(results[kind])
   // Responsiveness: layout measured in each width's frame, compared across widths.
@@ -262,7 +266,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           <InfoTip lines={[...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text), ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : [])]} />
         </span>
         <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>{STATUS[status].label}</span>
-        {hasDraft && showOriginal && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[12px] font-medium text-zinc-600">Showing the original</span>}
+        {compare && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[12px] font-medium text-zinc-600">Comparing with the original</span>}
         {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[12px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
         {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
         {entry.confidence === "not-rendered" && status !== "not-on-canvas" && status !== "kept" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
@@ -291,32 +295,39 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         </div>
       ) : (
         <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed")} title={PENDING.includes(status) ? "Decided on the canvas; the repo has not caught up yet" : undefined}>
-          <div className="flex items-start gap-8">
-            {frames.map((f) => (
-              <PreviewFrame
-                key={`${kind}-${f.vp?.id ?? "one"}`}
-                project={project}
-                entry={entry}
-                draft={kind === "draft"}
-                fixes={entry.inApp ? fixes : undefined}
-                plan={plan}
-                manual={kind === "draft" ? manual : undefined}
-                inspect={kind === "draft" && inspect}
-                onPicked={kind === "draft" ? onPicked : undefined}
-                vp={f.vp}
-                w={f.w}
-                h={f.h}
-                theme={theme}
-                selected={selected}
-                cloud={cloud}
-                onA11y={(r) => {
-                  setResults((m) => ({ ...m, [kind]: { ...m[kind], [f.vp?.label ?? "Frame"]: { ...r, at: Date.now() } } }))
-                  onRendered()
-                }}
-                onLayout={(m) => setLayout((x) => ({ ...x, [kind]: { ...x[kind], [f.vp?.label ?? "Frame"]: m } }))}
-                onSwapped={setNotShown}
-                onUnseen={() => onA11y(entry.id, { unseen: true })}
-              />
+          <div className="flex items-start gap-12">
+            {versions.map((v) => (
+              <div key={v}>
+                {compare && <p className={cn("mb-2 text-[13px] font-semibold tracking-wider uppercase", v === "draft" ? "text-fuchsia-700" : "text-zinc-500")}>{v === "draft" ? "Fix" : "Original"}</p>}
+                <div className="flex items-start gap-8">
+                  {frames.map((f) => (
+                    <PreviewFrame
+                      key={`${v}-${f.vp?.id ?? "one"}`}
+                      project={project}
+                      entry={entry}
+                      draft={v === "draft"}
+                      fixes={entry.inApp ? fixes : undefined}
+                      plan={plan}
+                      manual={v === "draft" ? manual : undefined}
+                      inspect={v === "draft" && inspect}
+                      onPicked={v === "draft" ? onPicked : undefined}
+                      vp={f.vp}
+                      w={f.w}
+                      h={f.h}
+                      theme={theme}
+                      selected={selected}
+                      cloud={v === kind ? cloud : null}
+                      onA11y={(r) => {
+                        setResults((m) => ({ ...m, [v]: { ...m[v], [f.vp?.label ?? "Frame"]: { ...r, at: Date.now() } } }))
+                        if (v === kind) onRendered()
+                      }}
+                      onLayout={(m) => setLayout((x) => ({ ...x, [v]: { ...x[v], [f.vp?.label ?? "Frame"]: m } }))}
+                      onSwapped={v === kind ? setNotShown : undefined}
+                      onUnseen={() => onA11y(entry.id, { unseen: true })}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>

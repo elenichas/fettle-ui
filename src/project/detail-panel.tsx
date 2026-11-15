@@ -180,7 +180,7 @@ export function DetailPanel(p: Props) {
               <Lightbulb className="size-3" /> Proposal
             </span>
           )}
-          {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[12px]">Showing the original</span>}
+          {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[12px]">Comparing with the original</span>}
         </div>
         <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
           {(
