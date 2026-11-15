@@ -280,9 +280,7 @@ import { parts, Parts } from "./parts"
 import { reasonOf } from "@/preview/parts-loader"
 import setup from "./setup.json"
 import { ThemeSwatches } from "@/preview/repo-page"
-import { NextApp } from "@/preview/next/app"
-import { routes } from "./routes"
-
+${config.routerApp ? "" : `import { NextApp } from "@/preview/next/app"\nimport { routes } from "./routes"\n`}${config.routerApp ? `import { InApp, RouterScreen } from "@/preview/router-screen"\n// the app's own entry with a memory router (router-app.tsx): its screens, and its providers around lone components\nconst loadApp = () => import("./router-app")\n` : ""}
 export { parts, Parts }
 // sample content loads on its own: if specimens.tsx is broken, every component still renders, with no props and a
 // note that says why
@@ -317,10 +315,10 @@ function SampleFailed({ name }: { name: string }): React.ReactNode {
 /** Each specimen renders as a component of its own, so it can use hooks (the parts context). */
 export const previews: Record<string, () => React.ReactNode> = {
   themes: () => <ThemeSwatches themes={[{ id: "app", name: ${JSON.stringify(config.name)}, scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} />,
-  ...Object.fromEntries(setup.entries.map((e) => [e.id, () => (specimensFailed && (e as { specimen?: boolean }).specimen ? <SampleFailed name={e.title} /> : <Bare name={e.title} />)])),
+  ...Object.fromEntries(setup.entries.map((e) => [e.id, () => (specimensFailed && (e as { specimen?: boolean }).specimen ? <SampleFailed name={e.title} /> : ${config.routerApp ? `<InApp load={loadApp}><Bare name={e.title} /></InApp>` : `<Bare name={e.title} />`})])),
   // a Next.js app's pages (routes.tsx, read from its app/ folder): the app itself, starting at each page
-  ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => <NextApp routes={routes} start={s.route} />])),
-  ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => React.createElement(Spec as React.FC)])),
+  ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => ${config.routerApp ? `<RouterScreen load={loadApp} route={s.route!} />` : `<NextApp routes={routes} start={s.route} />`}])),
+  ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => ${config.routerApp ? `<InApp load={loadApp}>{React.createElement(Spec as React.FC)}</InApp>` : `React.createElement(Spec as React.FC)`}])),
 }
 `
 }

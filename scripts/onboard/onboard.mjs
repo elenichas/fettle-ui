@@ -15,6 +15,8 @@ import fs from "node:fs"
 import path from "node:path"
 import { execFileSync } from "node:child_process"
 import { detect, detectApp, listApps } from "./detect.mjs"
+import { pageComponentsFromCode } from "./page-components.mjs"
+import { routerApp } from "./react-router-app.mjs"
 import { emptySpecimens, exportsOf, findLibrary, install, previewCss, reactParts, reactPreviews, recordBackend, sh, stubFor, tailwindRoles } from "./setup.mjs"
 import { findClaude, writeComponents, writeFlows, writeSpecimens } from "./ai.mjs"
 import { codeSpecimens } from "./code-specimens.mjs"
@@ -139,12 +141,21 @@ try {
       // ids are unique; a name used twice gets its file's name
       for (const e of setup.entries) if (setup.entries.filter((x) => x.id === e.id).length > 1) e.id = slug(`${path.basename(e.file).replace(/\.(t|j)sx$/, "")}-${e.title}`)
       // a Next.js app's pages are its screens (read from app/, no AI); any other app has one screen, written by the AI
-      const routes = config.framework === "next" ? nextRoutes(repo, config) : []
-      write(path.join(dir, "routes.tsx"), routesModule(config, routes))
+      // a React Router app's routes are its screens too, read from its entry file, which is copied with a memory router
+      // so the app runs in a frame (react-router-app.mjs, no AI)
+      const router = config.framework === "next" ? null : routerApp(repo, config)
+      if (router) {
+        write(path.join(dir, "router-app.tsx"), router.source)
+        config.routerApp = router.entry
+        write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+        status.notes.push(`Routes: ${router.routes.length} read from ${router.entry} (React Router)${router.dynamic.length ? `; ${router.dynamic.length} need a parameter and are not shown as screens (${router.dynamic.slice(0, 4).join(", ")}${router.dynamic.length > 4 ? "…" : ""})` : ""}.`)
+      }
+      const routes = config.framework === "next" ? nextRoutes(repo, config) : (router?.routes ?? [])
+      write(path.join(dir, "routes.tsx"), routesModule(config, config.framework === "next" ? routes : []))
       const shown = routes.filter((r) => !r.server && !r.path.includes("["))
       setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts] })) : [{ id: "screen-app", title: "The app" }]
       if (!shown.some((r) => r.path === "/")) setup.screens.unshift({ id: "screen-app", title: "The app", ...(shown.length ? { route: "/" } : {}) })
-      if (routes.length) status.notes.push(`Pages: ${routes.length} in app/ (${shown.length} shown as screens${routes.length > shown.length ? `; ${routes.length - shown.length} need the server or a parameter: ${routes.filter((r) => !shown.includes(r)).map((r) => r.path).join(", ")}` : ""}).`)
+      if (routes.length && config.framework === "next") status.notes.push(`Pages: ${routes.length} in app/ (${shown.length} shown as screens${routes.length > shown.length ? `; ${routes.length - shown.length} need the server or a parameter: ${routes.filter((r) => !shown.includes(r)).map((r) => r.path).join(", ")}` : ""}).`)
       write(path.join(dir, "parts.tsx"), reactParts(config, config.library, repo))
       write(path.join(dir, "previews.tsx"), reactPreviews(config))
       // sample content from the code (no AI); the AI step, when it runs, rewrites the file. A file someone or the AI
@@ -198,7 +209,7 @@ try {
   const ai = useAi && findClaude()
   if (useAi && !ai) status.notes.push("The Claude Code CLI is not installed: no sample content or flows were written. Install it and run onboarding again.")
   /** Driven frames are checked at desktop and phone width: an app often hides its navigation behind a menu on a phone. */
-  const check = (targets) => selfCheck(server, config.id, targets.flatMap((t) => (t.drive ? [t, { ...t, key: `${t.key} (phone)`, width: 390 }] : [t])), { log })
+  const check = (targets) => selfCheck(server, config.id, targets.flatMap((t) => (t.drive && !t.once ? [t, { ...t, key: `${t.key} (phone)`, width: 390 }] : [t])), { log })
   const theme = JSON.parse(read(path.join(dir, "config.json"))).themes?.[0]?.appearances?.[0]?.id ?? "default"
 
   if (info.react) {
@@ -242,6 +253,53 @@ try {
       if (!r["First screen"]?.ok) throw new Error(`The app's page does not start on the canvas: ${r["First screen"]?.why ?? "no result"}`)
       return "The page loads its files and starts"
     })
+    // Its components and views, read from its own stylesheet and navigation (page-components.mjs): the parts its CSS
+    // gives a box of their own, and the links its navigation offers. Each is then looked for on the running page, on
+    // the first screen and after pressing through each view; what is not found is left out and listed.
+    const pageFiles = (re) => config.page.files.filter((f) => re.test(f)).map((f) => read(path.join(repo, f))).join("\n")
+    const guess = pageComponentsFromCode({ css: pageFiles(/\.css$/), markup: pageFiles(/\.(html|js)$/), html: read(path.join(repo, config.page.html)) })
+    if (guess.components.length) {
+      Object.assign(config, { components: guess.components, views: guess.views.length ? guess.views : config.views })
+      write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+      rescan()
+      await new Promise((r) => setTimeout(r, 3000))
+      await step("Find each component on the page", async () => {
+        const viewTargets = config.views.map((v) => ({ key: `view: ${v.title}`, id: `screen-${v.id}`, width: 1280, fixed: true, theme }))
+        // (each is looked for once, at desktop width: `once`. The canvas checks every width later, as for any component.)
+        const first = await check([...config.components.map((c) => ({ key: c.name, id: "page", drive: [], focus: c.name, width: 1280, theme, once: true })), ...viewTargets])
+        const found = new Set(config.components.filter((c) => first[c.name]?.ok).map((c) => c.name))
+        const reached = config.views.filter((v) => first[`view: ${v.title}`]?.ok)
+        // Not on the first screen: it may live on another view, shown after pressing that view's link. Only the parts
+        // the page itself has in its markup are tried there; one that only a script writes appears after some action
+        // the canvas cannot guess, and is left out.
+        const pageHtml = read(path.join(repo, config.page.html))
+        const inPage = (c) => new RegExp(`class="[^"]*\\b${c.selector.slice(1)}\\b`).test(pageHtml)
+        for (const v of reached.filter((x) => x.drive.length)) {
+          const left = config.components.filter((c) => !found.has(c.name) && inPage(c))
+          if (!left.length) break
+          const r = await check(left.map((c) => ({ key: c.name, id: "page", drive: v.drive, focus: c.name, width: 1280, theme, once: true })))
+          for (const c of left) if (r[c.name]?.ok) (found.add(c.name), (c.show = v.drive))
+        }
+        const missing = config.components.filter((c) => !found.has(c.name)).map((c) => c.name)
+        config.components = config.components.filter((c) => found.has(c.name))
+        config.views = reached.length ? reached : [{ id: "page", title: "First screen", drive: [] }]
+        write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+        rescan()
+        status.notes.push(`Components from the stylesheet (no AI): ${config.components.length} found on the page${missing.length ? `; ${missing.length} not found and left out (${missing.slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""}): they may only appear after an action` : ""}.`)
+        return `${config.components.length} of ${config.components.length + missing.length} found; ${config.views.length} view${config.views.length === 1 ? "" : "s"}`
+      })
+      // one flow from the app's own navigation: each view, reached by pressing its link
+      if (config.views.length > 1) {
+        const flow = {
+          id: "views",
+          title: "Move around the app",
+          goal: "Every view the navigation offers, each reached by pressing its link (read from the page, no AI).",
+          screens: config.views.map((v) => ({ id: v.id, title: v.title, base: "page", drive: v.drive, ...(v.drive.length ? { action: `Press “${v.drive[v.drive.length - 1]}”` } : {}) })),
+        }
+        write(path.join(dir, "flows.ts"), `import type { Flow } from "@/project/flows"\n\n/** The app's views, from the links in its navigation (written by onboarding, no AI). */\nexport const flows: Flow[] = ${JSON.stringify([flow], null, 2)}\n`)
+        status.notes.push(`Flows from the navigation links (no AI): 1 flow, ${config.views.length} screens.`)
+      }
+    } else status.notes.push("No components could be read from the stylesheet (no class has a box of its own that the page uses). With the Claude Code CLI, onboarding can find them.")
   } else if (ai) {
     // page apps: which parts are components, verified by finding each one on the running page
     const css = config.page.files.filter((f) => f.endsWith(".css")).map((f) => read(path.join(repo, f))).join("\n")
@@ -310,8 +368,8 @@ try {
 
   /* flows without AI: a Next.js app's pages, linked as its code links them; driven, and links that cannot be pressed
      (shown only when signed in) routed around */
-  if (!ai && info.react && config.framework === "next") {
-    const routes = nextRoutes(repo, config)
+  if (!ai && info.react && (config.framework === "next" || config.routerApp)) {
+    const routes = config.framework === "next" ? nextRoutes(repo, config) : (routerApp(repo, config)?.routes ?? [])
     if (routes.some((r) => !r.server)) {
       const blocked = new Set()
       let failed = {}

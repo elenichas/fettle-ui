@@ -174,7 +174,7 @@ export function repoJsx(projects: LoadedProject[]): Plugin {
     transform(code, id) {
       const file = id.split("?")[0]
       // the repo's files, and the drafts of its components (they are its code, written on the canvas)
-      const draft = file.match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|specimens\.tsx$)/)?.[1]
+      const draft = file.match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens|router-app)\.tsx$)/)?.[1]
       const p = projects.find((x) => file.startsWith(x.abs + path.sep) || x.id === draft)
       if (!p?.jsxImportSource || !/\.(tsx|jsx)$/.test(file) || file.includes("node_modules") || code.includes("@jsxImportSource")) return null
       return { code: `/** @jsxImportSource ${p.jsxImportSource} */ ${code}`, map: null }
@@ -232,7 +232,7 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
   const owner = (file?: string) => (file ? projects.find((p) => inRepo(file, p.abs)) : undefined)
   /** A draft of a project's component imports what that component imports: the repo's packages too. */
   const draftOf = (file?: string) => {
-    const m = file?.split("?")[0].match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|specimens\.tsx$)/)
+    const m = file?.split("?")[0].match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens|router-app)\.tsx$)/)
     return m ? projects.find((p) => p.id === m[1]) : undefined
   }
   /** Next.js modules that need its runtime, and their stand-ins for previews (src/preview/next). */

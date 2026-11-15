@@ -64,12 +64,13 @@ const plain = (jsx) => jsx.replace(/\{[^{}]*\}/g, " ").replace(/<[^>]*>/g, " ").
 /** The app's own links in one file: [{ to, label }], from <Link href="/x">Label</Link> and { href: "/x", label: "Y" }. */
 export function linksIn(text) {
   const out = []
-  for (const m of text.matchAll(/<(Link|a)\b([^>]*?)href=["'](\/[^"'#?]*)[^"']*["']([^>]*)>([\s\S]*?)<\/\1>/g)) {
+  // (React Router's <Link to="/x"> and <NavLink to="/x"> are links too)
+  for (const m of text.matchAll(/<(Link|NavLink|a)\b([^>]*?)(?:href|to)=["'](\/[^"'#?]*)[^"']*["']([^>]*)>([\s\S]*?)<\/\1>/g)) {
     const aria = (m[2] + m[4]).match(/aria-label=["']([^"']+)["']/)?.[1]
     const label = aria ?? plain(m[5])
     if (label) out.push({ to: m[3] || "/", label })
   }
-  for (const m of text.matchAll(/{[^{}]*?\bhref:\s*["'](\/[^"'#?]*)["'][^{}]*?}/g)) {
+  for (const m of text.matchAll(/{[^{}]*?\b(?:href|to):\s*["'](\/[^"'#?]*)["'][^{}]*?}/g)) {
     const label = m[0].match(/\b(?:label|name|title):\s*["']([^"']+)["']/)?.[1]
     if (label) out.push({ to: m[1] || "/", label })
   }
