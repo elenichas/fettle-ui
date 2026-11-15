@@ -13,7 +13,7 @@ import { usePolicies } from "./policies-panel"
 import type { Applied } from "./review-model"
 import { cn } from "@/lib/utils"
 import type { Entry } from "./types"
-import { describeDiffs, measurable, type Proof } from "./look-proof"
+import { CLOSE, NEAR, describeDiffs, measurable, type Closest, type Proof } from "./look-proof"
 import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook, outcome, primitiveName, suggest, type ButtonGroup, type Choice, type Consolidation, type RawButton } from "./consolidate"
 
 type Props = {
@@ -78,9 +78,9 @@ function Pick({ value, options, onChange, label }: { value?: Choice; options: Ch
 
 /** The proofs the group's preview measured: each button next to what it would become (look-proof.ts). */
 function useProofs(group: string) {
-  const [proofs, setProofs] = useState<Record<string, Proof>>({})
+  const [proofs, setProofs] = useState<{ proofs: Record<string, Proof>; closest: Record<string, Closest> }>({ proofs: {}, closest: {} })
   useEffect(() => {
-    const on = (e: MessageEvent) => e.origin === location.origin && e.data?.__preview && e.data.type === "proof" && e.data.group === group && setProofs(e.data.proofs)
+    const on = (e: MessageEvent) => e.origin === location.origin && e.data?.__preview && e.data.type === "proof" && e.data.group === group && setProofs({ proofs: e.data.proofs ?? {}, closest: e.data.closest ?? {} })
     window.addEventListener("message", on)
     return () => window.removeEventListener("message", on)
   }, [group])
@@ -94,12 +94,12 @@ function ProofLine({ proof, states }: { proof?: Proof; states: number }) {
     <p className="mt-1 flex items-start gap-1 text-[12px] leading-snug text-emerald-700">
       <Check className="mt-0.5 size-3 shrink-0" />
       <span>
-        Measured: looks identical to <code className="font-mono">{proof.target}</code>.{states ? " It has states in code, so which prop each becomes needs AI." : ""}
+        Looks identical to <code className="font-mono">{proof.target}</code>.{states ? " It has states in code, so which prop each becomes needs AI." : ""}
       </span>
     </p>
   ) : (
     <p className="mt-1 text-[12px] leading-snug text-amber-700" title={proof.diffs.map((d) => `${d.prop}: ${d.before} → ${d.after}`).join("\n")}>
-      Measured against <code className="font-mono">{proof.target}</code>: replacing it changes its {describeDiffs(proof.diffs)}.{states ? " It also has states in code, so the change needs AI." : ""}
+      Changes its {describeDiffs(proof.diffs)}.{states ? " It also has states in code, so the change needs AI." : ""}
     </p>
   )
 }
@@ -108,7 +108,12 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
   const [applyErr, setApplyErr] = useState<string | null>(null)
   const policies = usePolicies(project.manifest.id)
   const { plan, choose, setRule } = consolidation
-  const proofs = useProofs(entry.id)
+  const { proofs, closest } = useProofs(entry.id)
+  /** The library component measured closest to a button, as a decision, when it is close (the same colours; drift at most). */
+  const measured = (b: RawButton): Choice | null => {
+    const c = closest[buttonKey(b)]
+    return c && c.distance <= CLOSE ? { action: "replace", component: c.component, props: c.props } : null
+  }
   // A decision the canvas can carry out by itself: a plain <button> with no states in code, replaced by a library
   // component. The edit is the same whatever the two look like; what the measurement adds is that the reviewer
   // decides knowing exactly what changes. When every decided button is such an edit, the plan needs no AI.
@@ -120,6 +125,12 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
     return !!c && c.action === "replace" && !c.addVariant && !b.states.length && !!libraryFile(c.component) && proof?.target === describe(c)
   }
   const proven = (b: RawButton) => proofs[buttonKey(b)]?.target === describe(plan.choices[buttonKey(b)] as Choice) ? proofs[buttonKey(b)] : undefined
+  /** What a button can become, the suggestion first: the library variant measured closest when one is close, else what the scan read from its classes. */
+  const options = (b: RawButton) => {
+    const opts = optionsFor(project, b, g, name, chosen(policies.choices, "consolidation"))
+    const m = measured(b)
+    return m ? [m, ...opts.filter((o) => !same(o, m))] : opts
+  }
   const changing = g.buttons.filter((b) => plan.choices[buttonKey(b)] && plan.choices[buttonKey(b)].action !== "keep")
   const byHand = changing.filter((b) => !mechanical(b))
   const direct = changing.length > 0 && !byHand.length
@@ -183,7 +194,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
         <section>
           <h3 className={h}>Decide for the whole group</h3>
           <div className="flex flex-wrap gap-1.5">
-            <button className={btn} onClick={() => all((b) => suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
+            <button className={btn} onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
               <Sparkles className="size-3.5" /> Use the suggestions{libMatches ? ` · ${libMatches} have a library match` : ""}
             </button>
             <button className={btn} onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
@@ -212,7 +223,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
 
         {g.looks.map((l) => {
           const first = l.buttons[0]
-          const opts = optionsFor(project, first, g, name, chosen(policies.choices, "consolidation"))
+          const opts = options(first)
           const shared = l.buttons.every((b) => same(plan.choices[buttonKey(b)], plan.choices[buttonKey(first)])) ? plan.choices[buttonKey(first)] : undefined
           return (
             <section key={l.sig}>
@@ -232,14 +243,32 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.label}</span>
                       <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{b.file.split("/").pop()}:{b.line}</span>
                     </div>
-                    {/* what the scan read from the classes, until the preview has measured the pair: then the measurement speaks */}
-                    {!proofs[buttonKey(b)] && b.match && !b.match.exact && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Shaped like {b.match.component}, but {b.match.notes.join("; ")}.</p>}
-                    {!proofs[buttonKey(b)] && b.match?.exact && !!b.match.notes.length && <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">{b.match.notes.join("; ")}.</p>}
                     <div className="mt-1.5">
-                      <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={optionsFor(project, b, g, name, chosen(policies.choices, "consolidation"))} onChange={(c) => choose({ [buttonKey(b)]: c })} />
+                      <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={options(b)} onChange={(c) => choose({ [buttonKey(b)]: c })} />
                     </div>
-                    <ProofLine proof={proofs[buttonKey(b)]} states={b.states.length} />
-                    {!measurable(mainLook(b).cls) && <p className="text-muted-foreground mt-1 text-[12px] leading-snug">Its look comes from a stylesheet rule around it, not from its own classes, so it cannot be measured out of place. Compare it by eye in the app.</p>}
+                    {/* one line of measurement: what the chosen replacement changes, or (not decided yet) the closest the library has */}
+                    {(() => {
+                      const key = buttonKey(b)
+                      const choice = plan.choices[key]
+                      if (!measurable(mainLook(b).cls)) return <p className="text-muted-foreground mt-1 text-[12px] leading-snug">Its look comes from a stylesheet rule around it, not from its own classes, so it cannot be measured out of place. Compare it by eye in the app.</p>
+                      if (choice?.action === "replace" && !choice.addVariant) return <ProofLine proof={proofs[key]?.target === describe(choice) ? proofs[key] : undefined} states={b.states.length} />
+                      const c = closest[key]
+                      if (choice || !c) return null
+                      return c.distance <= NEAR ? (
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-snug">
+                          <span>
+                            Closest in the library: <code className="font-mono">{c.target}</code>, {c.identical ? "identical" : `which changes its ${describeDiffs(c.diffs)}`}.
+                          </span>
+                          <button onClick={() => choose({ [key]: { action: "replace", component: c.component, props: c.props } })} className="hover:bg-accent rounded border px-1.5 font-medium">
+                            Use it
+                          </button>
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground mt-1 text-[12px] leading-snug">
+                          Nothing in the library is close (the nearest, <code className="font-mono">{c.target}</code>, differs in {describeDiffs(c.diffs)}). Keep it, or make it a variant.
+                        </p>
+                      )
+                    })()}
                   </li>
                 ))}
               </ul>

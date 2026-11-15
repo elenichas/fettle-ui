@@ -88,3 +88,33 @@ describe("the library, in numbers and in guidance", () => {
     expect(suggestLibraryFile(lib, "components/viewer/panel.tsx", comps)).toBe("components/viewer/time-of-day.tsx")
   })
 })
+
+import { CLOSE, closestOf, combos, distanceOf } from "./look-proof"
+
+describe("the closest library variant, by measurement", () => {
+  const before = look()
+  it("counts each kind of difference once, by how much it matters and how big it is", () => {
+    // drift: a few pixels of padding and a pixel of type
+    expect(distanceOf(compareLooks(before, look({ "padding-left": "20px", "padding-right": "20px", "font-size": "15px" })))).toBe(2)
+    // another shape: a quarter larger or more
+    expect(distanceOf(compareLooks(before, look({ width: "140px" })))).toBe(5)
+    // another colour is another button
+    expect(distanceOf(compareLooks(before, look({ "background-color": "rgb(0, 102, 204)" })))).toBe(3)
+    expect(distanceOf([])).toBe(0)
+  })
+  it("picks the nearest of the candidates, and knows when it is close", () => {
+    const best = closestOf(before, [
+      { component: "Button", props: { variant: "light" }, target: "<Button variant=\"light\">", look: look({ "background-color": "rgb(255, 255, 255)", color: "rgb(0, 0, 0)" }) },
+      { component: "Button", props: { variant: "dark" }, target: "<Button variant=\"dark\">", look: look({ "padding-left": "20px", "padding-right": "20px" }) },
+      { component: "IconButton", props: {}, target: "<IconButton>", look: look({ width: "44px", height: "44px" }) },
+    ])!
+    expect([best.target, best.distance, best.identical]).toEqual(['<Button variant="dark">', 1, false])
+    expect(best.distance <= CLOSE).toBe(true)
+    expect(closestOf(before, [])).toBeNull()
+  })
+  it("lists every way to set a component's variants", () => {
+    expect(combos({ variant: ["a", "b"], size: ["x", "y", "z"] })).toHaveLength(6)
+    expect(combos({})).toEqual([{}])
+    expect(combos({ variant: ["a", "b", "c"] }, 2)).toHaveLength(2)
+  })
+})

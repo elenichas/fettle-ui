@@ -189,7 +189,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
                       <b className="tabular-nums">{health.byHand}</b> button{health.byHand === 1 ? "" : "s"} written by hand, in {health.groups} group{health.groups === 1 ? "" : "s"} by type.
-                      <span className="text-muted-foreground"> Each is measured against the library component it could be, so you see what replacing it changes.</span>
+                      <span className="text-muted-foreground"> On Review, each is measured against the library, so you decide knowing what replacing it changes.</span>
                     </span>
                     {health.groups > 0 && <a href={review} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">Decide on Review <ArrowRight className="size-3.5" /></a>}
                   </li>

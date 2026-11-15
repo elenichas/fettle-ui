@@ -55,12 +55,33 @@ Autofix copies the page's component and its local helpers, and Apply writes them
 
 ## Consolidation and the library
 
-- **Review** (Components canvas) lists buttons written by hand outside the library, grouped by type, and new
-  components from main. It appears when there is something on it.
-- **Duplicates** the scan finds show in each component's Checks and in the Audit. Shift-click both to compare, then
-  *Keep A*, *Keep B* or *Keep all as variants*.
-- **Promote to the library** (Actions) moves a component that lives in a screen's file into a library file and
-  imports it from there everywhere. Moving code between files uses AI.
+The **Overview** says how much of the app's buttons come from the library, and what would bring more in.
+
+**Buttons written by hand** are on **Review**, grouped by type. For each one the canvas draws it next to every
+variant of every library button and measures both: size, padding, corners, fill, text colour, border, type, shadow.
+
+- **Closest in the library** is the variant that measured nearest, with what choosing it changes ("changes its
+  padding, type"). *Use it* takes it; *Use the suggestions* takes every close one at once.
+- **Nothing in the library is close** means it is its own look: keep it, or make it a variant.
+- Once you choose, the line says what that choice changes, or that it looks identical.
+
+**Applying the plan.** A plain button with no states in code is replaced by an edit, with no AI: the tag, its props
+and the import. Classes that say where it sits (`shrink-0`, margins, position) are kept; the ones that gave it its
+look are dropped. A button whose classes depend on a condition, one that needs a new variant, and a removal go to
+Claude, and the panel says which.
+
+**What cannot be measured.** A button with no classes of its own, styled by a rule around it (`.toolbar button`),
+would be drawn bare out of place. The canvas says so instead of comparing something the app never shows.
+
+**Duplicates** the scan finds show in each component's Checks and in the Audit. Shift-click both to compare, then
+*Keep A*, *Keep B* or *Keep all as variants*.
+
+**Promote to the library** (Actions) moves a component out of a screen's file. It shows where the component is
+used, suggests the nearest library file, and warns when that file already has one of that name. Moving code between
+files uses AI. Once merged, the component is placed on the library page by itself.
+
+**A folder nothing imports** (an installed kit that was never used) is listed on the Overview and can be removed on
+a branch. The scan looks across the whole repo first, and the repo's own checks run on the branch before you merge.
 
 ## When the numbers cannot be trusted
 

@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import type { Project } from "@/projects"
 import { buttonGroups, buttonKey, describe, groupId, lookName, mainLook, type Choice, type Plan, type RawButton } from "@/project/consolidate"
-import { LOOK_PROPS, measurable, proofOf, type Look, type Proof } from "@/project/look-proof"
+import { LOOK_PROPS, closestOf, combos, measurable, proofOf, type Closest, type Look, type Proof } from "@/project/look-proof"
+import { Component } from "react"
 
 // Positioning and outer spacing belong to where the button sits, not to what it looks like.
 const tidy = (cls: string) =>
@@ -83,16 +84,29 @@ function After({ b, choice, parts }: { b: RawButton; choice?: Choice; parts: Rec
 }
 
 /**
- * What each button would be replaced with (the reviewer's choice, else the suggestion), drawn next to the button as
- * the repo has it and measured: the proof that they look the same, or what differs (look-proof.ts). The pairs are
+ * What the reviewer chose to replace each button with, drawn next to the button as the repo has it and measured: the proof that they look the same, or what differs (look-proof.ts). The pairs are
  * laid out but not shown, with the same words on both, in the frame's own theme.
  */
+/** A candidate that cannot render with only its variant props (it needs data) is left out, not an error. */
+class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Proofs({ group, buttons, plan, parts }: { group: string; buttons: RawButton[]; plan: Plan; parts: Record<string, ComponentType<any>> }) {
+function Proofs({ group, buttons, plan, parts, library }: { group: string; buttons: RawButton[]; plan: Plan; parts: Record<string, ComponentType<any>>; library: Array<{ name: string; props: Record<string, Record<string, unknown>> }> }) {
   const host = useRef<HTMLDivElement>(null)
+  // every library button in every variant: what each hand-written button is measured against to find its closest
+  const candidates = library.filter((l) => parts[l.name]).flatMap((l) => combos(Object.fromEntries(Object.entries(l.props).map(([p, v]) => [p, Object.keys(v)]))).map((props) => ({ component: l.name, props })))
   const targets = buttons.flatMap((b) => {
     const c = plan.choices[buttonKey(b)]
-    const t = c?.action === "replace" ? (c.addVariant ? null : { component: c.component, props: c.props }) : !c && b.match ? { component: b.match.component, props: (b.match.props ?? {}) as Record<string, string> } : null
+    // (only what was chosen: for a button not decided yet, the closest library variant is measured below)
+    const t = c?.action === "replace" && !c.addVariant ? { component: c.component, props: c.props } : null
     return t && parts[t.component] && measurable(mainLook(b).cls) ? [{ b, ...t }] : []
   })
   const signature = targets.map((t) => `${buttonKey(t.b)}>${t.component}${JSON.stringify(t.props)}`).join("|")
@@ -112,7 +126,17 @@ function Proofs({ group, buttons, plan, parts }: { group: string; buttons: RawBu
         const after = read(row.querySelector("[data-after] button, [data-after] a, [data-after] [role=button]") ?? row.querySelector("[data-after] > *"))
         if (before && after) proofs[row.dataset.proof!] = proofOf(row.dataset.target!, before, after)
       }
-      parent !== window && parent.postMessage({ __preview: true, type: "proof", group, proofs }, location.origin)
+      const closest: Record<string, Closest> = {}
+      for (const row of host.current.querySelectorAll<HTMLElement>("[data-closest]")) {
+        const before = read(row.querySelector("[data-before] > *"))
+        const measured = [...row.querySelectorAll<HTMLElement>("[data-candidate]")].flatMap((c) => {
+          const look = read(c.querySelector("button, a, [role=button]") ?? c.firstElementChild)
+          return look ? [{ component: c.dataset.component!, props: JSON.parse(c.dataset.props!) as Record<string, string>, target: c.dataset.candidate!, look }] : []
+        })
+        const best = before ? closestOf(before, measured) : null
+        if (best) closest[row.dataset.closest!] = best
+      }
+      parent !== window && parent.postMessage({ __preview: true, type: "proof", group, proofs, closest }, location.origin)
     }
     // once fonts are in (they change every width), and again shortly after for styles that arrive late
     void document.fonts?.ready.then(() => requestAnimationFrame(measure))
@@ -134,6 +158,23 @@ function Proofs({ group, buttons, plan, parts }: { group: string; buttons: RawBu
           </div>
         )
       })}
+      {buttons.filter((b) => measurable(mainLook(b).cls)).map((b) => (
+        <div key={buttonKey(b)} data-closest={buttonKey(b)} style={{ display: "flex", flexWrap: "wrap", gap: 24, padding: 8 }}>
+          <span data-before style={{ display: "inline-flex" }}>
+            <button type="button" tabIndex={-1} className={tidy(mainLook(b).cls)}>{words(b)}</button>
+          </span>
+          {candidates.map((c, i) => {
+            const C = parts[c.component]
+            return (
+              <span key={i} data-candidate={describe({ action: "replace", component: c.component, props: c.props })} data-component={c.component} data-props={JSON.stringify(c.props)} style={{ display: "inline-flex" }}>
+                <Quiet>
+                  <C {...c.props} label={b.label} onClick={() => {}} tabIndex={-1}>{words(b)}</C>
+                </Quiet>
+              </span>
+            )
+          })}
+        </div>
+      ))}
     </div>
   )
 }
@@ -152,7 +193,7 @@ export function ButtonGroupSpecimen({ project, id, parts }: { project: Project; 
   const th: CSSProperties = { ...mono, textAlign: "left", padding: "10px 14px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }
   return (
     <div style={{ background: "#f6f7f9", padding: 20, position: "relative" }}>
-      <Proofs group={id} buttons={g.buttons} plan={plan} parts={parts} />
+      <Proofs group={id} buttons={g.buttons} plan={plan} parts={parts} library={project.scan.libraryButtons as never} />
       {g.looks.map((l) => (
         <div key={l.sig} style={{ background: "#fff", borderRadius: 14, border: "1px solid #e5e7eb", marginBottom: 16, overflow: "hidden" }}>
           <div style={{ padding: "10px 14px", font: "600 13px/1.3 ui-sans-serif, system-ui, sans-serif", color: "#111827", display: "flex", gap: 8, alignItems: "baseline" }}>
