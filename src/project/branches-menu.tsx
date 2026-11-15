@@ -58,7 +58,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Branches the canvas made in the repo">
-        {running ? <LoaderCircle className="size-4 animate-spin" /> : <GitBranch className="size-4" />} Branches
+        {running ? <LoaderCircle className="size-4 animate-spin" /> : <GitBranch className="size-4" />} <span className="max-2xl:sr-only">Branches</span>
         {!!waiting.length && <span className="rounded bg-amber-500/20 px-1 text-[12px] text-amber-800 tabular-nums">{waiting.length}</span>}
       </button>
       {open && (

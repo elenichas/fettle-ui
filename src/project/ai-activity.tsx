@@ -34,7 +34,7 @@ export function AiActivity({ project }: { project: string }) {
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="What AI did for this project">
-        <Sparkles className={cn("size-4", data.available ? "text-fuchsia-600" : "text-muted-foreground")} /> AI
+        <Sparkles className={cn("size-4", data.available ? "text-fuchsia-600" : "text-muted-foreground")} /> <span className="max-2xl:sr-only">AI</span>
         <span className="text-muted-foreground tabular-nums">{n}</span>
       </button>
       {open && (

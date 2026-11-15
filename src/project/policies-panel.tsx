@@ -57,7 +57,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="What the canvas fixes, and how this project fixes it">
-        <BookOpenCheck className="size-4" /> Fix guide
+        <BookOpenCheck className="size-4" /> <span className="max-2xl:sr-only">Fix guide</span>
         {!!changed && <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{changed} set</span>}
       </button>
       {open && (
