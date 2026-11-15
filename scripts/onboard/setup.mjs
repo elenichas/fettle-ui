@@ -305,7 +305,7 @@ function Bare({ name }: { name: string }) {
   const C = React.useContext(Parts)[name]
   return (
     <AutoFrame>
-      {specimensFailed && <p style={{ margin: "0 0 12px", font: "12px ui-sans-serif, system-ui", color: "#b42318" }}>Sample content did not load (specimens.tsx: {specimensFailed}), so this renders with no props.</p>}
+      {specimensFailed && <p data-canvas-label style={{ margin: "0 0 12px", font: "12px ui-sans-serif, system-ui", color: "#b42318" }}>Sample content did not load (specimens.tsx: {specimensFailed}), so this renders with no props.</p>}
       {C ? <C /> : <p>{name} is not exported where onboarding expected it.</p>}
     </AutoFrame>
   )

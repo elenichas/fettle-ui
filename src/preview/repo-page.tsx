@@ -171,7 +171,8 @@ type ThemeScan = { id: string; name: string; scope: string; appearances: Array<{
 export function ThemeSwatches({ themes }: { themes: ThemeScan[] }) {
   const colour = (v: string) => /^(#|rgb|hsl|oklch|color\()/i.test(v.trim())
   return (
-    <div style={{ padding: 20, font: "13px -apple-system, system-ui, sans-serif", color: "#1d1d1f", background: "#fff", display: "grid", gap: 24 }}>
+    // the canvas's own view of the theme's tokens, not the app's UI: the accessibility checks leave it out (a11y.ts)
+    <div data-canvas-label style={{ padding: 20, font: "13px -apple-system, system-ui, sans-serif", color: "#1d1d1f", background: "#fff", display: "grid", gap: 24 }}>
       {themes.map((t) => (
         <section key={t.id}>
           <h2 style={{ margin: "0 0 2px", fontSize: 16 }}>{t.name}</h2>

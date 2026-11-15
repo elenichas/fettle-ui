@@ -63,7 +63,9 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
     setRunning(false)
   }
   // what the rules could not change: one press to give those to AI fix
-  const left = !running && by === "autofix" ? issues.filter((x) => tried.has(x.entry) && x.status === "open") : []
+  // (and what the rules could not even run on: a file they cannot read, a screen that does not load)
+  const failedIds = new Set(outcomes.filter((o) => o.result === "failed").map((o) => o.entry))
+  const left = !running && by === "autofix" ? issues.filter((x) => (tried.has(x.entry) || failedIds.has(x.entry)) && x.status === "open") : []
   const drafted = outcomes.filter((o) => o.result === "drafted").length
   const Icon = by === "autofix" ? Wand2 : Sparkles
   return (
@@ -92,7 +94,11 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
         <span className="text-muted-foreground basis-full text-right text-[12px] leading-snug">
           {drafted} fix{drafted === 1 ? "" : "es"} drafted
           {outcomes.some((o) => o.result === "nothing") && `, ${outcomes.filter((o) => o.result === "nothing").length} with nothing the ${by === "autofix" ? "rules" : "AI"} could change`}
-          {outcomes.some((o) => o.result === "failed") && <span className="text-red-700">, {outcomes.filter((o) => o.result === "failed").length} failed ({outcomes.filter((o) => o.result === "failed").map((o) => o.title).join(", ")})</span>}
+          {outcomes.some((o) => o.result === "failed") && (
+            <span className="text-red-700" title={outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("\n")}>
+              , {outcomes.filter((o) => o.result === "failed").length} could not be fixed by the rules ({outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("; ")})
+            </span>
+          )}
           {drafted > 0 && ". Check and approve each in To do (Fix drafted), then Branches › Apply all."}
         </span>
       )}
