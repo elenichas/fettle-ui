@@ -390,11 +390,13 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
   return (
     <div className="space-y-5">
       <section>{body}</section>
-      <section>
-        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live accessibility checks{fixed ? " · the fix" : ""}</h3>
-        <ScanByWidth r={fixed ? a11y?.draft : a11y?.current} before={fixed ? a11y?.current : undefined} />
-        <p className="text-muted-foreground mt-1.5 text-[12px] leading-snug">Automated checks: contrast, target size (WCAG AA 24px), names, focus, radio groups, tabs and dialogs, and whether it fits each screen. Passing them is not an accessibility sign-off: screen readers and full keyboard journeys still need a person.</p>
-      </section>
+      {/* a fix: how the live checks compare with the original's */}
+      {fixed && (
+        <section>
+          <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live accessibility checks · the fix</h3>
+          <ScanByWidth r={a11y?.draft} before={a11y?.current} />
+        </section>
+      )}
       {elsewhere && (
         <section>
           <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Where to fix</h3>
