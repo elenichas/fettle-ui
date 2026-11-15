@@ -1,0 +1,836 @@
+{
+ "from": "saas-starter: app/(login)/login.tsx",
+ "autofix": {
+  "styling": "tailwind",
+  "text": [
+   "muted-foreground",
+   "accent-foreground",
+   "destructive",
+   "popover-foreground",
+   "primary",
+   "primary-foreground",
+   "foreground",
+   "card-foreground"
+  ],
+  "surface": [
+   "accent",
+   "destructive",
+   "input",
+   "primary",
+   "popover",
+   "secondary",
+   "background",
+   "card",
+   "muted",
+   "border"
+  ],
+  "border": [
+   "destructive",
+   "input",
+   "ring"
+  ],
+  "typeScale": [
+   12,
+   14,
+   16,
+   18,
+   20,
+   24,
+   30,
+   36,
+   48,
+   60,
+   72,
+   96,
+   128
+  ],
+  "typeSteps": {
+   "xs": 12,
+   "sm": 14,
+   "base": 16,
+   "lg": 18,
+   "xl": 20,
+   "2xl": 24,
+   "3xl": 30,
+   "4xl": 36,
+   "5xl": 48,
+   "6xl": 60,
+   "7xl": 72,
+   "8xl": 96,
+   "9xl": 128
+  },
+  "minText": 12,
+  "radius": [
+   8,
+   12,
+   16
+  ],
+  "grid": 4,
+  "page": "accent"
+ },
+ "tokens": [
+  {
+   "name": "background",
+   "value": "0 0% 100%"
+  },
+  {
+   "name": "foreground",
+   "value": "222.2 84% 4.9%"
+  },
+  {
+   "name": "card",
+   "value": "0 0% 100%"
+  },
+  {
+   "name": "card-foreground",
+   "value": "222.2 84% 4.9%"
+  },
+  {
+   "name": "popover",
+   "value": "0 0% 100%"
+  },
+  {
+   "name": "popover-foreground",
+   "value": "222.2 84% 4.9%"
+  },
+  {
+   "name": "primary",
+   "value": "222.2 47.4% 11.2%"
+  },
+  {
+   "name": "primary-foreground",
+   "value": "210 40% 98%"
+  },
+  {
+   "name": "secondary",
+   "value": "210 40% 96.1%"
+  },
+  {
+   "name": "secondary-foreground",
+   "value": "222.2 47.4% 11.2%"
+  },
+  {
+   "name": "muted",
+   "value": "210 40% 96.1%"
+  },
+  {
+   "name": "muted-foreground",
+   "value": "215.4 16.3% 46.9%"
+  },
+  {
+   "name": "accent",
+   "value": "210 40% 96.1%"
+  },
+  {
+   "name": "accent-foreground",
+   "value": "222.2 47.4% 11.2%"
+  },
+  {
+   "name": "destructive",
+   "value": "0 84.2% 60.2%"
+  },
+  {
+   "name": "destructive-foreground",
+   "value": "210 40% 98%"
+  },
+  {
+   "name": "border",
+   "value": "214.3 31.8% 91.4%"
+  },
+  {
+   "name": "input",
+   "value": "214.3 31.8% 91.4%"
+  },
+  {
+   "name": "ring",
+   "value": "222.2 84% 4.9%"
+  },
+  {
+   "name": "chart-1",
+   "value": "12 76% 61%"
+  },
+  {
+   "name": "chart-2",
+   "value": "173 58% 39%"
+  },
+  {
+   "name": "chart-3",
+   "value": "197 37% 24%"
+  },
+  {
+   "name": "chart-4",
+   "value": "43 74% 66%"
+  },
+  {
+   "name": "chart-5",
+   "value": "27 87% 67%"
+  },
+  {
+   "name": "radius",
+   "value": "0.5rem"
+  },
+  {
+   "name": "sidebar-background",
+   "value": "0 0% 98%"
+  },
+  {
+   "name": "sidebar-foreground",
+   "value": "240 5.3% 26.1%"
+  },
+  {
+   "name": "sidebar-primary",
+   "value": "240 5.9% 10%"
+  },
+  {
+   "name": "sidebar-primary-foreground",
+   "value": "0 0% 98%"
+  },
+  {
+   "name": "sidebar-accent",
+   "value": "240 4.8% 95.9%"
+  },
+  {
+   "name": "sidebar-accent-foreground",
+   "value": "240 5.9% 10%"
+  },
+  {
+   "name": "sidebar-border",
+   "value": "220 13% 91%"
+  },
+  {
+   "name": "sidebar-ring",
+   "value": "217.2 91.2% 59.8%"
+  }
+ ],
+ "lint": [
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 24,
+   "column": 20,
+   "rule": "no-raw-colors",
+   "message": "\"bg-gray-50\" uses the raw Tailwind palette. Nearest theme tokens: bg-sidebar, bg-background. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"bg-sidebar\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 24,
+   "column": 20,
+   "rule": "no-arbitrary-values",
+   "message": "\"min-h-[100dvh]\" hardcodes an off-token value. Use a theme token or scale value instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 27,
+   "column": 33,
+   "rule": "no-raw-colors",
+   "message": "\"text-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: text-chart-1, text-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-chart-1\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 29,
+   "column": 23,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-900\" uses the raw Tailwind palette. Nearest theme tokens: text-secondary-foreground, text-foreground. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-secondary-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 44,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"block\" is not allowed on <Label>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 44,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"text-sm\" is not allowed on <Label>: <Label> owns its typography. Add a variant in components/ui/label.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 44,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"font-medium\" is not allowed on <Label>: <Label> owns its typography. Add a variant in components/ui/label.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 44,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"text-gray-700\" is not allowed on <Label>: <Label> owns its color. Add a variant in components/ui/label.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 44,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-700\" uses the raw Tailwind palette. Nearest theme tokens: text-sidebar-foreground, text-chart-3. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-sidebar-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"appearance-none\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"rounded-full\" is not allowed on <Input>: <Input> owns its shape. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"relative\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"block\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"w-full\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"px-3\" is not allowed on <Input>: <Input> owns its spacing. For space around it, use gap on the parent."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"py-2\" is not allowed on <Input>: <Input> owns its spacing. For space around it, use gap on the parent."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"border\" is not allowed on <Input>: <Input> owns its shape. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"border-gray-300\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"placeholder-gray-500\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"text-gray-900\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:outline-none\" is not allowed on <Input>: <Input> owns its shape. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:ring-orange-500\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:border-orange-500\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:z-10\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"sm:text-sm\" is not allowed on <Input>: <Input> owns its typography. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"border-gray-300\" uses the raw Tailwind palette. Nearest theme tokens: border-border, border-sidebar-border. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"border-border\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"placeholder-gray-500\" uses the raw Tailwind palette. Nearest theme tokens: placeholder-muted-foreground. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"placeholder-muted-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-900\" uses the raw Tailwind palette. Nearest theme tokens: text-secondary-foreground, text-foreground. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-secondary-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"focus:ring-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: focus:ring-chart-1, focus:ring-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"focus:ring-chart-1\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 57,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"focus:border-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: focus:border-chart-1, focus:border-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"focus:border-chart-1\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 66,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"block\" is not allowed on <Label>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 66,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"text-sm\" is not allowed on <Label>: <Label> owns its typography. Add a variant in components/ui/label.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 66,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"font-medium\" is not allowed on <Label>: <Label> owns its typography. Add a variant in components/ui/label.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 66,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"text-gray-700\" is not allowed on <Label>: <Label> owns its color. Add a variant in components/ui/label.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 66,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-700\" uses the raw Tailwind palette. Nearest theme tokens: text-sidebar-foreground, text-chart-3. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-sidebar-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"appearance-none\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"rounded-full\" is not allowed on <Input>: <Input> owns its shape. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"relative\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"block\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"w-full\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"px-3\" is not allowed on <Input>: <Input> owns its spacing. For space around it, use gap on the parent."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"py-2\" is not allowed on <Input>: <Input> owns its spacing. For space around it, use gap on the parent."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"border\" is not allowed on <Input>: <Input> owns its shape. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"border-gray-300\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"placeholder-gray-500\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"text-gray-900\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:outline-none\" is not allowed on <Input>: <Input> owns its shape. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:ring-orange-500\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:border-orange-500\" is not allowed on <Input>: <Input> owns its color. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"focus:z-10\" is not allowed on <Input>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-restyle",
+   "message": "\"sm:text-sm\" is not allowed on <Input>: <Input> owns its typography. Add a variant in components/ui/input.tsx only if the design explicitly calls for this treatment."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"border-gray-300\" uses the raw Tailwind palette. Nearest theme tokens: border-border, border-sidebar-border. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"border-border\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"placeholder-gray-500\" uses the raw Tailwind palette. Nearest theme tokens: placeholder-muted-foreground. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"placeholder-muted-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-900\" uses the raw Tailwind palette. Nearest theme tokens: text-secondary-foreground, text-foreground. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-secondary-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"focus:ring-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: focus:ring-chart-1, focus:ring-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"focus:ring-chart-1\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 82,
+   "column": 27,
+   "rule": "no-raw-colors",
+   "message": "\"focus:border-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: focus:border-chart-1, focus:border-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"focus:border-chart-1\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 89,
+   "column": 28,
+   "rule": "no-raw-colors",
+   "message": "\"text-red-500\" uses the raw Tailwind palette. Nearest theme tokens: text-destructive, text-chart-1. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-destructive\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"w-full\" is not allowed on <Button>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"flex\" is not allowed on <Button>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"justify-center\" is not allowed on <Button>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"items-center\" is not allowed on <Button>: its contract allows no classes. Put layout classes on a parent element instead."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"py-2\" is not allowed on <Button>: <Button> owns its spacing. Use a size (default, sm, lg, icon), or gap on the parent for space around it. Add a size in components/ui/button.tsx only if the design explicitly calls for one."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"px-4\" is not allowed on <Button>: <Button> owns its spacing. Use a size (default, sm, lg, icon), or gap on the parent for space around it. Add a size in components/ui/button.tsx only if the design explicitly calls for one."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"border\" is not allowed on <Button>: <Button> owns its shape. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"border-transparent\" is not allowed on <Button>: <Button> owns its color. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"rounded-full\" is not allowed on <Button>: <Button> owns its shape. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"shadow-sm\" is not allowed on <Button>: <Button> owns its effects. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"text-sm\" is not allowed on <Button>: <Button> owns its typography. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"font-medium\" is not allowed on <Button>: <Button> owns its typography. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"text-white\" is not allowed on <Button>: <Button> owns its color. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"bg-orange-600\" is not allowed on <Button>: <Button> owns its color. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"hover:bg-orange-700\" is not allowed on <Button>: <Button> owns its color. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"focus:outline-none\" is not allowed on <Button>: <Button> owns its shape. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"focus:ring-2\" is not allowed on <Button>: <Button> owns its shape. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"focus:ring-offset-2\" is not allowed on <Button>: <Button> owns its shape. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-restyle",
+   "message": "\"focus:ring-orange-500\" is not allowed on <Button>: <Button> owns its color. Use a variant: default, destructive, outline, secondary, ghost, link. Add a new variant in components/ui/button.tsx only if the design explicitly calls for a treatment none of these provides."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"bg-orange-600\" uses the raw Tailwind palette. Nearest theme tokens: bg-destructive, bg-chart-1. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"bg-destructive\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"hover:bg-orange-700\" uses the raw Tailwind palette. Nearest theme tokens: hover:bg-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"hover:bg-destructive\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 95,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"focus:ring-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: focus:ring-chart-1, focus:ring-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"focus:ring-chart-1\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 115,
+   "column": 30,
+   "rule": "no-raw-colors",
+   "message": "\"border-gray-300\" uses the raw Tailwind palette. Nearest theme tokens: border-border, border-sidebar-border. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"border-border\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 118,
+   "column": 31,
+   "rule": "no-raw-colors",
+   "message": "\"bg-gray-50\" uses the raw Tailwind palette. Nearest theme tokens: bg-sidebar, bg-background. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"bg-sidebar\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 118,
+   "column": 31,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-500\" uses the raw Tailwind palette. Nearest theme tokens: text-muted-foreground. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-muted-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 131,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"border-gray-300\" uses the raw Tailwind palette. Nearest theme tokens: border-border, border-sidebar-border. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"border-border\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 131,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"text-gray-700\" uses the raw Tailwind palette. Nearest theme tokens: text-sidebar-foreground, text-chart-3. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"text-sidebar-foreground\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 131,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"hover:bg-gray-50\" uses the raw Tailwind palette. Nearest theme tokens: hover:bg-sidebar, hover:bg-background. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"hover:bg-sidebar\"."
+  },
+  {
+   "file": "app/(login)/login.tsx",
+   "line": 131,
+   "column": 25,
+   "rule": "no-raw-colors",
+   "message": "\"focus:ring-orange-500\" uses the raw Tailwind palette. Nearest theme tokens: focus:ring-chart-1, focus:ring-destructive. Use one of those, or declare --color-<name> in app/globals.css for a new color.",
+   "hint": "Replace with \"focus:ring-chart-1\"."
+  }
+ ],
+ "targets": []
+}

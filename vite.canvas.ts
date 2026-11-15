@@ -1730,7 +1730,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const one = autofixCode(code, tokens, cfgFile.autofix, policies)
               const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
               const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
-              const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name))
+              const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name), Object.fromEntries(tokens.map((t) => [t.name, t.value])))
               const five = growTargets(four.code, smallTargets(p.id, [body.entry, body.id], four.code), policies)
               return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes], left: four.left })
             }
@@ -1749,7 +1749,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             // then the consistency policy: class lists that differ from their family, aligned with the majority
             const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
             // then the design-system linter's own replacements (same value always; nearest step under a "snap" policy)
-            const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name)) : { code: third.code, changes: [], left: [] as string[] }
+            const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name), Object.fromEntries(scanJson.tokens.map((t) => [t.name, t.value]))) : { code: third.code, changes: [], left: [] as string[] }
             // then the controls the live check measured as too small to tap
             const fifth = !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] }
             const result = { code: fifth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes] }

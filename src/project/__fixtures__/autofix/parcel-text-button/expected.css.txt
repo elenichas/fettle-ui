@@ -1,0 +1,7 @@
+3 changes
+- [touch-target] .text-button { min-height }: 28px → 44px, so it is easy to tap
+- [text-contrast] .text-button { color }: #a9b0bb is too faint on the theme's surfaces → var(--accent)
+- [type-size] .text-button { font-size }: 11px → 12px (the smallest size that reads)
+
+================================================================================
+.text-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; color: var(--accent); background: transparent; font-size: 12px; padding: 2px 8px; text-align: left; }

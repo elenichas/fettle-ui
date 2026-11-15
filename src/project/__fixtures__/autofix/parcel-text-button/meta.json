@@ -1,0 +1,721 @@
+{
+ "from": "paper-and-parcel: web/styles.css @ 482cf32 (a regression pushed to test the canvas)",
+ "selector": ".text-button",
+ "theme": {
+  "id": "app",
+  "name": "App",
+  "scope": ":root",
+  "appearances": [
+   {
+    "id": "light",
+    "name": "Light",
+    "selector": ":root",
+    "attrs": {
+     "data-theme": "light"
+    },
+    "tokens": [
+     {
+      "name": "background",
+      "value": "#f5f5f7"
+     },
+     {
+      "name": "surface",
+      "value": "#ffffff"
+     },
+     {
+      "name": "surface-secondary",
+      "value": "#f5f5f7"
+     },
+     {
+      "name": "surface-hover",
+      "value": "#ededf0"
+     },
+     {
+      "name": "sidebar-solid",
+      "value": "#eeeef0"
+     },
+     {
+      "name": "sidebar-material",
+      "value": "rgba(239, 239, 241, .92)"
+     },
+     {
+      "name": "toolbar-material",
+      "value": "rgba(245, 245, 247, .94)"
+     },
+     {
+      "name": "text",
+      "value": "#1d1d1f"
+     },
+     {
+      "name": "secondary",
+      "value": "#414146"
+     },
+     {
+      "name": "accent",
+      "value": "#0066cc"
+     },
+     {
+      "name": "accent-fill",
+      "value": "#0066cc"
+     },
+     {
+      "name": "accent-soft",
+      "value": "#e5effb"
+     },
+     {
+      "name": "separator",
+      "value": "#86868b"
+     },
+     {
+      "name": "control-border",
+      "value": "#86868b"
+     },
+     {
+      "name": "success",
+      "value": "#24633c"
+     },
+     {
+      "name": "success-soft",
+      "value": "#edf6ef"
+     },
+     {
+      "name": "warning",
+      "value": "#805000"
+     },
+     {
+      "name": "warning-soft",
+      "value": "#fff4df"
+     },
+     {
+      "name": "error",
+      "value": "#b42318"
+     },
+     {
+      "name": "error-soft",
+      "value": "#fff0ed"
+     },
+     {
+      "name": "code-background",
+      "value": "#f5f5f7"
+     },
+     {
+      "name": "code-text",
+      "value": "#303036"
+     },
+     {
+      "name": "radius",
+      "value": "14px"
+     },
+     {
+      "name": "sidebar-width",
+      "value": "204px"
+     },
+     {
+      "name": "shadow",
+      "value": "0 1px 3px rgba(0, 0, 0, .04)"
+     },
+     {
+      "name": "developer-width",
+      "value": "460px"
+     },
+     {
+      "name": "developer-height",
+      "value": "340px"
+     }
+    ],
+    "defined": [
+     "background",
+     "surface",
+     "surface-secondary",
+     "surface-hover",
+     "sidebar-solid",
+     "sidebar-material",
+     "toolbar-material",
+     "text",
+     "secondary",
+     "accent",
+     "accent-fill",
+     "accent-soft",
+     "separator",
+     "control-border",
+     "success",
+     "success-soft",
+     "warning",
+     "warning-soft",
+     "error",
+     "error-soft",
+     "code-background",
+     "code-text",
+     "radius",
+     "sidebar-width",
+     "shadow",
+     "developer-width",
+     "developer-height"
+    ]
+   },
+   {
+    "id": "dark",
+    "name": "Dark",
+    "selector": ":root[data-theme=\"dark\"]",
+    "attrs": {
+     "data-theme": "dark"
+    },
+    "tokens": [
+     {
+      "name": "background",
+      "value": "#141416"
+     },
+     {
+      "name": "surface",
+      "value": "#1c1c1e"
+     },
+     {
+      "name": "surface-secondary",
+      "value": "#262628"
+     },
+     {
+      "name": "surface-hover",
+      "value": "#343437"
+     },
+     {
+      "name": "sidebar-solid",
+      "value": "#202022"
+     },
+     {
+      "name": "sidebar-material",
+      "value": "rgba(32, 32, 34, .94)"
+     },
+     {
+      "name": "toolbar-material",
+      "value": "rgba(20, 20, 22, .94)"
+     },
+     {
+      "name": "text",
+      "value": "#f5f5f7"
+     },
+     {
+      "name": "secondary",
+      "value": "#d2d2d7"
+     },
+     {
+      "name": "accent",
+      "value": "#75b6ff"
+     },
+     {
+      "name": "accent-fill",
+      "value": "#0066cc"
+     },
+     {
+      "name": "accent-soft",
+      "value": "#172f4a"
+     },
+     {
+      "name": "separator",
+      "value": "#8e8e93"
+     },
+     {
+      "name": "control-border",
+      "value": "#8e8e93"
+     },
+     {
+      "name": "success",
+      "value": "#9cdbb0"
+     },
+     {
+      "name": "success-soft",
+      "value": "#1d3426"
+     },
+     {
+      "name": "warning",
+      "value": "#f5ca80"
+     },
+     {
+      "name": "warning-soft",
+      "value": "#382c18"
+     },
+     {
+      "name": "error",
+      "value": "#ffb4aa"
+     },
+     {
+      "name": "error-soft",
+      "value": "#3c2421"
+     },
+     {
+      "name": "code-background",
+      "value": "#141416"
+     },
+     {
+      "name": "code-text",
+      "value": "#e2e2e7"
+     },
+     {
+      "name": "radius",
+      "value": "14px"
+     },
+     {
+      "name": "sidebar-width",
+      "value": "204px"
+     },
+     {
+      "name": "shadow",
+      "value": "none"
+     },
+     {
+      "name": "developer-width",
+      "value": "460px"
+     },
+     {
+      "name": "developer-height",
+      "value": "340px"
+     }
+    ],
+    "defined": [
+     "background",
+     "surface",
+     "surface-secondary",
+     "surface-hover",
+     "sidebar-solid",
+     "sidebar-material",
+     "toolbar-material",
+     "text",
+     "secondary",
+     "accent",
+     "accent-fill",
+     "accent-soft",
+     "separator",
+     "control-border",
+     "success",
+     "success-soft",
+     "warning",
+     "warning-soft",
+     "error",
+     "error-soft",
+     "code-background",
+     "code-text",
+     "shadow"
+    ]
+   }
+  ]
+ },
+ "themes": [
+  {
+   "id": "app",
+   "name": "App",
+   "scope": ":root",
+   "appearances": [
+    {
+     "id": "light",
+     "name": "Light",
+     "selector": ":root",
+     "attrs": {
+      "data-theme": "light"
+     },
+     "tokens": [
+      {
+       "name": "background",
+       "value": "#f5f5f7"
+      },
+      {
+       "name": "surface",
+       "value": "#ffffff"
+      },
+      {
+       "name": "surface-secondary",
+       "value": "#f5f5f7"
+      },
+      {
+       "name": "surface-hover",
+       "value": "#ededf0"
+      },
+      {
+       "name": "sidebar-solid",
+       "value": "#eeeef0"
+      },
+      {
+       "name": "sidebar-material",
+       "value": "rgba(239, 239, 241, .92)"
+      },
+      {
+       "name": "toolbar-material",
+       "value": "rgba(245, 245, 247, .94)"
+      },
+      {
+       "name": "text",
+       "value": "#1d1d1f"
+      },
+      {
+       "name": "secondary",
+       "value": "#414146"
+      },
+      {
+       "name": "accent",
+       "value": "#0066cc"
+      },
+      {
+       "name": "accent-fill",
+       "value": "#0066cc"
+      },
+      {
+       "name": "accent-soft",
+       "value": "#e5effb"
+      },
+      {
+       "name": "separator",
+       "value": "#86868b"
+      },
+      {
+       "name": "control-border",
+       "value": "#86868b"
+      },
+      {
+       "name": "success",
+       "value": "#24633c"
+      },
+      {
+       "name": "success-soft",
+       "value": "#edf6ef"
+      },
+      {
+       "name": "warning",
+       "value": "#805000"
+      },
+      {
+       "name": "warning-soft",
+       "value": "#fff4df"
+      },
+      {
+       "name": "error",
+       "value": "#b42318"
+      },
+      {
+       "name": "error-soft",
+       "value": "#fff0ed"
+      },
+      {
+       "name": "code-background",
+       "value": "#f5f5f7"
+      },
+      {
+       "name": "code-text",
+       "value": "#303036"
+      },
+      {
+       "name": "radius",
+       "value": "14px"
+      },
+      {
+       "name": "sidebar-width",
+       "value": "204px"
+      },
+      {
+       "name": "shadow",
+       "value": "0 1px 3px rgba(0, 0, 0, .04)"
+      },
+      {
+       "name": "developer-width",
+       "value": "460px"
+      },
+      {
+       "name": "developer-height",
+       "value": "340px"
+      }
+     ],
+     "defined": [
+      "background",
+      "surface",
+      "surface-secondary",
+      "surface-hover",
+      "sidebar-solid",
+      "sidebar-material",
+      "toolbar-material",
+      "text",
+      "secondary",
+      "accent",
+      "accent-fill",
+      "accent-soft",
+      "separator",
+      "control-border",
+      "success",
+      "success-soft",
+      "warning",
+      "warning-soft",
+      "error",
+      "error-soft",
+      "code-background",
+      "code-text",
+      "radius",
+      "sidebar-width",
+      "shadow",
+      "developer-width",
+      "developer-height"
+     ]
+    },
+    {
+     "id": "dark",
+     "name": "Dark",
+     "selector": ":root[data-theme=\"dark\"]",
+     "attrs": {
+      "data-theme": "dark"
+     },
+     "tokens": [
+      {
+       "name": "background",
+       "value": "#141416"
+      },
+      {
+       "name": "surface",
+       "value": "#1c1c1e"
+      },
+      {
+       "name": "surface-secondary",
+       "value": "#262628"
+      },
+      {
+       "name": "surface-hover",
+       "value": "#343437"
+      },
+      {
+       "name": "sidebar-solid",
+       "value": "#202022"
+      },
+      {
+       "name": "sidebar-material",
+       "value": "rgba(32, 32, 34, .94)"
+      },
+      {
+       "name": "toolbar-material",
+       "value": "rgba(20, 20, 22, .94)"
+      },
+      {
+       "name": "text",
+       "value": "#f5f5f7"
+      },
+      {
+       "name": "secondary",
+       "value": "#d2d2d7"
+      },
+      {
+       "name": "accent",
+       "value": "#75b6ff"
+      },
+      {
+       "name": "accent-fill",
+       "value": "#0066cc"
+      },
+      {
+       "name": "accent-soft",
+       "value": "#172f4a"
+      },
+      {
+       "name": "separator",
+       "value": "#8e8e93"
+      },
+      {
+       "name": "control-border",
+       "value": "#8e8e93"
+      },
+      {
+       "name": "success",
+       "value": "#9cdbb0"
+      },
+      {
+       "name": "success-soft",
+       "value": "#1d3426"
+      },
+      {
+       "name": "warning",
+       "value": "#f5ca80"
+      },
+      {
+       "name": "warning-soft",
+       "value": "#382c18"
+      },
+      {
+       "name": "error",
+       "value": "#ffb4aa"
+      },
+      {
+       "name": "error-soft",
+       "value": "#3c2421"
+      },
+      {
+       "name": "code-background",
+       "value": "#141416"
+      },
+      {
+       "name": "code-text",
+       "value": "#e2e2e7"
+      },
+      {
+       "name": "radius",
+       "value": "14px"
+      },
+      {
+       "name": "sidebar-width",
+       "value": "204px"
+      },
+      {
+       "name": "shadow",
+       "value": "none"
+      },
+      {
+       "name": "developer-width",
+       "value": "460px"
+      },
+      {
+       "name": "developer-height",
+       "value": "340px"
+      }
+     ],
+     "defined": [
+      "background",
+      "surface",
+      "surface-secondary",
+      "surface-hover",
+      "sidebar-solid",
+      "sidebar-material",
+      "toolbar-material",
+      "text",
+      "secondary",
+      "accent",
+      "accent-fill",
+      "accent-soft",
+      "separator",
+      "control-border",
+      "success",
+      "success-soft",
+      "warning",
+      "warning-soft",
+      "error",
+      "error-soft",
+      "code-background",
+      "code-text",
+      "shadow"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "developer-panel",
+   "name": "Developer panel",
+   "scope": ".developer-panel",
+   "appearances": [
+    {
+     "id": "default",
+     "name": "Developer panel",
+     "selector": ".developer-panel",
+     "tokens": [
+      {
+       "name": "background",
+       "value": "#11151b"
+      },
+      {
+       "name": "surface",
+       "value": "#151a22"
+      },
+      {
+       "name": "surface-secondary",
+       "value": "#1b222d"
+      },
+      {
+       "name": "surface-hover",
+       "value": "#242e3c"
+      },
+      {
+       "name": "text",
+       "value": "#e1e7f0"
+      },
+      {
+       "name": "secondary",
+       "value": "#a2aec1"
+      },
+      {
+       "name": "accent",
+       "value": "#8bbdff"
+      },
+      {
+       "name": "accent-fill",
+       "value": "#2765a7"
+      },
+      {
+       "name": "accent-soft",
+       "value": "#20354c"
+      },
+      {
+       "name": "separator",
+       "value": "#2a3443"
+      },
+      {
+       "name": "control-border",
+       "value": "#4c5b70"
+      },
+      {
+       "name": "success",
+       "value": "#8ad4ad"
+      },
+      {
+       "name": "success-soft",
+       "value": "#1c342d"
+      },
+      {
+       "name": "error",
+       "value": "#ffaaa6"
+      },
+      {
+       "name": "error-soft",
+       "value": "#3b242b"
+      },
+      {
+       "name": "warning",
+       "value": "#ecc48d"
+      },
+      {
+       "name": "warning-soft",
+       "value": "#332d22"
+      },
+      {
+       "name": "code-background",
+       "value": "#10141a"
+      },
+      {
+       "name": "code-text",
+       "value": "#c5d4e9"
+      },
+      {
+       "name": "radius",
+       "value": "6px"
+      },
+      {
+       "name": "shadow",
+       "value": "none"
+      }
+     ],
+     "defined": [
+      "background",
+      "surface",
+      "surface-secondary",
+      "surface-hover",
+      "text",
+      "secondary",
+      "accent",
+      "accent-fill",
+      "accent-soft",
+      "separator",
+      "control-border",
+      "success",
+      "success-soft",
+      "error",
+      "error-soft",
+      "warning",
+      "warning-soft",
+      "code-background",
+      "code-text",
+      "radius",
+      "shadow"
+     ]
+    }
+   ]
+  }
+ ]
+}

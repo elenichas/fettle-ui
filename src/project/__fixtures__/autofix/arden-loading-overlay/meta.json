@@ -1,0 +1,345 @@
+{
+ "from": "arden-house-mobile: components/viewer/loading-overlay.tsx @ 43bdc14",
+ "autofix": {
+  "styling": "tailwind",
+  "text": [
+   "ink-3",
+   "muted-foreground",
+   "ink-2",
+   "ink",
+   "accent-foreground",
+   "sea",
+   "sulphur",
+   "foreground"
+  ],
+  "surface": [
+   "accent",
+   "obsidian",
+   "sea",
+   "ink",
+   "background",
+   "sea-wash",
+   "sulphur",
+   "primary",
+   "destructive",
+   "input",
+   "popover",
+   "muted"
+  ],
+  "border": [
+   "ring",
+   "ink",
+   "sea",
+   "destructive",
+   "input",
+   "sulphur"
+  ],
+  "typeScale": [
+   12,
+   14,
+   16,
+   18,
+   20,
+   24,
+   30,
+   36,
+   48,
+   60,
+   72,
+   96,
+   128
+  ],
+  "minText": 12,
+  "radius": [
+   2,
+   4,
+   5,
+   14,
+   20,
+   22,
+   24,
+   26,
+   28,
+   32,
+   36
+  ],
+  "grid": 4,
+  "page": "accent",
+  "typeSteps": {
+   "xs": 12,
+   "sm": 14,
+   "base": 16,
+   "lg": 18,
+   "xl": 20,
+   "2xl": 24,
+   "3xl": 30,
+   "4xl": 36,
+   "5xl": 48,
+   "6xl": 60,
+   "7xl": 72,
+   "8xl": 96,
+   "9xl": 128
+  }
+ },
+ "tokens": [
+  {
+   "name": "chalk",
+   "value": "#f4f5f7"
+  },
+  {
+   "name": "chalk-2",
+   "value": "#eceef2"
+  },
+  {
+   "name": "pumice",
+   "value": "#dfe2e8"
+  },
+  {
+   "name": "stone",
+   "value": "#b9bec9"
+  },
+  {
+   "name": "obsidian",
+   "value": "#0a0c11"
+  },
+  {
+   "name": "obsidian-2",
+   "value": "#171b24"
+  },
+  {
+   "name": "obsidian-3",
+   "value": "#232936"
+  },
+  {
+   "name": "ink",
+   "value": "#0a0c11"
+  },
+  {
+   "name": "ink-2",
+   "value": "#353b47"
+  },
+  {
+   "name": "ink-3",
+   "value": "#596070"
+  },
+  {
+   "name": "sea",
+   "value": "#1c57f5"
+  },
+  {
+   "name": "sea-deep",
+   "value": "#1340c2"
+  },
+  {
+   "name": "sea-light",
+   "value": "#a9c2ff"
+  },
+  {
+   "name": "sea-wash",
+   "value": "#e6edff"
+  },
+  {
+   "name": "sulphur",
+   "value": "#9dbaff"
+  },
+  {
+   "name": "sulphur-deep",
+   "value": "#1340c2"
+  },
+  {
+   "name": "clay",
+   "value": "#c8321f"
+  },
+  {
+   "name": "clay-wash",
+   "value": "#fdecea"
+  },
+  {
+   "name": "olive",
+   "value": "#17794a"
+  },
+  {
+   "name": "background",
+   "value": "var(--chalk)"
+  },
+  {
+   "name": "foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "card",
+   "value": "white"
+  },
+  {
+   "name": "card-foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "popover",
+   "value": "white"
+  },
+  {
+   "name": "popover-foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "primary",
+   "value": "var(--sea)"
+  },
+  {
+   "name": "primary-foreground",
+   "value": "white"
+  },
+  {
+   "name": "secondary",
+   "value": "var(--chalk-2)"
+  },
+  {
+   "name": "secondary-foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "muted",
+   "value": "var(--chalk-2)"
+  },
+  {
+   "name": "muted-foreground",
+   "value": "var(--ink-3)"
+  },
+  {
+   "name": "accent",
+   "value": "var(--sea-wash)"
+  },
+  {
+   "name": "accent-foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "destructive",
+   "value": "var(--clay)"
+  },
+  {
+   "name": "destructive-foreground",
+   "value": "white"
+  },
+  {
+   "name": "border",
+   "value": "#e0e3e9"
+  },
+  {
+   "name": "input",
+   "value": "#d3d7df"
+  },
+  {
+   "name": "ring",
+   "value": "var(--sea)"
+  },
+  {
+   "name": "chart-1",
+   "value": "var(--sea)"
+  },
+  {
+   "name": "chart-2",
+   "value": "var(--sulphur)"
+  },
+  {
+   "name": "chart-3",
+   "value": "var(--clay)"
+  },
+  {
+   "name": "chart-4",
+   "value": "var(--olive)"
+  },
+  {
+   "name": "chart-5",
+   "value": "var(--stone)"
+  },
+  {
+   "name": "radius",
+   "value": "0.875rem"
+  },
+  {
+   "name": "sidebar",
+   "value": "var(--chalk)"
+  },
+  {
+   "name": "sidebar-foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "sidebar-primary",
+   "value": "var(--sea)"
+  },
+  {
+   "name": "sidebar-primary-foreground",
+   "value": "white"
+  },
+  {
+   "name": "sidebar-accent",
+   "value": "var(--sea-wash)"
+  },
+  {
+   "name": "sidebar-accent-foreground",
+   "value": "var(--ink)"
+  },
+  {
+   "name": "sidebar-border",
+   "value": "var(--border)"
+  },
+  {
+   "name": "sidebar-ring",
+   "value": "var(--sea)"
+  },
+  {
+   "name": "ease-out",
+   "value": "cubic-bezier(0.22, 1, 0.36, 1)"
+  }
+ ],
+ "lint": [
+  {
+   "file": "components/viewer/loading-overlay.tsx",
+   "line": 26,
+   "column": 23,
+   "rule": "no-arbitrary-values",
+   "message": "\"opacity-[0.05]\" hardcodes an off-token value. Use a theme token or scale value instead."
+  },
+  {
+   "file": "components/viewer/loading-overlay.tsx",
+   "line": 29,
+   "column": 17,
+   "rule": "no-inline-styles",
+   "message": "Inline style sets background. Style through classes; use CSS custom properties for dynamic values."
+  },
+  {
+   "file": "components/viewer/loading-overlay.tsx",
+   "line": 44,
+   "column": 42,
+   "rule": "no-inline-styles",
+   "message": "Inline style sets transformStyle. Style through classes; use CSS custom properties for dynamic values."
+  },
+  {
+   "file": "components/viewer/loading-overlay.tsx",
+   "line": 49,
+   "column": 28,
+   "rule": "no-arbitrary-values",
+   "message": "\"text-[15px]\" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px)."
+  },
+  {
+   "file": "components/viewer/loading-overlay.tsx",
+   "line": 53,
+   "column": 30,
+   "rule": "no-arbitrary-values",
+   "message": "\"text-[12px]\" hardcodes an off-token value. Use \"text-xs\" instead (same value, on the scale).",
+   "hint": "Replace with \"text-xs\" (same value, on the scale)."
+  },
+  {
+   "file": "components/viewer/loading-overlay.tsx",
+   "line": 60,
+   "column": 28,
+   "rule": "no-arbitrary-values",
+   "message": "\"h-[2px]\" hardcodes an off-token value. Use \"h-0.5\" instead (same value, on the scale).",
+   "hint": "Replace with \"h-0.5\" (same value, on the scale)."
+  }
+ ],
+ "targets": []
+}

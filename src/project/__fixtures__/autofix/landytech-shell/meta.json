@@ -1,0 +1,496 @@
+{
+ "from": "landytech-wealth-case-study: src/components/shell.tsx @ 7a6eab5",
+ "autofix": {
+  "styling": "tailwind",
+  "text": [
+   "foreground",
+   "muted-foreground",
+   "accent-foreground",
+   "primary-foreground",
+   "primary-foreground",
+   "secondary-foreground",
+   "primary",
+   "primary"
+  ],
+  "surface": [
+   "destructive",
+   "primary",
+   "accent",
+   "primary",
+   "secondary",
+   "input",
+   "background",
+   "foreground",
+   "muted"
+  ],
+  "border": [
+   "ring",
+   "ring",
+   "input",
+   "destructive",
+   "border",
+   "primary"
+  ],
+  "typeScale": [
+   12,
+   14,
+   16,
+   18,
+   20,
+   24,
+   30,
+   32,
+   36,
+   48,
+   60,
+   72,
+   96,
+   128
+  ],
+  "typeSteps": {
+   "xs": 12,
+   "sm": 14,
+   "base": 16,
+   "lg": 18,
+   "xl": 20,
+   "2xl": 24,
+   "3xl": 30,
+   "4xl": 36,
+   "5xl": 48,
+   "6xl": 60,
+   "7xl": 72,
+   "8xl": 96,
+   "9xl": 128,
+   "caption": 12,
+   "body": 14,
+   "section": 20,
+   "page": 32
+  },
+  "minText": 12,
+  "radius": [
+   4
+  ],
+  "grid": 4,
+  "page": "destructive"
+ },
+ "tokens": [
+  {
+   "name": "ref-white",
+   "value": "#ffffff"
+  },
+  {
+   "name": "ref-neutral-950",
+   "value": "#1d1d1f"
+  },
+  {
+   "name": "ref-neutral-700",
+   "value": "#404143"
+  },
+  {
+   "name": "ref-neutral-600",
+   "value": "#5f6062"
+  },
+  {
+   "name": "ref-neutral-300",
+   "value": "#dfe0e2"
+  },
+  {
+   "name": "ref-neutral-200",
+   "value": "#ecedef"
+  },
+  {
+   "name": "ref-neutral-100",
+   "value": "#f0f1f3"
+  },
+  {
+   "name": "ref-neutral-50",
+   "value": "#f5f5f7"
+  },
+  {
+   "name": "ref-blue-700",
+   "value": "#1d4ed8"
+  },
+  {
+   "name": "ref-blue-600",
+   "value": "#2563eb"
+  },
+  {
+   "name": "ref-blue-50",
+   "value": "#eff6ff"
+  },
+  {
+   "name": "ref-navy-700",
+   "value": "#243e60"
+  },
+  {
+   "name": "ref-navy-800",
+   "value": "#172d49"
+  },
+  {
+   "name": "ref-navy-50",
+   "value": "#edf2f8"
+  },
+  {
+   "name": "ref-green-800",
+   "value": "#166534"
+  },
+  {
+   "name": "ref-green-100",
+   "value": "#dcfce7"
+  },
+  {
+   "name": "ref-green-300",
+   "value": "#86b99b"
+  },
+  {
+   "name": "ref-amber-900",
+   "value": "#78350f"
+  },
+  {
+   "name": "ref-amber-100",
+   "value": "#fffbeb"
+  },
+  {
+   "name": "ref-amber-300",
+   "value": "#c8a25d"
+  },
+  {
+   "name": "ref-red-800",
+   "value": "#991b1b"
+  },
+  {
+   "name": "ref-red-100",
+   "value": "#fef2f2"
+  },
+  {
+   "name": "ref-red-300",
+   "value": "#d99a9a"
+  },
+  {
+   "name": "ref-blue-800",
+   "value": "#1e40af"
+  },
+  {
+   "name": "ref-blue-100",
+   "value": "#eff6ff"
+  },
+  {
+   "name": "ref-blue-300",
+   "value": "#93b4e8"
+  },
+  {
+   "name": "ref-slate-400",
+   "value": "#94a3b8"
+  },
+  {
+   "name": "ref-slate-600",
+   "value": "#475569"
+  },
+  {
+   "name": "ref-purple-400",
+   "value": "#8b7cb4"
+  },
+  {
+   "name": "background",
+   "value": "var(--ref-white)"
+  },
+  {
+   "name": "foreground",
+   "value": "var(--ref-neutral-950)"
+  },
+  {
+   "name": "canvas",
+   "value": "var(--ref-neutral-50)"
+  },
+  {
+   "name": "card",
+   "value": "var(--ref-white)"
+  },
+  {
+   "name": "card-foreground",
+   "value": "var(--ref-neutral-950)"
+  },
+  {
+   "name": "popover",
+   "value": "var(--ref-white)"
+  },
+  {
+   "name": "popover-foreground",
+   "value": "var(--ref-neutral-950)"
+  },
+  {
+   "name": "primary-foreground",
+   "value": "var(--ref-white)"
+  },
+  {
+   "name": "secondary",
+   "value": "var(--ref-neutral-200)"
+  },
+  {
+   "name": "secondary-foreground",
+   "value": "var(--ref-neutral-700)"
+  },
+  {
+   "name": "muted",
+   "value": "var(--ref-neutral-100)"
+  },
+  {
+   "name": "muted-foreground",
+   "value": "var(--ref-neutral-600)"
+  },
+  {
+   "name": "border",
+   "value": "var(--ref-neutral-300)"
+  },
+  {
+   "name": "input",
+   "value": "var(--ref-slate-600)"
+  },
+  {
+   "name": "ring",
+   "value": "var(--ref-blue-600)"
+  },
+  {
+   "name": "destructive",
+   "value": "var(--ref-red-800)"
+  },
+  {
+   "name": "destructive-foreground",
+   "value": "var(--ref-white)"
+  },
+  {
+   "name": "primary",
+   "value": "var(--ref-blue-600)"
+  },
+  {
+   "name": "primary-hover",
+   "value": "var(--ref-blue-700)"
+  },
+  {
+   "name": "accent",
+   "value": "var(--ref-blue-50)"
+  },
+  {
+   "name": "accent-foreground",
+   "value": "var(--ref-blue-700)"
+  },
+  {
+   "name": "success",
+   "value": "var(--ref-green-100)"
+  },
+  {
+   "name": "success-foreground",
+   "value": "var(--ref-green-800)"
+  },
+  {
+   "name": "success-border",
+   "value": "var(--ref-green-300)"
+  },
+  {
+   "name": "warning",
+   "value": "var(--ref-amber-100)"
+  },
+  {
+   "name": "warning-foreground",
+   "value": "var(--ref-amber-900)"
+  },
+  {
+   "name": "warning-border",
+   "value": "var(--ref-amber-300)"
+  },
+  {
+   "name": "danger",
+   "value": "var(--ref-red-100)"
+  },
+  {
+   "name": "danger-foreground",
+   "value": "var(--ref-red-800)"
+  },
+  {
+   "name": "danger-border",
+   "value": "var(--ref-red-300)"
+  },
+  {
+   "name": "info",
+   "value": "var(--ref-blue-100)"
+  },
+  {
+   "name": "info-foreground",
+   "value": "var(--ref-blue-800)"
+  },
+  {
+   "name": "info-border",
+   "value": "var(--ref-blue-300)"
+  },
+  {
+   "name": "chart-cash",
+   "value": "var(--ref-slate-400)"
+  },
+  {
+   "name": "chart-equity",
+   "value": "var(--ref-blue-600)"
+  },
+  {
+   "name": "chart-private",
+   "value": "var(--ref-purple-400)"
+  },
+  {
+   "name": "chart-property",
+   "value": "var(--ref-slate-600)"
+  },
+  {
+   "name": "chart-bonds",
+   "value": "var(--ref-blue-300)"
+  },
+  {
+   "name": "space-0",
+   "value": "0px"
+  },
+  {
+   "name": "space-4",
+   "value": "4px"
+  },
+  {
+   "name": "space-8",
+   "value": "8px"
+  },
+  {
+   "name": "space-12",
+   "value": "12px"
+  },
+  {
+   "name": "space-16",
+   "value": "16px"
+  },
+  {
+   "name": "space-24",
+   "value": "24px"
+  },
+  {
+   "name": "space-32",
+   "value": "32px"
+  },
+  {
+   "name": "space-48",
+   "value": "48px"
+  },
+  {
+   "name": "control-radius",
+   "value": "7px"
+  },
+  {
+   "name": "panel-radius",
+   "value": "10px"
+  },
+  {
+   "name": "control-height",
+   "value": "36px"
+  },
+  {
+   "name": "control-height-small",
+   "value": "32px"
+  },
+  {
+   "name": "control-height-large",
+   "value": "40px"
+  },
+  {
+   "name": "focus-width",
+   "value": "3px"
+  },
+  {
+   "name": "focus-offset",
+   "value": "3px"
+  },
+  {
+   "name": "text-caption",
+   "value": "12px"
+  },
+  {
+   "name": "text-body",
+   "value": "14px"
+  },
+  {
+   "name": "text-section",
+   "value": "20px"
+  },
+  {
+   "name": "text-page",
+   "value": "32px"
+  },
+  {
+   "name": "motion-fast",
+   "value": "150ms"
+  },
+  {
+   "name": "motion-default",
+   "value": "220ms"
+  },
+  {
+   "name": "font-ui",
+   "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif"
+  },
+  {
+   "name": "number-features",
+   "value": "\"tnum\""
+  },
+  {
+   "name": "elevation-overlay",
+   "value": "0 12px 36px rgb(0 0 0 / 0.14)"
+  },
+  {
+   "name": "button-primary-bg",
+   "value": "var(--primary)"
+  },
+  {
+   "name": "button-primary-hover",
+   "value": "var(--primary-hover)"
+  },
+  {
+   "name": "button-primary-text",
+   "value": "var(--primary-foreground)"
+  },
+  {
+   "name": "field-border",
+   "value": "var(--input)"
+  },
+  {
+   "name": "field-invalid",
+   "value": "var(--danger-foreground)"
+  },
+  {
+   "name": "alert-warning-bg",
+   "value": "var(--warning)"
+  },
+  {
+   "name": "font-sans",
+   "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif"
+  },
+  {
+   "name": "color-primary",
+   "value": "#2563eb"
+  },
+  {
+   "name": "color-primary-foreground",
+   "value": "#fff"
+  },
+  {
+   "name": "color-ring",
+   "value": "#2563eb"
+  }
+ ],
+ "lint": [
+  {
+   "file": "src/components/shell.tsx",
+   "line": 160,
+   "column": 31,
+   "rule": "no-raw-colors",
+   "message": "\"text-slate-400\" uses the raw Tailwind palette and no declared theme color is close to it. Use one of: accent, background, border, card, danger, destructive, foreground, info, input, muted, popover, primary (+15 more), or declare --color-<name> in src/index.css for a new color."
+  }
+ ],
+ "targets": [
+  "Case study",
+  "Client portal",
+  "Reset demo"
+ ]
+}

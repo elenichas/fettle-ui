@@ -1,0 +1,244 @@
+3 changes
+- [touch-target] link “Case study” gets a 44px minimum size (the live check measured it too small)
+- [touch-target] link “Client portal” gets a 44px minimum size (the live check measured it too small)
+- [touch-target] button “Reset demo” gets a 44px minimum size (the live check measured it too small)
+
+================================================================================
+import { useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  FileText,
+  LayoutDashboard,
+  RotateCcw,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "./ui/dialog";
+import { useStore } from "../services/store";
+export function DemoBar() {
+  const { viewer, setViewer, reset, storageWarning } = useStore();
+  const location = useLocation(),
+    navigate = useNavigate();
+  const [confirm, setConfirm] = useState(false);
+  const resetTrigger = useRef<HTMLButtonElement>(null);
+  const portal = location.pathname.startsWith("/portal");
+  return (
+    <>
+      <div className="demo-bar">
+        <Link to="/case-study" className="demo-back inline-flex min-h-11 min-w-11 items-center">
+          <ArrowLeft size={14} /> Case study
+        </Link>
+        <span className="demo-label">
+          <i /> Synthetic demo{" "}
+          <span className="hidden sm:inline">
+            · all financial data is fictional
+          </span>
+        </span>
+        <div className="demo-tools">
+          {portal && (
+            <label className="role-select">
+              View as{" "}
+              <select
+                aria-label="Client role"
+                value={viewer}
+                onChange={(e) => setViewer(e.target.value)}
+              >
+                <option value="principal">Sam · principal</option>
+                <option value="delegate">Jamie · delegate</option>
+              </select>
+            </label>
+          )}
+          <Link className="inline-flex min-h-11 min-w-11 items-center" to={portal ? "/institution/clients" : "/portal/alder/overview"}>
+            {portal ? "Staff workspace" : "Client portal"}
+            <ArrowRight size={13} />
+          </Link>
+          <button className="inline-flex min-h-11 min-w-11 items-center"
+            ref={resetTrigger}
+            onClick={() => setConfirm(true)}
+            aria-label="Reset demo"
+          >
+            <RotateCcw size={14} />
+            <span className="hidden md:inline">Reset</span>
+          </button>
+        </div>
+      </div>
+      {storageWarning && (
+        <p role="status" className="storage-warning">
+          Browser storage is unavailable. Changes will last for this session
+          only.
+        </p>
+      )}
+      <Dialog open={confirm} onOpenChange={setConfirm}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            resetTrigger.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Reset the demonstration?</DialogTitle>
+            <DialogDescription>
+              This removes local draft changes and published demo reports. The
+              fictional seed data will be restored.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm(false)}>
+              Keep working
+            </Button>
+            <Button
+              onClick={() => {
+                reset();
+                setConfirm(false);
+                navigate("/institution/clients/rowan");
+              }}
+            >
+              Reset demonstration
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+export function StaffShell({
+  children,
+  clientName = "Rowan family",
+}: {
+  children: React.ReactNode;
+  clientName?: string;
+}) {
+  return (
+    <div className="prototype">
+      <DemoBar />
+      <div className="workspace">
+        <aside className="staff-sidebar">
+          <Link className="staff-brand" to="/institution/clients">
+            <span className="brand-mark">L</span>
+            <div>
+              landytech<small>WORKSPACE CONCEPT</small>
+            </div>
+          </Link>
+          <div className="tenant-label">ALDER PRIVATE OFFICE</div>
+          <nav aria-label="Institution navigation">
+            <NavLink to="/institution/clients" end>
+              <Users size={17} /> Your clients
+            </NavLink>
+            {clientName === "Rowan family" && (
+              <>
+                <NavLink to="/institution/clients/rowan">
+                  <Users size={17} /> Client overview
+                </NavLink>
+                <NavLink to="/institution/reports/quarterly-review">
+                  <FileText size={17} /> Wealth review
+                </NavLink>
+              </>
+            )}
+          </nav>
+          <div className="sidebar-note">
+            <ShieldCheck size={20} />
+            <strong>Shared reporting data</strong>
+            <p>Client access follows explicit entity and report permissions.</p>
+          </div>
+          <div className="staff-user">
+            <span className="avatar">AM</span>
+            <div>
+              Alex Morgan<small>Relationship manager</small>
+            </div>
+          </div>
+        </aside>
+        <div className="workspace-body">
+          <header className="staff-header">
+            <span>
+              <Link to="/institution/clients">Private clients</Link>{" "}
+              <span className="text-slate-400 mx-2">/</span> {clientName}
+            </span>
+            <span>
+              <i className="status-dot" /> Demo workspace
+            </span>
+          </header>
+          <main id="main-content" className="staff-main">
+            {children}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+export function PortalShell({ children }: { children: React.ReactNode }) {
+  const { viewer } = useStore();
+  return (
+    <div className="prototype portal" data-theme="alder">
+      <DemoBar />
+      <header className="portal-header">
+        <Link to="/portal/alder/overview" className="alder-brand">
+          <span className="alder-symbol">A</span>
+          <span>
+            ALDER<small>PRIVATE OFFICE</small>
+          </span>
+        </Link>
+        <nav aria-label="Client navigation">
+          <NavLink to="/portal/alder/overview">
+            <LayoutDashboard size={15} /> Overview
+          </NavLink>
+        </nav>
+        <div className="portal-person">
+          <span className="avatar">{viewer === "principal" ? "SR" : "JE"}</span>
+          <div>
+            {viewer === "principal" ? "Sam Rowan" : "Jamie Ellis"}
+            <small>
+              {viewer === "principal"
+                ? "Family principal"
+                : "Property delegate"}
+            </small>
+          </div>
+        </div>
+      </header>
+      <main key={viewer} id="main-content" className="portal-main">
+        {children}
+      </main>
+      <footer className="portal-footer">
+        <span>
+          ALDER PRIVATE OFFICE <span>· Fictional institution</span>
+        </span>
+        <span>
+          <Check size={13} /> Values shown in GBP · Synthetic demonstration
+        </span>
+      </footer>
+    </div>
+  );
+}
+export function LoadingGate({ children }: { children: React.ReactNode }) {
+  const { loading, error, reload } = useStore();
+  if (loading)
+    return (
+      <main id="main-content" className="state-page" role="status">
+        <span className="loader" />
+        <h1>Preparing your workspace</h1>
+        <p>Loading the fictional scenario.</p>
+      </main>
+    );
+  if (error)
+    return (
+      <main id="main-content" className="state-page">
+        <BookOpen size={28} />
+        <h1>Unable to load demo data</h1>
+        <p role="alert">{error}</p>
+        <Button onClick={reload}>Try again</Button>
+        <Link to="/case-study">Return to case study</Link>
+      </main>
+    );
+  return children;
+}
