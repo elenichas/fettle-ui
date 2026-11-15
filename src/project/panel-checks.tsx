@@ -3,16 +3,16 @@
  * With a fix on screen it re-checks the fix (scanner rules on the fixed code, live scan on the fixed render).
  */
 import { createContext, useContext, useEffect, useState } from "react"
-import { ArrowRight, Check, ChevronDown, Columns3, Sparkles, Wand2 } from "lucide-react"
+import { ArrowRight, Check, ChevronDown, Sparkles, Wand2 } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "./types"
-import { CONFIDENCE, LEVEL_ICON, type A11yResult, type FrameA11y } from "./project-frame"
+import { LEVEL_ICON, type A11yResult, type FrameA11y } from "./project-frame"
 import { autofixBlocked, openFindings, type FixType } from "./review-model"
 import { KINDS, countKinds, kindLabel, kindOf } from "./finding-kinds"
 import { ROUTE, issueOf, type IssueType, type Route } from "./issues"
 import { DISPOSITION_LABEL, type Disposition } from "./decisions"
-import { VERDICT, type ResponsiveResult } from "./responsive"
+import type { ResponsiveResult } from "./responsive"
 import { Routing, routeFindings } from "./routing"
 import type { Reach } from "./flows"
 
@@ -228,49 +228,6 @@ function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
   )
 }
 
-/** Responsive: the verdict, how the layout changes per width, and what to look at. */
-function ResponsiveSection({ entry, r, allWidths, showAllWidths }: { entry: Entry; r: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void }) {
-  if (!entry.responsive) return <p className="text-muted-foreground text-[12.5px]">Shown at one width (a specimen), so responsiveness is not judged here. Check it on the Screens page.</p>
-  if (!r)
-    return (
-      <div className="bg-muted/60 flex items-center gap-2 rounded-lg p-2.5 text-[12.5px]">
-        <span className="flex-1">{allWidths ? "Measuring each width…" : "Responsiveness is judged by comparing phone, tablet and desktop."}</span>
-        {!allWidths && (
-          <button onClick={showAllWidths} className="bg-primary text-primary-foreground flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium">
-            <Columns3 className="size-3.5" /> Show all three widths
-          </button>
-        )}
-      </div>
-    )
-  return (
-    <div className="space-y-2.5">
-      <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-semibold", VERDICT[r.verdict].className)}>{VERDICT[r.verdict].label}</span>
-      <table className="w-full text-[12px] tabular-nums">
-        <thead className="text-muted-foreground text-left">
-          <tr>
-            <th className="py-1 font-medium">Width</th>
-            <th className="py-1 font-medium">Content</th>
-            <th className="py-1 font-medium">Heading</th>
-            <th className="py-1 font-medium">Longest line</th>
-            <th className="py-1 font-medium">Fits</th>
-          </tr>
-        </thead>
-        <tbody>
-          {r.rows.map((row) => (
-            <tr key={row.vp} className="border-t">
-              <td className="py-1">{row.vp} <span className="text-muted-foreground">{row.vw}</span></td>
-              <td className="py-1">{row.width}px <span className="text-muted-foreground">{Math.round(row.share * 100)}%</span></td>
-              <td className="py-1">{row.heading}px</td>
-              <td className={cn("py-1", row.maxLine > 90 && "font-semibold text-amber-700")}>{row.maxLine ? `${row.maxLine} ch` : "—"}</td>
-              <td className="py-1">{row.overflow ? <span className="font-semibold text-red-600">no</span> : "yes"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {r.notes.length ? <NoteList notes={r.notes} limit={10} /> : <p className="flex items-center gap-1.5 text-[12.5px] text-emerald-700"><Check className="size-3.5" /> Fits every width and adapts its layout.</p>}
-    </div>
-  )
-}
 
 export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: Record<string, string>; logs: Record<string, string[]> }) {
   const { newSince, logs } = props
@@ -289,7 +246,7 @@ export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: 
   )
 }
 
-function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWidths, showAllWidths, routing, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType) => void; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
+function ChecksBody({ project, entry, a11y, fixed, onSuggest, routing, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType) => void; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
   const [draftNotes, setDraftNotes] = useState<Note[] | null>(null)
   const version = a11y?.draft?.at
   useEffect(() => {
@@ -300,7 +257,6 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
   }, [fixed, project.manifest.id, entry.id, version])
 
   const disposition = (t: string) => settle.get(t)
-  const info = (entry.findings ?? []).filter((n) => n.level === "info")
 
   let body: React.ReactNode
   if (!fixed) {
@@ -403,31 +359,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
           <Routing routes={routes} here={(entry.inApp && !entry.inPlace) || /^screen-/.test(entry.id) ? "this screen" : "this component"} entries={routing.entries} uses={routing.uses} onOpen={(e) => routing.openEntry(e.id)} onFixHere={() => onSuggest("autofix")} />
         </section>
       )}
-      <section>
-        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Responsive</h3>
-        <ResponsiveSection entry={entry} r={responsive} allWidths={allWidths} showAllWidths={showAllWidths} />
-      </section>
       <Settled entry={entry} settle={settle} map={settled} />
-      {!!info.length && (
-        <details className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
-            <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Notes · {info.length}
-          </summary>
-          <div className="mt-2">
-            <NoteList notes={info} limit={20} />
-          </div>
-        </details>
-      )}
-      <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
-          <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> How it is rendered · {CONFIDENCE[entry.confidence].label.toLowerCase()}
-        </summary>
-        <ul className="text-muted-foreground mt-2 list-disc space-y-1 pl-5 text-xs">
-          {(entry.assumptions ?? ["Real component with sample data from the repo."]).map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-        </ul>
-      </details>
     </div>
   )
 }
