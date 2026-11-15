@@ -13,6 +13,7 @@ import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
 import { SetupMenu } from "./setup-review"
 import type { Applied } from "./review-model"
+import { WheelModeButton } from "@/canvas/canvas"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -160,7 +161,8 @@ export function ProjectToolbar(p: Props) {
         <div className="flex items-center gap-1 max-lg:hidden">{viewSettings}</div>
         <ViewMenu>{viewSettings}</ViewMenu>
         <span className="bg-border mx-0.5 h-5 w-px" />
-        <IconBtn label="Zoom out" onClick={p.zoomOut}><Minus /></IconBtn>
+        <WheelModeButton />
+          <IconBtn label="Zoom out" onClick={p.zoomOut}><Minus /></IconBtn>
         <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(p.zoom * 100)}%</span>
         <IconBtn label="Zoom in" onClick={p.zoomIn}><Plus /></IconBtn>
         <IconBtn label="Fit page (Shift+1)" onClick={p.fit}><Maximize /></IconBtn>

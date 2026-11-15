@@ -8,7 +8,7 @@ import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Wand2, Accessibility, ArrowUpRight, CornerDownRight, Flag, FileCode2, Maximize, Minus, Monitor, Plus, Smartphone, Tablet, X } from "lucide-react"
-import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { Canvas, WheelModeButton, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
@@ -207,6 +207,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             <Flag /> Priorities
           </button>
           <span className="bg-border mx-0.5 h-5 w-px" />
+          <WheelModeButton />
           <TB label="Zoom out" onClick={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}><Minus /></TB>
           <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(view.z * 100)}%</span>
           <TB label="Zoom in" onClick={() => setView((v) => zoomAt(v, 1.2, innerWidth / 2, innerHeight / 2))}><Plus /></TB>
