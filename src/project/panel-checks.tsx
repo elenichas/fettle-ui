@@ -159,7 +159,7 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
             <li key={i} className="flex gap-2 text-[13px] leading-snug">
               <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
               <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-zinc-300")}>
-                {f.text.replace(/^Accessibility: /, "")}
+                {f.text.replace(/^(Accessibility|Lint|Consistency): /, "")}
                 {f.level === "warn" && /contrast/i.test(f.text) && !struck && <span className="text-muted-foreground"> · over a photo or gradient: check by eye</span>}
                 {src && <span className={cn("ml-1.5 rounded px-1 py-px text-[12px] font-semibold", src === "WCAG" ? "bg-zinc-100 text-zinc-600" : "bg-amber-100 text-amber-800")}>{src}</span>}
                 {!struck && newSince(f.text) && (
