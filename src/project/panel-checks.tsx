@@ -64,7 +64,7 @@ function Settle({ text, settle }: { text: string; settle: Settler }) {
   }
   return (
     <span className="relative shrink-0">
-      <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[12px] font-medium" aria-expanded={open}>
+      <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[12px] font-medium" aria-expanded={open} title="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
         Settle
       </button>
       {open && (
@@ -95,8 +95,14 @@ function shortText(text: string): string {
   // shadcn lint: '"text-[15px]" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px).'
   const same = /^"([^"]+)" hardcodes an off-token value\. Use "([^"]+)" instead/.exec(t)
   if (same) return `${same[1]} → ${same[2]} (same value)`
-  const near = /^"([^"]+)" hardcodes an off-token value\. Nearest on the scale: (.+?)\.?$/.exec(t)
-  if (near) return `${near[1]} → nearest ${near[2].replace(/, /g, " or ")}`
+  // the step Autofix snaps to (the nearer one; the larger on a tie), as Autofix will write it
+  const near = /^"([^"]+)" hardcodes an off-token value\. Nearest on the scale: ([^\s,]+) \(([\d.]+)px\), ([^\s,]+) \(([\d.]+)px\)/.exec(t)
+  if (near) {
+    const px = Number(/\[([\d.]+)px\]/.exec(near[1])?.[1])
+    const [a, an, b, bn] = [near[2], Number(near[3]), near[4], Number(near[5])]
+    const to = Math.abs(an - px) < Math.abs(bn - px) ? [a, an] : Math.abs(bn - px) < Math.abs(an - px) ? [b, bn] : an >= bn ? [a, an] : [b, bn]
+    return `${near[1]} → ${to[0]} (${to[1]}px, the nearest step)`
+  }
   return t
 }
 
