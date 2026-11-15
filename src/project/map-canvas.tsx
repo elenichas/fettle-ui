@@ -7,7 +7,7 @@ import { setUrlParams } from "./url-state"
 import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Accessibility, ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Maximize, Minus, Monitor, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
+import { ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Maximize, Minus, Monitor, Plus, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, WheelModeButton, zoomAt, type View } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -17,6 +17,7 @@ import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type M
 import { fitBoxes, layout, type Box } from "./map-layout"
 import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
+import { ChecksSwitch, useChecksShown } from "./checks-switch"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, labelScale, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
@@ -54,7 +55,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
   const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
-  const [showA11y, setShowA11y] = useState(true)
+  const [showA11y, setShowA11y] = useChecksShown("map")
   const [kindFilter, setKindFilter] = useState<ScreenKind | "">("")
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
@@ -233,7 +234,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} approved fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
-          <TB label="Accessibility badges" active={showA11y} onClick={() => setShowA11y(!showA11y)}><Accessibility /></TB>
+          <ChecksSwitch on={showA11y} set={setShowA11y} />
           <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Flag /> Priorities
           </button>
