@@ -26,62 +26,6 @@ export type RoutingInfo = {
   openScreen: (key: string) => void
 }
 
-/** How far a change here reaches: what it is built from, where it is used, and the flow screens it appears in. */
-function ReachSection({ r }: { r: RoutingInfo }) {
-  const reach = r.reach
-  if (!reach || !r.self) return null
-  const link = (name: string) =>
-    r.entries[name] ? (
-      <button key={name} onClick={() => r.openEntry(r.entries[name].id)} className="bg-accent rounded-full px-2 py-0.5 text-[12px] font-medium hover:bg-zinc-200" title={`Open ${name}`}>
-        {name}
-      </button>
-    ) : (
-      <span key={name} className="text-muted-foreground rounded-full border border-dashed px-2 py-0.5 text-[12px]" title="Not on the canvas">
-        {name}
-      </span>
-    )
-  const row = "flex flex-wrap items-center gap-1"
-  const label = "text-muted-foreground mr-1 w-full text-[12px]"
-  return (
-    <details className="group" open={reach.uses > 0 || reach.parts.length > 0}>
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
-        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Reach · {reach.uses} use{reach.uses === 1 ? "" : "s"}, {reach.screens.length} flow screen{reach.screens.length === 1 ? "" : "s"}
-      </summary>
-      <div className="mt-2 space-y-3">
-        {!!reach.parts.length && (
-          <div className={row}>
-            <span className={label}>Built from these library components. A problem inside one is fixed there, not here.</span>
-            {reach.parts.map(link)}
-          </div>
-        )}
-        {!!reach.usedIn.length && (
-          <div className={row}>
-            <span className={label}>Used {reach.uses} times, in these components. A fix here reaches all of them.</span>
-            {reach.usedIn.slice(0, 14).map(link)}
-            {reach.usedIn.length > 14 && <span className="text-muted-foreground text-[12px]">+{reach.usedIn.length - 14}</span>}
-          </div>
-        )}
-        {!!reach.screens.length && (
-          <div>
-            <span className={label}>Appears in these flow screens (open one to see it in place).</span>
-            <ul className="mt-1 space-y-0.5">
-              {reach.screens.slice(0, 8).map((s) => (
-                <li key={s.key}>
-                  <button onClick={() => r.openScreen(s.key)} className="flex w-full items-baseline gap-1.5 rounded-md px-1.5 py-1 text-left text-[12.5px] hover:bg-accent">
-                    <span className="font-medium">{s.title}</span>
-                    <span className="text-muted-foreground truncate text-[12px]">{s.flow}</span>
-                    <ArrowRight className="text-muted-foreground ml-auto size-3 shrink-0" />
-                  </button>
-                </li>
-              ))}
-              {reach.screens.length > 8 && <li className="text-muted-foreground px-1.5 text-[12px]">and {reach.screens.length - 8} more</li>}
-            </ul>
-          </div>
-        )}
-      </div>
-    </details>
-  )
-}
 
 /** Which scanner rule a finding comes from, so a fix can be re-checked rule by rule. */
 function ruleOf(text: string): string | null {
@@ -464,7 +408,6 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
           <Routing routes={routes} here={(entry.inApp && !entry.inPlace) || /^screen-/.test(entry.id) ? "this screen" : "this component"} entries={routing.entries} uses={routing.uses} onOpen={(e) => routing.openEntry(e.id)} onFixHere={() => onSuggest("autofix")} />
         </section>
       )}
-      <ReachSection r={routing} />
       <section>
         <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Responsive</h3>
         <ResponsiveSection entry={entry} r={responsive} allWidths={allWidths} showAllWidths={showAllWidths} />
