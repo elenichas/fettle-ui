@@ -367,6 +367,9 @@ export function inspect(target: Element): Report {
 /** Quick scan of a whole frame: counts failing checks. */
 export type Finding = { what: string; check: string; value: string; level: Level }
 /** `describe` adds fields to each finding from the element it is about (e.g. which component owns it). */
+/** Marks a caption the canvas adds around a component (a sample state's title): the checks leave it out. */
+export const CANVAS_LABEL = "data-canvas-label"
+
 export function scan<X extends object = object>(root: Element, describe?: (el: Element, check: Check) => X): { issues: number; warnings: number; checked: number; findings: Array<Finding & Partial<X>> } {
   let issues = 0
   let warnings = 0
@@ -377,7 +380,8 @@ export function scan<X extends object = object>(root: Element, describe?: (el: E
   // With a modal dialog open, only the dialog is in front of the user: what is behind it is checked when it is shown.
   const scope = openModal(root) ?? root
   scope.querySelectorAll("*").forEach((el) => {
-    if (el.closest("[inert], [aria-hidden='true']")) return
+    // captions the canvas's sample content puts around a component ("Guests", "On dark") are not the component
+    if (el.closest(`[inert], [aria-hidden='true'], [${CANVAS_LABEL}]`)) return
     if (hasOwnText(el) || el.matches(INTERACTIVE)) candidates.push(el)
   })
   for (const f of structure(scope)) {
