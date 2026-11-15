@@ -223,7 +223,20 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           </div>
         )}
         <span className="flex w-full min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
+          {/* the name is how the keyboard selects a component: Tab to it, Enter or Space to open its checks and actions */}
+          <span
+            role="button"
+            tabIndex={0}
+            aria-pressed={selected}
+            aria-label={`${entry.title}${selected ? ", selected" : ": select to see its checks and actions"}`}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return
+              e.preventDefault()
+              onSelect(e as unknown as React.PointerEvent)
+            }}
+            className="focus-visible:ring-ring min-w-0 truncate rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+            style={selected ? { color: SELECT } : undefined}
+          >
             {entry.title}
           </span>
           <InfoTip
@@ -451,6 +464,9 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
           title={`${entry.title}${vp ? ` at ${vp.label}` : ""}`}
           className="block size-full border-0"
           onLoad={() => (sendTheme(), setTimeout(() => (sendFix(), sendPlan()), 300))}
+          // only the selected component's preview takes the pointer and is in the Tab order: otherwise Tab would walk
+          // every control of every component on the page before reaching the next name
+          tabIndex={selected ? 0 : -1}
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />}
         {(painted === null || painted === "blank") && !missing && (

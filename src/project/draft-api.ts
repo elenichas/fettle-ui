@@ -1,4 +1,4 @@
-import type { Applied } from "./review-model"
+import type { Applied, Pushed } from "./review-model"
 
 /** Client for the dev server's draft endpoints (vite.canvas.ts). Drafts only exist while running `npm run dev`. */
 export type DraftFile = { file: string; abs: string; code: string }
@@ -31,6 +31,10 @@ export const repoApi = {
   /** Whether applying this entry's fix needs AI: not when it only changes code inside declarations the file already has. */
   plan: (project: string, entry: string) =>
     call<{ direct: boolean; reason?: string; names?: string[]; file?: string; claude: boolean }>("GET", `/__canvas/apply-plan?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`).catch(() => null),
+  /** Where a push would go, and whether a pull request can be opened from here (the GitHub CLI, on a GitHub remote). */
+  remote: (project: string) => call<{ remote: string; gh: boolean }>("GET", `/__canvas/publish?project=${encodeURIComponent(project)}`).catch(() => ({ remote: "", gh: false })),
+  /** Push a canvas branch (an entry's, or the combined one when entry is left out) and open its pull request when possible. */
+  publish: (project: string, entry?: string) => call<Pushed>("POST", `/__canvas/publish?project=${encodeURIComponent(project)}${entry ? `&entry=${encodeURIComponent(entry)}` : ""}`),
   discard: (project: string, entry: string) => call<{ ok: true }>("DELETE", `/__canvas/applied?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`),
 }
 

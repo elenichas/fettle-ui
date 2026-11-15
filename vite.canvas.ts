@@ -820,10 +820,13 @@ function readManual(id: string, entry: string): ManualEdit[] {
 
 /** Fixes applied to a repo branch: .canvas/applied/<project>.json (git-ignored), keyed by draft key. */
 export type RepoChecks = { ok: boolean; ran: string[]; output?: string }
+export type Pushed = { at: string; remote: string; sha: string; pr?: string; note?: string }
 export type AppliedRecord = {
   entry: string
   /** Whether Claude wrote the change (false: the approved fix was written in as it is). */
   ai?: boolean
+  /** The branch was pushed from the canvas (Push branch): where, at which commit, and its pull request when one was opened. */
+  pushed?: Pushed
   /** The canvas entry id (decisions are keyed by it). */
   id?: string
   title?: string
@@ -1735,6 +1738,50 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               return send(200, { ok: true })
             }
             return send(200, await appliedList(server, p))
+          }
+          if (url.pathname === "/publish") {
+            // Push a canvas branch to the repo's remote and, when the GitHub CLI can, open a pull request for it. Only
+            // ever done because a person pressed the button, which names the remote first: the canvas never pushes by itself.
+            const p = projects.find((x) => x.id === (url.searchParams.get("project") ?? ""))
+            if (!p) return send(400, { error: "unknown project" })
+            const remote = await git(p.abs, "remote", "get-url", "origin").catch(() => "")
+            const github = /github\.com[:/]/.test(remote)
+            const gh = github && (await run("gh", ["--version"], { timeout: 10_000 }).then(() => true, () => false))
+            if (req.method === "GET") return send(200, { remote, gh })
+            if (req.method !== "POST") return send(405, { error: "GET or POST" })
+            if (!remote) return send(400, { error: "The repo has no remote called origin to push to." })
+            const entry = url.searchParams.get("entry") ?? ""
+            const combinedFile = path.join(stateDir, "applied", `${p.id}.combined.json`)
+            const records = readApplied(p.id)
+            const combined = entry ? null : fs.existsSync(combinedFile) ? (JSON.parse(fs.readFileSync(combinedFile, "utf8")) as { branch: string; worktree: string; sha: string; pushed?: Pushed }) : null
+            const r = entry ? records[entry] : combined
+            if (!r?.sha || !fs.existsSync(r.worktree)) return send(404, { error: "There is no finished canvas branch to push." })
+            try {
+              // the canvas rebuilds its branches from main on Apply again and Combine, so a push may replace what it pushed before
+              await run("git", ["push", "-u", "--force-with-lease", "origin", r.branch], { cwd: r.worktree, timeout: 120_000 })
+              const pushed: Pushed = { at: new Date().toISOString(), remote, sha: r.sha }
+              if (gh) {
+                const made = await run("gh", ["pr", "create", "--fill", "--head", r.branch], { cwd: r.worktree, timeout: 60_000 }).then(
+                  (o) => ({ out: o.stdout }),
+                  (e: { stderr?: string; message: string }) => ({ out: String(e.stderr || e.message) }),
+                )
+                const link = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(made.out)?.[0]
+                if (link) pushed.pr = link
+                else pushed.note = `Pushed, but no pull request was opened: ${made.out.trim().split("\n").pop()?.slice(0, 200)}`
+              } else pushed.note = github ? "Pushed. The GitHub CLI (gh) is not installed, so open the pull request on GitHub." : "Pushed. Open the pull request where the repo is hosted."
+              if (entry) {
+                const now = readApplied(p.id)
+                if (now[entry]) ((now[entry].pushed = pushed), writeApplied(p.id, now))
+                live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry } })
+              } else {
+                fs.writeFileSync(combinedFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(combinedFile, "utf8")), pushed }, null, 2))
+                live(server).ws.send({ type: "custom", event: "canvas:combined", data: { project: p.id } })
+              }
+              return send(200, pushed)
+            } catch (e) {
+              const err = e as { stderr?: string; message: string }
+              return send(502, { error: `The push did not go through: ${String(err.stderr || err.message).trim().split("\n").slice(-2).join(" ").slice(0, 300)}` })
+            }
           }
           if (url.pathname === "/combined") {
             // One branch with every unmerged canvas branch merged in, for a single pull request.

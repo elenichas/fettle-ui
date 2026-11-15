@@ -15,6 +15,27 @@ export type ScanLint = {
   /** The linter did not run on this scan: these findings are what it found at an earlier commit, kept so they do not vanish. */
   stale?: { commit: string; version?: string | null }
 }
+/**
+ * An arbitrary value that has no step on any scale to move to: a CSS variable or function (var, calc, env, min, max,
+ * clamp), a viewport unit, a list of transitioned properties, a grid template, a press-scale fraction. The linter
+ * flags them with no replacement to offer, so reporting each as something to fix or settle is noise, not a finding.
+ * They are left out of Checks and the Audit (and counted, see idiomCount); the raw list stays in the agent export.
+ */
+export function isIdiom(f: LintFinding): boolean {
+  if (f.rule !== "no-arbitrary-values" || /Use "[^"]+" instead|Nearest on the scale/.test(f.message)) return false
+  const cls = /^"([^"]+)"/.exec(f.message)?.[1] ?? ""
+  const value = /\[(.*)\]$/.exec(cls)?.[1] ?? ""
+  return (
+    /(?:^|[^\w-])(?:var|calc|env|min|max|clamp)\(/.test(value) ||
+    /^--/.test(value) ||
+    /\d(?:s|d|l)?v[hw]$/.test(value) ||
+    /(?:^|:)(?:transition|grid-cols|grid-rows|grid-areas|will-change|content)-\[/.test(cls) ||
+    /(?:^|:)scale-\[0?\.\d+\]$/.test(cls)
+  )
+}
+/** How many of the linter's findings are such idioms (said next to the lint count, so the numbers add up). */
+export const idiomCount = (lint?: ScanLint) => (lint ? lint.findings.filter(isIdiom).length : 0)
+
 /** There are lint findings to show: from this scan, or kept (stale) from the last scan the linter ran on. */
 export const hasLint = (lint?: ScanLint): lint is ScanLint => !!lint && (lint.ran || (!!lint.stale && lint.findings.length > 0))
 
@@ -36,13 +57,13 @@ export const LINT = "Lint: "
 export function lintNotes(lint: ScanLint | undefined, components: Array<{ file: string; line: number }>, where: string | undefined, files?: string[]): Note[] {
   if (!hasLint(lint) || (!where && !files?.length)) return []
   return lint.findings
-    .filter((f) => within(f, components, where, files))
+    .filter((f) => !isIdiom(f) && within(f, components, where, files))
     .map((f) => ({ level: LINT_RULES[f.rule]?.level ?? "warn", text: `${LINT}${f.message}`, where: `${f.file}:${f.line}`, check: `lint-${f.rule}` }))
 }
 
 /** How many findings are in components on the canvas, and how many elsewhere (pages, files with no component). */
 export function lintCoverage(lint: ScanLint | undefined, placed: number) {
-  const total = hasLint(lint) ? lint.findings.length : 0
+  const total = hasLint(lint) ? lint.findings.filter((f) => !isIdiom(f)).length : 0
   return { total, placed, elsewhere: Math.max(0, total - placed) }
 }
 

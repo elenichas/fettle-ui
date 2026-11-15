@@ -171,9 +171,9 @@ export function BackgroundChecks({ project }: { project: Project }) {
             <LoaderCircle className={cn("size-3", !progress.paused && "animate-spin")} />
             <span>
               {progress.paused
-                ? `Component checks for the Audit paused while the canvas loads · ${progress.done} of ${progress.total} done`
-                : `Checking components for the Audit: ${progress.done} of ${progress.total} done`}
-              {!progress.paused && Object.values(progress.now)[0] && <span className="text-muted-foreground/80"> · now {Object.values(progress.now)[0]}</span>}
+                ? `Checks for the Audit paused while the canvas loads · ${left} left`
+                : `Checking components for the Audit · ${left} left`}
+              {!progress.paused && Object.values(progress.now)[0] && <span className="text-muted-foreground/80 max-lg:hidden"> · now {String(Object.values(progress.now)[0]).split(",")[0]}</span>}
             </span>
           </div>
         </Notice>

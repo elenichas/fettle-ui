@@ -112,11 +112,15 @@ export function componentPages(project: Project, placements: Placement[]): Page[
   for (const s of screens) ownerOf.set(s.files![0], s.id)
   for (const s of [...screens].sort((a, b) => (a.route ?? "").length - (b.route ?? "").length)) for (const f of s.files!.slice(1)) if (!ownerOf.has(f)) ownerOf.set(f, s.id)
   const screenFiles = new Map(screens.map((s) => [s.id, s.files!.filter((f) => ownerOf.get(f) === s.id)]))
+  // an exported constant (EASE, a list of options) that onboarding listed next to the components is not one: the scan
+  // knows which names are components
+  const isComponent = new Set((scan.components ?? []).map((c) => (c as { name?: string }).name))
+  const constant = (e: Entry) => /^[A-Z][A-Z0-9_]+$/.test(e.title) && !!e.where && !isComponent.has(e.title)
   return pages.map((p) => ({
     ...p,
     sections: p.sections.map((s) => ({
       ...s,
-      entries: s.entries.map((e) => {
+      entries: s.entries.filter((e) => !constant(e)).map((e) => {
         const dup = duplicateNotes(scan.duplicates, e)
         if (e.inPlace) return dup.length ? { ...e, findings: [...(e.findings ?? []), ...dup] } : e
         const files = screenFiles.get(e.id)

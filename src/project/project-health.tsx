@@ -8,7 +8,7 @@ import { AlertTriangle, Check, Copy, X } from "lucide-react"
 import type { Project } from "@/projects"
 import { Notice } from "./save-status"
 import { useRepoStatus, type RepoStatus } from "./repo-status"
-import type { ScanLint } from "./lint"
+import { idiomCount, type ScanLint } from "./lint"
 
 export type HealthProblem = {
   id: "packages" | "lint"
@@ -27,7 +27,9 @@ const lintOf = (project: Project) => (project.scan as unknown as { lint?: ScanLi
 export function lintStatus(project: Project): { state: "ran" | "missing" | "failed" | "not-applicable" | "none"; text: string } {
   const lint = lintOf(project)
   if (!lint) return { state: "none", text: "Lint: not part of this scan" }
-  if (lint.ran) return { state: "ran", text: `Lint: ${lint.tool}${lint.version ? ` ${lint.version}` : ""}, ${lint.findings.length} finding${lint.findings.length === 1 ? "" : "s"}` }
+  const idioms = idiomCount(lint)
+  const kept = idioms ? ` (${idioms} more are values with no scale to move to, like var() and viewport units: not reported)` : ""
+  if (lint.ran) return { state: "ran", text: `Lint: ${lint.tool}${lint.version ? ` ${lint.version}` : ""}, ${lint.findings.length - idioms} finding${lint.findings.length - idioms === 1 ? "" : "s"}${kept}` }
   const stale = lint.stale ? `; showing ${lint.findings.length} from ${lint.stale.commit}` : ""
   if (/not installed/.test(lint.reason ?? "")) return { state: "missing", text: `Lint: did not run (not installed)${stale}` }
   if (/^it failed/.test(lint.reason ?? "")) return { state: "failed", text: `Lint: did not run (${lint.reason})${stale}` }

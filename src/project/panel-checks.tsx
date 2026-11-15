@@ -308,9 +308,19 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
               ))}
           </div>
         ) : (
+          <>
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
             <Check className="size-3.5" /> No issues: every check passes, or what was found is settled.
           </p>
+          <details className="text-muted-foreground mt-2 text-[12px]">
+            <summary className="cursor-pointer">What was checked</summary>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 leading-snug">
+              <li>On the rendered component: text and graphics contrast, target size, accessible names, keyboard reach and Tab stops, focus in dialogs, text size, list and tab structure, fitting the screen.</li>
+              <li>In its code: the design-system linter (raw colours, one-off values, inline styles, restyled library components) and consistency with its family.</li>
+              <li>Not checked by a rule: whether it reads well with a screen reader, its states beyond the sample content, and anything the sample content does not show.</li>
+            </ul>
+          </details>
+          </>
         )}
         {reviewClosed && <p className="text-muted-foreground mt-2 text-[12px]">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
       </div>

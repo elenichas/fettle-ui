@@ -1,6 +1,7 @@
 import { SidebarToggle } from "./sidebar"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Check, ClipboardCopy, Columns3, Download, ListChecks, Monitor, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { Check, ClipboardCopy, Columns3, Download, ListChecks, ListFilter, Monitor, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { SHOWS, type Show } from "./show-filter"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
@@ -34,6 +35,10 @@ type Props = {
   setShowA11y: (v: boolean) => void
   onlyMain: boolean
   setOnlyMain: (v: boolean) => void
+  /** Which components the page shows, by where they stand, and how many each choice would show. */
+  show: Show
+  setShow: (s: Show) => void
+  showCounts: Record<Show, number>
   zoom: number
   zoomIn: () => void
   zoomOut: () => void
@@ -148,6 +153,17 @@ export function ProjectToolbar(p: Props) {
               <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-foreground" /> Accessibility checks on the components
             </label>
           </ViewMenu>
+          <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-violet-500/15 text-violet-800" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
+            <ListFilter className="size-4 shrink-0" />
+            <span className="sr-only">Show</span>
+            <select aria-label="Show components by where they stand" value={p.show} onChange={(e) => p.setShow(e.target.value as Show)} className="h-7 max-w-40 cursor-pointer rounded bg-transparent text-[13px] font-medium outline-none">
+              {SHOWS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.id === "all" ? "Show all" : s.label} ({p.showCounts[s.id]})
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         {sep}
         <div className="ml-auto flex items-center gap-0.5" role="group" aria-label="Tools">

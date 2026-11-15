@@ -1,4 +1,5 @@
-import { setUrlParams } from "./url-state"
+import { setUrlParams, urlParam } from "./url-state"
+import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
@@ -93,11 +94,32 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const [showA11y, setShowA11y] = useState(true)
   /** Show only what main has: hides things decided on the canvas that the repo has not caught up with, and proposals. */
   const [onlyMain, setOnlyMain] = useState(false)
+  // which components the page shows, by where they stand (kept in the address, so a link opens the same list)
+  const [show, setShowState] = useState<Show>(() => (SHOWS.some((s) => s.id === urlParam("show")) ? (urlParam("show") as Show) : "all"))
+  const setShow = (s: Show) => (setShowState(s), setUrlParams({ show: s === "all" ? null : s }))
   // selection: one component opens the panel; shift-click adds more to compare them on the canvas
   const [selection, setSelection] = useState<string[]>([])
   const selected = selection.length === 1 ? selection[0] : null
   const setSelected = (id: string | null) => setSelection(id ? [id] : [])
-  const select = (id: string, add: boolean) => setSelection((s) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]))
+  const select = (id: string, add: boolean) => {
+    setSelection((s) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]))
+    // the details panel opens over the right of the canvas: slide the frame clear of it (and of the sidebar)
+    setTimeout(() => reveal(id), 60)
+  }
+  /** Pan (never zoom) so a frame is not under the details panel or the sidebar. */
+  const reveal = (id: string) => {
+    const el = worldRef.current?.querySelector<HTMLElement>(`[data-fit="${CSS.escape(id)}"]`)
+    if (!el || window.innerWidth < 640) return
+    const r = el.getBoundingClientRect()
+    const left = (sidebarOpen ? SIDEBAR : 0) + 24
+    const right = window.innerWidth - 452
+    const top = canvasTop() + 70
+    let dx = 0
+    if (r.right > right) dx = right - r.right
+    if (r.left + dx < left) dx = left - r.left
+    const dy = r.top < top ? top - r.top : r.top > window.innerHeight - 160 ? window.innerHeight - 320 - r.top : 0
+    if (dx || dy) setViewState((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
+  }
   const [panelTab, setPanelTab] = useState<"checks" | "actions">(focusTab ?? "checks")
   const [a11y, setA11y] = useState<Record<string, FrameA11y>>({})
   const [seen, setSeen] = useState<{ firstSeen: Record<string, Record<string, string>>; logs: Record<string, string[]> }>({ firstSeen: {}, logs: {} })
@@ -437,7 +459,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixes = useMemo(() => approvedFixes, [fixesKey])
   const isoEntry = isolated ? all.find((e) => e.id === isolated) : undefined
-  const shownSections: Section[] = isoEntry ? [{ title: "", entries: [isoEntry] }] : page.sections
+  const visible = (e: Entry) => (!onlyMain || ![...PENDING, "proposal"].includes(statusFor(e))) && showsStatus(show, statusFor(e))
+  const shownSections: Section[] = isoEntry ? [{ title: "", entries: [isoEntry] }] : page.sections.map((s) => ({ ...s, entries: s.entries.filter(visible) })).filter((s) => s.entries.length)
+  const pageStatuses = page.sections.flatMap((s) => s.entries).map(statusFor)
+  // A long page is laid out wider, so it is not a thin column that "Fit page" shrinks until nothing can be read:
+  // about as many frames across as rows down.
+  const shownCount = shownSections.reduce((n, s) => n + s.entries.length, 0)
+  const worldWidth = Math.max(viewport === "all" ? 5200 : viewport === "desktop" ? 4200 : 3000, Math.min(9600, Math.round(Math.sqrt(shownCount) * 760)))
   const selfName = selectedEntry ? componentOf(project, selectedEntry) : null
   const routing = {
     self: selfName,
@@ -459,6 +487,12 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               <p className="text-zinc-600 dark:text-zinc-300 mt-5 text-4xl">{page.blurb}</p>
             </header>
           )}
+          {!isoEntry && !shownSections.length && (
+            <p className="text-zinc-600 dark:text-zinc-300 max-w-5xl text-4xl">
+              Nothing on this page is “{SHOWS.find((s) => s.id === show)?.label}”{onlyMain ? " (showing only what is in main)" : ""}.{" "}
+              <button onClick={() => setShow("all")} className="underline underline-offset-4">Show all</button>
+            </p>
+          )}
           {shownSections.map((s) => (
             <section key={s.title || isolated}>
               {!isoEntry && (
@@ -467,8 +501,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                   {s.blurb && <p className="text-zinc-600 dark:text-zinc-300 mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
                 </div>
               )}
-              <div className="flex flex-wrap items-start gap-x-16 gap-y-56" style={{ maxWidth: viewport === "all" ? 5200 : viewport === "desktop" ? 4200 : 3000 }}>
-                {s.entries.filter((e) => !onlyMain || ![...PENDING, "proposal"].includes(statusFor(e))).map((e) => (
+              <div className="flex flex-wrap items-start gap-x-16 gap-y-56" style={{ maxWidth: worldWidth }}>
+                {s.entries.map((e) => (
                   <ProjectFrame
                     key={`${e.id}-${viewport}`}
                     project={project}
@@ -523,6 +557,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         setShowA11y={setShowA11y}
         onlyMain={onlyMain}
         setOnlyMain={setOnlyMain}
+        show={show}
+        setShow={(s) => (setShow(s), setTimeout(() => fit(), 120))}
+        showCounts={showCounts(pageStatuses)}
         zoom={view.z}
         zoomIn={() => setView((v) => zoomAt(v, 1.2, window.innerWidth / 2, window.innerHeight / 2))}
         zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, window.innerWidth / 2, window.innerHeight / 2))}

@@ -211,7 +211,9 @@ export const STATUS: Record<Status, StatusInfo> = {
   flagged: { label: "Flagged", hint: "Sent back to the author; not fixed on the canvas.", next: "Waiting on the author.", className: "bg-zinc-800 text-white" },
 }
 
-export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks }
+export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks; /** false: written in as it is, no AI */ ai?: boolean; pushed?: Pushed }
+/** A canvas branch pushed from the canvas: where, at which commit, and its pull request when one was opened. */
+export type Pushed = { at: string; remote: string; sha: string; pr?: string; note?: string }
 /** The repo's own checks, run in the branch's worktree after Apply. */
 export type RepoChecks = { ok: boolean; ran: string[]; output?: string }
 

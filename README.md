@@ -38,9 +38,29 @@ shadcn gives you great, ownable building blocks. motioncn adds the **feel**: spr
 ```bash
 git clone https://github.com/elenichas/motioncn.git
 cd motioncn
-npm install
+npm install              # also installs the design-system linter (tools/ui-lint)
 npm run dev              # http://localhost:5173 → /p/<project>
 ```
+
+Then, for the project canvas:
+
+1. **Add a project.** Press **+** in the sidebar and paste a repo link. Onboarding clones it next to motioncn,
+   installs its packages, scans it and sets up its canvases. It works without AI; with the Claude Code CLI it also
+   writes sample content and traces user flows.
+2. **A project that is already listed** (its folder is in `src/projects/`) needs its repo checked out next to
+   motioncn with its own packages installed (`pnpm install`, `npm install`…). The canvas says so when they are missing.
+3. **Read the Audit**, fix on the Components canvas, and send fixes to the repo: [From a finding to the repo](docs/user-guide/fixing.md).
+   Badges are explained in [Badges](docs/user-guide/badges.md).
+
+What needs what:
+
+| | Needed for |
+|---|---|
+| Node 20.19+ | Everything |
+| The project's repo and its packages | Previews and live accessibility checks |
+| `tools/ui-lint` (installed by `npm install`) | Lint findings: raw colours, one-off values, inline styles. Tailwind v4 repos only |
+| Claude Code CLI (optional) | AI fix, AI sample content and flows, and applying changes that are more than the component's own code |
+| GitHub CLI `gh` (optional) | Opening the pull request from the canvas |
 
 | Script | What it does |
 | --- | --- |

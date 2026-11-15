@@ -3,13 +3,14 @@
  * (undo / redo), and applying an approved fix to the repo. Decisions themselves are made on the canvas.
  */
 import { useEffect, useState } from "react"
-import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LoaderCircle, MousePointerClick, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
+import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, MousePointerClick, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
 import { DECISIONS } from "./types"
 import type { AutofixPreview } from "./panel-checks"
 import { POLICIES } from "./policies"
 import { openFixGuide } from "./policies-panel"
+import { PublishButton } from "./publish-button"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
 import { AiTab, Btn, ManualTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
@@ -129,6 +130,7 @@ export function ActionsTab(p: Props) {
           </div>
         )}
       </Step>
+      <Promote {...p} live={live} />
     </ol>
   )
 }
@@ -266,8 +268,14 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
   if (d === "deprecate" && entry.proposal) return { blocked: "A dropped proposal was never in the repo: there is nothing to apply." }
   if (d === "deprecate")
     return { kind: "brief", label: "Remove it in the repo", removes: true, brief: `Remove ${entry.title}${entry.where ? ` (${entry.where})` : ""} and every use of it. Where it is used, replace it with what the reviewer says, or remove the use when the screen works without it.${decision?.note ? `\nReviewer: ${decision.note}` : ""}` }
-  if ((d === "merge" || d === "variant") && !hasDraft)
-    return { kind: "brief", label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo", brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.` }
+  // a decision to merge it or keep it as a variant is what goes to the repo, with or without a drafted fix: the fix
+  // (when there is one) is the version of its code to carry over, not a separate change that drops the decision
+  if (d === "merge" || d === "variant")
+    return {
+      kind: "brief",
+      label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo",
+      brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.${hasDraft ? ` A fix for ${entry.title} was approved on the canvas: its code is the draft in the added directory (${draftKey(entry.id)}.tsx). Carry that version over, not the one in the repo.` : ""}`,
+    }
   // a drafted fix is applied as it is shown: applying it is the approval (recorded with its version)
   if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || !entry.where ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
   if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then the fix can be applied here." : "Nothing to apply: there is no fix." }
@@ -358,7 +366,7 @@ function RepoSection(p: Props) {
             {applied.merged ? <span className="ml-auto rounded-full bg-emerald-600 px-2 py-0.5 text-[12px] font-semibold text-white">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-semibold text-amber-700">Not merged</span>}
           </div>
           {applied.state === "running" ? (
-            <p className="text-muted-foreground mt-1.5 text-xs">{project.config.kind === "page" && applied.kind === "fix" ? "Merging the fix into the branch in its own worktree" : "Claude is editing the branch in its own worktree"}, then the repo&apos;s checks run. Your clone and main are not touched. This takes a few minutes.</p>
+            <p className="text-muted-foreground mt-1.5 text-xs">{direct && applied.kind !== "brief" ? "Writing the fix into the branch in its own worktree" : "Claude is editing the branch in its own worktree"}, then the repo&apos;s checks run. Your clone and main are not touched. This takes a few minutes.</p>
           ) : (
             <>
               {applied.summary && <p className="mt-1.5 text-xs">{applied.summary}</p>}
@@ -377,8 +385,12 @@ function RepoSection(p: Props) {
               )}
               {!applied.merged && (
                 <>
-                  <p className="mt-2 text-xs font-medium">To finish: push the branch, open a pull request and merge it. The canvas sees the merge on main by itself, rescans, and marks it verified.</p>
-                  <pre className="bg-muted mt-1.5 overflow-x-auto rounded-md p-2 font-mono text-[12px] leading-relaxed">{`cd ${applied.worktree}\ngit push -u origin ${applied.branch}\ngh pr create --fill`}</pre>
+                  <p className="mt-2 mb-1.5 text-xs font-medium">To finish: push the branch, open a pull request and merge it. The canvas sees the merge on main by itself, rescans, and marks it verified.</p>
+                  <PublishButton project={project.manifest.id} entry={key} branch={applied.branch} sha={applied.sha} pushed={applied.pushed} checksFail={!!applied.checks && !applied.checks.ok} onDone={onAppliedChanged} />
+                  <details className="mt-1.5 text-xs">
+                    <summary className="text-muted-foreground cursor-pointer">Or do it by hand</summary>
+                    <pre className="bg-muted mt-1.5 overflow-x-auto rounded-md p-2 font-mono text-[12px] leading-relaxed">{`cd ${applied.worktree}\ngit push -u origin ${applied.branch}\ngh pr create --fill`}</pre>
+                  </details>
                 </>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
@@ -432,6 +444,71 @@ function RepoSection(p: Props) {
       )}
       {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
     </section>
+  )
+}
+
+/**
+ * A component that lives inside a screen's file (or any file that is not part of the library) can be promoted: moved
+ * into a library file and imported from there everywhere it is used. Moving code between files is a change to the
+ * repo that rules cannot make, so Claude does it on a branch like any other decision; main then has a new library
+ * component, which arrives on Review to be placed on a library page.
+ */
+function Promote(p: Props & { live: boolean }) {
+  const { project, entry } = p
+  const library = project.config.library ?? []
+  const file = entry.where?.replace(/:\d+$/, "")
+  const [to, setTo] = useState(library[0] ?? "")
+  const [open, setOpen] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const name = entry.inPlace?.component ?? entry.title
+  // only for code the repo has, outside the library, that is one component (not a screen, a group or a proposal)
+  if (!file || !library.length || library.includes(file) || entry.proposal || /^(screen-|buttons~|themes$)/.test(entry.id) || project.config.kind === "page" || !import.meta.env.DEV) return null
+  const go = () => {
+    if (p.hasCode && !confirm(`${name} has a drafted fix. Promoting moves the code the repo has now: apply the fix first, or it will have to be drafted again after the move. Promote anyway?`)) return
+    setErr(null)
+    setBusy(true)
+    const brief = `Promote ${name} to the component library. Move it from ${entry.where} into ${to} and export it from there, with whatever it needs that is only its own (types, helpers, constants). In ${file} and every other file that uses it, import it from ${to} instead. Change nothing about how it looks or behaves, and do not rename it. If ${to} already exports something called ${name}, stop and say so instead of overwriting it.`
+    p.setDecision("approved", `Promote to the library (${to})`)
+    repoApi
+      .apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief, note: `Promote ${name} to the library (${to})` })
+      .then(p.onAppliedChanged, (e) => setErr(/claude-cli-missing/.test(String((e as Error).message)) ? "Moving a component between files needs the Claude Code CLI, which is not installed. Copy the brief for whoever makes the change." : String((e as Error).message)))
+      .finally(() => setBusy(false))
+  }
+  return (
+    <li className="rounded-xl border">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left">
+        <span className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full">
+          <LibraryBig className="size-3.5" />
+        </span>
+        <span className="text-[13.5px] font-semibold">Promote to the library</span>
+        <span className="text-muted-foreground ml-auto text-[12px]">Not in the library</span>
+        <ChevronDown className={cn("text-muted-foreground size-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="space-y-2 border-t px-3 py-3 text-[12.5px]">
+          <p className="text-muted-foreground leading-snug">
+            {name} is written in <code className="font-mono text-[12px]">{file}</code>, not in the library. Promoting moves it into a library file and imports it from there everywhere it is used, so every screen shares one version.
+          </p>
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground shrink-0">Into</span>
+            <select value={to} onChange={(e) => setTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 font-mono text-[12px]" aria-label="The library file it moves into">
+              {library.map((f) => (
+                <option key={f} value={f}>{f}</option>
+              ))}
+            </select>
+          </label>
+          <p className="text-muted-foreground text-xs">
+            <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
+            Claude moves the code on branch canvas/{draftKey(entry.id)}, then the repo&apos;s checks run. Nothing is pushed. Once merged, it arrives on Review as a new library component.
+          </p>
+          <Btn primary disabled={busy || p.live} onClick={go} title={p.live ? "This component already has a branch (step 2): merge or discard it first." : undefined}>
+            {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LibraryBig className="size-3.5" />} Promote {name}
+          </Btn>
+          {err && <p className="text-xs text-red-600">{err}</p>}
+        </div>
+      )}
+    </li>
   )
 }
 

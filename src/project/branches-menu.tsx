@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react"
 import { Check, ClipboardCopy, GitBranch, GitMerge, LoaderCircle, TriangleAlert } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import type { Applied, RepoChecks } from "./review-model"
+import type { Applied, Pushed, RepoChecks } from "./review-model"
+import { PublishButton } from "./publish-button"
 
-type Combined = { branch: string; worktree: string; sha: string; at: string; included: string[]; conflicts: Array<{ branch: string; files: string[] }>; files: string[]; checks?: RepoChecks; merged?: boolean; state?: "resolving" | "done"; resolving?: string[]; rebuilt?: string[]; error?: string; /** conflicting branches AI could make again on top */ canRebuild?: boolean }
+type Combined = { branch: string; worktree: string; sha: string; at: string; included: string[]; conflicts: Array<{ branch: string; files: string[] }>; files: string[]; checks?: RepoChecks; merged?: boolean; state?: "resolving" | "done"; pushed?: Pushed; resolving?: string[]; rebuilt?: string[]; error?: string; /** conflicting branches AI could make again on top */ canRebuild?: boolean }
 
 export function BranchesMenu({ project, applied, openEntry, ready }: { project: Project; applied: Applied[]; openEntry: (draftKey: string) => void; ready: Array<{ title: string; apply: () => Promise<void> }> }) {
   const [applying, setApplying] = useState(false)
@@ -130,9 +131,14 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
                 </p>
               )}
               {combined.checks?.output && !combined.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-[12px] whitespace-pre-wrap">{combined.checks.output}</pre>}
+              {!!combined.sha && !combined.merged && combined.state !== "resolving" && (
+                <div className="mt-2">
+                  <PublishButton project={id} branch={combined.branch} sha={combined.sha} pushed={combined.pushed} checksFail={!!combined.checks && !combined.checks.ok} />
+                </div>
+              )}
               {!!combined.sha && !combined.merged && (
                 <button onClick={() => navigator.clipboard.writeText(commands).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12px]">
-                  {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy push and pull request commands
+                  {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Or copy the commands
                 </button>
               )}
             </div>

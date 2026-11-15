@@ -140,8 +140,16 @@ export function withFound(project: Project, pages: Page[]): Page[] {
   const used = new Set(project.scan.usage.map((u) => u.name))
   const seen = new Set<string>()
   const entries: Entry[] = []
+  // Files the canvas shows a stand-in for (3D scenes: config.stubs). What they declare (meshes, lights, a camera rig)
+  // is never drawn here, so it can never be found on a screen or checked: left out, and counted in the blurb.
+  const standIns = new Set(Object.keys((project.config as { stubs?: Record<string, string> }).stubs ?? {}))
+  let notDrawn = 0
   for (const c of project.scan.components) {
     if (c.library || have[c.name] || seen.has(c.name) || !used.has(c.name) || /Provider$/.test(c.name)) continue
+    if (standIns.has(c.file)) {
+      notDrawn++
+      continue
+    }
     seen.add(c.name)
     const made = builtFrom(project, c.name)
     // skip what contains whole screens (the app shell); a screen's own component (a sheet) still gets an entry
@@ -166,6 +174,6 @@ export function withFound(project: Project, pages: Page[]): Page[] {
   }
   if (!entries.length) return pages
   const target = pages.find((p) => p.id === "components") ?? [...pages].reverse().find((p) => p.kind !== "review") ?? pages[0]
-  const blurb = "Local components inside screen files. Each is shown on a screen that uses it, with the checks limited to it."
+  const blurb = `Local components inside screen files. Each is shown on a screen that uses it, with the checks limited to it.${notDrawn ? ` ${notDrawn} more are parts of 3D scenes, which the canvas shows as a stand-in: they are not listed and cannot be checked here.` : ""}`
   return pages.map((p) => (p.id !== target.id ? p : { ...p, sections: [...p.sections.filter((s) => s.title !== FOUND_SECTION), { title: FOUND_SECTION, blurb, entries }] }))
 }
