@@ -65,14 +65,29 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
-            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-              {ISSUES.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="min-w-0 truncate" title={i.title}>{i.title}</span>
-                  <span className={cn("shrink-0 rounded-full px-1.5 text-[12px] font-semibold", ROUTE[i.route].className)} title={ROUTE[i.route].hint}>{ROUTE[i.route].label}</span>
-                </li>
-              ))}
-            </ul>
+            {/* by how each is fixed: what the rules do, what AI does, what a person decides */}
+            <div className="mt-2 space-y-2.5">
+              {(["autofix", "ai", "eye", "consolidate"] as const).map((route) => {
+                const list = ISSUES.filter((i) => i.route === route)
+                if (!list.length) return null
+                return (
+                  <div key={route}>
+                    <p className="mb-1 flex items-center gap-1.5">
+                      <span className={cn("rounded-full px-1.5 text-[12px] font-semibold", ROUTE[route].className)}>{ROUTE[route].label}</span>
+                      <span className="text-muted-foreground text-[12px]">{list.length}</span>
+                    </p>
+                    <ul className="text-[12px] leading-relaxed" title={ROUTE[route].hint}>
+                      {list.map((i, n) => (
+                        <li key={i.id} className="inline">
+                          {i.title}
+                          {n < list.length - 1 && <span className="text-muted-foreground"> · </span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
           </div>
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">Fix policies</h2>
