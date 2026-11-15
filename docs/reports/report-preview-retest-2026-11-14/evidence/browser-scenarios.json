@@ -1,0 +1,451 @@
+{
+  "failedSave": {
+    "alerts": [
+      "Your change to the settled findings is not saved: Injected retest failure\nRetry\nDiscard"
+    ],
+    "disk": {
+      "value": null
+    },
+    "intentional": [
+      "Open\n38",
+      "Intentional\n1",
+      "Filed\n0",
+      "All\n39"
+    ]
+  },
+  "identitySave": {
+    "alerts": [],
+    "pair": [
+      {
+        "entry": "one",
+        "id": "card~one.hard-coded-colours"
+      },
+      {
+        "entry": "two",
+        "id": "card~two.hard-coded-colours"
+      }
+    ],
+    "reversed": [
+      {
+        "entry": "one",
+        "id": "card~one.hard-coded-colours"
+      },
+      {
+        "entry": "two",
+        "id": "card~two.hard-coded-colours"
+      }
+    ],
+    "saveAfterRetry": {
+      "value": {
+        "sheet": {
+          "Focus does not move into the sheet when it opens, is not trapped while open, and does not return to the trigger when it closes.": {
+            "at": "2026-11-14T18:50:43.342Z",
+            "note": "",
+            "state": "accepted"
+          }
+        }
+      }
+    },
+    "single": [
+      {
+        "entry": "one",
+        "id": "card.hard-coded-colours"
+      }
+    ]
+  },
+  "logic": {
+    "idsPair": [
+      {
+        "entry": "one",
+        "id": "one.a11y-target-size-button"
+      },
+      {
+        "entry": "two",
+        "id": "two.a11y-target-size-button"
+      }
+    ],
+    "idsReversed": [
+      {
+        "entry": "one",
+        "id": "one.a11y-target-size-button"
+      },
+      {
+        "entry": "two",
+        "id": "two.a11y-target-size-button"
+      }
+    ],
+    "idsSingle": [
+      {
+        "entry": "one",
+        "id": "one.a11y-target-size-button"
+      }
+    ],
+    "opsA": [
+      {
+        "path": [
+          "alpha"
+        ],
+        "value": {
+          "first": {
+            "note": "A",
+            "state": "accepted"
+          }
+        }
+      }
+    ],
+    "opsB": [
+      {
+        "path": [
+          "alpha"
+        ],
+        "value": {
+          "second": {
+            "note": "B",
+            "state": "accepted"
+          }
+        }
+      }
+    ],
+    "ownerAlpha": true,
+    "ownerBeta": false,
+    "sameNewBucket": {
+      "alpha": {
+        "second": {
+          "note": "B",
+          "state": "accepted"
+        }
+      }
+    },
+    "worse": false
+  },
+  "keyboard": {
+    "focus": "Aspra Milos\nMap\n\n26 screens from 7 flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo.\n\nTap \u201cPlan a stay\u201d\nContinue\nContinue\nContinue\nContinue\nContinue\nTap \u201cConfirm booking\u201d\nTap \u201cOpen my trip\u201d\nClose, with choices made\nSet it up in 3D\nTap \u201cI have a booking\u201d\nTap \u201cFind booking\u201d\nTap \u201cPrepare my stay\u201d\nContinue\nTap \u201cSave and open my trip\u201d\nSkip, go to my trip\nSet it up in 3D\nTap \u201cI have stayed before\u201d\nTap \u201cBook \u2026 again\u201d\nContinue\nContinue\nContinue\nTap \u201cConfirm booking\u201d\nLook through my last trip\nTap the Plan tab (or \u201cOpen plan\u201d)\nTap \u201cAdd\u201d\nPlan it for me\nChange dates or extras\nTap the Nefeli tab\nTap \u201cManage stay\u201d\nTap \u201cPreferences\u201d\nTap \u201cSwitch sample guest\u201d\nSet it up in 3D\nYour stay: dates, cost and extras\nTap \u201cOpen your journal\u201d (or the Journal tab)\nBook the same week again\nGate\nGate\nGate\nChoose a suite\nBookingFlow\nChoose a suite\nWhen are you coming?\nBookingFlow\nWhen are you coming?\nShape the stay\nBookingFlow\nShape the stay\nHow do you like to travel?\nBookingFlow\nHow do you like to travel?\nSet up your suite\nBookingFlow\nSet up your suite\nCheck and confirm\nBookingFlow\nCheck and confirm\nBooking confirmed\nConfirmation\nConfirmed\nBooking confirmed\nToday \u00b7 before the stay\nTodayTab\nToday \u00b7 before the stay\nFind your booking\nBookedEntry\nFind your booking\nWelcome\nBookedEntry\nWelcome\nYour days on Milos\nBookedEntry\nYour days on Milos\nYour suite\nBookedEntry\nYour suite\nWelcome back\nReturningEntry\nWelcome back\nBook again \u00b7 choose a suite\nBookingFlow\nBook again \u00b7 choose a suite\nBook again \u00b7 dates\nBookingFlow\nBook again \u00b7 dates\nBook again \u00b7 extras\nBookingFlow\nBook again \u00b7 extras\nBook again \u00b7 check and confirm\nBookingFlow\nBook again \u00b7 check and confirm\nPlan\nPlanTab\nPlan\nAdd to a day\nSheet\nPlanTab\nAdd to a day\nToday \u00b7 during the stay\nTodayTab\nToday \u00b7 during the stay\nNefeli\nConciergeTab\nNefeli\nYour stay\nSheet\nStaySheet\nYour stay\nProfile and preferences\nSheet\nProfileSheet\nProfile and preferences\nToday \u00b7 after the stay\nTodayTab\nToday \u00b7 after the stay\nJournal\nJournalTab\nJournal\n\u201cLeave this booking?\u201d sheet\nNot on the canvas\n3D suite tour (not on the canvas)\nNot on the canvas\nmotioncn\nCanvases\nAnimated components\nThe motioncn playground\nPROJECTS\nAspra Milos\narden-house-mobile\nmain @ 43bdc14 \u00b7 checked 5s ago\nComponents\n39\nUser flows\n7\nMap\n26\nAudit\naudit-fixture\naudit-fixture\nfetch failed: Command failed: git fetch --quiet origin main\nAdd a project\nLive: following main\n\nNew commits on main are pulled (fast-forward only), rescanned and shown under Review. Checked every 20s.\n\nCheck now\nComponents\nUser flows\nMap\nAudit\n19 of 27 transitions traced\nAll kinds\nPage \u00b7 22\nConfirmation \u00b7 1\nSheet \u00b7 3\nTheme\nAspra \u00b7 Meltemi\nshadcn Neutral\nshadcn Blue\nshadcn Violet\nshadcn Rose\nshadcn Green\nshadcn Orange\n10%\n\nZoom in to see the live screens\n\nChecking 31 components in the background",
+    "tabs": [
+      {
+        "name": "Components",
+        "selected": "false",
+        "tabIndex": -1
+      },
+      {
+        "name": "User flows",
+        "selected": "false",
+        "tabIndex": -1
+      },
+      {
+        "name": "Map",
+        "selected": "true",
+        "tabIndex": 0
+      },
+      {
+        "name": "Audit",
+        "selected": "false",
+        "tabIndex": -1
+      }
+    ],
+    "url": "http://localhost:5190/project.html?p=aspra&c=map"
+  },
+  "classicPage": {
+    "assets": [
+      {
+        "f": "styles.css",
+        "status": 200
+      },
+      {
+        "f": "app.js",
+        "status": 200
+      }
+    ],
+    "style": "12px",
+    "text": "Report preview fixture\nRun audit\n\nAudit complete"
+  },
+  "modulePage": {
+    "script": [
+      {
+        "src": "http://localhost:5190/__canvas/page/audit-fixture/app.js",
+        "type": "module"
+      }
+    ],
+    "text": "Report preview fixture\nRun audit\n\nAudit complete"
+  },
+  "mobileAudit": {
+    "header": "Aspra Milos\n\nAudit\n\n42 open issues \u00b7 10 P1 \u00b7 16 P2 \u00b7 14 P3 \u00b7 2 P4. Live checks from 23 of 61 components; the rest are being checked in the background.",
+    "main": {
+      "right": 390,
+      "w": 390,
+      "x": 0,
+      "y": 62
+    },
+    "outside": [],
+    "p2": [
+      {
+        "bg": "oklch(0.553 0.195 38.402)",
+        "color": "rgb(255, 255, 255)",
+        "font": "11px"
+      },
+      {
+        "bg": "oklch(0.553 0.195 38.402)",
+        "color": "rgb(255, 255, 255)",
+        "font": "11px"
+      }
+    ],
+    "scroll": 390,
+    "sidebar": false,
+    "width": 390
+  },
+  "mobileFlows": {
+    "outside": [
+      {
+        "right": 455.1715393066406,
+        "text": "Today \u00b7 before the stay",
+        "x": 405.2799987792969
+      },
+      {
+        "right": 425.5640563964844,
+        "text": "Your stay",
+        "x": 405.2799987792969
+      },
+      {
+        "right": 400.828125,
+        "text": "Priorities: each screen's highest open issue",
+        "x": 368.828125
+      },
+      {
+        "right": 445.828125,
+        "text": "Zoom out",
+        "x": 413.828125
+      },
+      {
+        "right": 529.828125,
+        "text": "Zoom in",
+        "x": 497.828125
+      },
+      {
+        "right": 565.828125,
+        "text": "Fit all flows (Shift+1)",
+        "x": 533.828125
+      }
+    ],
+    "scroll": 390,
+    "width": 390
+  },
+  "mobileMap": {
+    "outside": [
+      {
+        "right": 400.828125,
+        "text": "Priorities: each screen's highest open issue",
+        "x": 368.828125
+      },
+      {
+        "right": 445.828125,
+        "text": "Zoom out",
+        "x": 413.828125
+      },
+      {
+        "right": 529.828125,
+        "text": "Zoom in",
+        "x": 497.828125
+      },
+      {
+        "right": 565.828125,
+        "text": "Fit the map (F)",
+        "x": 533.828125
+      }
+    ],
+    "scroll": 390,
+    "width": 390
+  },
+  "badData": {
+    "alerts": [
+      "The project's settled findings could not be read: The saved dispositions cannot be used: broken: must be an object of findings. Nothing is saved to them until they can be read.\nTry again"
+    ],
+    "api": {
+      "body": {
+        "error": "The saved dispositions cannot be used: broken: must be an object of findings",
+        "problems": [
+          "broken: must be an object of findings"
+        ]
+      },
+      "status": 422
+    },
+    "exportDisabled": false,
+    "header": "audit-fixture\n\nAudit\n\n1 open issue \u00b7 1 P1. Live checks from all 2 components.",
+    "rootChildren": 3
+  },
+  "emptyAudit": {
+    "alerts": [],
+    "exportDisabled": false,
+    "header": "audit-fixture\n\nAudit\n\n0 open issues. No live checks yet: these are the review's notes. The live checks are running in the background.",
+    "text": "audit-fixture\n\nAudit\n\n0 open issues. No live checks yet: these are the review's notes. The live checks are running in the background.\n\nOpen\n0\nIntentional\n0\nFiled\n0\nAll\n0\nP1\n0\nP2\n0\nP3\n0\nP4\n0\nAny impact\nAny kind\nNothing to show yet, and nothing passed yet either: no component has been checked live. The checks are running in the background; their issues appear here as they finish."
+  },
+  "scriptOrder": {
+    "expected": [
+      "inline-before",
+      "external",
+      "inline-after"
+    ],
+    "sequence": [
+      "inline-before",
+      "inline-after"
+    ],
+    "text": "Script order fixture\n\ninline-before,inline-after"
+  },
+  "nativeScriptOrder": {
+    "sequence": [
+      "inline-before",
+      "external",
+      "inline-after"
+    ],
+    "text": "Script order fixture\n\ninline-before,external,inline-after"
+  },
+  "onboardingOffline": {
+    "disabled": false,
+    "text": "Paste a repo link. The canvas clones it, works out its stack, writes its setup, and checks every frame renders.\n\nRepo link\nTry again\n\nCould not reach the dev server, so nothing was started. Check it is running, then try again.",
+    "value": "https://github.com/example/retest"
+  },
+  "phoneUi": {
+    "before": {
+      "at": 1794682490370,
+      "findings": [
+        {
+          "check": "Fits the screen",
+          "level": "fail",
+          "value": "220px too wide",
+          "viewport": "Phone",
+          "what": "main \u201cReport preview fixture R\u201d"
+        }
+      ],
+      "issues": 1,
+      "shown": "",
+      "viewports": [
+        "Phone"
+      ],
+      "views": {
+        "Phone": {
+          "at": 1794682490370,
+          "findings": [
+            {
+              "check": "Fits the screen",
+              "level": "fail",
+              "value": "220px too wide",
+              "viewport": "Phone",
+              "what": "main \u201cReport preview fixture R\u201d"
+            }
+          ]
+        }
+      },
+      "warnings": 0
+    },
+    "text": "audit-fixture\nScreens\n\nThe app's views, reached the way a user does.\n\nViews\nFirst screen\nNeeds fix\n1 a11y issue\nPhone\n390 \u00d7 844\naudit-fixture\nComponents\nAudit\nLIBRARY\nFoundations\n1\nComponents\n0\nScreens\n1\nTheme\naudit-fixture\n38%\nTo do\n1\nSetup\nreview\nFix guide\nBranches\nDecisions\n0"
+  },
+  "desktopUi": {
+    "result": {
+      "at": 1794682522054,
+      "findings": [
+        {
+          "check": "Fits the screen",
+          "level": "fail",
+          "value": "220px too wide",
+          "viewport": "Phone",
+          "what": "main \u201cReport preview fixture R\u201d"
+        }
+      ],
+      "issues": 1,
+      "shown": "",
+      "viewports": [
+        "Phone",
+        "Desktop"
+      ],
+      "views": {
+        "Desktop": {
+          "at": 1794682522054,
+          "findings": []
+        },
+        "Phone": {
+          "at": 1794682490370,
+          "findings": [
+            {
+              "check": "Fits the screen",
+              "level": "fail",
+              "value": "220px too wide",
+              "viewport": "Phone",
+              "what": "main \u201cReport preview fixture R\u201d"
+            }
+          ]
+        }
+      },
+      "warnings": 0
+    },
+    "text": "audit-fixture\nScreens\n\nThe app's views, reached the way a user does.\n\nViews\nFirst screen\nNeeds fix\nNo failures\nDesktop\n1280 \u00d7 800\naudit-fixture\nComponents\nAudit\nLIBRARY\nFoundations\n1\nComponents\n0\nScreens\n1\nTheme\naudit-fixture\n32%\nTo do\n1\nSetup\nreview\nFix guide\nBranches\nDecisions\n0"
+  },
+  "brokenTheme": {
+    "frameTheme": "broken",
+    "result": {
+      "at": 1794682558017,
+      "findings": [
+        {
+          "check": "Fits the screen",
+          "level": "fail",
+          "value": "220px too wide",
+          "viewport": "Phone",
+          "what": "main \u201cReport preview fixture R\u201d"
+        }
+      ],
+      "issues": 1,
+      "shown": "",
+      "viewports": [
+        "Desktop",
+        "Phone"
+      ],
+      "views": {
+        "Desktop": {
+          "at": 1794682549488,
+          "findings": []
+        },
+        "Phone": {
+          "at": 1794682558017,
+          "findings": [
+            {
+              "check": "Fits the screen",
+              "level": "fail",
+              "value": "220px too wide",
+              "viewport": "Phone",
+              "what": "main \u201cReport preview fixture R\u201d"
+            }
+          ]
+        }
+      },
+      "warnings": 0
+    },
+    "theme": "broken"
+  },
+  "safeTheme": {
+    "frameTheme": "safe",
+    "result": {
+      "at": 1794682591231,
+      "findings": [],
+      "issues": 0,
+      "shown": "",
+      "viewports": [
+        "Desktop",
+        "Phone"
+      ],
+      "views": {
+        "Desktop": {
+          "at": 1794682549488,
+          "findings": []
+        },
+        "Phone": {
+          "at": 1794682591231,
+          "findings": []
+        }
+      },
+      "warnings": 0
+    },
+    "text": "audit-fixture\nScreens\n\nThe app's views, reached the way a user does.\n\nViews\nFirst screen\nNothing open\nNo failures\nPhone\n390 \u00d7 844\naudit-fixture\nComponents\nAudit\nLIBRARY\nFoundations\n1\nComponents\n0\nScreens\n1\nTheme\nApp \u00b7 Broken\nApp \u00b7 Safe\n38%\nTo do\n0\nSetup\nreview\nFix guide\nBranches\nDecisions\n0",
+    "theme": "safe"
+  },
+  "themeAudit": {
+    "empty": "audit-fixture\n\nAudit\n\n0 open issues. Live checks from all 2 components.\n\nOpen\n0\nIntentional\n0\nFiled\n0\nAll\n0\nP1\n0\nP2\n0\nP3\n0\nP4\n0\nAny impact\nAny kind\nNo open issues: all 2 components were checked live, and nothing in them needs fixing.",
+    "header": "audit-fixture\n\nAudit\n\n0 open issues. Live checks from all 2 components."
+  }
+}

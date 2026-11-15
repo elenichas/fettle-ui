@@ -16,21 +16,23 @@ export type AutofixJob = { state: "running" | "done" | "error"; startedAt: strin
 export const autofix = {
   status: (project: string, entry: string) =>
     call<{ cli: boolean; job: AutofixJob | null }>("GET", `/__canvas/autofix?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`),
-  start: (body: { project: string; entry: string; title: string; where?: string; findings: string[]; instruction?: string; options?: boolean; attempt: number }) =>
+  start: (body: { project: string; entry: string; title: string; where?: string; findings: string[]; instruction?: string; options?: boolean; attempt: number; proposal?: string }) =>
     call<AutofixJob>("POST", "/__canvas/autofix", body),
 }
 
 /** Autofix: rule-based code fixes on the draft (created from the source if needed). No AI. */
 export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string }) =>
-  call<{ created: boolean; changes: Array<{ rule: string; detail: string }> }>("POST", "/__canvas/autofix-code", body)
+  call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }> }>("POST", "/__canvas/autofix-code", body)
 
 /** Apply in repo: Claude edits a local branch (canvas/<entry>) in its own worktree; the server commits. Never pushes. */
 export const repoApi = {
   list: (project: string) => call<Applied[]>("GET", `/__canvas/applied?project=${encodeURIComponent(project)}`).catch(() => [] as Applied[]),
-  apply: (body: { project: string; entry: string; title: string; where?: string; note?: string }) => call<Applied>("POST", "/__canvas/apply", body),
+  apply: (body: { project: string; entry: string; id: string; title: string; where?: string; note?: string; kind: "fix" | "new" | "brief"; brief?: string; removes?: boolean }) => call<Applied>("POST", "/__canvas/apply", body),
   discard: (project: string, entry: string) => call<{ ok: true }>("DELETE", `/__canvas/applied?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`),
 }
 
+/** Draft key → a hash of its code. */
+export const draftVersions = (project: string) => call<Record<string, string>>("GET", `/__canvas/draft-versions?project=${encodeURIComponent(project)}`).catch(() => ({}) as Record<string, string>)
 export const listDrafts = (project: string) => call<string[]>("GET", `/__canvas/drafts?project=${encodeURIComponent(project)}`).catch(() => [] as string[])
 
 export function draftApi(project: string, entry: string) {

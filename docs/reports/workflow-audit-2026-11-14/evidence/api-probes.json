@@ -1,0 +1,42 @@
+[
+  {
+    "name": "unknown project",
+    "status": 400,
+    "body": "{\"error\":\"unknown project or key\"}"
+  },
+  {
+    "name": "invalid review shape",
+    "status": 400,
+    "body": "{\"error\":\"Not saved: must be an object\",\"problems\":[\"must be an object\"]}"
+  },
+  {
+    "name": "invalid operations",
+    "status": 400,
+    "body": "{\"error\":\"ops must be a list of { path, value }\"}"
+  },
+  {
+    "name": "export traversal",
+    "status": 400,
+    "body": "{\"error\":\"refused path: ../escape.txt\"}"
+  },
+  {
+    "name": "valid simple export",
+    "status": 200,
+    "body": "{\"dir\":\"/private/tmp/motioncn-workflow-audit.3PMnib/motioncn/exports/aspra/agent\",\"count\":2}"
+  },
+  {
+    "name": "real generated ID export",
+    "status": 400,
+    "body": "{\"error\":\"refused path: tickets/field~place-components-aspra-shared-tsx-field.keyboard.md\"}"
+  },
+  {
+    "name": "invalid repo",
+    "status": 400,
+    "body": "{\"error\":\"Give a git link (https://… or git@…) or a folder path.\"}"
+  },
+  {
+    "name": "missing onboarding job",
+    "status": 200,
+    "body": "null"
+  }
+]

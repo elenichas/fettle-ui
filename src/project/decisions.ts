@@ -1,53 +1,148 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useMemo } from "react"
+import { readStored, useStored } from "./store"
+import { policyBrief, type PolicyChoices } from "./policies"
+import { manualApi, type ManualEdit } from "./manual"
 import { draftKey, type Project } from "@/projects"
 import { DECISIONS, type Decision, type Entry } from "./types"
 import { draftApi, type DraftFile } from "./draft-api"
 import { consolidationBrief, readPlan } from "./consolidate"
 
-export type DecisionRecord = { status: Decision | null; note: string; at: string; /** For merge / variant: the component it goes with. */ target?: string }
+export type DecisionRecord = { status: Decision | null; note: string; at: string; /** For merge / variant: the component it goes with. */ target?: string; /** The draft version (hash) that was approved. */ version?: string }
 export type Decisions = ReturnType<typeof useDecisions>
 
-/** Review decisions for one project, kept in this browser until exported. */
+/** Review decisions for one project, saved in the project (src/projects/<id>/review/decisions.json). */
 export function useDecisions(projectId: string) {
-  const key = `motioncn:decisions:${projectId}`
-  const [map, setMap] = useState<Record<string, DecisionRecord>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "{}")
-    } catch {
-      return {}
-    }
-  })
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(map))
-    } catch {
-      /* storage blocked: decisions last for this session only */
-    }
-  }, [key, map])
-  const set = useCallback((id: string, status: Decision | null, note?: string, target?: string) => {
-    setMap((m) => {
-      const prev = m[id]
-      const next = { status, note: note ?? prev?.note ?? "", at: new Date().toISOString(), ...(target ? { target } : {}) }
-      if (!next.status && !next.note) {
-        const rest = { ...m }
-        delete rest[id]
-        return rest
-      }
-      return { ...m, [id]: next }
-    })
-  }, [])
-  return { map, get: (id: string) => map[id] as DecisionRecord | undefined, set, count: Object.values(map).filter((d) => d.status).length }
+  const [map, setMap] = useStored<Record<string, DecisionRecord>>(projectId, "decisions", {}, `motioncn:decisions:${projectId}`)
+  const set = useCallback(
+    (id: string, status: Decision | null, note?: string, target?: string, version?: string) => {
+      setMap((m) => {
+        const prev = m[id]
+        const next = { status, note: note ?? prev?.note ?? "", at: new Date().toISOString(), ...(target ? { target } : {}), ...(version ? { version } : {}) }
+        if (!next.status && !next.note) {
+          const rest = { ...m }
+          delete rest[id]
+          return rest
+        }
+        return { ...m, [id]: next }
+      })
+    },
+    [setMap],
+  )
+  const clear = useCallback(() => setMap({}), [setMap])
+  return { map, get: (id: string) => map[id] as DecisionRecord | undefined, set, clear, count: Object.values(map).filter((d) => d.status).length }
+}
+
+/* ───────────────────────── finding dispositions ───────────────────────── */
+
+/**
+ * What a reviewer concluded about one finding that a fix will not (or cannot) change:
+ * - checked: looked at it by eye (text over a photo, a gradient) and it is fine
+ * - accepted: a real gap, accepted on purpose (a product rule waived, a brand choice), with a reason
+ * - not-an-issue: the check is wrong here (measured mid-animation, placeholder content, hidden content)
+ * A disposition is tied to the finding's wording; if the finding changes, it is open again.
+ */
+export type Disposition = {
+  state: "checked" | "accepted" | "not-an-issue"
+  note: string
+  at: string
+  /** What was measured when it was settled (a contrast ratio, a target's smaller side): a clearly worse one reopens it. */
+  measured?: number
+}
+export const DISPOSITION_LABEL: Record<Disposition["state"], string> = {
+  checked: "Checked by eye: fine",
+  accepted: "Accepted",
+  "not-an-issue": "Not an issue",
+}
+/** The stable part of a finding: what was checked and on which element, without a value that drifts between scans. */
+export const findingKey = (text: string) =>
+  text
+    .replace(/^Accessibility: /, "")
+    .replace(/ \d+(\.\d+)?(:1|px| ?×\d+px)/g, "")
+    .replace(/ \((Phone|Tablet|Desktop)\)$/, "")
+    // numbers in the element's own text change by themselves (a countdown, a date, a count): “203 days” is “202 days” tomorrow
+    .replace(/\d+/g, "#")
+    .trim()
+
+/**
+ * The number a live check measured, when a higher one is better: a contrast ratio ("3.1:1"), or a target's smaller
+ * side ("20×32px"). undefined for anything else.
+ */
+export function measuredOf(finding: string): number | undefined {
+  if (/contrast/i.test(finding)) {
+    const m = finding.match(/(\d+(?:\.\d+)?):1/)
+    return m ? Number(m[1]) : undefined
+  }
+  if (/target size/i.test(finding)) {
+    const m = finding.match(/(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)px/)
+    return m ? Math.min(Number(m[1]), Number(m[2])) : undefined
+  }
+  return undefined
+}
+/** Clearly worse than when it was settled: a contrast 0.25 lower, a target 2px smaller. Small drifts stay settled. */
+const worse = (finding: string, then?: number) => {
+  const now = measuredOf(finding)
+  if (now === undefined || then === undefined) return false
+  return /contrast/i.test(finding) ? now < then - 0.25 : now < then - 2
+}
+
+/**
+ * The settlement that applies to a finding: on its entry, or shared by its owner; none when the finding got clearly
+ * worse since it was settled. Pure, for the hook below and for tests.
+ */
+export function lookupDisposition(map: Record<string, Record<string, Disposition>>, entry: string, finding: string, owner?: string): Disposition | undefined {
+  const k = findingKey(finding)
+  const find = (bucket?: Record<string, Disposition>) => bucket && (bucket[k] ?? Object.entries(bucket).find(([x]) => findingKey(x) === k)?.[1])
+  const d = find(map[entry]) ?? (finding.startsWith("Accessibility: ") && owner ? find(map[`*@${owner}`]) : undefined)
+  return d && !worse(finding, d.measured) ? d : undefined
+}
+
+export type Dispositions = ReturnType<typeof useDispositions>
+/**
+ * Settled findings. A live finding (about an element on screen) is the same finding wherever its owner shows: its
+ * component, and every screen with that component. So it is shared under its owner ("*@Button"), never across owners:
+ * accepting Alpha's "Save" button does not accept Beta's. Review notes stay with their entry.
+ */
+export function useDispositions(projectId: string) {
+  const [map, setMap] = useStored<Record<string, Record<string, Disposition>>>(projectId, "dispositions", {})
+  const live = (finding: string) => finding.startsWith("Accessibility: ")
+  const set = useCallback(
+    (entry: string, finding: string, d: Omit<Disposition, "at" | "measured"> | null, owner?: string) =>
+      setMap((m) => {
+        const k = findingKey(finding)
+        const next = { ...m }
+        const measured = measuredOf(finding)
+        for (const key of live(finding) && owner ? [entry, `*@${owner}`] : [entry]) {
+          const forKey = { ...(next[key] ?? {}) }
+          if (d) forKey[k] = { ...d, at: new Date().toISOString(), ...(measured !== undefined ? { measured } : {}) }
+          else delete forKey[k]
+          next[key] = forKey
+        }
+        return next
+      }),
+    [setMap],
+  )
+  // keys saved before numbers were ignored still match (findingKey of a key is that key, normalised)
+  const byKey = useMemo(() => Object.fromEntries(Object.entries(map).map(([e, d]) => [e, Object.fromEntries(Object.entries(d).map(([k, v]) => [findingKey(k), v]))])), [map])
+  const get = useCallback((entry: string, finding: string, owner?: string) => lookupDisposition(byKey, entry, finding, owner), [byKey])
+  return { map, get, set }
 }
 
 /** Draft sources for the decided entries that have one, so the export carries the actual fix. */
 export async function collectDrafts(project: Project, ids: string[], have: Set<string>) {
-  const out: Record<string, DraftFile> = {}
-  await Promise.all(ids.filter((id) => have.has(draftKey(id))).map(async (id) => (out[id] = await draftApi(project.manifest.id, draftKey(id)).get())))
+  const out: Record<string, DraftFile & { manual?: ManualEdit[] }> = {}
+  await Promise.all(
+    ids.map(async (id) => {
+      const manual = await manualApi.get(project.manifest.id, draftKey(id))
+      if (have.has(draftKey(id))) out[id] = { ...(await draftApi(project.manifest.id, draftKey(id)).get()), ...(manual.length ? { manual } : {}) }
+      else if (manual.length) out[id] = { file: "", abs: "", code: "", manual }
+    }),
+  )
   return out
 }
 
 /** The decisions file an agent reads: what was decided, where it lives, what the canvas found, and the drafted fix. */
-export function decisionsFile(project: Project, entries: Entry[], map: Record<string, DecisionRecord>, drafts: Record<string, DraftFile> = {}) {
+export function decisionsFile(project: Project, entries: Entry[], map: Record<string, DecisionRecord>, drafts: Record<string, DraftFile & { manual?: ManualEdit[] }> = {}) {
+  const settled = readStored<Record<string, Record<string, Disposition>>>(project.manifest.id, "dispositions", {})
   return {
     project: project.manifest.id,
     repo: project.config.repo,
@@ -64,13 +159,16 @@ export function decisionsFile(project: Project, entries: Entry[], map: Record<st
         decision: map[e.id].status,
         note: map[e.id].note || null,
         findings: (e.findings ?? []).map((f) => `${f.level}: ${f.text}`),
-        draft: drafts[e.id] ? { file: drafts[e.id].file, code: drafts[e.id].code } : null,
+        draft: drafts[e.id]?.code ? { file: drafts[e.id].file, code: drafts[e.id].code } : null,
+        /** Style edits made on the canvas that are not in the draft's code yet (selectors are positions in the specimen). */
+        manualEdits: drafts[e.id]?.manual ?? [],
+        settled: settled[e.id] ?? {},
       })),
   }
 }
 
 /** The same decisions as a brief to paste into an agent session. */
-export function agentBrief(project: Project, entries: Entry[], map: Record<string, DecisionRecord>, drafts: Record<string, DraftFile> = {}) {
+export function agentBrief(project: Project, entries: Entry[], map: Record<string, DecisionRecord>, drafts: Record<string, DraftFile & { manual?: ManualEdit[] }> = {}) {
   const file = decisionsFile(project, entries, map, drafts)
   const label = (d: Decision | null) => DECISIONS.find((x) => x.id === d)?.label ?? "Note only"
   const lines = [
@@ -79,6 +177,8 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
     `Repo: ${project.config.repo} (scanned at commit ${file.commit}). Decisions were made on the motioncn project canvas.`,
     "Apply each decision below, keep the brand tokens, then rerun `npm run scan " + project.manifest.id + "` in motioncn and report what changed on the canvas.",
     "",
+    ...policyBrief(readStored<PolicyChoices>(project.manifest.id, "policies", {})),
+    "",
   ]
   for (const d of file.decisions) {
     lines.push(`## ${d.title} — ${label(d.decision)}`)
@@ -86,6 +186,8 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
     if (d.proposal) lines.push("This is a proposal drawn on the canvas, not code that exists yet.")
     if (d.note) lines.push(`Note: ${d.note}`)
     for (const f of d.findings) lines.push(`- ${f}`)
+    for (const m of d.manualEdits) lines.push(`- Reviewer's manual edit on ${m.label}: ${Object.entries(m.styles).map(([k, v]) => `${k} ${v}`).join("; ")}`)
+    for (const [k, v] of Object.entries(d.settled)) lines.push(`- Settled (${v.state}${v.note ? `: ${v.note}` : ""}): ${k}`)
     if (d.draft) {
       lines.push("", `The approved version, drafted on the canvas (${d.draft.file}). Make the repo component match it, then update every place it is used:`, "", "```tsx", d.draft.code.trim(), "```")
     }
@@ -94,4 +196,14 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
   // hand-written buttons the reviewer consolidated, one instruction per button
   lines.push(...consolidationBrief(project, readPlan(project.manifest.id)))
   return lines.join("\n")
+}
+
+/**
+ * Whose a live finding is: the component that drew the element, as the live check reported it; else `fallback` (the
+ * component the entry shows). Settlements of live findings are shared by that owner.
+ */
+export function ownerIn(findings: Array<{ check: string; value: string; what: string; owner?: { name: string } }> | undefined, text: string, fallback: string) {
+  // compared as findings are keyed (a width named after it, a number that drifts, are the same finding)
+  const k = findingKey(text)
+  return findings?.find((f) => findingKey(`Accessibility: ${f.check} ${f.value} on ${f.what}`) === k)?.owner?.name ?? fallback
 }

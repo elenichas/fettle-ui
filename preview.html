@@ -4,12 +4,40 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Preview</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet" />
+    <!-- Apps built for Next.js (or other bundlers) read process.env in the browser: give them the development values. -->
+    <script>
+      globalThis.process ??= { env: { NODE_ENV: "development" } }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Before the app runs: a placeholder, and a way back if the dev server was restarting (the app never loaded).
+         When the app has not started in time, or its code failed to load, this checks for the server every second and
+         reloads once it answers (backing off if reloading does not help). -->
+    <script>
+      ;(() => {
+        const KEY = "motioncn:reconnect:" + location.pathname
+        let tries = 0
+        try { tries = Number(sessionStorage.getItem(KEY) || 0) } catch {}
+        let waiting = false
+        const reconnect = (why) => {
+          if (waiting || window.__canvasStarted) return
+          waiting = true
+          const say = document.getElementById("canvas-boot")
+          if (say) say.textContent = why
+          const poll = () => fetch("/__canvas/status", { cache: "no-store" }).then((r) => {
+            if (!r.ok) throw 0
+            try { sessionStorage.setItem(KEY, String(tries + 1)) } catch {}
+            location.reload()
+          }).catch(() => setTimeout(poll, 1000))
+          setTimeout(poll, Math.min(30000, 1000 * 2 ** tries))
+        }
+        addEventListener("error", (e) => e.target && e.target.tagName === "SCRIPT" && reconnect("This preview did not load: the dev server may be restarting. Reconnecting…"), true)
+        setTimeout(() => reconnect("This preview did not load: the dev server may be restarting. Reconnecting…"), 20000)
+        // started: the next failure starts counting again
+        addEventListener("canvas:started", () => { try { sessionStorage.removeItem(KEY) } catch {} })
+      })()
+    </script>
+    <div id="root"><p id="canvas-boot" style="font: 12px system-ui, sans-serif; color: #71717a; padding: 12px"></p></div>
     <script type="module" src="/src/preview/main.tsx"></script>
   </body>
 </html>

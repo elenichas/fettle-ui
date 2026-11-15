@@ -1,0 +1,457 @@
+motioncn
+Canvases
+Animated components
+The motioncn playground
+PROJECTS
+Aspra Milos
+arden-house-mobile
+Couldn't reach the repo's remote. Showing the last copy pulled.
+Components
+67
+User flows
+7
+Map
+26
+Audit
+Not connected
+Couldn't reach the repo's remote. Showing the last copy pulled. Details
+
+New commits on main are pulled (fast-forward only), rescanned and shown under Review. Checked every 20s.
+
+Retry
+Components
+User flows
+Map
+Audit
+Export for agents
+
+refused path: tickets/field~place-components-aspra-shared-tsx-field.keyboard.md
+
+Aspra Milos
+
+Audit
+
+58 open issues · 23 P1 · 19 P2 · 14 P3 · 2 P4. Live checks from 51 of 59 components; the rest are being checked in the background. 2 could not be checked: they are on none of the mapped screens.
+Checked at its own size (4), Phone (13), Desktop (1), in Aspra · Meltemi (18). A width or theme not listed was not checked.
+
+Open
+58
+Intentional
+0
+Filed
+0
+All
+58
+P1
+23
+P2
+19
+P3
+14
+P4
+2
+Any impact
+Accessibility
+Consistency
+Cosmetic
+Any kind
+Accessibility
+Duplicates
+Tokens and brand
+States and variants
+Library use
+Other notes
+P1
+Hand-written buttons · 5 groups
+Consolidation · 9 issues
+Replace buttons written by hand with library variants, following the consolidation plan decided on the canvas.
+P1
+Tap target too small: hand-written buttons (Icon buttons)
+Accessibility
+Autofix
+Open
+P1
+Text contrast too low: hand-written buttons (Icon buttons)
+Accessibility
+Autofix
+Open
+P1
+Tap target too small: hand-written buttons (Others)
+Accessibility
+Autofix
+Open
+P2
+Hand-written buttons to consolidate (Icon buttons)
+Consistency
+Consolidate
+Open
+P2
+Hand-written buttons to consolidate (List rows)
+Consistency
+Consolidate
+Open
+P2
+Font off the theme: hand-written buttons (Others)
+Accessibility
+Autofix
+Open
+P2
+Hand-written buttons to consolidate (Others)
+Consistency
+Consolidate
+Open
+P2
+Hand-written buttons to consolidate (Pill buttons)
+Consistency
+Consolidate
+Open
+P3
+Hand-written buttons to consolidate (Text links)
+Consistency
+Consolidate
+Open
+P1
+Not usable by keyboard: Field in 7 components
+Pattern · 7 issues
+Fix not usable by keyboard: field once, the same way everywhere, instead of one component at a time.
+AI fix all 6
+P1
+Not usable by keyboard: Field
+Accessibility
+AI fix
+on 15 screens
+16 uses
+Open
+Map
+P1
+Not usable by keyboard: TabPanel
+Accessibility
+AI fix
+4 uses
+Open
+P1
+Not usable by keyboard: TripPrefs
+Accessibility
+AI fix
+on 15 screens
+3 uses
+Open
+Map
+P1
+Not usable by keyboard: Segmented
+Accessibility
+AI fix
+on 15 screens
+2 uses
+Fix drafted · not approved
+Open
+Map
+P1
+Not usable by keyboard: TodayTab
+Accessibility
+AI fix
+on 3 screens
+Open
+Map
+P1
+Not usable by keyboard: ProfileSheet
+Accessibility
+AI fix
+on 1 screen
+Open
+Map
+P1
+Not usable by keyboard: TabBar
+Accessibility
+AI fix
+Open
+P1
+Text contrast too low: AskNefeli in 5 components
+Pattern · 5 issues
+Fix text contrast too low: asknefeli once, the same way everywhere, instead of one component at a time.
+Autofix all 2
+P1
+Text contrast too low: AskNefeli
+Accessibility
+Autofix
+on 3 screens
+3 uses
+Fix drafted · not approved
+Open
+Map
+P1
+Text contrast too low: TodayTab
+Accessibility
+Check by eye
+on 3 screens
+Open
+Map
+P1
+Text contrast too low: GuestFeedbackPanel
+Accessibility
+Check by eye
+Fix drafted · not approved
+Open
+P2
+Text contrast too low: SuitePicker
+Accessibility
+Check by eye
+on 10 screens
+Open
+Map
+P2
+Text contrast too low: 28 surface styles, 43 uses
+Accessibility
+Check by eye
+Fix drafted · not approved
+Open
+OTHER ISSUES · 37
+P1
+Touch targets: Button
+Accessibility
+Autofix
+on 24 screens
+30 uses
+Manual edits · not in code
+Open
+Map
+P1
+Keyboard and names: Sheet
+Accessibility
+AI fix
+on 14 screens
+4 uses
+Fix drafted · not approved
+Open
+Map
+P1
+Focus not moved into the dialog: Sheet
+Accessibility
+AI fix
+on 14 screens
+4 uses
+Fix drafted · not approved
+Open
+Map
+P1
+Touch targets: Segmented
+Accessibility
+Autofix
+on 15 screens
+2 uses
+Fix drafted · not approved
+Open
+Map
+P1
+Tap target too small: StaySheet
+Accessibility
+Autofix
+on 1 screen
+Open
+Map
+P1
+Broken tab or list structure: TabBar
+Accessibility
+AI fix
+Open
+P1
+Clickable divs: GuestFeedbackPanel
+Accessibility
+Autofix
+Fix drafted · not approved
+Open
+P1
+Graphics contrast too low: GuestFeedbackPanel
+Accessibility
+Autofix
+Fix drafted · not approved
+Open
+P1
+Images without alt text: GuestFeedbackPanel
+Accessibility
+Autofix
+Fix drafted · not approved
+Open
+P1
+Text under the minimum size: GuestFeedbackPanel
+Accessibility
+Autofix
+Fix drafted · not approved
+Open
+P2
+Touch targets: Counter
+Accessibility
+Autofix
+on 10 screens
+3 uses
+Open
+Map
+P2
+Keyboard and names: OptionRow
+Accessibility
+AI fix
+on 16 screens
+2 uses
+Open
+Map
+P2
+Keyboard and names: Segmented
+Accessibility
+AI fix
+on 15 screens
+2 uses
+Fix drafted · not approved
+Open
+Map
+P2
+Duplicates: Row and Line
+Consistency
+Consolidate
+Open
+P2
+Colours, radii and spacing off the theme: 28 surface styles, 43 uses
+Consistency
+Autofix
+Fix drafted · not approved
+Open
+P2
+Font off the theme: GuestFeedbackPanel
+Accessibility
+Autofix
+Fix drafted · not approved
+Open
+P2
+Hard-coded colours: GuestFeedbackPanel
+Consistency
+Autofix
+Fix drafted · not approved
+Open
+P2
+No theme tokens: GuestFeedbackPanel
+Consistency
+Autofix
+Fix drafted · not approved
+Open
+P2
+Own font: GuestFeedbackPanel
+Consistency
+Autofix
+Fix drafted · not approved
+Open
+P2
+Keyboard and names: shadcn kit (57 files)
+Accessibility
+AI fix
+Open
+P2
+Font off the theme: Type scale in use
+Accessibility
+Autofix
+Open
+P2
+Type sizes: Type scale in use
+Consistency
+Autofix
+Open
+P3
+Missing states: Button
+Consistency
+AI fix
+on 24 screens
+30 uses
+Manual edits · not in code
+Open
+Map
+P3
+Colours, radii and spacing off the theme: Button
+Consistency
+Autofix
+on 24 screens
+30 uses
+Manual edits · not in code
+Open
+Map
+P3
+Missing states: Chip
+Consistency
+AI fix
+on 15 screens
+12 uses
+Open
+Map
+P3
+Tokens and brand: IconButton
+Consistency
+Your call
+on 19 screens
+9 uses
+Open
+Map
+P3
+Duplicates: TextLink
+Consistency
+Consolidate
+on 13 screens
+9 uses
+Open
+Map
+P3
+States and variants: StatusPill
+Consistency
+Your call
+on 5 screens
+3 uses
+Open
+Map
+P3
+Inline styles: GuestFeedbackPanel
+Consistency
+Autofix
+Fix drafted · not approved
+Open
+P3
+Not built from the library: GuestFeedbackPanel
+Consistency
+Your call
+Fix drafted · not approved
+Open
+P3
+Tokens and brand: /viewer prototype
+Consistency
+Your call
+Open
+P3
+Colours, radii and spacing off the theme: Corner radii in use
+Consistency
+Autofix
+Open
+P3
+Colours, radii and spacing off the theme: Glass surfaces
+Consistency
+Autofix
+Open
+P3
+Colours, radii and spacing off the theme: Colour tokens
+Consistency
+Autofix
+Open
+P3
+Tokens and brand: Colour tokens
+Consistency
+Your call
+Open
+P4
+Other notes: FullScreen
+Cosmetic
+Your call
+on 16 screens
+6 uses
+Open
+Map
+P4
+Missing states: ConciergeTab
+Cosmetic
+AI fix
+on 1 screen
+Open
+Map

@@ -1,0 +1,46 @@
+{
+  "test": "export after failed save",
+  "intentional": [
+    {
+      "id": "sheet.a11y-focus-does-not-move-into",
+      "status": "intentional",
+      "triage": {
+        "state": "intentional",
+        "note": "Audit test: failed save must not become durable evidence",
+        "at": "2026-11-14T20:56:27.076Z"
+      }
+    }
+  ],
+  "meta": {
+    "schema": 1,
+    "project": "aspra",
+    "name": "Aspra Milos",
+    "repo": "../arden-house-mobile",
+    "commit": "43bdc14",
+    "scannedAt": "2026-11-13T11:37:33.283Z",
+    "exportedAt": "2026-11-14T20:56:27.342Z",
+    "live": {
+      "included": true,
+      "entries": 51,
+      "of": 59,
+      "notOnAnyScreen": 2,
+      "widths": {
+        "Frame": 4,
+        "Phone": 13,
+        "Desktop": 1
+      },
+      "themes": {
+        "Aspra · Meltemi": 18
+      }
+    },
+    "counts": {
+      "issues": 58,
+      "open": 57,
+      "P1": 22,
+      "P2": 19,
+      "P3": 14,
+      "P4": 2,
+      "patterns": 3
+    }
+  }
+}

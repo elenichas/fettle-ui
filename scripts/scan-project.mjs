@@ -10,6 +10,9 @@
 import fs from "node:fs"
 import path from "node:path"
 import { execSync } from "node:child_process"
+import { readCss, rootTokens } from "./css-tokens.mjs"
+import { uiLint } from "./ui-lint.mjs"
+import { consistency } from "./consistency.mjs"
 
 const id = process.argv[2]
 if (!id) {
@@ -19,8 +22,16 @@ if (!id) {
 const root = path.resolve(import.meta.dirname, "..")
 const projectDir = path.join(root, "src/projects", id)
 const config = JSON.parse(fs.readFileSync(path.join(projectDir, "config.json"), "utf8"))
-const repo = path.resolve(root, config.repo)
+// CANVAS_REPO_<ID> points a project at another checkout (a sandbox clone for testing), same as the dev server
+const repo = path.resolve(root, process.env[`CANVAS_REPO_${id.toUpperCase()}`] || config.repo)
 const rel = (f) => path.relative(repo, f)
+
+// A page project (plain HTML, CSS and scripts) has its own scanner, writing the same scan shape.
+if (config.kind === "page") {
+  const { scanPage } = await import("./scan-page.mjs")
+  scanPage({ id, root, projectDir, config, repo })
+  process.exit(0)
+}
 
 /* ---------- files ---------- */
 
@@ -38,9 +49,18 @@ const lineOf = (text, index) => text.slice(0, index).split("\n").length
 
 /* ---------- tokens from :root ---------- */
 
-const css = fs.readFileSync(path.join(repo, config.css), "utf8")
-const rootBlock = css.match(/:root\s*{([\s\S]*?)\n}/)?.[1] ?? ""
-const tokens = [...rootBlock.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => ({ name, value: value.trim() }))
+// the app's global stylesheet (an app may have none: then there are no CSS tokens)
+const cssFile = config.css ? path.join(repo, config.css) : null
+const css = readCss(cssFile)
+const tokens = rootTokens(css)
+// Tokens kept as JS constants (export const SUBTITLE_COLOR = "#5b5d63"), as CSS-in-JS apps do. `module` and `export`
+// say how code refers to them, so fixes can use the constant instead of a CSS variable.
+if (config.tokensFrom) {
+  const file = path.join(repo, config.tokensFrom)
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+  for (const [, name, value] of text.matchAll(/^export const ([A-Z][A-Z0-9_]*)\s*=\s*["'`]([^"'`]+)["'`]/gm))
+    tokens.push({ name: name.toLowerCase().replace(/_/g, "-"), value: value.trim(), export: name, module: config.tokensFrom.replace(/\.(t|j)sx?$/, "") })
+}
 const utilities = [...css.matchAll(/\/\*\s*([^*]+?)\s*\*\/\s*@utility\s+([\w-]+)\s*{([\s\S]*?)\n}/g)].map(([, note, name, body]) => ({
   name,
   note,
@@ -470,8 +490,14 @@ const knownSizes = new Set((prev ?? out).typeSizes.map((t) => t.value))
 const tokenNames = tokens.map((t) => t.name)
 
 /** Automatic findings for new code: the things that show it was not built with the design system. */
-function offBrand(file) {
-  const text = fs.readFileSync(path.isAbsolute(file) ? file : path.join(repo, file), "utf8")
+function offBrand(file, source = file) {
+  // a draft's own preview (its default export and what follows) is a demo for the canvas, not part of the fix
+  // comments are prose ("replaced #555 with SUBTITLE_COLOR"), not code
+  const text = fs
+    .readFileSync(path.isAbsolute(file) ? file : path.join(repo, file), "utf8")
+    .split(/^export default function Draft/m)[0]
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'`])\/\/.*$/gm, "$1")
   const findings = []
   const hex = [...new Set(text.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) ?? [])]
   if (hex.length) findings.push({ level: "issue", text: `${hex.length} hard-coded colour${hex.length > 1 ? "s" : ""} (${hex.slice(0, 5).join(", ")}) instead of brand tokens.` })
@@ -479,8 +505,14 @@ function offBrand(file) {
   if (inline) findings.push({ level: "warn", text: `${inline} inline style object${inline > 1 ? "s" : ""}: styling the scanner and theme cannot see.` })
   const font = text.match(/font-?[fF]amily:\s*["'`]?([^"'`,;}]+)/)
   if (font) findings.push({ level: "issue", text: `Sets its own font (${font[1].trim()}) instead of the brand fonts.` })
-  const sizes = [...new Set([...text.matchAll(/text-\[([\d.]+)px\]|fontSize:\s*["']?([\d.]+)/g)].map((m) => Number(m[1] ?? m[2])))]
-  const tiny = sizes.filter((s) => s < 12)
+  // sizes in px: Tailwind's text-[13px], or a style's fontSize in px, rem or em (16px root)
+  const sizes = [
+    ...new Set(
+      [...text.matchAll(/text-\[([\d.]+)px\]|fontSize:\s*["']?([\d.]+)(px|rem|em)?\b/g)].map((m) => (m[1] ? Number(m[1]) : Number(m[2]) * (m[3] === "rem" || m[3] === "em" ? 16 : 1))),
+    ),
+  ]
+  // the minimum text size is a product rule: only for a project that declares its rules
+  const tiny = config.rules ? sizes.filter((s) => s < (config.autofix?.minText ?? 12)) : []
   if (tiny.length) findings.push({ level: "issue", text: `Text at ${tiny.join(", ")}px, under the 12px minimum for readability.` })
   const newSizes = [...text.matchAll(/text-\[[\d.]+px\]/g)].map((m) => m[0]).filter((s) => !knownSizes.has(s))
   if (newSizes.length) findings.push({ level: "warn", text: `Adds ${[...new Set(newSizes)].join(", ")} to the type scale.` })
@@ -488,16 +520,35 @@ function offBrand(file) {
   if (clickDivs) findings.push({ level: "issue", text: `${clickDivs} clickable div${clickDivs > 1 ? "s" : ""} or span${clickDivs > 1 ? "s" : ""}: not reachable by keyboard and not announced as buttons.` })
   const imgNoAlt = (text.match(/<img\b(?![^>]*\balt=)[^>]*>/g) ?? []).length
   if (imgNoAlt) findings.push({ level: "issue", text: `${imgNoAlt} image${imgNoAlt > 1 ? "s" : ""} without alt text.` })
-  const usesTokens = tokenNames.some((n) => new RegExp(`(?:bg|text|border|ring|fill|stroke)-${n}\\b|var\\(--${n}\\)`).test(text))
+  // a token is used as a class (bg-sea), a CSS variable (var(--sea)) or, in CSS-in-JS, its constant (SUBTITLE_COLOR)
+  const usesTokens =
+    tokenNames.some((n) => new RegExp(`(?:bg|text|border|ring|fill|stroke)-${n}\\b|var\\(--${n}\\)`).test(text)) ||
+    tokens.some((t) => t.export && new RegExp(`\\b${t.export}\\b`).test(text))
   if (!usesTokens) findings.push({ level: "issue", text: "Uses none of the theme's tokens, so a theme change does not reach it." })
-  if (!/from\s+["'][^"']*\/ui["']/.test(text) && file !== config.library[0]) findings.push({ level: "warn", text: "Imports nothing from the component library." })
+  // a library component (or a draft of one) is the library: it does not import itself
+  if (!/from\s+["'][^"']*\/ui["']/.test(text) && !config.library.includes(source)) findings.push({ level: "warn", text: "Imports nothing from the component library." })
   return findings
 }
 
 // Check mode: `node scripts/scan-project.mjs <id> --check <file>` prints the off-brand findings for one file
 // (used by the canvas to re-check a draft fix) and changes nothing.
 if (process.argv[3] === "--check") {
-  console.log(JSON.stringify(offBrand(path.resolve(process.argv[4]))))
+  // --source <repo file>: the component the draft fixes, so rules that depend on where it lives use that place
+  const source = process.argv[5] === "--source" ? process.argv[6] : undefined
+  const found = offBrand(path.resolve(process.argv[4]), source)
+  // A fix is judged on what it changes: what the original already had is reported apart, not as the fix's doing.
+  const kind = (t) => t.replace(/\([^)]*\)/g, "").replace(/[\d.]+(px)?/g, "N").trim()
+  const count = (t) => Number(t.match(/^(\d+)/)?.[1] ?? 1)
+  const before = source && fs.existsSync(path.join(repo, source)) ? offBrand(source, source) : []
+  const was = new Map(before.map((f) => [kind(f.text), f]))
+  console.log(
+    JSON.stringify(
+      found.map((f) => {
+        const prior = was.get(kind(f.text))
+        return prior && count(f.text) <= count(prior.text) ? { ...f, level: "info", text: `${f.text} (already in the original)` } : f
+      }),
+    ),
+  )
   process.exit(0)
 }
 
@@ -536,8 +587,81 @@ if (!prev || !changes) {
     removed: prev.components.filter((c) => c.exported && !now.has(key(c))),
   }
 }
+// Where components moved: "file:line" as it once was → the line it is on now. The manifest and the canvas's
+// records cite components by file and line; when a merge shifts a file, this keeps them pointing at the same
+// component. Earlier moves are carried forward, so a location from any earlier scan still resolves.
+{
+  const moved = {}
+  const nowAt = new Map(out.components.map((c) => [`${c.file}~${c.name}`, c.line]))
+  const nameAt = new Map((prev?.components ?? []).map((c) => [`${c.file}:${c.line}`, c.name]))
+  for (const [from, line] of Object.entries(prev?.moved ?? {})) {
+    const file = from.split(":")[0]
+    const name = nameAt.get(`${file}:${line}`)
+    const to = name ? nowAt.get(`${file}~${name}`) : undefined
+    if (to !== undefined && `${file}:${to}` !== from) moved[from] = to
+  }
+  for (const c of prev?.components ?? []) {
+    const to = nowAt.get(`${c.file}~${c.name}`)
+    if (to !== undefined && to !== c.line) moved[`${c.file}:${c.line}`] = to
+  }
+  out.moved = moved
+}
+// the consistency check: surfaces and component uses that differ from the rest of their family (consistency.mjs)
+{
+  const libraryNames = new Set(components.filter((c) => config.library.some((l) => c.file === l || c.file.startsWith(l + "/"))).map((c) => c.name))
+  const uses = []
+  for (const [f, text] of Object.entries(src)) {
+    if (!f.endsWith(".tsx") || isLibrary(f)) continue
+    for (const m of text.matchAll(/<([A-Z]\w*)\b([^<>]*?)\/?>/g)) {
+      if (!libraryNames.has(m[1])) continue
+      uses.push({ file: rel(f), line: lineOf(text, m.index), component: m[1], cls: m[2].match(/className="([^"]*)"/)?.[1] ?? null })
+    }
+  }
+  out.consistency = consistency(classStrings, uses)
+  console.log(`  consistency: ${out.consistency.deviations.length} difference${out.consistency.deviations.length === 1 ? "" : "s"} in ${out.consistency.families.length} families`)
+}
+// shadcn's design-system linter, when installed: one more detector, its findings kept with the commit they describe
+out.lint = await uiLint(repo, { dirs: config.sourceDirs, cssFile })
+if (out.lint.ran) console.log(`  ui lint: ${out.lint.findings.length} finding${out.lint.findings.length === 1 ? "" : "s"} (${out.lint.tool} ${out.lint.version})`)
+else console.log(`  ui lint: not run, ${out.lint.reason}`)
 fs.writeFileSync(changesPath, JSON.stringify(changes, null, 2) + "\n")
 fs.writeFileSync(scanPath, JSON.stringify(out, null, 2) + "\n")
+
+/**
+ * The stylesheet is copied into the project folder, so its references must still point where they did: relative
+ * @import/@source/@plugin/@config paths are rewritten from the project folder, and a package (a monorepo's shared
+ * "@acme/tailwind-config/theme") is resolved through the app's own node_modules.
+ */
+function portable(text) {
+  if (!cssFile) return text
+  const from = path.dirname(cssFile)
+  const toHere = (abs) => path.relative(projectDir, abs).split(path.sep).join("/")
+  const pkgFile = (spec) => {
+    const name = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]
+    const sub = "." + spec.slice(name.length)
+    for (let d = from; d.startsWith(repo); d = path.dirname(d)) {
+      const dir = path.join(d, "node_modules", name)
+      if (!fs.existsSync(path.join(dir, "package.json"))) continue
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))
+      const pick = (e) => (typeof e === "string" ? e : e && typeof e === "object" ? ["style", "import", "default"].map((k) => pick(e[k])).find(Boolean) : null)
+      const exp = pkg.exports && (typeof pkg.exports === "string" ? (sub === "." ? pkg.exports : null) : pkg.exports[sub])
+      const target = pick(exp) ?? (sub === "." ? (pkg.style ?? pkg.main) : sub)
+      const file = target && path.join(fs.realpathSync(dir), target)
+      if (file && fs.existsSync(file)) return file
+      if (d === repo) break
+    }
+    return null
+  }
+  return text.replace(/@(import|source|plugin|config|reference)\s+(["'])([^"']+)\2/g, (m, kind, q, ref) => {
+    if (/^(https?:|data:|tailwindcss$|tw-animate-css$)/.test(ref)) return m
+    if (ref.startsWith(".")) return `@${kind} ${q}${toHere(path.resolve(from, ref))}${q}`
+    if (kind === "import" || kind === "plugin" || kind === "config" || kind === "reference") {
+      const file = pkgFile(ref)
+      if (file) return `@${kind} ${q}${toHere(file)}${q}`
+    }
+    return m
+  })
+}
 
 // The repo's theme, ready to load in preview frames: Tailwind itself is imported by preview.css
 // (the repo's node_modules are not installed here), and @source points Tailwind at the repo's components.
@@ -547,7 +671,8 @@ fs.writeFileSync(
   `/* Generated by scripts/scan-project.mjs from ${config.repo}/${config.css} @ ${commit}. Do not edit: rescan instead. */\n` +
     config.sourceDirs.map((d) => `@source "${fromProject(d)}";`).join("\n") +
     "\n\n" +
-    css.replace(/^@import\s+['"](tailwindcss|tw-animate-css)['"];\s*$/gm, "").trimStart(),
+    // Tailwind v4 is imported by preview.css; v3's @tailwind directives have no meaning there
+    portable(css.replace(/^@import\s+['"](tailwindcss|tw-animate-css)['"];\s*$/gm, "").replace(/^@tailwind\s+\w+;\s*$/gm, "")).trimStart(),
 )
 console.log(
   `${config.name} @ ${commit}: ${files.length} files, ${tokens.length} tokens, ${typeSizes.length} type sizes, ${radii.length} radii, ` +

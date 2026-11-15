@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { Hand, Mouse } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export type View = { x: number; y: number; z: number }
@@ -30,6 +31,52 @@ export function fitView(world: HTMLElement | null, vw: number, vh: number, ids?:
   return { z, x: (vw - (x1 - x0) * z) / 2 - x0 * z, y: (vh - (y1 - y0) * z) / 2 - y0 * z + 24 }
 }
 
+/**
+ * What scrolling does on the canvases: zoom at the cursor (the default, for a mouse wheel) or pan (for a trackpad).
+ * Browsers cannot reliably tell a mouse wheel from a trackpad (macOS sends both as small, accelerated steps), so it
+ * is a setting, kept for this browser. Pinch or Ctrl/⌘ + scroll always zooms; dragging always pans.
+ */
+export type WheelMode = "zoom" | "pan"
+const WHEEL_KEY = "motioncn:wheel"
+const wheelListeners = new Set<() => void>()
+let wheelMode: WheelMode = (() => {
+  try {
+    return localStorage.getItem(WHEEL_KEY) === "pan" ? "pan" : "zoom"
+  } catch {
+    return "zoom"
+  }
+})()
+export function setWheelMode(m: WheelMode) {
+  wheelMode = m
+  try {
+    localStorage.setItem(WHEEL_KEY, m)
+  } catch {
+    // storage blocked: it holds for this visit
+  }
+  wheelListeners.forEach((l) => l())
+}
+const subscribeWheel = (l: () => void) => (wheelListeners.add(l), () => void wheelListeners.delete(l))
+export const useWheelMode = () => useSyncExternalStore(subscribeWheel, () => wheelMode)
+
+/** The zoom bar's switch between scrolling to zoom and scrolling to pan. */
+export function WheelModeButton() {
+  const mode = useWheelMode()
+  const label = mode === "zoom" ? "Scrolling zooms (for a mouse wheel). Press to pan with scrolling instead (for a trackpad)." : "Scrolling pans (for a trackpad). Press to zoom with scrolling instead (for a mouse wheel)."
+  return (
+    <button
+      aria-label={mode === "zoom" ? "Scroll to zoom" : "Scroll to pan"}
+      title={label}
+      onClick={() => setWheelMode(mode === "zoom" ? "pan" : "zoom")}
+      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4"
+    >
+      {mode === "zoom" ? <Mouse /> : <Hand />}
+    </button>
+  )
+}
+
+/** How much one wheel event zooms: a notch of any size is capped, so a 100px notch and a 4px step both feel right. */
+export const wheelFactor = (deltaY: number, deltaMode: number) => Math.exp(-Math.max(-60, Math.min(60, deltaMode === 1 ? deltaY * 20 : deltaY)) * 0.004)
+
 type Props = {
   view: View
   setView: (fn: (v: View) => View) => void
@@ -41,8 +88,8 @@ type Props = {
 /**
  * Figma-style infinite canvas.
  * - Drag empty space / middle mouse / Space+drag → pan
- * - Mouse wheel → zoom at cursor; trackpad scroll → pan; Shift + wheel → pan sideways
- * - Ctrl/⌘ + wheel or trackpad pinch → zoom at cursor
+ * - Scroll → zoom at the cursor, or pan (WheelMode); Shift + scroll and sideways scroll → pan sideways
+ * - Ctrl/⌘ + scroll or trackpad pinch → zoom at the cursor
  * Interactions inside frames ([data-frame-body]) are left to the components.
  */
 export function Canvas({ view, setView, onBackgroundClick, worldRef, children }: Props) {
@@ -87,20 +134,22 @@ export function Canvas({ view, setView, onBackgroundClick, worldRef, children }:
 
   useEffect(() => {
     const el = rootRef.current!
-    // A mouse wheel sends coarse, whole steps (or lines); a trackpad sends small fractional deltas.
-    const isMouseWheel = (e: WheelEvent) => e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 40 && Number.isInteger(e.deltaY))
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const r = el.getBoundingClientRect()
+      const lines = e.deltaMode === 1 ? 20 : 1
       if (e.ctrlKey || e.metaKey) {
+        // trackpad pinch (sent as Ctrl + wheel) and Ctrl/⌘ + wheel
         const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0085))
         setView((v) => zoomAt(v, factor, e.clientX - r.left, e.clientY - r.top))
-      } else if (isMouseWheel(e) && !e.shiftKey) {
-        // mouse wheel zooms at the cursor; Shift + wheel pans sideways
-        const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.06 : 0.0022))
-        setView((v) => zoomAt(v, factor, e.clientX - r.left, e.clientY - r.top))
+      } else if (e.shiftKey) {
+        // Shift + wheel pans sideways (some systems already turn it into deltaX)
+        const d = (e.deltaX || e.deltaY) * lines
+        setView((v) => ({ ...v, x: v.x - d }))
+      } else if (wheelMode === "zoom" && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+        setView((v) => zoomAt(v, wheelFactor(e.deltaY, e.deltaMode), e.clientX - r.left, e.clientY - r.top))
       } else {
-        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }))
+        setView((v) => ({ ...v, x: v.x - e.deltaX * lines, y: v.y - (wheelMode === "zoom" ? 0 : e.deltaY * lines) }))
       }
     }
     el.addEventListener("wheel", onWheel, { passive: false })
@@ -162,6 +211,12 @@ export function Canvas({ view, setView, onBackgroundClick, worldRef, children }:
         backgroundImage: "radial-gradient(color-mix(in oklab, var(--muted-foreground) 35%, transparent) 1px, transparent 1px)",
         backgroundSize: `${g}px ${g}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,
+      }}
+      // The canvas pans, it never scrolls: content inside a frame calling scrollIntoView or focus() scrolls its
+      // ancestors too, which would shift everything away from where the view state says it is.
+      onScroll={(e) => {
+        const el = e.currentTarget
+        if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0)
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

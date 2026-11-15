@@ -7,6 +7,8 @@ import type { Entry, Page } from "./types"
 
 /** The state change in the repo that makes a step happen: 'setStage("trip")' in a file. */
 export type Via = { file: string; call: string }
+/** What a screen is, as the Map shows it. Inferred from the step's state change when not given (see map.ts). */
+export type ScreenKind = "page" | "sheet" | "modal" | "drawer" | "menu" | "toast" | "form-state" | "validation-error" | "empty-state" | "confirmation"
 export type FlowScreen = {
   id: string
   title: string
@@ -20,6 +22,14 @@ export type FlowScreen = {
   action?: string
   via?: Via
   note?: string
+  /** What kind of screen this is, when the guess from `via` is wrong (Map canvas). */
+  kind?: ScreenKind
+  /**
+   * The Map shows the same screen once, whichever flows pass through it. Screens are the same when they start from
+   * the same preview with the same presses, or show the same component under the same title. Give two screens the
+   * same mapId to merge them anyway, or different ones to keep them apart.
+   */
+  mapId?: string
 }
 /** A way out of the flow's main line: another flow, a sheet, or something the canvas cannot show. */
 export type FlowExit = { from: string; label: string; to: string; /** "<flow id>/<screen id>" */ toScreen?: string; via?: Via }
@@ -28,8 +38,10 @@ export type Flow = { id: string; title: string; goal: string; screens: FlowScree
 export const screenKey = (flow: string, screen: string) => `${flow}/${screen}`
 
 type Nav = Project["scan"]["navigation"][number]
-const literal = (call: string) => /"|\(true\)$|^event /.test(call)
-const cites = (n: Nav, via: Via) => n.file === via.file && n.call === via.call
+const literal = (call: string) => /"|\(true\)$|^event |^#/.test(call)
+// a citation may carry a line ("theme.tsx:172"): the call is what is checked, wherever in the file it now is
+const fileOf = (f: string) => f.replace(/:\d+$/, "")
+const cites = (n: Nav, via: Via) => n.file === fileOf(via.file) && n.call === via.call
 
 /**
  * Does the latest scan still find the state change a step cites?
@@ -71,7 +83,7 @@ export function entriesByComponent(project: Project, pages: Page[]): Record<stri
 }
 
 /** Everything a component is built from, directly or through what it uses. */
-function builtFrom(project: Project, name: string): Set<string> {
+export function builtFrom(project: Project, name: string): Set<string> {
   const seen = new Set<string>([name])
   const queue = [name]
   while (queue.length) {
@@ -132,7 +144,8 @@ export function withFound(project: Project, pages: Page[]): Page[] {
     if (c.library || have[c.name] || seen.has(c.name) || !used.has(c.name) || /Provider$/.test(c.name)) continue
     seen.add(c.name)
     const made = builtFrom(project, c.name)
-    if ([...screenComponents].some((s) => made.has(s!))) continue
+    // skip what contains whole screens (the app shell); a screen's own component (a sheet) still gets an entry
+    if ([...screenComponents].some((s) => s !== c.name && made.has(s!))) continue
     // Screens built from it come first; for app chrome (a tab bar) any screen may have it, so try a few.
     const sure = screens.filter((s) => s.component && builtFrom(project, s.component).has(c.name))
     // (the ones reached in fewest presses first: they are the app's main states)

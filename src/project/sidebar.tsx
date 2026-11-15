@@ -1,10 +1,15 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { motion } from "motion/react"
-import { Check, ClipboardCopy, FolderGit2, LoaderCircle, Plus, RefreshCw, Sparkles } from "lucide-react"
+import { FolderGit2, LoaderCircle, PanelLeft, Plus, RefreshCw } from "lucide-react"
+import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
 import { ago, type RepoStatus } from "./repo-status"
-import { CANVASES, type CanvasId } from "./canvas-switch"
+import { BusyMark, tabTitle, useCanvasTabs, type CanvasId } from "./canvas-switch"
+import { screenGraph } from "./map"
+import { componentPages } from "./pages"
+import type { Project } from "@/projects"
+import { projectPath } from "./routes"
 
 type Props = {
   current: string
@@ -27,21 +32,51 @@ function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
   )
 }
 
+/** What the number next to each canvas counts: components, flows, screens. */
+function countOf(p: Project, c: CanvasId) {
+  if (c === "flows") return p.flows.length
+  if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
+  // the audit's count needs the live checks: shown on the canvas itself
+  if (c === "audit") return null
+  // the same pages the Components canvas shows (with what is new from main and the button groups), so the numbers agree
+  return componentPages(p, []).reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
+}
+
+/** A connection problem in words: the raw git output goes in the tooltip, not the list. */
+const problemOf = (error: string) =>
+  /fetch failed|could not read from remote|unable to access|could not resolve host/i.test(error)
+    ? "Couldn't reach the repo's remote. Showing the last copy pulled."
+    : /not a git repository|no such file|ENOENT/i.test(error)
+      ? "The repo's folder is missing or is not a git repo."
+      : "Couldn't check the repo for new commits."
 const describe = (s?: RepoStatus) =>
   !s
     ? "Connecting…"
     : s.error
-      ? s.error
+      ? problemOf(s.error)
       : s.behind
         ? `${s.watch} has new commits; the local clone has changes or is on ${s.branch}, so pull by hand`
         : `${s.watch} @ ${s.local} · checked ${ago(s.lastCheck)}`
 
+/** The repo's own folder name (where it lives on this machine is in the tooltip). */
+const folderOf = (repo: string) => repo.replace(/\/+$/, "").split("/").pop() || repo
+
 /** Left rail: every canvas, with a live connection dot for project repos. */
 export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas }: Props) {
   const [adding, setAdding] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const prompt = "Clone <repo URL> next to motioncn and set it up as a project canvas: scan it, write its manifest and previews, and watch its main branch."
   const s = status[current]
+  // keeps "checked 12s ago" fresh: here, so only the sidebar redraws every few seconds, not the whole canvas
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 5000)
+    return () => clearInterval(t)
+  }, [])
+  // the open project and canvas are in view when the sidebar opens, however long the list
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = nav.current?.querySelector('button[aria-current="page"]') ?? nav.current?.querySelector('a[aria-current="page"]')
+    el?.scrollIntoView({ block: "nearest" })
+  }, [current, canvas])
   return (
     <motion.aside
       initial={{ x: -16, opacity: 0 }}
@@ -55,19 +90,18 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         <div className="text-sm font-semibold">motioncn</div>
         <div className="text-muted-foreground text-xs">Canvases</div>
       </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2">
-        <a href="./" className="hover:bg-accent flex items-start gap-2.5 rounded-lg px-2 py-2">
-          <Sparkles className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-          <span className="min-w-0">
-            <span className="block text-sm font-medium">Animated components</span>
-            <span className="text-muted-foreground block text-xs">The motioncn playground</span>
-          </span>
-        </a>
-        <div className="text-muted-foreground px-2 pt-4 pb-1 text-[10px] font-semibold tracking-wider uppercase">Projects</div>
+      <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
+        <div className="flex items-center justify-between px-2 pt-2 pb-1">
+          <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Projects</span>
+          <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" title="Add a project from a repo link" className={cn("flex size-6 items-center justify-center rounded-md", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+            <Plus className="size-4" />
+          </button>
+        </div>
+        {adding && <AddProject onClose={() => setAdding(false)} />}
         {Object.entries(projects).map(([id, p]) => (
           <div key={id}>
           <a
-            href={`project.html?p=${id}`}
+            href={projectPath(id)}
             aria-current={id === current ? "page" : undefined}
             className={cn("flex items-start gap-2.5 rounded-lg px-2 py-2", id === current ? "bg-accent" : "hover:bg-accent")}
           >
@@ -77,59 +111,84 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                 <span className="truncate text-sm font-medium">{p.manifest.name}</span>
                 <Dot s={status[id]} busy={scanning === id} />
               </span>
-              <span className="text-muted-foreground block truncate font-mono text-[11px]">{p.config.repo.replace(/^\.\.\//, "")}</span>
-              <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug">{scanning === id ? "Rescanning…" : describe(status[id])}</span>
+              <span className="text-muted-foreground block truncate font-mono text-[12px]" title={p.config.repo}>{folderOf(p.config.repo)}</span>
+              <span className="text-muted-foreground mt-0.5 block text-[12px] leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
             </span>
           </a>
           {/* the canvases nested in the open project */}
           {id === current && setCanvas && (
-            <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
-              {CANVASES.filter((c) => c.id !== "flows" || p.flows.length).map((c) => (
-                <li key={c.id}>
-                  <button
-                    onClick={() => setCanvas(c.id)}
-                    aria-current={c.id === canvas ? "page" : undefined}
-                    className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]", c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
-                  >
-                    <c.icon className="size-3.5 shrink-0" />
-                    <span className="flex-1">{c.label}</span>
-                    <span className="text-[11px] tabular-nums opacity-70">{c.id === "flows" ? p.flows.length : p.manifest.pages.reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <CanvasList p={p} canvas={canvas} setCanvas={setCanvas} />
           )}
           </div>
         ))}
-        <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm">
-          <Plus className="size-4" /> Add a project
-        </button>
-        {adding && (
-          <div className="bg-muted/60 mx-2 rounded-lg p-3 text-xs">
-            <p>A canvas needs the repo cloned next to motioncn, a scan, and preview renderers for its components. Ask Claude in this project:</p>
-            <p className="bg-background mt-2 rounded-md border p-2 font-mono text-[11px] leading-relaxed">{prompt}</p>
-            <button
-              onClick={() => navigator.clipboard.writeText(prompt).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))}
-              className="hover:bg-background mt-2 flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium"
-            >
-              {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy prompt"}
-            </button>
-          </div>
-        )}
       </nav>
       {projects[current] && (
         <div className="border-t p-3 text-xs">
           <div className="flex items-center gap-2 font-medium">
             <Dot s={s} busy={scanning === current} /> {s?.error ? "Not connected" : "Live: following " + (s?.watch ?? "main")}
           </div>
+          {s?.error && (
+            <details className="text-muted-foreground mt-1">
+              <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
+              <code className="mt-1 block font-mono text-[12px] break-all">{s.error}</code>
+            </details>
+          )}
           <p className="text-muted-foreground mt-1 leading-snug">
             New commits on {s?.watch ?? "main"} are pulled (fast-forward only), rescanned and shown under Review. Checked every {projects[current].config.watch?.intervalSec ?? 30}s.
           </p>
           <button onClick={checkNow} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium">
-            <RefreshCw className="size-3.5" /> Check now
+            <RefreshCw className="size-3.5" /> {s?.error ? "Retry" : "Check now"}
           </button>
         </div>
       )}
     </motion.aside>
+  )
+}
+
+/**
+ * Shows and hides the canvases sidebar. One fixed name, "Canvases", that says whether the sidebar is expanded (a
+ * "Hide canvases" button that is "pressed" reads backwards to a screen reader).
+ */
+/** The canvases nested in the open project; while onboarding still makes some, they show as pending. */
+function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; setCanvas: (c: CanvasId) => void }) {
+  const tabs = useCanvasTabs(p)
+  return (
+    <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
+      {tabs.map((c) => (
+        <li key={c.id}>
+          <button
+            onClick={() => !c.pending && setCanvas(c.id)}
+            aria-current={c.id === canvas ? "page" : undefined}
+            aria-disabled={c.pending ? true : undefined}
+            title={tabTitle(c)}
+            className={cn(
+              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]",
+              c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}
+            <span className="flex flex-1 items-center gap-1">
+              {c.label}
+              <BusyMark c={c} />
+            </span>
+            <span className="text-[12px] opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      aria-label="Canvases"
+      aria-expanded={open}
+      title={open ? "Hide the canvases" : "Show the canvases"}
+      onClick={onToggle}
+      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-4", open ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
+    >
+      <PanelLeft />
+    </button>
   )
 }

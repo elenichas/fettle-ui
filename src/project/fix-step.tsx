@@ -10,7 +10,7 @@ import type { Decision, Entry } from "./types"
 import type { FrameA11y } from "./project-frame"
 import type { DecisionRecord } from "./decisions"
 import { autofix, type AutofixJob } from "./draft-api"
-import { actionable, needsRedesign, type FixType, type Status } from "./review-model"
+import { needsRedesign, openFindings, type FixType, type Status } from "./review-model"
 import { setStyle, type ManualEdit, type Picked } from "./manual"
 
 export const MAX_ATTEMPTS = 3
@@ -46,7 +46,7 @@ export const Btn = ({ primary, danger, className, ...props }: React.ButtonHTMLAt
 
 /* ───────────────────────── AI fix with the canvas re-check ───────────────────────── */
 
-type Phase = "idle" | "running" | "checking" | "passed" | "failed" | "error"
+type Phase = "idle" | "running" | "checking" | "passed" | "failed" | "error" | "unchecked"
 export type AiFixer = ReturnType<typeof useAiFixer>
 
 /**
@@ -67,14 +67,22 @@ export function useAiFixer(p: FixProps) {
     setPhase("idle")
     setAttempt(0)
     setLog([])
-    autofix.status(project.manifest.id, key).then((s) => (setCli(s.cli), s.job?.state === "running" && setPhase("running")), () => setCli(false))
+    autofix.status(project.manifest.id, key).then(
+      (s) => {
+        setCli(s.cli)
+        if (s.job?.state === "running") (setPhase("running"), setAttempt(1), setLog([`Claude has been working on this since ${new Date(s.job.startedAt).toLocaleTimeString()}.`]))
+        // the last run ended badly (stopped by a restart, or failed): say so rather than looking idle
+        else if (s.job?.state === "error") (setPhase("error"), setLog([`Last AI fix: ${s.job.error ?? "failed"}`]))
+      },
+      () => setCli(false),
+    )
   }, [project.manifest.id, key])
 
   const start = async (n: number, findings: string[]) => {
     setAttempt(n)
     setPhase("running")
     try {
-      await autofix.start({ project: project.manifest.id, entry: key, title: entry.title, where: entry.where, findings: findings.slice(0, 40), ...brief.current, attempt: n })
+      await autofix.start({ project: project.manifest.id, entry: key, title: entry.title, where: entry.where, findings: findings.slice(0, 40), ...brief.current, attempt: n, proposal: entry.proposal ? entry.id : undefined })
     } catch (e) {
       const msg = String((e as Error).message)
       if (msg.includes("claude-cli-missing")) setCli(false)
@@ -102,6 +110,15 @@ export function useAiFixer(p: FixProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.manifest.id, key, attempt])
 
+  // If the fix frame never reports (it failed to render, or the machine is busy), say so instead of waiting forever.
+  useEffect(() => {
+    if (phase !== "checking") return
+    const t = setTimeout(() => {
+      setPhase("unchecked")
+      setLog((l) => [...l, "The canvas did not get a re-check of the fix within 90 seconds: its preview may not render. Look at the fix on the canvas; the Checks tab updates when a result arrives."])
+    }, 90_000)
+    return () => clearTimeout(t)
+  }, [phase])
   useEffect(() => {
     if (phase !== "checking") return
     const r = a11y?.draft
@@ -124,9 +141,17 @@ export function useAiFixer(p: FixProps) {
   const run = (instruction?: string, options?: boolean) => {
     brief.current = { instruction: instruction?.trim() || undefined, options }
     setLog([])
-    start(1, actionable(entry, a11y).map((n) => n.text))
+    start(1, openNow(p).map((n) => n.text))
   }
   return { cli, phase, attempt, log, run, busy: phase === "running" || phase === "checking" }
+}
+
+/** What is open on the version on screen: the fix when there is one (plus the review's notes), else the original. */
+export function openNow(p: Pick<FixProps, "entry" | "a11y" | "hasDraft">) {
+  const review = (p.entry.findings ?? []).filter((n) => n.level !== "info")
+  const live = openFindings({ entry: { ...p.entry, findings: [] }, result: p.hasDraft ? (p.a11y?.draft ?? p.a11y?.current) : p.a11y?.current })
+  const seen = new Set<string>()
+  return [...review, ...live].filter((n) => (seen.has(n.text) ? false : (seen.add(n.text), true)))
 }
 
 /* ───────────────────────── step 2 ───────────────────────── */
@@ -169,13 +194,13 @@ function Swatches({ list, value, onPick, allowNone }: { list: TokenSwatch[]; val
   )
 }
 
-export function ManualTab(p: FixProps) {
-  const { project, picked, manual, setManual, inspect, setInspect } = p
+export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
+  const { project, picked, manual, setManual, inspect, setInspect, fixer } = p
   const sw = useSwatches(project)
   const current = picked ? (manual.find((m) => m.selector === picked.selector)?.styles ?? {}) : {}
   const set = (prop: string, value: string | null) => picked && setManual(setStyle(manual, picked, prop, value))
   const num = (prop: string, unit: string, fallback: number) => parseFloat((current[prop] ?? "").replace(unit, "")) || fallback
-  const chip = (on: boolean) => cn("h-6 rounded-md border px-1.5 text-[11px] tabular-nums", on ? "bg-foreground text-background" : "hover:bg-accent")
+  const chip = (on: boolean) => cn("h-6 rounded-md border px-1.5 text-[12px] tabular-nums", on ? "bg-foreground text-background" : "hover:bg-accent")
   const c = picked?.contrast
   const aa = c ? (c.large ? 3 : 4.5) : 0
 
@@ -193,7 +218,7 @@ export function ManualTab(p: FixProps) {
           <div className="flex items-center gap-2">
             <span className="truncate font-mono text-[12px]">{picked.label}</span>
             {c && (
-              <span className={cn("ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", c.ratio >= aa ? "bg-emerald-500/15 text-emerald-700" : "bg-red-500/15 text-red-600")} title={`Text ${c.fg} on ${c.bg}`}>
+              <span className={cn("ml-auto shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums", c.ratio >= aa ? "bg-emerald-500/15 text-emerald-700" : "bg-red-500/15 text-red-600")} title={`Text ${c.fg} on ${c.bg}`}>
                 {c.ratio.toFixed(2)}:1 {c.ratio >= aa ? "AA" : "fails AA"}
               </span>
             )}
@@ -206,7 +231,7 @@ export function ManualTab(p: FixProps) {
           </Row>
           <Row label="Opacity">
             <input type="range" min={10} max={100} value={Math.round(num("opacity", "", 1) * 100)} onChange={(e) => set("opacity", String(Number(e.target.value) / 100))} className="w-32 accent-fuchsia-600" aria-label="Opacity" />
-            <span className="w-9 text-right text-[11px] tabular-nums">{Math.round(num("opacity", "", 1) * 100)}%</span>
+            <span className="w-9 text-right text-[12px] tabular-nums">{Math.round(num("opacity", "", 1) * 100)}%</span>
           </Row>
           <Row label="Border">
             {["none", "1px", "2px"].map((w) => (
@@ -230,34 +255,6 @@ export function ManualTab(p: FixProps) {
               </button>
             ))}
           </Row>
-          <Row label="Move">
-            {(["x", "y"] as const).map((axis, i) => {
-              const parts = (current.translate ?? "0px 0px").split(" ")
-              return (
-                <label key={axis} className="flex items-center gap-1 text-[11px]">
-                  {axis}
-                  <input
-                    type="number"
-                    value={parseFloat(parts[i] ?? "0") || 0}
-                    onChange={(e) => {
-                      const next = [parseFloat(parts[0]) || 0, parseFloat(parts[1]) || 0]
-                      next[i] = Number(e.target.value)
-                      set("translate", next.every((v) => v === 0) ? null : `${next[0]}px ${next[1]}px`)
-                    }}
-                    className="h-6 w-14 rounded-md border bg-transparent px-1 tabular-nums"
-                  />
-                </label>
-              )
-            })}
-          </Row>
-          <Row label="Scale">
-            <input type="range" min={50} max={200} value={Math.round(num("scale", "", 1) * 100)} onChange={(e) => set("scale", Number(e.target.value) === 100 ? null : String(Number(e.target.value) / 100))} className="w-32 accent-fuchsia-600" aria-label="Scale" />
-            <span className="w-9 text-right text-[11px] tabular-nums">{Math.round(num("scale", "", 1) * 100)}%</span>
-          </Row>
-          <Row label="Rotate">
-            <input type="range" min={-180} max={180} value={num("rotate", "deg", 0)} onChange={(e) => set("rotate", Number(e.target.value) === 0 ? null : `${e.target.value}deg`)} className="w-32 accent-fuchsia-600" aria-label="Rotate" />
-            <span className="w-9 text-right text-[11px] tabular-nums">{num("rotate", "deg", 0)}°</span>
-          </Row>
           <div className="flex justify-end">
             <Btn danger onClick={() => setManual(manual.filter((m) => m.selector !== picked.selector))}>
               <RotateCcw className="size-3.5" /> Reset this element
@@ -267,8 +264,16 @@ export function ManualTab(p: FixProps) {
       )}
       {!!manual.length && (
         <div className="text-xs">
-          <div className="text-muted-foreground mb-1 font-medium">
-            {manual.length} edited element{manual.length > 1 ? "s" : ""} · kept as data until an AI fix writes them into the code
+          <div className="mb-2 rounded-lg border border-fuchsia-300 bg-fuchsia-50/60 p-2.5">
+            <p className="text-[12.5px] font-medium text-fuchsia-900">
+              {manual.length} edited element{manual.length > 1 ? "s" : ""}, only on the canvas so far
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Manual edits are a preview layer. To approve and apply them, write them into the fix&apos;s code: Claude turns them into token classes and changes nothing else.</p>
+            {fixer && (
+              <Btn primary disabled={fixer.busy || fixer.cli === false} onClick={() => fixer.run("Write the reviewer's manual edits into the code with the app's token classes. Change nothing else.")} className="mt-2 bg-fuchsia-600 text-white hover:bg-fuchsia-700">
+                {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {fixer.busy ? "Writing them into the code…" : "Write edits into the code"}
+              </Btn>
+            )}
           </div>
           <ul className="space-y-1">
             {manual.map((m) => (
@@ -285,13 +290,14 @@ export function ManualTab(p: FixProps) {
           </ul>
         </div>
       )}
+      {fixer && <FixerLog fixer={fixer} />}
     </div>
   )
 }
 
 /* ── autofix ── */
 
-export type AutofixReport = { created: boolean; changes: Array<{ rule: string; detail: string }> }
+export type AutofixReport = { created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }> }
 
 export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: boolean; autofixReport: AutofixReport | null; autofixError: string | null }) {
   const { autofixReport: r, autofixBusy, autofixError } = p
@@ -338,12 +344,10 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
   const { fixer, entry, a11y, manual } = p
   const redesign = needsRedesign(entry, a11y)
   const [instruction, setInstruction] = useState("")
-  const [options, setOptions] = useState(redesign)
   useEffect(() => {
-    setInstruction(redesign ? "Redesign it as a proper panel of this app: use the library components and tokens, keep its purpose." : "")
-    setOptions(redesign)
+    setInstruction(redesign ? "Rebuild it with the library components and tokens, keeping its purpose and props." : "")
   }, [entry.id, redesign])
-  const count = actionable(entry, a11y).length
+  const count = openNow(p).length
   if (fixer.cli === false)
     return (
       <div className="bg-muted/60 rounded-lg p-3 text-xs leading-relaxed">
@@ -365,12 +369,8 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
           className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-[13px] outline-none focus-visible:ring-2"
         />
       </label>
-      <label className="flex items-center gap-2 text-[13px]">
-        <input type="checkbox" checked={options} onChange={(e) => setOptions(e.target.checked)} className="accent-fuchsia-600" />
-        Show 2–3 options to choose from
-      </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn primary disabled={fixer.busy} onClick={() => fixer.run(instruction, options)} className="bg-fuchsia-600 text-white hover:bg-fuchsia-700">
+        <Btn primary disabled={fixer.busy} onClick={() => fixer.run(instruction)} className="bg-fuchsia-600 text-white hover:bg-fuchsia-700">
           {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {p.hasDraft ? "Improve with AI" : "AI fix"}
         </Btn>
         <span className="text-muted-foreground text-xs">
@@ -378,7 +378,16 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
           {manual.length ? ` · keeps your ${manual.length} manual edit${manual.length > 1 ? "s" : ""}` : ""} · re-checked, up to {MAX_ATTEMPTS} attempts
         </span>
       </div>
-      {!!fixer.log.length && (
+      <FixerLog fixer={fixer} />
+    </div>
+  )
+}
+
+/** What the AI fix is doing (and did), shown wherever it was started. */
+export function FixerLog({ fixer }: { fixer: AiFixer }) {
+  return (
+    <>
+      {(!!fixer.log.length || fixer.busy) && (
         <ol className="bg-muted/40 space-y-1 rounded-lg p-2.5 text-xs leading-snug">
           {fixer.log.map((l, i) => (
             <li key={i} className="flex gap-1.5">
@@ -393,7 +402,7 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
           )}
         </ol>
       )}
-    </div>
+    </>
   )
 }
 

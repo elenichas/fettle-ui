@@ -41,7 +41,7 @@ export const KIND_FIX: Record<FindingKind, FixType | null> = {
 export function kindOf(n: Note): FindingKind {
   const t = n.text.toLowerCase()
   if (/fits the screen|too wide|scrolls sideways|fixed width|responsive/.test(t)) return "layout"
-  if (/contrast|touch target|target size|44px|focus|keyboard|arrow-key|arrow key|tab stop|label|alt text|aria|role=|radiogroup|clickable div|screen reader|announced|12px minimum|accessib/.test(t)) return "a11y"
+  if (/contrast|touch target|target size|44px|focus|keyboard|arrow-key|arrow key|tab stop|\blabel|alt text|\baria\b|role=|radiogroup|radio group|tab list|clickable div|screen reader|announced|12px minimum|accessib|^accessibility: font/.test(t)) return "a11y"
   if (/duplicate|same props|merge|written by hand|hand-written|repeat|copy in|copies|two versions|surface styles/.test(t)) return "duplicate"
   if (/loading|disabled state|no disabled|pending|declined|cancelled|missing state|no .* state|only knows|states the code/.test(t)) return "states"
   if (/colou?r|token|font|type scale|px|radius|rounded|hard-coded|inline style|theme/.test(t)) return "tokens"
@@ -72,18 +72,20 @@ export function actionable(entry: Entry, a11y?: FrameA11y): Note[] {
   return [...review, ...scan].filter((n) => (seen.has(n.text) ? false : (seen.add(n.text), true)))
 }
 
-/** The one component file and line an entry points to, or null (several places, a CSS file, a description). */
+/**
+ * The one component file and line an entry points to, or null (several places, a CSS file, a description).
+ * A part of a page app (shown in place, found by its selector) points at its stylesheet: that is its source.
+ */
 export function sourceOf(entry: Entry): { file: string; line: number } | null {
-  const m = entry.where?.match(/^([\w./-]+\.(?:tsx|jsx)):(\d+)$/)
+  const m = entry.where?.match(entry.inPlace ? /^([\w./-]+\.(?:tsx|jsx|css|js|html)):(\d+)$/ : /^([\w./-]+\.(?:tsx|jsx)):(\d+)$/)
   return m ? { file: m[1], line: Number(m[2]) } : null
 }
 
 /** Why Autofix cannot run on an entry, or null when it can. */
 export function autofixBlocked(entry: Entry): string | null {
-  if (entry.inApp && !entry.inPlace) return "This screen renders the whole app, so a fixed copy of one part cannot be shown here. Fix its components on the Components page, or use AI fix."
-  if (!entry.where) return "There is no source file for this one. Use AI fix."
-  if (/·/.test(entry.where)) return "This points to more than one component (duplicates). Merging them takes judgment: use AI fix."
-  if (!sourceOf(entry)) return "This is not a single component file (it is a stylesheet or a summary). Use AI fix or Manual edit."
+  if (!entry.where) return "this has no source file. Use AI fix."
+  if (/·/.test(entry.where)) return "this points to more than one component (duplicates), and merging them takes judgment. Use AI fix."
+  if (!sourceOf(entry)) return "this is not a single component file (it is a stylesheet or a summary). Use AI fix or Manual edit."
   return null
 }
 
@@ -95,11 +97,17 @@ export function needsRedesign(entry: Entry, a11y?: FrameA11y) {
   return offSystem && issues.filter((n) => kindOf(n) === "tokens").length >= 2 && issues.length >= 4
 }
 
-/** Where to start: autofix whatever rules can handle, then AI for the rest. */
+/**
+ * Findings Autofix's rules can act on: hard-coded values, inline styles, sizes off the scale, clickable divs,
+ * missing labels and alt text. Contrast on token classes, keyboard behaviour and missing states are not among them.
+ */
+export const autofixable = (n: Note) => /hard-coded colou?r|inline style|sets its own font|12px minimum|type scale|clickable div|without alt text|none of the theme'?s tokens/i.test(n.text)
+
+/** Where to start: Autofix when its rules can act on something open, else AI fix. */
 export function recommendedFix(entry: Entry, a11y?: FrameA11y): FixType | null {
   const notes = actionable(entry, a11y)
   if (!notes.length) return null
-  if (!autofixBlocked(entry) && notes.some((n) => KIND_FIX[kindOf(n)] === "autofix")) return "autofix"
+  if (!autofixBlocked(entry) && notes.some(autofixable)) return "autofix"
   return "ai"
 }
 
@@ -107,12 +115,12 @@ export const FIX_INFO: Record<FixType, { label: string; short: string; how: stri
   manual: {
     label: "Manual fix",
     short: "Manual",
-    how: "Pick an element in the fix frame and change it yourself: colour, background, opacity, border, corners, text size, position, scale, rotation. Contrast updates as you go.",
+    how: "Pick an element in the fix frame and change it yourself: colour, background, opacity, border, corners, text size. Contrast updates as you go.",
   },
   autofix: {
     label: "Autofix",
     short: "Autofix",
-    how: "Standard code rules, no AI: colours snap to tokens (text keeps AA contrast), sizes to the type scale, clickable divs become buttons, fields get labels, images get alt text. Every change is listed.",
+    how: "Standard code rules, no AI: hard-coded colours snap to tokens, sizes to the type scale, clickable divs become buttons, fields get labels, images get alt text. It does not change layout or classes computed in code, and it cannot fix contrast on token classes. Every change is listed; a result with more failures is undone.",
   },
   ai: {
     label: "AI fix",
@@ -121,46 +129,163 @@ export const FIX_INFO: Record<FixType, { label: string; short: string; how: stri
   },
 }
 
-/* ───────────────────────── status ───────────────────────── */
+/* ───────────────────────── open findings ───────────────────────── */
 
-export type Status = "local" | "incoming" | "proposal" | "not-on-canvas" | "needs-fix" | "fix-drafted" | "approved" | "applying" | "in-branch" | "verified" | "in-library" | "flagged"
+/** A reviewer's conclusion about one finding (see useDispositions); null when it is still open. */
+export type DispositionOf = (finding: string) => { state: string } | undefined
 
-export const STATUS: Record<Status, { label: string; hint: string; className: string; step: 1 | 2 | 3 | 4 }> = {
-  local: { label: "Local · not in library", hint: "A helper inside a screen file with no open issues. Approve it, or merge it into a library component.", className: "bg-zinc-500/15 text-zinc-700", step: 1 },
-  incoming: { label: "Incoming", hint: "New from main. Not reviewed yet, not part of the library.", className: "bg-sky-500/15 text-sky-700", step: 1 },
-  proposal: { label: "Proposal · not in repo", hint: "Drawn on the canvas from existing parts. Approve it to add it to the library.", className: "bg-fuchsia-500/15 text-fuchsia-700", step: 3 },
-  "not-on-canvas": { label: "Not on the canvas", hint: "Code the canvas leaves out. Decide whether it stays.", className: "bg-zinc-500/15 text-zinc-700", step: 3 },
-  "needs-fix": { label: "Needs fix", hint: "Reviewed: has issues to resolve.", className: "bg-red-500/15 text-red-700", step: 2 },
-  "fix-drafted": { label: "Fix drafted", hint: "A fix exists on the canvas. The repo is unchanged.", className: "bg-fuchsia-500/15 text-fuchsia-700", step: 2 },
-  approved: { label: "Approved · not in repo", hint: "You signed off. Nothing has changed in the repo yet.", className: "bg-violet-500/15 text-violet-700", step: 3 },
-  applying: { label: "Applying in repo", hint: "Claude is editing a local branch of the repo.", className: "bg-amber-500/15 text-amber-700", step: 4 },
-  "in-branch": { label: "In branch · not merged", hint: "Committed on a local branch. Push it and merge it to main to finish.", className: "bg-amber-500/15 text-amber-700", step: 4 },
-  verified: { label: "In library · verified", hint: "Merged to main, rescanned, and the live checks pass.", className: "bg-emerald-600 text-white", step: 4 },
-  "in-library": { label: "In library", hint: "Part of the library with no open issues.", className: "bg-emerald-500/15 text-emerald-700", step: 1 },
-  flagged: { label: "Flagged", hint: "Sent back to the author; not fixed on the canvas.", className: "bg-zinc-800 text-white", step: 3 },
+/**
+ * Everything still open on the version on screen: failed live checks (issues), checks only a person can settle
+ * (warnings: text over a photo, small text), and the review's own notes. A finding a reviewer settled is not open.
+ * The review's notes describe the code as it was reviewed: once a fix for the component is merged they are closed
+ * by it, and the live checks of main decide the rest.
+ */
+export function openFindings(o: { entry: Entry; result?: FrameA11y["current"]; reviewClosed?: boolean; disposition?: DispositionOf }): Note[] {
+  const review = o.reviewClosed ? [] : (o.entry.findings ?? []).filter((f) => f.level !== "info")
+  const byIssue = new Map<string, { level: "issue" | "warn"; vps: string[] }>()
+  for (const f of o.result?.findings ?? []) {
+    if (f.level !== "fail" && f.level !== "warn") continue
+    const k = `${f.check} ${f.value} on ${f.what}`
+    const prev = byIssue.get(k)
+    const vp = f.viewport && f.viewport !== "Frame" ? [f.viewport] : []
+    byIssue.set(k, { level: prev?.level === "issue" || f.level === "fail" ? "issue" : "warn", vps: [...(prev?.vps ?? []), ...vp] })
+  }
+  const live = [...byIssue].map(([k, v]): Note => ({ level: v.level, text: `Accessibility: ${k}${v.vps.length === 1 ? ` (${v.vps[0]})` : ""}` }))
+  const seen = new Set<string>()
+  return [...review, ...live].filter((n) => !o.disposition?.(n.text) && (seen.has(n.text) ? false : (seen.add(n.text), true)))
 }
 
-export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string }
+/* ───────────────────────── status ───────────────────────── */
+
+export type Status =
+  | "incoming"
+  | "proposal"
+  | "not-on-canvas"
+  | "needs-fix"
+  | "ok"
+  | "local-ok"
+  | "fix-drafted"
+  | "sketch"
+  | "approved"
+  | "needs-code"
+  | "applying"
+  | "apply-failed"
+  | "in-branch"
+  | "merged"
+  | "merged-failing"
+  | "verified"
+  | "removal"
+  | "dropped"
+  | "checking"
+  | "kept"
+  | "removed"
+  | "regressed"
+  | "unseen"
+  | "flagged"
+
+type StatusInfo = { label: string; hint: string; next: string; className: string }
+export const STATUS: Record<Status, StatusInfo> = {
+  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: "bg-sky-500/15 text-sky-700" },
+  proposal: { label: "Proposal · no code yet", hint: "Drawn on the canvas from existing parts. It does not exist in the repo.", next: "Draft its code with AI fix, then approve it and apply it.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
+  "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: "bg-zinc-500/15 text-zinc-700" },
+  "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: "bg-red-500/15 text-red-700" },
+  ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: "bg-emerald-500/15 text-emerald-700" },
+  "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: "bg-emerald-500/15 text-emerald-700" },
+  "fix-drafted": { label: "Fix drafted · not approved", hint: "A fix exists on the canvas (new, or changed since you approved it). The repo is unchanged.", next: "Compare it with the original and approve it (Actions, step 2).", className: "bg-fuchsia-500/15 text-fuchsia-700" },
+  sketch: { label: "Manual edits · not in code", hint: "Your manual edits are only a preview layer. Nothing can be applied until they are written into the fix's code.", next: "Actions › Manual edit › Write edits into the code.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
+  approved: { label: "Approved · not in repo", hint: "You approved the fix. The repo does not have it yet.", next: "Actions › Apply in repo: Claude makes a branch with the change.", className: "bg-violet-500/15 text-violet-700" },
+  "needs-code": { label: "Approved · needs code", hint: "Approved, but there is no code for the repo yet.", next: "Actions › AI fix drafts the code. Then Apply in repo.", className: "bg-violet-500/15 text-violet-700" },
+  applying: { label: "Applying in repo…", hint: "Claude is editing a branch of the repo in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: "bg-amber-500/15 text-amber-700" },
+  "apply-failed": { label: "Apply failed", hint: "The last attempt to change the repo did not finish.", next: "Read the error in Actions, then Apply again.", className: "bg-red-500/15 text-red-700" },
+  "in-branch": { label: "In branch · not merged", hint: "Committed on a local branch. Main does not have it yet.", next: "Push the branch and merge its pull request. The canvas notices the merge by itself.", className: "bg-amber-500/15 text-amber-700" },
+  merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: "bg-amber-500/15 text-amber-700" },
+  "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: "bg-red-500/15 text-red-700" },
+  verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: "bg-emerald-600 text-white" },
+  unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: "bg-zinc-500/15 text-zinc-700" },
+  regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: "bg-red-600 text-white" },
+  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: "bg-emerald-600 text-white" },
+  kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: "bg-zinc-500/15 text-zinc-700" },
+  checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: "bg-zinc-500/10 text-zinc-500" },
+  dropped: { label: "Proposal dropped", hint: "A proposal you decided not to build. Nothing in the repo changes.", next: "Nothing to do.", className: "bg-zinc-500/15 text-zinc-700" },
+  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Actions › Apply in repo removes it and its uses on a branch.", className: "bg-red-600 text-white" },
+  flagged: { label: "Flagged", hint: "Sent back to the author; not fixed on the canvas.", next: "Waiting on the author.", className: "bg-zinc-800 text-white" },
+}
+
+export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks }
+/** The repo's own checks, run in the branch's worktree after Apply. */
+export type RepoChecks = { ok: boolean; ran: string[]; output?: string }
 
 const APPROVING: Decision[] = ["apply-fix", "approved", "variant", "merge", "deprecate"]
 
-export function statusOf(o: { entry: Entry; incoming: boolean; hasDraft: boolean; decision?: DecisionRecord; a11y?: FrameA11y; applied?: Applied }): Status {
+export function statusOf(o: {
+  entry: Entry
+  incoming: boolean
+  /** A draft file with code exists. */
+  hasDraft: boolean
+  /** Manual edits that are not in the draft's code yet. */
+  manual: number
+  /** The draft's current version (hash): an approval of another version does not count. */
+  draftVersion?: string
+  /** Failing checks that appeared when main moved (they passed on the commit before). */
+  regressed?: number
+  /** The entry's source is in one of the library files. */
+  library: boolean
+  decision?: DecisionRecord
+  a11y?: FrameA11y
+  applied?: Applied
+  disposition?: DispositionOf
+}): Status {
   const d = o.decision?.status
+  const a = o.applied
   if (d === "flag") return "flagged"
-  if (o.applied?.state === "running") return "applying"
-  if (o.applied?.merged) return "verified"
-  if (o.applied?.state === "done") return "in-branch"
-  if (d && APPROVING.includes(d)) return o.entry.id.startsWith("auto~") && !o.hasDraft && (d === "approved" || d === "apply-fix") ? "in-library" : "approved"
+  if (a?.state === "running") return "applying"
+  // After a merged fix was retired, a new draft or decision starts a new round.
+  // only new work (a new draft, new manual edits) starts a new round; approving again does not reopen a merged fix
+  const newRound = !!a?.retired && (o.hasDraft || !!o.manual)
+  if (a?.state === "done" && a.merged && !newRound) {
+    if (a.removes && a.scanned) return "removed"
+    if (!a.scanned || !o.a11y?.current) return "merged"
+    if (!openFindings({ entry: o.entry, result: o.a11y.current, reviewClosed: true, disposition: o.disposition }).length) return "verified"
+    return o.regressed ? "regressed" : "merged-failing"
+  }
+  if (a?.state === "done" && !newRound) return "in-branch"
+  if (a?.state === "error" && d && APPROVING.includes(d)) return "apply-failed"
+  if (o.manual) return "sketch"
+  // a consolidation plan that keeps every button as it is: decided, nothing for the repo
+  if (o.entry.id.startsWith("buttons~") && d === "approved") return "local-ok"
+  if (d === "deprecate") return o.entry.proposal ? "dropped" : "removal"
+  if (d && APPROVING.includes(d)) {
+    // the fix changed after it was approved: what was approved is not what would be applied
+    if (o.hasDraft && (d === "apply-fix" || d === "approved") && o.decision?.version !== o.draftVersion) return "fix-drafted"
+    if (o.hasDraft || d === "merge" || d === "variant") return "approved"
+    if (o.entry.proposal) return "needs-code"
+  }
   if (o.hasDraft) return "fix-drafted"
-  if (o.incoming) return "incoming"
+  if (o.incoming && !d) return "incoming"
   if (o.entry.proposal) return "proposal"
-  if (o.entry.confidence === "not-rendered") return "not-on-canvas"
-  const issues = actionable(o.entry, o.a11y).filter((n) => n.level === "issue").length
-  return issues ? "needs-fix" : o.entry.inPlace ? "local" : "in-library"
+  if (o.entry.confidence === "not-rendered") return d ? "kept" : "not-on-canvas"
+  // a confirmed consolidation plan answers the group's notes ("decide which are variants"); the live checks still count
+  // Its specimen shows the buttons with placeholder labels, so its live scan is not evidence: the screens check the real ones.
+  const group = o.entry.id.startsWith("buttons~")
+  if (group && d) return "local-ok"
+  const open = openFindings({ entry: o.entry, result: group ? undefined : o.a11y?.current, disposition: o.disposition })
+  if (open.length) return o.regressed && !group ? "regressed" : "needs-fix"
+  // no live result yet: "nothing open" would be a guess
+  if (!o.a11y?.current) return o.a11y?.unseen ? "unseen" : "checking"
+  return o.library ? "ok" : "local-ok"
 }
 
-/** Decided on the canvas, but the repo does not have it yet. */
-export const PENDING: Status[] = ["approved", "applying", "in-branch"]
+/** The next step for one entry: the status's, unless the entry is a group of hand-written buttons, which is consolidated rather than fixed. */
+export function nextStep(entry: Entry, status: Status): string {
+  if (entry.id.startsWith("buttons~")) {
+    if (status === "needs-fix") return "Select it and choose what each button becomes, then Confirm plan and Apply the plan in the repo."
+    if (status === "approved") return "Apply the plan in the repo from its panel."
+  }
+  return STATUS[status].next
+}
+
+/** Decided on the canvas, but main does not have it yet. */
+export const PENDING: Status[] = ["approved", "needs-code", "applying", "in-branch", "merged", "removal"]
 
 /** Statuses that are waiting on you. */
-export const WAITING: Status[] = ["incoming", "proposal", "needs-fix", "fix-drafted"]
+export const WAITING: Status[] = ["regressed", "incoming", "proposal", "not-on-canvas", "needs-fix", "fix-drafted", "sketch", "needs-code", "apply-failed", "merged-failing"]

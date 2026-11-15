@@ -226,7 +226,32 @@ function hasSpacing(el: HTMLElement) {
 }
 
 /** Elements faded out (e.g. a stamp at opacity 0 waiting to appear) aren't visible content. */
-export const isInvisible = (el: Element) => effectiveOpacity(el) < 0.15
+export const isInvisible = (el: Element) => effectiveOpacity(el) < 0.15 || visuallyHidden(el) || inClosedDetails(el)
+/** Content of a closed <details> is not shown (only its summary is), though the browser may still give it a box. */
+const inClosedDetails = (el: Element) => {
+  const d = el.closest("details:not([open])")
+  return !!d && !el.closest("summary")?.parentElement?.isSameNode(d)
+}
+/**
+ * Text kept for screen readers only (the "sr-only" pattern: a 1px box, clipped): no one sees it, so it has no
+ * contrast to check. Its own box or an ancestor's within a few levels.
+ */
+function visuallyHidden(el: Element) {
+  for (let n: Element | null = el, i = 0; n && i < 3; n = n.parentElement, i++) {
+    const r = n.getBoundingClientRect()
+    const cs = getComputedStyle(n)
+    if (r.width <= 1 && r.height <= 1 && cs.overflow !== "visible") return true
+    if (/rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip) || /inset\(50%\)/.test(cs.clipPath)) return true
+  }
+  return false
+}
+
+/**
+ * The project's minimum text size, a product rule (Aspra's PRODUCT.md asks for 12px). WCAG sets no minimum, so a
+ * project without product rules gets no font-size warnings (0).
+ */
+let minText = 12
+export const setMinText = (px: number) => void (minText = px)
 
 /* ---------- the report ---------- */
 
@@ -237,8 +262,10 @@ export function inspect(target: Element): Report {
   const checks: Check[] = []
   const report: Report = { tag: subject.tagName.toLowerCase(), role: roleOf(subject), name: "", checks }
 
-  // --- text contrast + font
-  const host = textHost(target) ?? (interactive ? textHost(interactive) : null)
+  // --- text contrast + font. A focusable container (a scrolling region, a group) is not text: what it holds is checked
+  // on its own, so reading its first text node here would report the contrast of something else.
+  const container = !!interactive && /^(region|group|list|listbox|tabpanel|dialog|radiogroup|tablist)$/.test(interactive.getAttribute("role") ?? "") && interactive === target
+  const host = container ? null : (textHost(target) ?? (interactive ? textHost(interactive) : null))
   if (host) {
     const cs = getComputedStyle(host)
     const size = parseFloat(cs.fontSize)
@@ -266,10 +293,10 @@ export function inspect(target: Element): Report {
       id: "font",
       label: "Font",
       value: `${Math.round(size * 10) / 10}px · ${weight}`,
-      level: size < 12 ? "warn" : "pass",
-      note: size < 12 ? "Under 12px is hard to read; avoid for body text" : large ? "Counts as large text" : "Normal text",
+      level: minText && size < minText ? "warn" : "pass",
+      note: minText && size < minText ? `Under ${minText}px: the project's minimum text size` : large ? "Counts as large text" : "Normal text",
     })
-  } else {
+  } else if (!container) {
     // icon / graphic: non-text contrast against its background
     const g = target.closest("svg") ?? target
     const cs = getComputedStyle(g)
@@ -305,7 +332,9 @@ export function inspect(target: Element): Report {
     const w = interactive.offsetWidth
     const h = interactive.offsetHeight
     const min = Math.min(w, h)
-    const spaced = min < 24 && hasSpacing(interactive)
+    // WCAG 2.5.8 exempts a link inside a sentence: its size is set by the text around it
+    const inline = interactive.tagName === "A" && !!interactive.parentElement && [...interactive.parentElement.childNodes].some((n) => n !== interactive && n.nodeType === 3 && n.textContent!.trim().length > 1)
+    const spaced = min < 24 && (inline || hasSpacing(interactive))
     checks.push({
       id: "target",
       label: "Target size",
@@ -315,7 +344,9 @@ export function inspect(target: Element): Report {
         min >= 24
           ? `AA ✓ (24px) ${min >= 44 ? "AAA ✓" : "AAA ✗"} (44px) · WCAG 2.5.8`
           : spaced
-            ? "Under 24px but passes AA via the spacing exception (no other target within a 24px circle)"
+            ? inline
+              ? "Under 24px, but a link inside a sentence is exempt (WCAG 2.5.8 inline exception)"
+              : "Under 24px but passes AA via the spacing exception (no other target within a 24px circle)"
             : "AA ✗: under 24px and too close to another target (WCAG 2.5.8)",
     })
     const focusable = interactive.tabIndex >= 0 || interactive.matches("input, button, a[href], select, textarea")
@@ -336,6 +367,9 @@ export function inspect(target: Element): Report {
 /** Quick scan of a whole frame: counts failing checks. */
 export type Finding = { what: string; check: string; value: string; level: Level }
 /** `describe` adds fields to each finding from the element it is about (e.g. which component owns it). */
+/** Marks a caption the canvas adds around a component (a sample state's title): the checks leave it out. */
+export const CANVAS_LABEL = "data-canvas-label"
+
 export function scan<X extends object = object>(root: Element, describe?: (el: Element, check: Check) => X): { issues: number; warnings: number; checked: number; findings: Array<Finding & Partial<X>> } {
   let issues = 0
   let warnings = 0
@@ -343,9 +377,18 @@ export function scan<X extends object = object>(root: Element, describe?: (el: E
   const findings: Array<Finding & Partial<X>> = []
   const seen = new Set<Element>()
   const candidates: Element[] = []
-  root.querySelectorAll("*").forEach((el) => {
+  // With a modal dialog open, only the dialog is in front of the user: what is behind it is checked when it is shown.
+  const scope = openModal(root) ?? root
+  scope.querySelectorAll("*").forEach((el) => {
+    // captions the canvas's sample content puts around a component ("Guests", "On dark") are not the component
+    if (el.closest(`[inert], [aria-hidden='true'], [${CANVAS_LABEL}]`)) return
     if (hasOwnText(el) || el.matches(INTERACTIVE)) candidates.push(el)
   })
+  for (const f of structure(scope)) {
+    if (f.check.level === "fail") issues++
+    else warnings++
+    findings.push({ what: f.what, check: f.check.label, value: f.check.value, level: f.check.level, ...(describe?.(f.el, f.check) as Partial<X>) })
+  }
   for (const el of candidates) {
     const key = interactiveOf(el) ?? el
     if (seen.has(key)) continue
@@ -364,4 +407,59 @@ export function scan<X extends object = object>(root: Element, describe?: (el: E
     }
   }
   return { issues, warnings, checked, findings }
+}
+
+/* ---------- keyboard and structure ---------- */
+
+const visible = (el: Element) => {
+  const r = el.getBoundingClientRect()
+  return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !isInvisible(el)
+}
+
+/** The open modal dialog inside `root`, if any. */
+export function openModal(root: Element): Element | null {
+  return [...root.querySelectorAll("[aria-modal='true'], dialog[open]")].find((d) => visible(d) && !d.closest("[inert], [aria-hidden='true']")) ?? null
+}
+
+const tabbable = (el: Element) => (el as HTMLElement).tabIndex >= 0 && !(el as HTMLButtonElement).disabled
+
+/**
+ * Checks of how things behave with a keyboard and read to a screen reader, from the DOM's structure:
+ * - a radio group or a tab list is one Tab stop (arrow keys move inside it): more than one stop fails
+ * - a tab list holds only tabs (list markup inside needs role="presentation")
+ * - an open modal dialog has the keyboard focus inside it
+ * - a scrolling area can be reached with the keyboard (it is focusable or holds something focusable)
+ */
+function structure(root: Element): Array<{ el: Element; what: string; check: Check }> {
+  const out: Array<{ el: Element; what: string; check: Check }> = []
+  const name = (el: Element) => (el.getAttribute("aria-label") ?? (el.textContent ?? "").replace(/\s+/g, " ").trim()).slice(0, 24)
+  for (const g of root.querySelectorAll("[role='radiogroup'], [role='tablist']")) {
+    if (!visible(g) || g.closest("[inert], [aria-hidden='true']")) continue
+    const isTabs = g.getAttribute("role") === "tablist"
+    const items = [...g.querySelectorAll(isTabs ? "[role='tab']" : "[role='radio']")].filter(visible)
+    const stops = items.filter(tabbable).length
+    const kind = isTabs ? "tab list" : "radio group"
+    if (items.length > 1 && stops > 1)
+      out.push({ el: g, what: `${kind} “${name(g)}”`, check: { id: "roving", label: "Keyboard", value: `${stops} Tab stops`, level: "fail", note: `A ${kind} is one Tab stop; arrow keys move between its ${isTabs ? "tabs" : "options"} (WCAG 2.1.1, ARIA pattern)` } })
+    if (isTabs) {
+      const stray = [...g.children].filter((c) => !["tab", "presentation", "none"].includes(c.getAttribute("role") ?? "") && !(c instanceof HTMLTemplateElement))
+      if (stray.length)
+        out.push({ el: g, what: `tab list “${name(g)}”`, check: { id: "aria-children", label: "ARIA structure", value: `<${stray[0].tagName.toLowerCase()}> between the list and its tabs`, level: "fail", note: 'A tablist may only hold tabs: give wrapping list items role="presentation" (WCAG 1.3.1, 4.1.2)' } })
+    }
+  }
+  const modal = root.matches("[aria-modal='true'], dialog[open]") ? root : null
+  // in a frame that is not the focused window, what the app last focused stands in for document.activeElement
+  const focused = document.hasFocus() ? document.activeElement : ((window as { __canvasFocused?: Element }).__canvasFocused ?? document.activeElement)
+  if (modal && !modal.contains(focused))
+    out.push({ el: modal, what: `dialog “${name(modal)}”`, check: { id: "dialog-focus", label: "Focus", value: "not in the open dialog", level: "fail", note: "Opening a dialog moves focus into it, and focus stays there until it closes (WCAG 2.4.3)" } })
+  for (const el of root.querySelectorAll("*")) {
+    const cs = getComputedStyle(el)
+    if (!/(auto|scroll)/.test(cs.overflowX + cs.overflowY)) continue
+    const h = el as HTMLElement
+    const scrolls = (h.scrollWidth > h.clientWidth + 2 && /(auto|scroll)/.test(cs.overflowX)) || (h.scrollHeight > h.clientHeight + 2 && /(auto|scroll)/.test(cs.overflowY))
+    if (!scrolls || !visible(el) || el === document.documentElement || el === document.body || el.id === "root") continue
+    if (tabbable(el) || [...el.querySelectorAll("a[href], button, input, select, textarea, [tabindex]")].some(tabbable)) continue
+    out.push({ el, what: `scrolling area “${name(el)}”`, check: { id: "scroll-focus", label: "Keyboard", value: "scrolls but can't be reached", level: "fail", note: "Make it focusable (tabIndex=0 with a label) or put something focusable inside, so keyboard users can scroll it (WCAG 2.1.1)" } })
+  }
+  return out
 }

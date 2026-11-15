@@ -1,11 +1,19 @@
-import { StrictMode } from "react"
+import { urlParam } from "./url-state"
+import { Component, StrictMode, type ReactNode } from "react"
+import { createBrowserRouter, Navigate, RouterProvider, useLocation, useNavigate, useParams } from "react-router"
 import { createRoot } from "react-dom/client"
 import "@/index.css"
 import { projects } from "@/projects"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ProjectCanvas } from "./project-canvas"
 import { FlowsCanvas } from "./flows-canvas"
-import type { CanvasId } from "./canvas-switch"
+import { MapCanvas } from "./map-canvas"
+import { AuditCanvas } from "./audit-canvas"
+import { BackgroundChecks } from "./background-checks"
+import { SaveStatus } from "./save-status"
+import { canvasesOf, type CanvasId } from "./canvas-switch"
+import { parsePath, projectPath } from "./routes"
+import { AddProject } from "./add-project"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./types"
@@ -18,53 +26,140 @@ import.meta.hot?.on("vite:beforeFullReload", (payload: { path?: string; triggere
   if (/[\\/]projects[\\/][\w-]+[\\/](drafts[\\/]|preview\.css)/.test(cause)) payload.path = "/__canvas-skip-reload.html"
 })
 
-const id = new URLSearchParams(location.search).get("p") ?? Object.keys(projects)[0]
-const project = projects[id]
-document.title = project ? `${project.manifest.name} · project canvas` : "Project canvas"
 
 /**
- * A project holds two canvases: its components, and its user flows. They link both ways: a component in a
- * flow screen opens on the Components canvas, and a component lists the flow screens it appears in.
+ * A project holds its canvases: components, user flows, the map of every screen, and the audit of every open
+ * issue. They link both ways: a component in a flow screen opens on the Components canvas, and a component lists the
+ * flow screens it appears in.
  */
 type Focus = { entry?: string; screen?: string; tab?: "checks" | "actions"; from?: { key: string; title: string } }
 
+/** Every canvas, with the live checks of components nobody has opened yet running behind it. */
 function Workspace({ project }: { project: Project }) {
-  const [canvas, setCanvasState] = useState<CanvasId>(() => (new URLSearchParams(location.search).get("c") === "flows" ? "flows" : "components"))
-  const [focus, setFocus] = useState<Focus>({})
-  const go = (c: CanvasId, f: Focus = {}) => {
-    const q = new URLSearchParams(location.search)
-    if (c === "flows") q.set("c", "flows")
-    else q.delete("c")
-    history.replaceState(null, "", `?${q}${c === "flows" ? "" : location.hash}`)
-    setFocus(f)
-    setCanvasState(c)
+  return (
+    <>
+      <Recover>
+        <Canvases project={project} />
+        <BackgroundChecks project={project} />
+      </Recover>
+      <SaveStatus />
+    </>
+  )
+}
+
+/** Something on a canvas failed: say so and offer a way back, instead of an empty page. */
+class Recover extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
   }
-  if (canvas === "flows") {
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div role="alert" className="mx-auto mt-16 max-w-lg rounded-xl border p-5 text-sm">
+        <h1 className="text-base font-semibold">This canvas could not be shown</h1>
+        <p className="text-muted-foreground mt-2 leading-snug">
+          Something it reads did not have the shape it expects. That is often a review file in <code>src/projects/{parsePath(location.pathname).project}/review/</code> edited by hand or by another tool. Nothing was changed.
+        </p>
+        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-[12px] whitespace-pre-wrap">{this.state.error.message}</pre>
+        <button onClick={() => location.reload()} className="bg-foreground text-background mt-3 rounded-md px-3 py-1.5 font-medium">
+          Reload
+        </button>
+      </div>
+    )
+  }
+}
+
+function Canvases({ project }: { project: Project }) {
+  const id = project.manifest.id
+  const navigate = useNavigate()
+  const location = useLocation()
+  const named = parsePath(location.pathname)
+  // a canvas this project does not have (flows without traced flows) opens Components
+  const canvas: CanvasId = named.canvas && canvasesOf(project).some((x) => x.id === named.canvas) ? named.canvas : "components"
+  // a link to a selected component or screen opens it; Back and Forward bring back what the address names
+  const [focus, setFocus] = useState<Focus>(() => ({ entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined }))
+  useEffect(() => {
+    const onPop = () => setFocus({ entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined })
+    window.addEventListener("popstate", onPop)
+    return () => window.removeEventListener("popstate", onPop)
+  }, [])
+  const go = (c: CanvasId, f: Focus = {}) => {
+    // a new canvas is a step Back can return to; what was selected on the old one does not carry over
+    const q = new URLSearchParams()
+    if (f.entry) q.set("e", f.entry)
+    if (f.screen) q.set("s", f.screen)
+    const s = q.toString()
+    navigate(`${projectPath(id, c)}${s ? `?${s}` : ""}`, { replace: c === canvas })
+    setFocus(f)
+  }
+  /** The Components canvas's page is in the path (replacing the address: paging is not a step for Back). */
+  const setPage = (page: string) => {
+    const to = projectPath(id, "components", page)
+    if (to !== location.pathname) navigate(`${to}${location.search}`, { replace: true })
+  }
+  if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("map", { screen })} setCanvas={go} />
+  if (canvas === "flows" || canvas === "map") {
     // Components the flows can link to: everything in the manifest, plus new code from main.
     const pages: Page[] = withFound(project, [
       ...project.manifest.pages,
       { id: "__incoming", title: "", kind: "review", blurb: "", sections: [{ title: "", entries: project.changes.added.map((a) => ({ id: autoId(a.file, a.name), title: a.name, where: `${a.file}:${a.line}`, confidence: "assumed" as const })) }] },
     ])
-    return <FlowsCanvas project={project} pages={pages} focusScreen={focus.screen} openEntry={(entry, tab, from) => go("components", { entry, tab, from })} setCanvas={go} />
+    const openEntry = (entry: string, tab?: "checks" | "actions", from?: { key: string; title: string }) => go("components", { entry, tab, from })
+    if (canvas === "map") return <MapCanvas project={project} pages={pages} focusScreen={focus.screen} openEntry={openEntry} openScreen={(screen) => go("flows", { screen })} setCanvas={go} />
+    return <FlowsCanvas project={project} pages={pages} focusScreen={focus.screen} openEntry={openEntry} setCanvas={go} />
   }
-  return <ProjectCanvas project={project} focusEntry={focus.entry} focusTab={focus.tab} focusFrom={focus.from} key={focus.entry ?? "all"} openScreen={(screen) => go("flows", { screen })} setCanvas={go} />
+  return <ProjectCanvas project={project} page={named.page} setPage={setPage} focusEntry={focus.entry} focusTab={focus.tab} focusFrom={focus.from} key={focus.entry ?? "all"} openScreen={(screen) => go("flows", { screen })} setCanvas={go} />
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    {project ? (
-      <Workspace project={project} />
-    ) : (
-      <div className="p-8">
-        <h1 className="text-lg font-semibold">No project “{id}”</h1>
+/** /p/<project>/…: the project's canvases. A project changes everything, so each one starts fresh (key). */
+function ProjectRoute() {
+  const { project: id = "" } = useParams()
+  const project = projects[id]
+  useEffect(() => {
+    document.title = project ? `${project.manifest.name} · motioncn` : "motioncn"
+  }, [project])
+  return project ? <Workspace key={id} project={project} /> : <NoProject id={id} />
+}
+
+function NoProject({ id }: { id?: string }) {
+  return (
+    <div className="p-8">
+      <h1 className="text-lg font-semibold">{id ? `No project “${id}”` : "No projects yet"}</h1>
+      {Object.keys(projects).length ? (
         <ul className="mt-3 list-disc pl-5">
           {Object.keys(projects).map((p) => (
             <li key={p}>
-              <a className="underline" href={`?p=${p}`}>{projects[p].manifest.name}</a>
+              <a className="underline" href={projectPath(p)}>{projects[p].manifest.name}</a>
             </li>
           ))}
         </ul>
-      </div>
-    )}
+      ) : (
+        <div className="mt-4 max-w-md rounded-xl border p-3">
+          <p className="text-muted-foreground mb-2 text-sm">Add a repo to review: its components, user flows and an audit of every issue.</p>
+          <AddProject onClose={() => {}} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Unknown() {
+  return <NoProject id={useLocation().pathname} />
+}
+
+const first = Object.keys(projects)[0]
+const router = createBrowserRouter([
+  { path: "/", element: first ? <Navigate to={projectPath(first)} replace /> : <NoProject /> },
+  { path: "/p/:project/*", element: <ProjectRoute /> },
+  { path: "*", element: <Unknown /> },
+])
+
+// the reconnect in index.html stands down
+;(window as { __canvasStarted?: boolean }).__canvasStarted = true
+dispatchEvent(new Event("canvas:started"))
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <RouterProvider router={router} />
   </StrictMode>,
 )

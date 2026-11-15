@@ -1,0 +1,13 @@
+diff --git a/vite.config.ts b/vite.config.ts
+index a4f837e..500786d 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -11,6 +11,8 @@ export default defineConfig({
+   base: "./",
+   plugins: [externalRepos(projects), canvasSwap(projects), canvasApi(projects), react(), tailwindcss()],
+   resolve: {
++    // A scanned repo has its own node_modules; one React for everything, or hooks fail in its components
++    dedupe: ["react", "react-dom"],
+     // "@/" is resolved by externalRepos() so it can mean a different root inside a scanned repo
+     alias: projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
+   },

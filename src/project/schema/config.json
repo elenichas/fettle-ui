@@ -1,0 +1,81 @@
+{
+  "id": "",
+  "name": "",
+  "repo": "",
+  "css": "",
+  "publicDir": "",
+  "sourceDirs": [
+    ""
+  ],
+  "exclude": [
+    ""
+  ],
+  "library": [
+    ""
+  ],
+  "unusedKit": "",
+  "rules": "",
+  "stubs": {
+    "path/to/module.tsx": ""
+  },
+  "watch": {
+    "branch": "",
+    "intervalSec": 0
+  },
+  "navigation": {
+    "also": [
+      ""
+    ]
+  },
+  "autofix": {
+    "text": [
+      ""
+    ],
+    "surface": [
+      ""
+    ],
+    "border": [
+      ""
+    ],
+    "typeScale": [
+      0
+    ],
+    "minText": 0,
+    "radius": [
+      0
+    ],
+    "grid": 0,
+    "page": "",
+    "recipes": {
+      "_source": "",
+      "card": "",
+      "heading": "",
+      "body": "",
+      "caption": "",
+      "input": "",
+      "choiceGroup": "",
+      "choice": "",
+      "action": {
+        "component": "",
+        "from": "",
+        "props": ""
+      },
+      "image": {
+        "component": "",
+        "from": "",
+        "className": ""
+      }
+    },
+    "typeSteps": {
+      "sm": 0
+    }
+  },
+  "checks": [
+    {
+      "name": "",
+      "run": [
+        ""
+      ]
+    }
+  ]
+}

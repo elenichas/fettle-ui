@@ -1,11 +1,18 @@
+import { SidebarToggle } from "./sidebar"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Accessibility, Check, GitBranch, ClipboardCopy, Columns3, Download, ListChecks, Maximize, Minus, Monitor, PanelLeft, Plus, Smartphone, Tablet, Trash2 } from "lucide-react"
+import { Check, ClipboardCopy, Columns3, Download, ListChecks, Monitor, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
 import { agentBrief, collectDrafts, decisionsFile, type Decisions } from "./decisions"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
+import type { Row } from "./work-list"
+import { BranchesMenu } from "./branches-menu"
+import { AiActivity } from "./ai-activity"
+import { PoliciesMenu } from "./policies-panel"
+import type { Applied } from "./review-model"
+import { ZoomWidget } from "./zoom-widget"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -35,23 +42,15 @@ type Props = {
   entries: Entry[]
   drafts: Set<string>
   setCanvas: (c: CanvasId) => void
+  rows: Row[]
+  openEntry: (id: string) => void
+  openEntryByKey: (draftKey: string) => void
+  applied: Applied[]
+  /** Approved entries Apply in repo can take now. */
+  ready: Array<{ title: string; apply: () => Promise<void> }>
 }
 
-const bar = "bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
-
-function IconBtn({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: ReactNode }) {
-  return (
-    <button
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn("flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
-    >
-      {children}
-    </button>
-  )
-}
+const bar = "bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
 
 const VIEWPORT_OPTIONS: Array<{ id: ViewportMode; label: string; icon: typeof Monitor }> = [
   { id: "phone", label: "Phone 390", icon: Smartphone },
@@ -60,7 +59,26 @@ const VIEWPORT_OPTIONS: Array<{ id: ViewportMode; label: string; icon: typeof Mo
   { id: "all", label: "All three widths", icon: Columns3 },
 ]
 
+/**
+ * The toolbar wraps onto two rows on narrower windows. Its height is published as --canvas-top so panels,
+ * banners and "fit" keep clear of it.
+ */
+export function useToolbarHeight() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--canvas-top", `${Math.ceil(el.getBoundingClientRect().bottom) + 8}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return ref
+}
+/** Where content can start below the toolbar, in px. */
+export const canvasTop = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--canvas-top")) || 64
+
 export function ProjectToolbar(p: Props) {
+  const toolbar = useToolbarHeight()
   const counts = (pg: Page) => pg.sections.reduce((n, s) => n + s.entries.length, 0)
   const library = p.pages.filter((pg) => pg.kind !== "review")
   const review = p.pages.find((pg) => pg.kind === "review")
@@ -75,62 +93,98 @@ export function ProjectToolbar(p: Props) {
       {badge}
     </button>
   )
+  const current = VIEWPORT_OPTIONS.find((v) => v.id === p.viewport) ?? VIEWPORT_OPTIONS[0]
+  const sep = <span className="bg-border mx-1 h-6 w-px shrink-0" aria-hidden="true" />
   return (
-    <div className="pointer-events-none absolute top-3 right-3 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
-      <div className={bar}>
-        <IconBtn label={p.sidebarOpen ? "Hide canvases" : "Show canvases"} active={p.sidebarOpen} onClick={p.toggleSidebar}>
-          <PanelLeft />
-        </IconBtn>
-        {!p.sidebarOpen && <div className="px-1.5 text-sm font-semibold">{p.project.manifest.name}</div>}
-        {!!p.project.flows.length && <CanvasSwitch current="components" set={p.setCanvas} />}
-        <span className="bg-border mx-1 h-6 w-px" />
+    // one row, in sections: where you are (canvas, page) · how you look at it (view) · tools; zoom is on the canvas
+    <>
+    <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
+      {/* menus open below it, so it does not scroll: on a narrow window it wraps instead */}
+      <div className={cn(bar, "w-fit flex-nowrap whitespace-nowrap max-md:flex-wrap")}>
+        <SidebarToggle open={p.sidebarOpen} onToggle={p.toggleSidebar} />
+        {/* the sidebar lists the canvases; with it closed, the switch is here */}
+        {!p.sidebarOpen && (
+          <>
+            <div className="px-1.5 text-sm font-semibold max-2xl:hidden">{p.project.manifest.name}</div>
+            <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
+          </>
+        )}
+        {sep}
         <nav className="flex items-center gap-0.5" aria-label="Pages">
-          <span className="text-muted-foreground px-1 text-[10px] font-semibold tracking-wider uppercase">Library</span>
-          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[11px] tabular-nums">{counts(pg)}</span>))}
-          {review && (
-            <>
-              <span className="bg-border mx-1 h-6 w-px" />
-              {tab(
-                review,
-                <span className={cn("rounded-full px-1.5 text-[11px] font-semibold tabular-nums", p.reviewCount ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
-                  {p.reviewCount}
-                </span>,
-              )}
-            </>
-          )}
+          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[12px] tabular-nums">{counts(pg)}</span>))}
+          {review &&
+            tab(
+              review,
+              <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", p.reviewCount ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+                {p.reviewCount}
+              </span>,
+            )}
         </nav>
+        {sep}
+        <div className="flex items-center gap-0.5" role="group" aria-label="View">
+          <ViewMenu icon={<current.icon className="size-4" />}>
+            <label className="flex items-center justify-between gap-3 text-[13px]">
+              <span className="text-muted-foreground">Theme</span>
+              <select aria-label="Theme" value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 max-w-48 min-w-0 rounded-md border bg-transparent px-1.5 text-[13px] font-medium outline-none" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`}>
+                {p.themes.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </select>
+            </label>
+            <div>
+              <p className="text-muted-foreground mb-1 text-[13px]">Width of screens and sheets</p>
+              <div className="grid grid-cols-2 gap-1">
+                {VIEWPORT_OPTIONS.map((v) => (
+                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px]", p.viewport === v.id ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
+                    <v.icon className="size-4" /> {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-[13px]" title="Hide approved changes the repo does not have yet">
+              <input type="checkbox" checked={p.onlyMain} onChange={() => p.setOnlyMain(!p.onlyMain)} className="accent-foreground" /> Show only what is in main
+            </label>
+            <label className="flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-foreground" /> Accessibility checks on the components
+            </label>
+          </ViewMenu>
+        </div>
+        {sep}
+        <div className="ml-auto flex items-center gap-0.5" role="group" aria-label="Tools">
+          <PoliciesMenu
+            project={p.project.manifest.id}
+            styling={(p.project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}
+            themes={(p.project.scan as unknown as { themes?: Array<{ id: string; name: string }> }).themes}
+          />
+          <BranchesMenu project={p.project} applied={p.applied} openEntry={(k) => p.openEntryByKey(k)} ready={p.ready} />
+          <DecisionsMenu {...p} />
+          <AiActivity project={p.project.manifest.id} />
+        </div>
       </div>
+    </div>
+    <ZoomWidget zoom={p.zoom} zoomIn={p.zoomIn} zoomOut={p.zoomOut} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
+    </>
+  )
+}
 
-      <div className={bar}>
-        <label className="flex items-center gap-1.5 pl-1.5 text-sm">
-          <span className="text-muted-foreground text-xs">Theme</span>
-          <select value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none" title={p.theme.note}>
-            {p.themes.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-        </label>
-        <span className="bg-border mx-0.5 h-5 w-px" />
-        {VIEWPORT_OPTIONS.map((v) => (
-          <IconBtn key={v.id} label={`${v.label} (screens and sheets)`} active={p.viewport === v.id} onClick={() => p.setViewport(v.id)}>
-            <v.icon />
-          </IconBtn>
-        ))}
-        <span className="bg-border mx-0.5 h-5 w-px" />
-        <IconBtn label={p.onlyMain ? "Showing only what is in main" : "Show only what is in main (hide approved changes the repo does not have yet)"} active={p.onlyMain} onClick={() => p.setOnlyMain(!p.onlyMain)}>
-          <GitBranch />
-        </IconBtn>
-        <IconBtn label="Accessibility badges" active={p.showA11y} onClick={() => p.setShowA11y(!p.showA11y)}>
-          <Accessibility />
-        </IconBtn>
-        <span className="bg-border mx-0.5 h-5 w-px" />
-        <IconBtn label="Zoom out" onClick={p.zoomOut}><Minus /></IconBtn>
-        <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{Math.round(p.zoom * 100)}%</span>
-        <IconBtn label="Zoom in" onClick={p.zoomIn}><Plus /></IconBtn>
-        <IconBtn label="Fit page (Shift+1)" onClick={p.fit}><Maximize /></IconBtn>
-        <span className="bg-border mx-0.5 h-5 w-px" />
-        <DecisionsMenu {...p} />
-      </div>
+/** Theme, widths and what the frames show, in one menu; its button shows the width in use. */
+function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+    window.addEventListener("pointerdown", close)
+    window.addEventListener("keydown", esc)
+    return () => (window.removeEventListener("pointerdown", close), window.removeEventListener("keydown", esc))
+  }, [open])
+  return (
+    <div ref={ref} className="relative">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
+        {icon} View
+      </button>
+      {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
     </div>
   )
 }
@@ -163,14 +217,14 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
   const n = decisions.count + Object.keys(readPlan(project.manifest.id).choices).length
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="bg-primary text-primary-foreground flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium">
-        <ListChecks className="size-4" /> Decisions
-        <span className="bg-primary-foreground/20 rounded px-1 text-[11px] tabular-nums">{n}</span>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Export the decisions, or clear them">
+        <ListChecks className="size-4" /> <span className="max-2xl:sr-only">Decisions</span>
+        <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{n}</span>
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-80 rounded-xl border p-2 shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(20rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-2 shadow-lg">
           <p className="text-muted-foreground px-2 py-1.5 text-xs">
-            {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They stay in this browser until you export them. Approved fixes are exported with their draft code.
+            {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
           </p>
           {[
             { label: "Download decisions.json", hint: "The file an agent reads", icon: Download, run: download },
@@ -184,14 +238,26 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
               </span>
             </button>
           ))}
+          {/* the two that undo work, apart from the exports */}
+          <div className="bg-border mx-2 my-1 h-px" role="separator" />
           <button
             disabled={!n}
             onClick={() => {
-              if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) for (const id of Object.keys(decisions.map)) decisions.set(id, null, "")
+              if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) decisions.clear()
             }}
-            className="text-destructive hover:bg-destructive/10 mt-1 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
+            className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
           >
             <Trash2 className="size-4" /> Clear decisions
+          </button>
+          <button
+            onClick={() => {
+              if (!confirm("Reset this browser's view settings (theme, width, sidebar, layout)? Decisions and fixes are saved in the project and are not touched.")) return
+              for (const k of Object.keys(localStorage)) if (k.startsWith("motioncn:")) localStorage.removeItem(k)
+              location.reload()
+            }}
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"
+          >
+            <RotateCcw className="size-4" /> Reset view settings
           </button>
         </div>
       )}

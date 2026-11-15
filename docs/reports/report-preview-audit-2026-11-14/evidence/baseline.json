@@ -1,0 +1,35 @@
+{
+  "commit": "28505d0f9f29492ef2243c5ecd3609023b5e481f",
+  "files": [
+    {
+      "file": "src/project/main.tsx",
+      "matchesBaseline": true,
+      "sha256": "68c2212a1edd6cf8bffc0545f8133ed16c26f6a5898c77510c13f579eb747519"
+    },
+    {
+      "file": "src/project/audit.ts",
+      "matchesBaseline": true,
+      "sha256": "f8b6cd7fbb9b32dc041f96b745e503e324d67e3b1c530c44f5c55b79ceee1b70"
+    },
+    {
+      "file": "src/project/audit-data.ts",
+      "matchesBaseline": true,
+      "sha256": "3d2e85ac6e8972284157ceb068061af49ef993b193f093be3d7c2df6e60f4ea1"
+    },
+    {
+      "file": "src/project/store.ts",
+      "matchesBaseline": true,
+      "sha256": "3158df6f1c3038b1aa8def5e29e07d32bcc12bbb4a3c40606f69dfd0befae5c0"
+    },
+    {
+      "file": "vite.canvas.ts",
+      "matchesBaseline": true,
+      "sha256": "9ac6349e9f48ff497590d6caee1d54f5838e0af21ba2ce2e4ed6abb386333173"
+    },
+    {
+      "file": "scripts/onboard/onboard.mjs",
+      "matchesBaseline": true,
+      "sha256": "cdeda8907252eb63f36b1bcdcc387d2c5738fd1fcdfab09481f9bcec1b45fada"
+    }
+  ]
+}

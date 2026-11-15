@@ -37,8 +37,6 @@ import { CommandPalette } from "@/components/motion/command-palette"
 import { TestimonialStack } from "@/components/motion/testimonial-stack"
 import { FeatureBento } from "@/components/motion/feature-bento"
 import { ImageGeneration } from "@/components/motion/image-generation"
-import { SpringLab } from "@/canvas/spring-lab"
-import { IntroNote } from "@/canvas/intro-note"
 
 export type Entry = {
   kind: string
@@ -51,7 +49,6 @@ export type Entry = {
 }
 
 export const registry: Record<string, Entry> = {
-  intro: { kind: "intro", title: "Start here", base: "—", component: IntroNote },
   pomodoro: { kind: "pomodoro", title: "Pomodoro Timer", base: "Card · Tabs · Button", component: PomodoroTimer, file: "pomodoro-timer" },
   swipedel: { kind: "swipedel", title: "Swipe to Delete", base: "Button", component: SwipeToDelete, file: "swipe-to-delete" },
   slideconfirm: { kind: "slideconfirm", title: "Slide to Confirm", base: "Card · Button", component: SlideToConfirm, file: "slide-to-confirm" },
@@ -64,7 +61,6 @@ export const registry: Record<string, Entry> = {
   testimonials: { kind: "testimonials", title: "Testimonial Stack", base: "Card · Button", component: TestimonialStack, file: "testimonial-stack" },
   bento: { kind: "bento", title: "Feature Bento", base: "Card", component: FeatureBento, file: "feature-bento" },
   imagegen: { kind: "imagegen", title: "Image Generation", base: "Card · Input · Button", component: ImageGeneration, file: "image-generation" },
-  springlab: { kind: "springlab", title: "Spring Lab", base: "—", component: SpringLab },
 
   weather: { kind: "weather", title: "Weather Widget", base: "Card · Tabs", component: WeatherWidget, file: "weather-widget" },
   mood: { kind: "mood", title: "Mood Slider", base: "Slider", component: MoodSlider, file: "mood-slider" },
@@ -153,28 +149,4 @@ export const categories: Category[] = [
     built: ["reasoning", "prompt", "agent", "voice", "imagegen"],
     next: [],
   },
-]
-
-export type FrameData = {
-  id: string
-  kind: string
-  x: number
-  y: number
-  w: number
-  theme?: string
-  mode?: "light" | "dark"
-  group?: "compare"
-  state?: "enabled" | "hover" | "disabled"
-  radius?: number
-}
-
-export const COL = 440
-export const W = 400
-export const ROW = 720
-export const SECTION_X = 0
-
-export const initialFrames = (): FrameData[] => [
-  { id: "intro", kind: "intro", x: -COL - 80, y: 0, w: W },
-  { id: "springlab", kind: "springlab", x: -COL - 80, y: ROW, w: W },
-  ...categories.flatMap((c, r) => c.built.map((kind, i) => ({ id: kind, kind, x: SECTION_X + i * COL, y: r * ROW, w: W }))),
 ]

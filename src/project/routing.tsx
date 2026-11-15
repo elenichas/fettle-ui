@@ -44,7 +44,7 @@ export function routeFindings(findings: LiveFinding[], self?: string | null): Ro
 const HOW: Array<[RegExp, string]> = [
   [/text contrast/i, "Text needs 4.5:1 against what is behind it (3:1 from 24px, or 19px bold). Use a darker or lighter text token, or change the surface under it."],
   [/graphic contrast/i, "Icons and control outlines need 3:1 against what is behind them. Change the icon colour, or give the control a visible fill or border."],
-  [/target size/i, "Make the control at least 44 by 44px. Padding counts, so the visible shape can stay small."],
+  [/target size/i, "Make the control at least 24 by 24px (WCAG AA), or the size the Fix guide's target policy asks for. Padding counts, so the visible shape can stay small."],
   [/accessible name/i, "Give the control a name: visible text, or an aria-label when it is only an icon."],
   [/keyboard/i, "It must be reachable with Tab and work with Enter or Space: use a real button or link."],
   [/fits the screen/i, "Something is wider than the screen at this width: let it wrap or shrink instead of using a fixed width."],
@@ -83,9 +83,9 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                       : `Fix in ${r.target!.name}`}
                   <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">{r.findings.length}</span>
                 </p>
-                <p className="text-muted-foreground mt-0.5 text-[11.5px] leading-snug">
+                <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">
                   {r.kind === "unknown"
-                    ? "Not written by a component the scanner knows."
+                    ? "It comes from code outside the library and the components the scanner found."
                     : r.kind === "here"
                       ? r.findings.some((f) => f.scope === "usage")
                         ? `${r.why ?? "It restyles a library component"}. The library component is fine: change it here.`
@@ -104,10 +104,10 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                       {f.check} {f.value} <span className="text-muted-foreground">on {f.what}</span>
                     </li>
                   ))}
-                  {r.findings.length > 4 && <li className="text-muted-foreground text-[11.5px]">and {r.findings.length - 4} more</li>}
+                  {r.findings.length > 4 && <li className="text-muted-foreground text-[12px]">and {r.findings.length - 4} more</li>}
                 </ul>
                 {howFor(r).map((h) => (
-                  <p key={h} className="bg-muted/70 mt-2 rounded-md px-2 py-1.5 text-[11.5px] leading-snug">
+                  <p key={h} className="bg-muted/70 mt-2 rounded-md px-2 py-1.5 text-[12px] leading-snug">
                     <span className="font-semibold">How: </span>
                     {h}
                   </p>
@@ -124,7 +124,7 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                     Fix there <ArrowUpRight className="size-3.5" />
                   </button>
                 ) : (
-                  <span className="text-muted-foreground shrink-0 rounded-md border border-dashed px-1.5 py-1 text-[11px]" title={`${r.target!.file}:${r.target!.line}`}>
+                  <span className="text-muted-foreground shrink-0 rounded-md border border-dashed px-1.5 py-1 text-[12px]" title={`${r.target!.file}:${r.target!.line}`}>
                     Not on the canvas
                   </span>
                 ))}

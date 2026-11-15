@@ -1,7 +1,11 @@
+import { centre } from "./centre"
 /**
  * Reaches a screen of the app the way a user does: by pressing things, in order.
  * A step is the visible name of a control ("Plan a stay"); "tab:Plan" looks only among navigation tabs;
  * "see:…" waits for a control without pressing it (a screen that opens by itself, after a splash).
+ * "maybe:…" presses a control only if the app shows it at this width (a phone's menu button), and goes on either way.
+ * "drag:<css selector>:x1,y1>x2,y2" presses, moves and releases the mouse on an element, in percent of its box
+ * (drawing a box on a map or a canvas, which no control can do).
  * Each step waits for its control to appear (splash screens, transitions), so no timings are written down.
  */
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -14,10 +18,19 @@ function visible(el: HTMLElement) {
   return true
 }
 
+/** A visible control that opens a menu and is closed: aria-expanded="false" with a popup or a menu-like name. */
+function closedMenu(): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>("button[aria-expanded='false'], [role='button'][aria-expanded='false'], button[aria-haspopup]:not([aria-expanded='true'])")].filter(visible)
+  const named = (el: HTMLElement) => /menu|navigation|nav\b|open|toggle|more|sidebar|☰/i.test(`${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("title") ?? ""} ${el.textContent ?? ""} ${el.className}`)
+  // many menu buttons say nothing of their state: a hamburger icon (lucide's "menu", a "menu" label) is the sign
+  const icon = [...document.querySelectorAll<HTMLElement>("button, [role='button']")].filter((el) => visible(el) && el.getAttribute("aria-expanded") !== "true" && (!!el.querySelector("svg[class*='menu' i]") || /^(menu|open menu|toggle menu|navigation)$/i.test((el.getAttribute("aria-label") ?? el.textContent ?? "").trim())))
+  return all.find(named) ?? (all.length === 1 ? all[0] : null) ?? icon[0] ?? null
+}
+
 function find(step: string): HTMLElement | null {
   const tab = step.startsWith("tab:")
   const want = norm(tab ? step.slice(4) : step)
-  const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link']")].filter(visible)
+  const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'], [role='checkbox'], [role='switch']")].filter(visible)
   const name = (el: HTMLElement) => norm(el.getAttribute("aria-label") ?? el.textContent ?? "")
   // The topmost match wins: a sheet's button over one with the same name on the page under it.
   const onTop = (els: HTMLElement[]) =>
@@ -27,6 +40,53 @@ function find(step: string): HTMLElement | null {
       return !!hit && (el.contains(hit) || hit.contains(el))
     }) ?? els[0] ?? null
   return onTop(all.filter((el) => name(el) === want)) ?? onTop(all.filter((el) => name(el).startsWith(want))) ?? (tab ? onTop(all.filter((el) => name(el).includes(want))) : null)
+}
+
+/** Press, move and release on an element (both mouse and pointer events, which map and canvas libraries listen to). */
+async function drag(spec: string): Promise<boolean> {
+  const m = spec.match(/^(.+):([\d.]+),([\d.]+)>([\d.]+),([\d.]+)$/)
+  if (!m) return false
+  const [, selector, x1, y1, x2, y2] = m
+  let el: HTMLElement | null = null
+  for (const until = Date.now() + 9000; !el && Date.now() < until; ) {
+    el = document.querySelector<HTMLElement>(selector)
+    if (!el || !visible(el)) (el = null), await wait(150)
+  }
+  if (!el) return false
+  const r = el.getBoundingClientRect()
+  const at = (px: string, py: string) => ({ clientX: r.left + (r.width * Number(px)) / 100, clientY: r.top + (r.height * Number(py)) / 100 })
+  const fire = (type: string, p: { clientX: number; clientY: number }) => {
+    const target = document.elementFromPoint(p.clientX, p.clientY) ?? el!
+    const init = { bubbles: true, cancelable: true, view: window, button: 0, buttons: type.endsWith("up") ? 0 : 1, ...p }
+    target.dispatchEvent(type.startsWith("pointer") ? new PointerEvent(type, { ...init, pointerId: 1, pointerType: "mouse", isPrimary: true }) : new MouseEvent(type, init))
+  }
+  const a = at(x1, y1)
+  const b = at(x2, y2)
+  fire("pointerdown", a)
+  fire("mousedown", a)
+  for (let i = 1; i <= 8; i++) {
+    const p = { clientX: a.clientX + ((b.clientX - a.clientX) * i) / 8, clientY: a.clientY + ((b.clientY - a.clientY) * i) / 8 }
+    fire("pointermove", p)
+    fire("mousemove", p)
+    await wait(30)
+  }
+  fire("pointerup", b)
+  fire("mouseup", b)
+  return true
+}
+
+/**
+ * Press a control the way a mouse does: pointer and mouse down, up, then click. Menus and popovers (Radix, Headless UI)
+ * often open on pointer down, which a bare click() never sends.
+ */
+function press(el: HTMLElement) {
+  const r = el.getBoundingClientRect()
+  const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true, view: window, button: 0 }
+  el.dispatchEvent(new PointerEvent("pointerdown", { ...at, buttons: 1, pointerId: 1, pointerType: "mouse", isPrimary: true }))
+  el.dispatchEvent(new MouseEvent("mousedown", { ...at, buttons: 1 }))
+  el.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0, pointerId: 1, pointerType: "mouse", isPrimary: true }))
+  el.dispatchEvent(new MouseEvent("mouseup", { ...at, buttons: 0 }))
+  el.click()
 }
 
 /** Resolves once nothing on the page has changed for a moment: entrance animations are over. */
@@ -45,20 +105,54 @@ function settled(quiet = 700, max = 6000) {
   })
 }
 
-export async function drive(steps: string[]): Promise<{ ok: boolean; done: number; wanted?: string }> {
+export async function drive(steps: string[], onStep?: (i: number) => void): Promise<{ ok: boolean; done: number; wanted?: string }> {
+  let last: HTMLElement | null = null
   for (let i = 0; i < steps.length; i++) {
+    onStep?.(i)
+    if (steps[i].startsWith("drag:")) {
+      if (!(await drag(steps[i].slice(5)))) return { ok: false, done: i, wanted: steps[i] }
+      await wait(400)
+      continue
+    }
     const see = steps[i].startsWith("see:")
-    const step = see ? steps[i].slice(4) : steps[i]
+    // "maybe:" presses a control only where the app shows it (a menu button that exists only on a phone)
+    const maybe = steps[i].startsWith("maybe:")
+    const step = see ? steps[i].slice(4) : maybe ? steps[i].slice(6) : steps[i]
     let el: HTMLElement | null = null
-    for (const until = Date.now() + 9000; !el && Date.now() < until; ) {
+    for (const until = Date.now() + (maybe ? 1200 : 9000); !el && Date.now() < until; ) {
       el = find(step)
       if (!el) await wait(150)
     }
+    if (!el && maybe) continue
+    // Not on screen: it may be behind a closed menu (a phone's navigation). Open the menu the app shows, once,
+    // and look again, so flows need no width-specific steps.
+    if (!el && !see) {
+      const menu = closedMenu()
+      if (menu) {
+        press(menu)
+        for (const until = Date.now() + 2500; !el && Date.now() < until; ) {
+          await wait(150)
+          el = find(step)
+        }
+      }
+    }
+    // A menu or popover the previous step opened may have closed again (another frame on the canvas took the focus):
+    // press the previous control once more and look again. Only while it is still on the page: a link the app has
+    // removed (its route changed) would be followed by the browser itself, out of the preview.
+    if (!el && i > 0 && last?.isConnected) {
+      press(last)
+      for (const until = Date.now() + 3000; !el && Date.now() < until; ) {
+        await wait(150)
+        el = find(step)
+      }
+    }
     if (!el) return { ok: false, done: i, wanted: step.replace(/^tab:/, "") }
     if (see) continue
-    el.scrollIntoView({ block: "center" })
-    el.click()
-    await wait(500)
+    centre(el)
+    press(el)
+    last = el
+    // the next press once the page has stopped changing (not a fixed half second: most steps settle much sooner)
+    await settled(150, 1500)
   }
   await settled()
   return { ok: true, done: steps.length }

@@ -1,16 +1,19 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { ownerIn } from "./decisions"
+import { tabKeys } from "./tab-keys"
 import { motion } from "motion/react"
-import { FileCode2, Lightbulb, ListChecks, Wrench, X } from "lucide-react"
+import { FileCode2, ListChecks, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Decision, Entry } from "./types"
 import type { FrameA11y } from "./project-frame"
-import type { DecisionRecord } from "./decisions"
+import type { DecisionRecord, Dispositions } from "./decisions"
 import { autofixCodeApi } from "./draft-api"
 import { useAiFixer, type AutofixReport } from "./fix-step"
-import { STATUS, actionable, type Applied, type FixType, type Status } from "./review-model"
+import { autofixBlocked, openFindings, type Applied, type FixType, type Status } from "./review-model"
 import type { ManualEdit, Picked } from "./manual"
-import { ChecksTab } from "./panel-checks"
+import { ChecksTab, type AutofixPreview } from "./panel-checks"
+import { Badges } from "./badges"
 import { ActionsTab } from "./panel-actions"
 import type { ResponsiveResult } from "./responsive"
 import type { RoutingInfo } from "./panel-checks"
@@ -21,6 +24,7 @@ type Props = {
   status: Status
   a11y?: FrameA11y
   hasDraft: boolean
+  hasCode: boolean
   applied?: Applied
   onDraftsChanged: () => void
   onAppliedChanged: () => void
@@ -46,6 +50,10 @@ type Props = {
   showAllWidths: () => void
   /** Where each fix belongs, and how far this component reaches. */
   routing: RoutingInfo
+  dispositions: Dispositions
+  /** Failing checks that appeared when main moved: "<check> on <what>" → the commit. */
+  newSince: Record<string, string>
+  logs: Record<string, string[]>
 }
 
 /**
@@ -62,16 +70,34 @@ export function DetailPanel(p: Props) {
   const [autofixError, setAutofixError] = useState<string | null>(null)
   const [autofixBusy, setAutofixBusy] = useState(false)
   useEffect(() => (setAutofixReport(null), setAutofixError(null)), [entry.id])
+  // After Autofix the canvas re-checks the result; a result with more failures than before is undone at once.
+  const guard = useRef<{ before: number; at: number } | null>(null)
+  useEffect(() => {
+    const g = guard.current
+    const r = a11y?.draft
+    // any result after the fix was written counts (the frame reloads with the new draft), a render failure included
+    if (!g || !r?.at || r.at < g.at) return
+    guard.current = null
+    if (r.issues <= g.before) return
+    void fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), action: "undo" }) }).then(() => {
+      p.onDraftsChanged()
+      setAutofixReport(null)
+      setAutofixError(`Autofix made it worse (${g.before} → ${r.issues} failing checks), so it was undone. Use Manual edit or AI fix for this one.`)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a11y?.draft?.at])
   const runAutofix = async () => {
     setAutofixBusy(true)
     setAutofixError(null)
     p.setShowOriginal(false)
     p.setFixing("autofix")
     const started = Date.now()
+    const before = (p.hasCode ? a11y?.draft?.issues : a11y?.current?.issues) ?? 0
     try {
       const report = await autofixCodeApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title })
       await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - started))))
       setAutofixReport(report)
+      if (report.changes.length) guard.current = { before, at: started }
       p.onDraftsChanged()
     } catch (e) {
       setAutofixError(String((e as Error).message))
@@ -80,6 +106,30 @@ export function DetailPanel(p: Props) {
       p.setFixing(null)
     }
   }
+  // Autofix dry run: what the rules would change on the version shown, so routes are honest before anything runs.
+  const [preview, setPreview] = useState<AutofixPreview>(null)
+  const [previewTick, setPreviewTick] = useState(0)
+  useEffect(() => {
+    const hot = import.meta.hot
+    const bump = (d: { project: string; key?: string }) => d.project === project.manifest.id && (!d.key || d.key === "policies") && setPreviewTick((n) => n + 1)
+    hot?.on("canvas:history", bump)
+    hot?.on("canvas:store", bump)
+    return () => {
+      hot?.off("canvas:history", bump)
+      hot?.off("canvas:store", bump)
+    }
+  }, [project.manifest.id])
+  useEffect(() => {
+    setPreview(null)
+    if (autofixBlocked(entry) || entry.confidence === "not-rendered") return
+    let alive = true
+    fetch("/__canvas/autofix-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, dry: true }) })
+      .then((r) => (r.ok ? r.json() : { changes: [] }))
+      .then((d) => alive && setPreview({ changes: d.changes ?? [] }), () => alive && setPreview({ changes: [] }))
+    return () => void (alive = false)
+    // keyed on the entry's identity, not the object: it is rebuilt on every render of the canvas
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.manifest.id, entry.id, entry.where, p.hasCode, previewTick, autofixReport])
   // AI fix: the cloud stays while Claude writes and while the canvas re-checks (and retries).
   useEffect(() => {
     if (fixer.busy) p.setShowOriginal(false)
@@ -88,7 +138,14 @@ export function DetailPanel(p: Props) {
   }, [fixer.busy])
 
   const fixed = hasDraft && !p.showOriginal
-  const open = fixed ? (a11y?.draft?.issues ?? 0) : actionable(entry, a11y).filter((n) => n.level !== "info").length
+  const reviewClosed = !!p.applied?.merged && !!p.applied.retired
+  // whose finding it is: the component that drew the element (from the live check), else the one this entry shows
+  const ownerOf = (t: string) =>
+    ownerIn([...(a11y?.current?.findings ?? []), ...(a11y?.draft?.findings ?? [])], t, entry.inPlace?.component ?? entry.title)
+  const disposition = (t: string) => p.dispositions.get(entry.id, t, ownerOf(t))
+  const openNotes = openFindings({ entry: fixed ? { ...entry, findings: [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition })
+  const open = openNotes.length
+  const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
   return (
     <motion.aside
@@ -96,7 +153,9 @@ export function DetailPanel(p: Props) {
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="bg-background absolute top-16 right-3 bottom-3 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg"
+      // on a phone it is a sheet from the bottom, the full width, the component it is about still in view above it
+      className="bg-background absolute right-3 bottom-3 z-10 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
+      style={{ top: "var(--canvas-top, 64px)" }}
       aria-label={`${entry.title} details`}
     >
       <header className="p-4 pb-0">
@@ -115,17 +174,9 @@ export function DetailPanel(p: Props) {
           </button>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>
-            {STATUS[status].label}
-          </span>
-          {entry.proposal && (
-            <span className="flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[11px] font-medium text-fuchsia-700">
-              <Lightbulb className="size-3" /> Proposal
-            </span>
-          )}
-          {hasDraft && p.showOriginal && <span className="rounded-full border border-dashed px-2 py-0.5 text-[11px]">Showing the original</span>}
+          <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} checked={!!(fixed ? a11y?.draft : a11y?.current)} />
         </div>
-        <div role="tablist" aria-label="Panel" className="mt-3 -mb-px flex gap-4 border-b">
+        <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
           {(
             [
               { id: "checks", label: "Checks", icon: ListChecks, badge: open },
@@ -136,11 +187,12 @@ export function DetailPanel(p: Props) {
               key={t.id}
               role="tab"
               aria-selected={panelTab === t.id}
+              tabIndex={panelTab === t.id ? 0 : -1}
               onClick={() => setPanelTab(t.id)}
               className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-[13px] font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
             >
               <t.icon className="size-3.5" /> {t.label}
-              {!!t.badge && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white tabular-nums">{t.badge}</span>}
+              {!!t.badge && <span className="rounded-full bg-red-500 px-1.5 text-[12px] font-semibold text-white tabular-nums">{t.badge}</span>}
             </button>
           ))}
         </div>
@@ -157,17 +209,26 @@ export function DetailPanel(p: Props) {
             allWidths={p.allWidths}
             showAllWidths={p.showAllWidths}
             routing={p.routing}
+            settle={settle}
+            settled={p.dispositions.map[entry.id] ?? {}}
+            reviewClosed={reviewClosed}
+            newSince={p.newSince}
+            preview={preview}
+            logs={p.logs}
             onSuggest={(t) => {
-              // Autofix runs when you press it; AI fix and Manual open their tools
-              p.setTab(t === "autofix" ? null : t)
+              // Autofix is instant, rule-based and can be undone: pressing it here runs it, and Actions shows what it
+              // changed, with Compare and approve next. AI fix (it costs a Claude call) and Manual edit open their tool
+              // there, ready to start.
+              p.setTab(t)
+              if (t === "autofix") void runAutofix()
               setPanelTab("actions")
             }}
           />
         ) : (
-          <ActionsTab {...p} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
-      <footer className="text-muted-foreground border-t px-4 py-2 text-[11px]">
+      <footer className="text-muted-foreground border-t px-4 py-2 text-[12px]">
         Scanned {new Date(project.scan.scannedAt).toLocaleString()} at {project.scan.commit}
       </footer>
     </motion.aside>

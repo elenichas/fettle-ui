@@ -10,7 +10,27 @@ type Fiber = { type: unknown; return: Fiber | null; alternate?: Fiber | null; _d
 type Author = { loc: Located; fiber: Fiber }
 
 let known = new Map<string, Located>()
-export function setKnown(components: Array<{ name: string; file: string; line: number; library: boolean }>) {
+/**
+ * A page project (no React) has no records of who drew what: its components are found by their CSS selector.
+ * Innermost match first, like React's owners.
+ */
+let bySelector: Array<{ loc: Located; selector: string }> = []
+const page = () => bySelector.length > 0
+const matches = (el: Element, selector: string) => {
+  try {
+    return el.matches(selector)
+  } catch {
+    return false
+  }
+}
+function pageTrail(el: Element): Array<{ loc: Located; el: Element }> {
+  const out: Array<{ loc: Located; el: Element }> = []
+  for (let n: Element | null = el; n && n !== document.body; n = n.parentElement)
+    for (const k of bySelector) if (matches(n, k.selector) && !out.some((o) => o.loc.name === k.loc.name)) out.push({ loc: k.loc, el: n })
+  return out
+}
+export function setKnown(components: Array<{ name: string; file: string; line: number; library: boolean; selector?: string }>) {
+  bySelector = components.filter((c) => c.selector).map((c) => ({ loc: { name: c.name, file: c.file, line: c.line, library: c.library }, selector: c.selector! }))
   known = new Map()
   // The first declaration of a name wins; library ones first, so a primitive is never shadowed by a local helper.
   for (const c of [...components].sort((a, b) => Number(b.library) - Number(a.library))) if (!known.has(c.name)) known.set(c.name, { name: c.name, file: c.file, line: c.line, library: c.library })
@@ -41,6 +61,7 @@ function authorOf(f: Fiber | null): Author | null {
 
 /** Components around an element, innermost first: who wrote it, who used that, and so on up to the app. */
 export function trail(el: Element): Located[] {
+  if (page()) return pageTrail(el).map((t) => t.loc)
   const out: Located[] = []
   for (let a = authorOf(fiberOf(el)); a && out.length < 12; a = authorOf(a.fiber)) out.push(a.loc)
   return out
@@ -48,6 +69,7 @@ export function trail(el: Element): Located[] {
 
 /** The outermost element a library component drew around `el`; for a composite's own markup, `el` itself. */
 export function rootOf(el: Element): Element {
+  if (page()) return pageTrail(el)[0]?.el ?? el
   const a = authorOf(fiberOf(el))
   if (!a?.loc.library) return el
   let root = el
@@ -62,8 +84,11 @@ export function rootOf(el: Element): Element {
 /** Every outermost element written by the named component that is on screen. */
 export function rootsOf(name: string): Element[] {
   const out: Element[] = []
-  const is = (el: Element | null) => !!el && authorOf(fiberOf(el))?.loc.name === name
-  for (const el of document.querySelectorAll("#root *")) {
+  const sel = bySelector.find((k) => k.loc.name === name)?.selector
+  const is = (el: Element | null) => !!el && (sel ? matches(el, sel) : authorOf(fiberOf(el))?.loc.name === name)
+  // the whole page, not only #root: sheets and dialogs are often rendered through a portal into <body>
+  for (const el of document.querySelectorAll("body *")) {
+    if (el.id === "canvas-locate-tag") continue
     if (!is(el) || out.some((r) => r.contains(el))) continue
     const r = el.getBoundingClientRect()
     if (r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden], [aria-hidden='true']")) out.push(el)
@@ -92,6 +117,10 @@ const SIZE = /(^|\s)(?:[\w-]+:)*(?:h|size|min-h|p|px|py)-/
  * or put it on a surface it was not made for: then the fix is in the caller.
  */
 export function ownership(el: Element, check: { label: string }): Ownership {
+  if (page()) {
+    const t = pageTrail(el)[0]
+    return t ? { owner: t.loc, scope: "component" } : {}
+  }
   const a = authorOf(fiberOf(el))
   if (!a) return {}
   if (!a.loc.library) return { owner: a.loc, scope: "component" }

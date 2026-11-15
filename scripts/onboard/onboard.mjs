@@ -1,0 +1,389 @@
+#!/usr/bin/env node
+/**
+ * Add a project to the canvas from a repo link:
+ *
+ *   node scripts/onboard/onboard.mjs <git url or path> [--id <id>] [--into <dir>] [--server http://localhost:5173] [--no-ai]
+ *
+ * 1. clone it (next to motioncn unless --into)        5. scan it
+ * 2. detect its stack, styling, themes and checks     6. reload the canvas, then the AI step: sample content or
+ * 3. install what it needs (node packages, Python)       components, and user flows, each self-checked and repaired once
+ * 4. write the project folder (src/projects/<id>/)   7. summary: what it set up, what failed, what to decide
+ *
+ * Progress goes to <state>/onboard/<id>.json (the canvas shows it) and to stdout.
+ */
+import fs from "node:fs"
+import path from "node:path"
+import { execFileSync } from "node:child_process"
+import { detect, detectApp, listApps } from "./detect.mjs"
+import { emptySpecimens, exportsOf, findLibrary, install, previewCss, reactParts, reactPreviews, recordBackend, sh, stubFor, tailwindRoles } from "./setup.mjs"
+import { findClaude, writeComponents, writeFlows, writeSpecimens } from "./ai.mjs"
+import { codeSpecimens } from "./code-specimens.mjs"
+import { flowsModule, linkFlows, nextRoutes, routesModule, screenIdOf } from "./next-routes.mjs"
+import { selfCheck } from "./selfcheck.mjs"
+import { pruneFlowsSource } from "./prune-flows.mjs"
+
+const root = path.resolve(import.meta.dirname, "../..")
+const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
+const args = process.argv.slice(2)
+const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
+const source = args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"))
+if (!source) {
+  console.error("usage: node scripts/onboard/onboard.mjs <git url or path> [--id <id>] [--into <dir>] [--server <canvas url>] [--no-ai]")
+  process.exit(1)
+}
+const server = opt("--server") ?? "http://localhost:5173"
+const useAi = !args.includes("--no-ai")
+const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "")
+const write = (f, s) => (fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, s))
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+
+/* ── progress, for the canvas and the terminal ── */
+const status = { source, id: opt("--id") ?? slug(path.basename(source).replace(/\.git$/, "")), state: "running", steps: [], notes: [], log: [], startedAt: new Date().toISOString() }
+const statusFile = () => path.join(stateDir, "onboard", `${status.id}.json`)
+const save = () => write(statusFile(), JSON.stringify(status, null, 2))
+const log = (line) => {
+  status.log = [...status.log, line].slice(-60)
+  console.log(`  ${line}`)
+  save()
+}
+async function step(name, fn) {
+  const s = { name, state: "running", at: new Date().toISOString() }
+  status.steps.push(s)
+  console.log(`▸ ${name}`)
+  save()
+  try {
+    const r = await fn()
+    s.state = "done"
+    if (typeof r === "string") s.detail = r
+    return r
+  } catch (e) {
+    s.state = "failed"
+    s.detail = String(e.message ?? e).slice(0, 800)
+    throw e
+  } finally {
+    save()
+  }
+}
+const canvas = (p, init) => fetch(`${server}/__canvas${p}`, init).then((r) => r.json())
+
+try {
+  /* 1 ── clone ── */
+  const into = path.resolve(opt("--into") ?? path.dirname(root))
+  const repo = await step("Get the code", async () => {
+    if (fs.existsSync(source) && fs.statSync(source).isDirectory()) return (status.repo = path.resolve(source)), `Using ${source}`
+    const dir = path.join(into, path.basename(source).replace(/\.git$/, ""))
+    if (fs.existsSync(path.join(dir, ".git"))) return (status.repo = dir), `Already cloned at ${dir}`
+    // the folder it goes in may not exist yet (git runs in it: a missing one reads as "git not found")
+    fs.mkdirSync(into, { recursive: true })
+    await sh("git", ["clone", "--quiet", source, dir], into, log, 600_000)
+    status.repo = dir
+    return `Cloned into ${dir}`
+  }).then(() => status.repo)
+
+  /* 2 ── detect (in a monorepo: the app the person picks) ── */
+  const apps = listApps(repo)
+  let app = opt("--app")
+  if (!app && apps.length === 1) app = apps[0].dir
+  if (!app && apps.length > 1) {
+    // several apps: ask which one, then run again with --app
+    status.state = "choose"
+    status.apps = apps
+    status.steps.push({ name: "Choose an app", state: "running", detail: `This repo holds ${apps.length} apps. Which one should the canvas show?` })
+    save()
+    console.log(`\nA monorepo with ${apps.length} apps: ${apps.map((a) => `${a.dir} (${a.kind})`).join(", ")}. Run again with --app <dir>.`)
+    process.exit(0)
+  }
+  if (app && !apps.some((a) => a.dir === app) && !fs.existsSync(path.join(repo, app, "package.json"))) throw new Error(`${app} is not an app in this repo.`)
+  const info = await step("Work out the stack", async () => {
+    const d = app ? detectApp(repo, app, { id: status.id, url: source }) : detect(repo, { id: status.id, url: source })
+    status.notes.push(...d.notes)
+    return d
+  })
+  const config = info.config
+  status.id = config.id
+  const dir = path.join(root, "src/projects", config.id)
+  if (fs.existsSync(path.join(dir, "config.json")) && !args.includes("--force")) throw new Error(`src/projects/${config.id} exists already. Pass --id <another id>, or --force to set it up again.`)
+  config.repo = path.relative(root, repo) || "."
+  config.framework = info.framework
+
+  /* 3 ── install ── */
+  await step("Install what it needs", async () => {
+    const done = await install(repo, info, log)
+    return done.length ? `Installed ${done.join(" and ")}` : "Nothing to install"
+  })
+  info.twAnimate = fs.existsSync(path.join(repo, "node_modules/tw-animate-css"))
+  info.root = root
+  info.repo = repo
+
+  /* 4 ── project folder ── */
+  const setup = { entries: [], screens: [], notes: status.notes }
+  await step("Write the canvas setup", async () => {
+    write(path.join(dir, "preview.css"), previewCss(config, info))
+    for (const [from, to] of Object.entries(config.stubs ?? {})) write(path.join(root, to), stubFor(read(path.join(repo, from)), from))
+    if (info.react) {
+      config.library = findLibrary(repo, config)
+      status.notes.push(config.library.length ? `Library: ${config.library.length} files the app uses from several places (${config.library.slice(0, 4).join(", ")}${config.library.length > 4 ? ", …" : ""}).` : "No shared component files found: the canvas shows the app's screens.")
+      write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+      // a first scan for the tokens, so Autofix knows which are text, surface and border colours
+      execFileSync(process.execPath, [path.join(root, "scripts/scan-project.mjs"), config.id], { cwd: root })
+      const scan = JSON.parse(read(path.join(dir, "scan.json")))
+      if (info.styling === "tailwind") config.autofix = { styling: "tailwind", ...tailwindRoles(repo, config, scan.tokens) }
+      // entries: every exported component of the library files
+      for (const f of config.library) {
+        const section = path.basename(f).replace(/\.(t|j)sx$/, "").replace(/[-_]/g, " ").replace(/^\w/, (c) => c.toUpperCase())
+        for (const name of exportsOf(read(path.join(repo, f)))) {
+          const c = scan.components.find((x) => x.file === f && x.name === name)
+          setup.entries.push({ id: slug(`${name}`) === "themes" ? "themes-component" : slug(name), title: name, file: f, line: c?.line ?? 1, section })
+        }
+      }
+      // ids are unique; a name used twice gets its file's name
+      for (const e of setup.entries) if (setup.entries.filter((x) => x.id === e.id).length > 1) e.id = slug(`${path.basename(e.file).replace(/\.(t|j)sx$/, "")}-${e.title}`)
+      // a Next.js app's pages are its screens (read from app/, no AI); any other app has one screen, written by the AI
+      const routes = config.framework === "next" ? nextRoutes(repo, config) : []
+      write(path.join(dir, "routes.tsx"), routesModule(config, routes))
+      const shown = routes.filter((r) => !r.server && !r.path.includes("["))
+      setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts] })) : [{ id: "screen-app", title: "The app" }]
+      if (!shown.some((r) => r.path === "/")) setup.screens.unshift({ id: "screen-app", title: "The app", ...(shown.length ? { route: "/" } : {}) })
+      if (routes.length) status.notes.push(`Pages: ${routes.length} in app/ (${shown.length} shown as screens${routes.length > shown.length ? `; ${routes.length - shown.length} need the server or a parameter: ${routes.filter((r) => !shown.includes(r)).map((r) => r.path).join(", ")}` : ""}).`)
+      write(path.join(dir, "parts.tsx"), reactParts(config, config.library, repo))
+      write(path.join(dir, "previews.tsx"), reactPreviews(config))
+      // sample content from the code (no AI); the AI step, when it runs, rewrites the file. A file someone or the AI
+      // wrote is kept.
+      const specimensFile = path.join(dir, "specimens.tsx")
+      if (!fs.existsSync(specimensFile) || /written by onboarding from the code/.test(read(specimensFile))) {
+        const { source, covered } = codeSpecimens(config, setup.entries, repo)
+        write(specimensFile, covered.length ? source : emptySpecimens(config))
+        for (const e of setup.entries) if (covered.includes(e.id)) (e.specimen = true), (e.sample = "code")
+        if (covered.length) status.notes.push(`Sample content from the code (no AI) for ${covered.length} of ${setup.entries.length} components.`)
+      }
+      write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and setup.json (written by onboarding). */\nimport config from "./config.json"\nimport setup from "./setup.json"\nimport { reactManifest } from "@/project/react-manifest"\n\n// setup.json is read as plain JSON (its "ai" reads as any string): it is the shape onboarding wrote\nexport const manifest = reactManifest(config, setup as Parameters<typeof reactManifest>[1])\n`)
+    } else {
+      const rec = await recordBackend(repo, config, root, log)
+      status.notes.push(rec.note)
+      config.components = []
+      config.views = [{ id: "page", title: "First screen", drive: [] }]
+      write(path.join(dir, "previews.tsx"), `/** Previews for the ${config.name} canvas: the app's own page in each frame (generated by onboarding). */\nimport * as React from "react"\nimport config from "./config.json"\nimport { pagePreviews } from "@/preview/repo-page"\n\nconst scan = Object.values(import.meta.glob<Parameters<typeof pagePreviews>[2]>("./scan.json", { eager: true, import: "default" }))[0] ?? {}\nexport const previews = pagePreviews(config.id, config, scan)\nexport const parts: Record<string, React.ComponentType> = {}\nexport const Parts = React.createContext(parts)\nexport const modules = {}\nexport function AutoFrame({ children }: { children: React.ReactNode }) {\n  return <div style={{ padding: 20 }}>{children}</div>\n}\n`)
+      write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and the scan (written by onboarding). */\nimport config from "./config.json"\nimport { pageManifest } from "@/project/page-manifest"\n\nconst scan = Object.values(import.meta.glob<Parameters<typeof pageManifest>[1]>("./scan.json", { eager: true, import: "default" }))[0] ?? { components: [], themes: [] }\nexport const manifest = pageManifest(config, scan, { summary: "Set up by onboarding." })\n`)
+    }
+    write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+    if (!fs.existsSync(path.join(dir, "flows.ts"))) write(path.join(dir, "flows.ts"), `import type { Flow } from "@/project/flows"\n\n/** The app's user flows (written by onboarding's AI step). */\nexport const flows: Flow[] = []\n`)
+    write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+    return `src/projects/${config.id}/`
+  })
+
+  /* 5 ── scan ── */
+  const rescan = () => execFileSync(process.execPath, [path.join(root, "scripts/scan-project.mjs"), config.id], { cwd: root }).toString().trim()
+  await step("Scan it", async () => rescan())
+
+  /* 6 ── reload the canvas with the new project, then the AI step and the self-check ── */
+  await step("Load it on the canvas", async () => {
+    await canvas("/reload", { method: "POST" }).catch(() => null)
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 1000))
+      const s = await canvas("/status").catch(() => null)
+      if (s && config.id in s) {
+        // the frames' styles and previews must compile, or every frame fails for one reason: say which
+        for (const f of ["preview.css", "previews.tsx"]) {
+          const r = await fetch(`${server}/src/projects/${config.id}/${f}`)
+          if (!r.ok) {
+            const msg = (await r.text()).match(/"message":"((?:[^"\\]|\\.)*)"/)?.[1] ?? `HTTP ${r.status}`
+            throw new Error(`${f} does not compile: ${msg}`)
+          }
+        }
+        return "The dev server knows the project, and its preview styles compile"
+      }
+    }
+    throw new Error(`The canvas at ${server} did not pick up the project. Is the dev server running?`)
+  })
+  const ai = useAi && findClaude()
+  if (useAi && !ai) status.notes.push("The Claude Code CLI is not installed: no sample content or flows were written. Install it and run onboarding again.")
+  /** Driven frames are checked at desktop and phone width: an app often hides its navigation behind a menu on a phone. */
+  const check = (targets) => selfCheck(server, config.id, targets.flatMap((t) => (t.drive ? [t, { ...t, key: `${t.key} (phone)`, width: 390 }] : [t])), { log })
+  const theme = JSON.parse(read(path.join(dir, "config.json"))).themes?.[0]?.appearances?.[0]?.id ?? "default"
+
+  if (info.react) {
+    const targets = () => [...setup.entries.map((e) => ({ key: e.id, id: e.id, width: 900, theme })), ...setup.screens.map((s) => ({ key: s.id, id: s.id, width: 1280, fixed: true, theme }))]
+    let result = await step("Check every component renders", async () => {
+      const r = await check(targets())
+      status.lastCheck = r
+      const bad = Object.values(r).filter((x) => !x.ok).length
+      return `${Object.keys(r).length - bad} of ${Object.keys(r).length} render${bad ? `; ${bad} do not` : ""}`
+    }).then(() => status.lastCheck)
+    if (ai) {
+      for (let round = 1; round <= 2; round++) {
+        const failed = round === 1 ? undefined : Object.fromEntries(Object.entries(result).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+        if (round === 2 && !Object.keys(failed).length) break
+        await step(round === 1 ? "Write sample content (AI)" : "Repair what did not render (AI)", async () => writeSpecimens({ root, repo, config, entries: setup.entries, failed }))
+        const text = read(path.join(dir, "specimens.tsx"))
+        for (const e of setup.entries) {
+          e.specimen = new RegExp(`["']?${e.id}["']?\\s*:`).test(text)
+          e.sample = e.specimen ? "ai" : undefined
+        }
+        // the samples are the AI's now: say so instead of the code's
+        status.notes = status.notes.filter((n) => !n.startsWith("Sample content from the code"))
+        if (round === 1) status.notes.push(`Sample content written by AI for ${setup.entries.filter((e) => e.specimen).length} of ${setup.entries.length} components (it replaced the samples written from the code).`)
+        write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+        await new Promise((r) => setTimeout(r, 2500))
+        result = await step("Check every component renders", async () => {
+          const r = await check(targets())
+          status.lastCheck = r
+          const bad = Object.values(r).filter((x) => !x.ok).length
+          return `${Object.keys(r).length - bad} of ${Object.keys(r).length} render${bad ? `; ${bad} do not` : ""}`
+        }).then(() => status.lastCheck)
+      }
+    }
+    setup.failed = Object.fromEntries(Object.entries(result ?? {}).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+    write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+  } else if (!ai) {
+    // page apps without the AI step: at least the app's own page must start (its files load, its scripts run)
+    await step("Check the app's page starts", async () => {
+      const r = await check([{ key: "First screen", id: "screen-page", width: 1280, fixed: true, theme }])
+      status.lastCheck = r
+      if (!r["First screen"]?.ok) throw new Error(`The app's page does not start on the canvas: ${r["First screen"]?.why ?? "no result"}`)
+      return "The page loads its files and starts"
+    })
+  } else if (ai) {
+    // page apps: which parts are components, verified by finding each one on the running page
+    const css = config.page.files.filter((f) => f.endsWith(".css")).map((f) => read(path.join(repo, f))).join("\n")
+    const candidates = [...new Set([...css.matchAll(/(?:^|[}\s,])\.([a-z][\w-]*)\s*{[^}]*(?:background|border|box-shadow|border-radius)\s*:/g)].map((m) => m[1]))].slice(0, 80)
+    let failed
+    for (let round = 1; round <= 2; round++) {
+      await step(round === 1 ? "Find the components (AI)" : "Repair components not found (AI)", async () => writeComponents({ root, repo, config, candidates, failed }))
+      const found = JSON.parse(read(path.join(dir, "components.json")) || "{}")
+      Object.assign(config, { components: found.components ?? [], views: found.views?.length ? found.views : config.views })
+      write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+      rescan()
+      await new Promise((r) => setTimeout(r, 3000))
+      const r = await step("Find each component on the page", async () => {
+        const targets = [
+          ...config.components.map((c) => ({ key: c.name, id: "page", drive: c.show ?? [], focus: c.name, theme })),
+          ...config.views.map((v) => ({ key: `view: ${v.title}`, id: `screen-${v.id}`, width: 1280, fixed: true, theme })),
+        ]
+        status.lastCheck = await check(targets)
+        const bad = Object.values(status.lastCheck).filter((x) => !x.ok).length
+        const n = Object.keys(status.lastCheck).length
+        return `${n - bad} of ${n} found (desktop and phone)${bad ? `; ${bad} not` : ""}`
+      }).then(() => status.lastCheck)
+      failed = Object.fromEntries(Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+      if (!Object.keys(failed).length) break
+    }
+    // what is still not found leaves the config, and is listed
+    const missing = [...new Set(Object.keys(failed ?? {}).map((k) => k.replace(/ \(phone\)$/, "")))]
+    if (missing.length) {
+      config.components = config.components.filter((c) => !missing.includes(c.name))
+      config.views = config.views.filter((v) => !missing.includes(`view: ${v.title}`))
+      write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
+      rescan()
+      status.notes.push(`Left out because the canvas could not find them on the page: ${missing.join(", ")}.`)
+    }
+  }
+
+  /* flows, for both kinds: written, then each screen driven; a flow stops before its first screen that fails */
+  if (ai) {
+    const scan = JSON.parse(read(path.join(dir, "scan.json")))
+    const base = info.react ? "screen-app" : "page"
+    const components = info.react ? [...new Set(scan.components.map((c) => c.name))] : config.components.map((c) => c.name)
+    let failed
+    for (let round = 1; round <= 2; round++) {
+      await step(round === 1 ? "Trace the user flows (AI)" : "Repair flow steps that failed (AI)", async () => writeFlows({ root, repo, config, base, components, navigation: scan.navigation ?? [], failed }))
+      if (info.react) (setup.flowsBy = "ai"), write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+      await new Promise((r) => setTimeout(r, 3000))
+      const flows = await loadFlows(dir)
+      const r = await step("Drive every flow screen", async () => {
+        const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
+        status.lastCheck = await check(targets)
+        const bad = Object.values(status.lastCheck).filter((x) => !x.ok).length
+        const n = Object.keys(status.lastCheck).length
+        return `${n - bad} of ${n} screens reached (desktop and phone)${bad ? `; ${bad} not` : ""}`
+      }).then(() => status.lastCheck)
+      failed = Object.fromEntries(Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+      if (!Object.keys(failed).length) break
+    }
+    if (failed && Object.keys(failed).length) {
+      // keep each flow up to its first screen that cannot be reached; say so
+      failed = Object.fromEntries(Object.entries(failed).map(([k, v]) => [k.replace(/ \(phone\)$/, ""), v]))
+      const text = read(path.join(dir, "flows.ts"))
+      write(path.join(dir, "flows.ts"), pruneFlowsSource(text, failed))
+      status.notes.push(`Flow screens the canvas could not reach were left out: ${Object.entries(failed).map(([k, v]) => `${k} (${v})`).join("; ")}.`)
+    }
+  }
+
+  /* flows without AI: a Next.js app's pages, linked as its code links them; driven, and links that cannot be pressed
+     (shown only when signed in) routed around */
+  if (!ai && info.react && config.framework === "next") {
+    const routes = nextRoutes(repo, config)
+    if (routes.some((r) => !r.server)) {
+      const blocked = new Set()
+      let failed = {}
+      let flows = []
+      for (let round = 1; round <= 3; round++) {
+        flows = linkFlows(repo, config, routes, blocked)
+        write(path.join(dir, "flows.ts"), flowsModule(flows))
+        await new Promise((r) => setTimeout(r, 2500))
+        const r = await step(round === 1 ? "Drive the flows between pages (from the code)" : "Drive them again, around links that could not be pressed", async () => {
+          const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
+          status.lastCheck = await check(targets)
+          const bad = Object.values(status.lastCheck).filter((x) => !x.ok).length
+          const n = Object.keys(status.lastCheck).length
+          return `${n - bad} of ${n} screens reached (desktop and phone)${bad ? `; ${bad} not` : ""}`
+        }).then(() => status.lastCheck)
+        failed = Object.fromEntries(Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+        // the link that could not be pressed on the desktop (the step the check names) is not a way between those
+        // pages here: go around it
+        const newly = flows
+          .flatMap((f) => f.screens.map((x) => ({ x, why: failed[`${f.id}/${x.id}`] })))
+          .map(({ x, why }) => x.edges?.[Number(why?.match(/\(step (\d+)\)/)?.[1] ?? 0) - 1])
+          .filter((e) => e && !blocked.has(e))
+        if (!Object.keys(failed).length || !newly.length) break
+        newly.forEach((e) => blocked.add(e))
+      }
+      if (Object.keys(failed).length) {
+        const short = Object.fromEntries(Object.entries(failed).map(([k, v]) => [k.replace(/ \(phone\)$/, ""), v]))
+        write(path.join(dir, "flows.ts"), pruneFlowsSource(read(path.join(dir, "flows.ts")), short))
+        status.notes.push(`Flow screens the canvas could not reach were left out: ${Object.entries(short).map(([k, v]) => `${k} (${v})`).join("; ")}.`)
+      }
+      setup.flowsBy = "code"
+      write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+      status.notes.push(`Flows between pages from the links in the code (no AI): ${flows.length} flow${flows.length === 1 ? "" : "s"}, ${flows.reduce((n, f) => n + f.screens.length, 0)} screens.`)
+    }
+  }
+
+  /* 7 ── summary ── */
+  rescan()
+  status.state = "done"
+  status.summary = summarise(dir, config, info)
+  save()
+  console.log(`\n${status.summary.join("\n")}\n\nOpen ${server}/p/${config.id}`)
+} catch (e) {
+  status.state = "failed"
+  status.error = String(e.message ?? e).slice(0, 1500)
+  save()
+  console.error(`\nOnboarding failed: ${status.error}`)
+  process.exit(1)
+}
+
+/** flows.ts as data, without running TypeScript: the dev server compiles it for us. */
+async function loadFlows(dir) {
+  const r = await fetch(`${server}/src/projects/${path.basename(dir)}/flows.ts?t=${Date.now()}`).then((x) => x.text())
+  const url = `data:text/javascript,${encodeURIComponent(r.replace(/^import .*$/gm, ""))}`
+  return (await import(url)).flows ?? []
+}
+
+function summarise(dir, config, info) {
+  const scan = JSON.parse(read(path.join(dir, "scan.json")) || "{}")
+  const setup = JSON.parse(read(path.join(dir, "setup.json")) || "{}")
+  const lines = [`${config.name} is on the canvas.`, ...status.notes.map((n) => `· ${n}`)]
+  if (info.react) {
+    const shown = setup.entries.filter((e) => e.specimen).length
+    lines.push(`· ${setup.entries.length} library components (${shown} with sample content), ${scan.components?.length ?? 0} components in the scan.`)
+    if (Object.keys(setup.failed ?? {}).length) {
+      // one line per reason, not per component: a shared cause (a module that does not load) is said once
+      const byWhy = new Map()
+      for (const [k, v] of Object.entries(setup.failed)) byWhy.set(v, [...(byWhy.get(v) ?? []), k])
+      lines.push(`· Not rendering yet: ${[...byWhy].map(([why, ids]) => `${ids.length > 4 ? `${ids.slice(0, 4).join(", ")} and ${ids.length - 4} more` : ids.join(", ")} (${why.slice(0, 180)})`).join("; ")}.`)
+    }
+  } else lines.push(`· ${config.components.length} components, ${config.views.length} views.`)
+  lines.push("To decide: whether the library and components are the right ones, and the flows' names. Everything is in src/projects/" + config.id + "/ and can be edited.")
+  return lines
+}
+

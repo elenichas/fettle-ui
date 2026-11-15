@@ -1,0 +1,158 @@
+{
+ "project": "",
+ "repo": "",
+ "commit": "",
+ "scannedAt": "",
+ "files": 0,
+ "tokens": [
+  {
+   "name": "",
+   "value": ""
+  }
+ ],
+ "utilities": [
+  {
+   "name": "",
+   "note": "",
+   "body": ""
+  }
+ ],
+ "typeSizes": [
+  {
+   "value": "",
+   "count": 0,
+   "at": [
+    ""
+   ],
+   "px": 0
+  }
+ ],
+ "radii": [
+  {
+   "value": "",
+   "count": 0,
+   "at": [
+    ""
+   ]
+  }
+ ],
+ "surfaces": [
+  {
+   "key": "",
+   "radius": "",
+   "pad": "",
+   "fill": "",
+   "count": 0,
+   "instances": [
+    {
+     "file": "",
+     "line": 0,
+     "cls": ""
+    }
+   ]
+  }
+ ],
+ "rawButtons": [
+  {
+   "file": "",
+   "line": 0,
+   "label": "",
+   "base": "",
+   "states": [
+    {
+     "when": "",
+     "cls": ""
+    }
+   ],
+   "looks": [
+    {
+     "when": null,
+     "cls": "",
+     "fill": "",
+     "text": "",
+     "outline": "",
+     "height": 0
+    },
+    {
+     "when": "",
+     "cls": "",
+     "fill": "",
+     "text": "",
+     "outline": "",
+     "height": 0
+    }
+   ],
+   "disabled": false,
+   "cls": "",
+   "kind": "",
+   "match": {
+    "component": "",
+    "props": {
+     "size": "",
+     "variant": ""
+    },
+    "exact": true,
+    "notes": [
+     ""
+    ]
+   }
+  }
+ ],
+ "libraryButtons": [
+  {
+   "name": "",
+   "file": "",
+   "line": 0,
+   "base": "",
+   "props": {
+    "size": {
+     "md": {}
+    },
+    "variant": {
+     "primary": {}
+    }
+   }
+  }
+ ],
+ "components": [
+  {
+   "name": "",
+   "file": "",
+   "line": 0,
+   "exported": false,
+   "library": false,
+   "props": ""
+  }
+ ],
+ "duplicates": [
+  [
+   {
+    "name": "",
+    "file": "",
+    "line": 0,
+    "props": ""
+   }
+  ]
+ ],
+ "usage": [
+  {
+   "name": "",
+   "file": "",
+   "line": 0,
+   "inside": ""
+  }
+ ],
+ "navigation": [
+  {
+   "call": "",
+   "file": "",
+   "line": 0,
+   "inside": ""
+  }
+ ],
+ "unusedKit": {
+  "dir": "",
+  "files": 0,
+  "importedBy": []
+ }
+}

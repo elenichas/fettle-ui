@@ -12,6 +12,12 @@ import { createContext, createElement, useContext, type ComponentType, type Reac
 type Any = ComponentType<any>
 export const overrides: Record<string, Any> = {}
 
+/** Every component name the running app made replaceable (each repo module declares its own when it loads). */
+export const declared = new Set<string>()
+export function __canvasDeclare(names: string[]) {
+  for (const n of names) declared.add(n)
+}
+
 /** Names being replaced further up the tree: a fix that wraps the original must get the original. */
 const Inside = createContext<ReadonlySet<string>>(new Set())
 

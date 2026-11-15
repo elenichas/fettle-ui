@@ -1,0 +1,109 @@
+[
+  {
+    "method": "PUT",
+    "path": "/store?project=audit-fixture&key=audit-probe",
+    "input": {
+      "value": {
+        "a": 1
+      }
+    },
+    "status": 200,
+    "output": {
+      "ok": true
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/store?project=audit-fixture&key=audit-probe",
+    "input": {
+      "value": {
+        "b": 2
+      }
+    },
+    "status": 200,
+    "output": {
+      "ok": true
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/store?project=audit-fixture&key=audit-probe",
+    "status": 200,
+    "output": {
+      "value": {
+        "b": 2
+      }
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/store?project=audit-fixture&key=triage",
+    "input": {
+      "value": []
+    },
+    "status": 200,
+    "output": {
+      "ok": true
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/results?project=audit-fixture",
+    "input": {
+      "entry": "probe",
+      "result": {
+        "issues": 1,
+        "warnings": 0,
+        "findings": [
+          {
+            "check": "Keyboard",
+            "what": "button Save",
+            "level": "fail",
+            "value": "Not focusable",
+            "viewport": "Phone"
+          }
+        ]
+      }
+    },
+    "status": 200,
+    "output": {
+      "ok": true,
+      "firstSeen": {}
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/results?project=audit-fixture",
+    "input": {
+      "entry": "probe",
+      "result": {
+        "issues": 0,
+        "warnings": 0,
+        "findings": []
+      }
+    },
+    "status": 200,
+    "output": {
+      "ok": true,
+      "firstSeen": {}
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/results?project=audit-fixture",
+    "status": 200,
+    "output": {
+      "results": {
+        "probe": {
+          "issues": 0,
+          "warnings": 0,
+          "findings": []
+        }
+      },
+      "firstSeen": {
+        "probe": {}
+      },
+      "logs": {}
+    }
+  }
+]

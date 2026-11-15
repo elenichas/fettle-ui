@@ -1,0 +1,71 @@
+motioncn
+Canvases
+Animated components
+The motioncn playground
+PROJECTS
+Aspra Milos
+arden-house-mobile
+fetch failed: Command failed: git fetch --quiet origin main
+Components
+39
+User flows
+7
+Map
+26
+Audit
+Add a project
+Not connected
+
+New commits on main are pulled (fast-forward only), rescanned and shown under Review. Checked every 20s.
+
+Check now
+Components
+User flows
+Map
+Audit
+Export for agents
+
+Aspra Milos
+
+Audit
+
+57 open issues · 22 P1 · 19 P2 · 14 P3 · 2 P4. Live checks from 51 of 60 components; the rest are being checked in the background. 1 shown in place are on none of their mapped screens, so only their review notes count.
+Checked at its own size (4), Phone (13), Desktop (1), in Aspra · Meltemi (18). A width or theme not listed was not checked.
+
+Open
+57
+Intentional
+1
+Filed
+0
+All
+58
+P1
+1
+P2
+0
+P3
+0
+P4
+0
+Any impact
+Accessibility
+Consistency
+Cosmetic
+Any kind
+Accessibility
+Duplicates
+Tokens and brand
+States and variants
+Library use
+Other notes
+P1
+Keyboard and names · Sheet
+Accessibility
+AI fix
+on 14 screens
+4 uses
+Fix drafted · not approved
+Intentional
+Open
+Map

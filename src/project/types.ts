@@ -3,7 +3,7 @@
 /** How sure the canvas is that a preview looks like the real thing. */
 export type Confidence = "rendered" | "assumed" | "not-rendered"
 export type Level = "issue" | "warn" | "info"
-export type Note = { level: Level; text: string; where?: string }
+export type Note = { level: Level; text: string; where?: string; /** A stable id for what was checked ("hard-coded-colours"), when the source gives one. */ check?: string }
 
 export type Entry = {
   /** Preview id: matches a key in the project's previews module. */
@@ -34,8 +34,12 @@ export type Section = { title: string; blurb?: string; entries: Entry[] }
 /** "library" pages show what exists; the "review" page holds everything that needs a decision. */
 export type Page = { id: string; title: string; kind?: "library" | "review"; blurb: string; sections: Section[] }
 
-/** A theme is a set of overrides for the repo's own CSS variables. Empty = the repo's theme. */
-export type ProjectTheme = { id: string; name: string; note?: string; vars: Record<string, string> }
+/**
+ * A theme the canvas can show the app in: overrides for the repo's own CSS variables (empty = the repo's theme), and/or
+ * attributes set on <html> the way the app switches its own appearance (data-theme="dark"). When a project has
+ * several themes with attributes (light and dark), every frame is checked in each of them.
+ */
+export type ProjectTheme = { id: string; name: string; note?: string; vars: Record<string, string>; attrs?: Record<string, string> }
 
 export type Manifest = {
   id: string
@@ -63,7 +67,7 @@ export const DECISIONS: Array<{ id: Decision; label: string; hint: string }> = [
 
 /** Messages between the canvas and a preview frame. */
 export type ToPreview =
-  | { type: "theme"; vars: Record<string, string> }
+  | { type: "theme"; vars: Record<string, string>; attrs?: Record<string, string> }
   | { type: "manual"; edits: import("./manual").ManualEdit[] }
   | { type: "inspect"; on: boolean }
   | { type: "pick"; selector: string }
@@ -85,11 +89,19 @@ export type FromPreview =
   | { type: "size"; h: number }
   | { type: "a11y"; issues: number; warnings: number; findings: LiveFinding[] }
   | { type: "driven"; ok: boolean; done: number; wanted?: string }
+  /** Driving to a flow screen: pressing step `at` (from 0) of `of`. */
+  | { type: "step"; at: number; of: number }
   | { type: "focus"; found: boolean }
   | { type: "located"; chain: Located[]; label: string; open: boolean }
   | { type: "error"; message: string }
   | ({ type: "picked" } & import("./manual").Picked)
   | { type: "layout"; metrics: LayoutMetrics }
+  /** The preview finished rendering and checking; blank: nothing on it can be seen (no text, image, fill or border). */
+  | { type: "painted"; blank: boolean }
+  /** A page app's API calls: answered from recordings, by a live backend, or not at all (no recording for them). */
+  | { type: "recordings"; recorded: number; live: number; missing: string[] }
+  /** Approved fixes swapped into the running app, and the parts it could not swap (their component is not replaceable). */
+  | { type: "swapped"; installed: string[]; missing: string[] }
 
 /** One frame's layout at its width (measured in the preview), used to judge responsiveness across widths. */
 export type LayoutMetrics = {

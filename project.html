@@ -2,11 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Project canvas · motioncn</title>
+    <title>motioncn</title>
+    <!-- Old links (project.html?p=<id>&c=<canvas>#<page>) go to their path: /p/<id>/<canvas>/<page>, other parameters kept. -->
+    <script>
+      ;(() => {
+        const q = new URLSearchParams(location.search)
+        const p = q.get("p")
+        const c = q.get("c") || (location.hash.length > 1 ? "components" : "")
+        const page = c === "components" ? location.hash.slice(1) : ""
+        q.delete("p")
+        q.delete("c")
+        const rest = q.toString()
+        const to = p ? "/p/" + encodeURIComponent(p) + (c ? "/" + c : "") + (page ? "/" + encodeURIComponent(page) : "") : "/"
+        location.replace(to + (rest ? "?" + rest : ""))
+      })()
+    </script>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/project/main.tsx"></script>
-  </body>
+  <body></body>
 </html>

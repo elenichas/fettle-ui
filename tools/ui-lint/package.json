@@ -1,0 +1,12 @@
+{
+  "name": "motioncn-ui-lint",
+  "private": true,
+  "description": "Optional: shadcn's Tailwind design-system linter, run by the canvas's scan (scripts/ui-lint.mjs). Kept apart from the canvas's own packages: its TypeScript parser needs TypeScript < 6.1. Install with npm run setup:ui-lint.",
+  "type": "module",
+  "dependencies": {
+    "@shadcn/lint": "0.2.5",
+    "@typescript-eslint/parser": "8.72.2",
+    "eslint": "9.39.1",
+    "typescript": "5.9.3"
+  }
+}

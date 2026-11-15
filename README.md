@@ -2,7 +2,7 @@
 
 # ✨ motioncn
 
-**Animated, accessible extensions for [shadcn/ui](https://ui.shadcn.com) — explored on a Figma‑style infinite canvas.**
+**A canvas for reviewing a React app's design system: its components, user flows and an audit of every issue. It also ships 38 animated, accessible extensions for [shadcn/ui](https://ui.shadcn.com) as a shadcn registry.**
 
 38 components · 8 categories · 8 themes × light/dark · WCAG AA · install with the shadcn CLI
 
@@ -12,8 +12,6 @@
 ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-registry-000?logo=shadcnui&logoColor=white)
 ![Motion](https://img.shields.io/badge/Motion-springs-fff100?logo=framer&logoColor=black)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-
-![The motioncn playground](docs/playground.png)
 
 </div>
 
@@ -34,7 +32,6 @@ shadcn gives you great, ownable building blocks. motioncn adds the **feel**: spr
 | :---: | :---: | :---: | :---: |
 | ![Mood slider](docs/mood-slider.png) | ![Weather widget](docs/weather-widget.png) | ![Swipe cards](docs/swipe-cards.png) | ![Voice input](docs/voice-input.png) |
 
-> These are stills. Run the playground to feel the springs. 😉
 
 ## Quick start
 
@@ -42,12 +39,12 @@ shadcn gives you great, ownable building blocks. motioncn adds the **feel**: spr
 git clone https://github.com/elenichas/motioncn.git
 cd motioncn
 npm install
-npm run dev              # http://localhost:5173
+npm run dev              # http://localhost:5173 → /p/<project>
 ```
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Starts the playground |
+| `npm run dev` | Starts the project canvas (`/p/<project>/components`, `/flows`, `/map`, `/audit`; see `docs/project-canvas.md`) |
 | `npm run build` | Generates the registry, typechecks and builds the static site into `dist/` |
 | `npm test` | Verifies each registry item installs on its own |
 
@@ -87,54 +84,6 @@ Until then, install commands use the placeholder `motioncn.example.com`. CI (`.g
 | --- | --- |
 | `npm run registry:verify` | Installs every registry item on its own into an empty project and typechecks it |
 
-## The playground
-
-**Toolbar (one set of controls).**
-- Theme, light/dark, radius and component state edit *all frames*.
-- Click a frame and the same controls edit *only that frame*.
-- Frame actions: view code (`C`), zoom to frame, show all states, compare themes, remix, duplicate, remove.
-- Every control has a tooltip.
-
-**More menu**
-
-| Item | What it does |
-| --- | --- |
-| Import theme | Paste CSS from ui.shadcn.com/themes or tweakcn. It becomes a theme you can apply anywhere. |
-| Share layout | A link (when deployed) or a code that restores theme, mode, radius, state and every frame. The canvas also auto-saves in your browser. |
-| Accessibility report | Scans every component and lists the results. Copy as Markdown. |
-| Remix canvas | Random theme, mode and radius. The frame-level Remix shuffles one frame. |
-| List view | All components in a scrolling list. This is the default on small screens. |
-| Reset layout | Frames back in place; copies and per-frame settings removed. |
-
-**Spring Lab** sits next to "Start here". Tune stiffness, damping and mass, watch the preview and curve, and copy the Motion `transition`.
-
-**Accessibility check** (the toolbar button). Hover anything in a frame to see:
-- text contrast against the real composited background
-- non-text contrast
-- font size
-- target size (2.5.8, with the spacing exception)
-- accessible name
-- keyboard focusability
-
-Each frame shows a summary badge.
-
-**Embed a single component:** `/?embed=mood-slider&state=hover&mode=dark&theme=rose`. Add `&static=1` to reduce motion.
-
-**Canvas controls**
-
-| Action | How |
-| --- | --- |
-| Pan | Drag empty canvas, scroll, middle-mouse, Space + drag, or two fingers |
-| Zoom | Ctrl/⌘ + scroll, pinch, `+` / `-`, or the zoom bar |
-| Fit / 100% | `Shift+1` / `Shift+0` |
-| Move a frame | Drag its title |
-| Zoom to a frame | Double-click its title |
-| Code for the selected frame | `C` |
-| Deselect / close panel | `Esc` |
-| Remove the selected frame | `Delete` |
-
-Frames far off-screen use `content-visibility: auto`, so the browser skips rendering them.
-
 ## Catalogue (38 components, 8 categories)
 
 | Category | Components |
@@ -164,9 +113,11 @@ Frames far off-screen use `content-visibility: auto`, so the browser skips rende
 src/
   components/ui/        stock shadcn components
   components/motion/    the 38 extensions + helpers (demo-state, slot-number, text-shimmer)
-  canvas/               canvas, frames, toolbar, code panel, dialogs, list/embed views, Spring Lab
-  lib/                  themes (+ CSS import), a11y checks, source info, layout save/share
-  registry.tsx          categories and canvas layout
+  canvas/canvas.tsx     the pan-and-zoom surface the project canvases are drawn on
+  project/              the project canvas: routes, Components, User flows, Map, Audit
+  preview/              the page each preview frame loads (a project's component or screen)
+  lib/                  themes, a11y checks
+  registry.tsx          the registry's components and categories
 scripts/                registry build + verify
 ```
 
@@ -175,6 +126,6 @@ scripts/                registry build + verify
 1. Create `src/components/motion/my-thing.tsx` on top of shadcn components, with a JSDoc above the export.
 2. Register it in `src/registry.tsx` (with `file`) and add it to a category.
 3. Add a hover animation and a disabled look.
-4. Run `npm test -- --update-snapshots` for its baselines, then check it in the accessibility report.
+4. Run `npm test` to check it installs on its own.
 
 Licence: MIT. See `LAUNCH.md` for the launch checklist and post drafts.
