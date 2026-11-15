@@ -202,7 +202,6 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
   )
 }
 
-const liveCount = (notes: Note[]) => notes.filter((n) => n.text.startsWith("Accessibility:")).length
 
 /** Live scan of what is on the canvas, per screen width. */
 function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
@@ -308,12 +307,6 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
     const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition })
     body = (
       <div>
-        <h3
-          className="mb-3 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
-          title={open.length ? (liveCount(open) ? `${open.length - liveCount(open)} from reading the code, ${liveCount(open)} from the live checks of the rendered component` : "All from reading the code; the live checks pass") : undefined}
-        >
-          Open · {open.length}
-        </h3>
         {open.length ? (
           <div className="space-y-5">
             {countKinds(open)
