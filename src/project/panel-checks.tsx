@@ -53,19 +53,19 @@ function ruleSource(text: string): "WCAG" | "Product rule" | null {
 }
 
 /** Settle a finding that a fix will not change: looked at by eye, accepted on purpose, or not a real problem. */
-function Settle({ text, settle }: { text: string; settle: Settler }) {
+function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; settle: Settler; label?: string; button?: string }) {
   const [open, setOpen] = useState(false)
   const pick = (state: Disposition["state"]) => {
     const note = state === "checked" ? "" : prompt(state === "accepted" ? "Why is this accepted? (shown to everyone)" : "Why is this not a real problem? (shown to everyone)")
     if (note === null) return
     if (state !== "checked" && !note.trim()) return
-    settle.set(text, { state, note: note.trim() })
+    for (const text of texts) settle.set(text, { state, note: note.trim() })
     setOpen(false)
   }
   return (
     <span className="relative shrink-0">
-      <button onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[12px] font-medium" aria-expanded={open} title="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
-        Settle
+      <button onClick={() => setOpen((o) => !o)} className={button ?? "text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[12px] font-medium"} aria-expanded={open} title="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
+        {label}
       </button>
       {open && (
         <span className="bg-popover absolute top-full right-0 z-10 mt-1 flex w-56 flex-col rounded-lg border p-1 shadow-lg">
@@ -128,7 +128,7 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
               </span>
               {settle && !struck && (
                 <span className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-within:opacity-100">
-                  <Settle text={f.text} settle={settle} />
+                  <Settle texts={[f.text]} settle={settle} />
                 </span>
               )}
             </li>
@@ -203,16 +203,19 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
             <header className="flex items-center gap-2">
               <h4 className="text-[13px] font-semibold">{type?.title ?? "Other notes"}</h4>
               <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
+              <span className="ml-auto" />
+              {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-[12px] font-medium" />}
               <button
                 disabled={!can}
                 onClick={() => (go ? onSuggest?.(go) : can && onSuggest?.("autofix"))}
-                className={cn("ml-auto flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:cursor-default", R.className)}
+                className={cn("flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:cursor-default", R.className)}
                 title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {R.label}
               </button>
             </header>
-            <NoteList notes={list} settle={settle} />
+            {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}
+            <NoteList notes={list} settle={list.length > 1 ? settle : undefined} />
           </section>
         )
       })}
