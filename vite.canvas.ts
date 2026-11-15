@@ -10,7 +10,7 @@ import path from "node:path"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
-import { alignToFamilies, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation } from "./vite.autofix.ts"
+import { alignToFamilies, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
 import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
@@ -362,6 +362,18 @@ function deviationsToAlign(project: string, policies: PolicyChoices): FamilyDevi
     // no decisions yet
   }
   return toAlign(familyDeviations(project), choices, chosen(policies, "consistency"))
+}
+
+/** The design-system linter's findings in a component's source file (scan.json › lint), for Autofix's lint rule. */
+function lintFor(project: string, where: string | undefined): LintFinding[] {
+  const file = where?.replace(/:\d+$/, "")
+  if (!file) return []
+  try {
+    const scan = JSON.parse(fs.readFileSync(path.join(root, "src/projects", project, "scan.json"), "utf8")) as { lint?: { findings?: LintFinding[] } }
+    return (scan.lint?.findings ?? []).filter((f) => f.file === file)
+  } catch {
+    return []
+  }
 }
 
 function draftFromSource(p: LoadedProject, where: string, title: string): string {
@@ -1534,7 +1546,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const one = autofixCode(code, tokens, cfgFile.autofix, policies)
               const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
               const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
-              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes] })
+              const four = lintSwaps(three.code, lintFor(p.id, body.where), policies)
+              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes] })
             }
             beforeFix(p.id, body.entry)
             if (created && copied) {
@@ -1550,7 +1563,9 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const second = !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] }
             // then the consistency policy: class lists that differ from their family, aligned with the majority
             const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
-            const result = { code: third.code, changes: [...first.changes, ...second.changes, ...third.changes] }
+            // then the design-system linter's own replacements (same value always; nearest step under a "snap" policy)
+            const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, body.where), policies) : { code: third.code, changes: [] }
+            const result = { code: fourth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes] }
             const broken = result.code !== before ? await parseError(result.code, file) : null
             if (broken) {
               if (created) fs.rmSync(file)

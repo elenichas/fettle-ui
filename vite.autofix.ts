@@ -752,3 +752,49 @@ export function alignToFamilies(code: string, deviations: FamilyDeviation[]): { 
   }
   return { code: out, changes }
 }
+
+/** A shadcn lint finding (scripts/ui-lint.mjs), as the scan saves it. */
+export type LintFinding = { file: string; line: number; rule: string; message: string }
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+/** The policy a class's value is governed by: text sizes by type-size, the rest (radii, sizes, spacing) by shape. */
+const lintPolicy = (cls: string) => (/(^|:)text-\[/.test(cls) ? "type-size" : "shape")
+
+/**
+ * The linter's own replacements for arbitrary values (no-arbitrary-values):
+ * - "Use X instead (same value, on the scale)": always swapped, it looks exactly the same;
+ * - "Nearest on the scale: A (n px), B (m px)": swapped to the nearer one (the larger on a tie, for readability) when
+ *   the policy for that value (type-size, shape) is "snap"; left as it is under "keep".
+ * Values with no step on the scale (z-[var(--z-nav)], calc and env values) are left for a person to settle.
+ */
+export function lintSwaps(code: string, findings: LintFinding[], choices: PolicyChoices = {}): { code: string; changes: Change[] } {
+  const changes: Change[] = []
+  let out = code
+  const done = new Set<string>()
+  for (const f of findings) {
+    if (f.rule !== "no-arbitrary-values") continue
+    const same = /^"([^"]+)" hardcodes an off-token value\. Use "([^"]+)" instead \(same value/.exec(f.message)
+    const near = /^"([^"]+)" hardcodes an off-token value\. Nearest on the scale: ([^\s,]+) \(([\d.]+)px\), ([^\s,]+) \(([\d.]+)px\)/.exec(f.message)
+    let from: string, to: string, detail: string
+    if (same) [from, to, detail] = [same[1], same[2], `${same[1]} → ${same[2]} (same value, on the scale)`]
+    else if (near) {
+      from = near[1]
+      const policy = lintPolicy(from)
+      if (chosen(choices, policy) !== "snap") continue
+      const px = Number(/\[([\d.]+)px\]/.exec(from)?.[1])
+      if (!Number.isFinite(px)) continue
+      const [a, an, b, bn] = [near[2], Number(near[3]), near[4], Number(near[5])]
+      const da = Math.abs(an - px)
+      const db = Math.abs(bn - px)
+      to = da < db ? a : db < da ? b : an >= bn ? a : b
+      detail = `${from} → ${to} (nearest on the scale)`
+    } else continue
+    if (done.has(from)) continue
+    const re = new RegExp(`(^|[\\s"'\`:])${escapeRe(from)}(?=[\\s"'\`]|$)`, "gm")
+    if (!re.test(out)) continue
+    done.add(from)
+    out = out.replace(re, (_m, pre: string) => `${pre}${to}`)
+    changes.push({ rule: "Design-system lint", detail, policy: lintPolicy(from) })
+  }
+  return { code: out, changes }
+}
