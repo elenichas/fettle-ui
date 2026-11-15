@@ -9,11 +9,10 @@ import { cn } from "@/lib/utils"
 import type { Entry, Note } from "./types"
 import { LEVEL_ICON, type A11yResult, type FrameA11y } from "./project-frame"
 import { autofixBlocked, openFindings, type FixType } from "./review-model"
-import { KINDS, countKinds, kindLabel, kindOf } from "./finding-kinds"
+import { KINDS, countKinds, kindOf, type FindingKind } from "./finding-kinds"
 import { ROUTE, issueOf, type IssueType, type Route } from "./issues"
 import { DISPOSITION_LABEL, type Disposition } from "./decisions"
 import type { ResponsiveResult } from "./responsive"
-import { Routing, routeFindings } from "./routing"
 import type { Reach } from "./flows"
 
 export type RoutingInfo = {
@@ -90,6 +89,17 @@ const NewCtx = createContext<NewSince>(() => undefined)
 
 export type Settler = { get: (text: string) => Disposition | undefined; set: (text: string, d: Omit<Disposition, "at"> | null) => void }
 
+/** A finding in few words: the kind and type are already said by the card and row it is in. */
+function shortText(text: string): string {
+  const t = text.replace(/^(Accessibility|Lint|Consistency): /, "")
+  // shadcn lint: '"text-[15px]" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px).'
+  const same = /^"([^"]+)" hardcodes an off-token value\. Use "([^"]+)" instead/.exec(t)
+  if (same) return `${same[1]} → ${same[2]} (same value)`
+  const near = /^"([^"]+)" hardcodes an off-token value\. Nearest on the scale: (.+?)\.?$/.exec(t)
+  if (near) return `${near[1]} → nearest ${near[2].replace(/, /g, " or ")}`
+  return t
+}
+
 function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?: number; struck?: boolean; settle?: Settler }) {
   const [all, setAll] = useState(false)
   const newSince = useContext(NewCtx)
@@ -100,19 +110,21 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
           const L = struck ? { icon: Check, className: "text-emerald-600" } : LEVEL_ICON[f.level]
           const src = struck ? null : ruleSource(f.text)
           return (
-            <li key={i} className="flex gap-2 text-[13px] leading-snug">
+            <li key={i} className="group/item flex items-start gap-2 text-[13px] leading-snug" title={src ? `${src === "WCAG" ? "A WCAG requirement" : "One of the product's own design rules"}` : undefined}>
               <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
               <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-zinc-300")}>
-                {f.text.replace(/^(Accessibility|Lint|Consistency): /, "")}
-                {f.level === "warn" && /contrast/i.test(f.text) && !struck && <span className="text-muted-foreground"> · over a photo or gradient: check by eye</span>}
-                {src && <span className={cn("ml-1.5 rounded px-1 py-px text-[12px] font-semibold", src === "WCAG" ? "bg-zinc-100 text-zinc-600" : "bg-amber-100 text-amber-800")}>{src}</span>}
+                {shortText(f.text)}
                 {!struck && newSince(f.text) && (
                   <span className="ml-1.5 rounded bg-red-600 px-1 py-px text-[12px] font-semibold text-white" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
                     New in {newSince(f.text)!.commit}
                   </span>
                 )}
               </span>
-              {settle && !struck && <Settle text={f.text} settle={settle} />}
+              {settle && !struck && (
+                <span className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-within:opacity-100">
+                  <Settle text={f.text} settle={settle} />
+                </span>
+              )}
             </li>
           )
         })}
@@ -172,24 +184,24 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
     groups.set(k, { type, notes: [...(groups.get(k)?.notes ?? []), n] })
   }
   return (
-    <div className="space-y-4">
+    <div className="divide-y">
       {[...groups.values()].map(({ type, notes: list }) => {
         let route: Route | "other" = type?.route ?? "other"
         const rulesAct = !!type && type.policies.some((p) => acting.has(p))
         if (route === "autofix" && (blocked || (preview && !rulesAct))) route = "ai"
         const R = ROUTE[route]
         const go = route === "autofix" ? "autofix" : route === "ai" ? "ai" : null
+        const can = !!go || (route === "eye" && rulesAct)
         return (
-          <section key={type?.id ?? "other"}>
-            <header className="mb-1.5 flex items-center gap-2">
+          <section key={type?.id ?? "other"} className="space-y-2 px-3 py-2.5">
+            <header className="flex items-center gap-2">
               <h4 className="text-[13px] font-semibold">{type?.title ?? "Other notes"}</h4>
               <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
-              {route === "eye" && rulesAct && <span className="text-muted-foreground text-[12px]">Autofix strengthens the scrim first</span>}
               <button
-                disabled={!go && !(route === "eye" && rulesAct)}
-                onClick={() => (go ? onSuggest?.(go) : route === "eye" && rulesAct && onSuggest?.("autofix"))}
-                className={cn("ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium disabled:cursor-default", R.className)}
-                title={R.hint}
+                disabled={!can}
+                onClick={() => (go ? onSuggest?.(go) : can && onSuggest?.("autofix"))}
+                className={cn("ml-auto flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:cursor-default", R.className)}
+                title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {R.label}
               </button>
@@ -202,6 +214,19 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
   )
 }
 
+/** One kind of finding (finding-kinds.ts) as a card: its name and count (what it means on hover), then its types. */
+function KindCard({ kind, n, children }: { kind: FindingKind; n: number; children: React.ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-lg border">
+      <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2" title={KINDS[kind].hint}>
+        <span className={cn("size-2 shrink-0 rounded-full", KINDS[kind].dot)} aria-hidden="true" />
+        <h3 className="text-[13px] font-semibold">{KINDS[kind].heading}</h3>
+        <span className="text-muted-foreground text-xs tabular-nums">{n}</span>
+      </header>
+      {children}
+    </section>
+  )
+}
 
 /** Live scan of what is on the canvas, per screen width. */
 function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
@@ -246,7 +271,7 @@ export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: 
   )
 }
 
-function ChecksBody({ project, entry, a11y, fixed, onSuggest, routing, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType) => void; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
+function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType) => void; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
   const [draftNotes, setDraftNotes] = useState<Note[] | null>(null)
   const version = a11y?.draft?.at
   useEffect(() => {
@@ -264,16 +289,13 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, routing, settle, s
     body = (
       <div>
         {open.length ? (
-          <div className="space-y-5">
+          <div className="space-y-3">
             {countKinds(open)
               .filter((c) => c.kind !== "info")
-              .map(({ kind }) => (
-                <section key={kind} className="space-y-2">
-                  <span title={KINDS[kind].hint} className={cn("inline-flex cursor-help rounded-full px-2 py-0.5 text-[12px] font-semibold", KINDS[kind].className)}>
-                    {kindLabel(kind, open.filter((n) => kindOf(n) === kind).length)}
-                  </span>
-                  <Grouped notes={open.filter((n) => kindOf(n) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
-                </section>
+              .map(({ kind, n }) => (
+                <KindCard key={kind} kind={kind} n={n}>
+                  <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+                </KindCard>
               ))}
           </div>
         ) : (
@@ -300,7 +322,9 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, routing, settle, s
           {draftNotes === null ? (
             <p className="text-muted-foreground text-[13px]">Re-checking the fix…</p>
           ) : open.length ? (
-            <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+            <div className="overflow-hidden rounded-lg border">
+              <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+            </div>
           ) : (
             <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
               <Check className="size-3.5" /> Nothing open in the fix: it passes the scanner&apos;s rules and the live checks.
@@ -339,9 +363,6 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, routing, settle, s
     )
   }
 
-  // Where each live failure has to be fixed. Only worth showing when some of it is not simply "here".
-  const routes = routeFindings((fixed ? a11y?.draft : a11y?.current)?.findings ?? [], routing.self)
-  const elsewhere = routes.length > 0
 
   return (
     <div className="space-y-5">
@@ -351,12 +372,6 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, routing, settle, s
         <section>
           <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live accessibility checks · the fix</h3>
           <ScanByWidth r={a11y?.draft} before={a11y?.current} />
-        </section>
-      )}
-      {elsewhere && (
-        <section>
-          <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Where to fix</h3>
-          <Routing routes={routes} here={(entry.inApp && !entry.inPlace) || /^screen-/.test(entry.id) ? "this screen" : "this component"} entries={routing.entries} uses={routing.uses} onOpen={(e) => routing.openEntry(e.id)} onFixHere={() => onSuggest("autofix")} />
         </section>
       )}
       <Settled entry={entry} settle={settle} map={settled} />
