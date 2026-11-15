@@ -1,0 +1,62 @@
+Sheet
+Fix drafted · not approved
+Phone
+390 × 844
+Tablet
+768 × 1024
+Desktop
+1280 × 800
+Focus does not move into the sheet when it opens, is not trapped while open, and does not return to the trigger when it closes.
+Bottom sheet on phone, centred dialog from md (768px). Escape closes it.
+motioncn
+Canvases
+Animated components
+The motioncn playground
+PROJECTS
+Aspra Milos
+arden-house-mobile
+fetch failed: Command failed: git fetch --quiet origin main
+Components
+39
+User flows
+7
+Map
+26
+Audit
+Add a project
+Not connected
+
+New commits on main are pulled (fast-forward only), rescanned and shown under Review. Checked every 20s.
+
+Check now
+Components
+User flows
+Map
+Audit
+LIBRARY
+Foundations
+4
+Components
+42
+Screens
+8
+Review
+13
+Theme
+Aspra · Meltemi
+shadcn Neutral
+shadcn Blue
+shadcn Violet
+shadcn Rose
+shadcn Green
+shadcn Orange
+42%
+To do
+40
+Fix guide
+Branches
+Decisions
+2
+Sheet
+Show all components
+Checking 2 components in the background

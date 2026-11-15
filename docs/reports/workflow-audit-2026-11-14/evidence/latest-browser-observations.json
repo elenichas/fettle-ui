@@ -1,0 +1,75 @@
+{
+  "observations": [
+    {
+      "test": "latest search persists",
+      "value": "Sheet",
+      "url": "http://localhost:5214/project.html?c=audit&q=Sheet"
+    },
+    {
+      "test": "missing onboarding job recovery",
+      "text": "motioncn\nCanvases\nAnimated components\nThe motioncn playground\nPROJECTS\n\nPaste a repo link. The canvas clones it, works out its stack, writes its setup, and checks every frame renders.\n\nThe dev server is not answering. It may be restarting; this keeps checking.\n\nAspra Milos\narden-house-mobile\nCouldn't reach the repo's remote. Showing the last copy pulled.\nComponents\n67\nUser flows\n7\nMap\n26\nAudit\nNot connected\nCouldn't reach the repo's remote. Showing the last copy pulled. Details\n\nNew commits on main are pulled (fast-forward only), rescanned and shown under Review. Checked every 20s.\n\nRetry\nComponents\nUser flows\nMap\nAudit\nExport for agents\n\nAspra Milos\n\nAudit\n\n58 open issues · 23 P1 · 19 P2 · 14 P3 · 2 P4. Live checks from 51 of 59 components; the rest are being checked in the background. 2 could not be checked: they are on none of the mapped screens.\nChecked at its own size (4), Phone (13), Desktop (1), in Aspra · Meltemi (18). A width or theme not listed was not checked.\n\nOpen\n5\nIntentional\n0\nFiled\n0\nAll\n5\nP1\n4\nP2\n1\nP3\n0\nP4\n0\nAny impact\nAccessibility\nConsistency\nCosmetic\nAny kind\nAcc",
+      "repoInputs": 0,
+      "restartButtons": 0
+    },
+    {
+      "test": "blank rationale disabled",
+      "disabled": true
+    },
+    {
+      "test": "export after failed save",
+      "intentional": [
+        {
+          "id": "sheet.a11y-focus-does-not-move-into",
+          "status": "intentional",
+          "triage": {
+            "state": "intentional",
+            "note": "Audit test: failed save must not become durable evidence",
+            "at": "2026-11-14T20:56:27.076Z"
+          }
+        }
+      ],
+      "meta": {
+        "schema": 1,
+        "project": "aspra",
+        "name": "Aspra Milos",
+        "repo": "../arden-house-mobile",
+        "commit": "43bdc14",
+        "scannedAt": "2026-11-13T11:37:33.283Z",
+        "exportedAt": "2026-11-14T20:56:27.342Z",
+        "live": {
+          "included": true,
+          "entries": 51,
+          "of": 59,
+          "notOnAnyScreen": 2,
+          "widths": {
+            "Frame": 4,
+            "Phone": 13,
+            "Desktop": 1
+          },
+          "themes": {
+            "Aspra · Meltemi": 18
+          }
+        },
+        "counts": {
+          "issues": 58,
+          "open": 57,
+          "P1": 22,
+          "P2": 19,
+          "P3": 14,
+          "P4": 2,
+          "patterns": 3
+        }
+      }
+    },
+    {
+      "test": "latest mobile export fits",
+      "rect": {
+        "x": 7,
+        "y": 57,
+        "width": 366,
+        "height": 66
+      }
+    }
+  ],
+  "errors": []
+}

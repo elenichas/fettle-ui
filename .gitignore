@@ -7,3 +7,6 @@ dist
 .canvas-deps/
 # Export for agents (Audit canvas)
 exports
+
+# macOS folder metadata
+.DS_Store

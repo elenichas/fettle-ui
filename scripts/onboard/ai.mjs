@@ -62,6 +62,14 @@ const failures = (f) =>
     : []
 
 /** React: specimens.tsx, sample content for each library component (by entry id) and "screen-app". */
+/** The first line of an AI-written specimens.tsx: it imports the repo's types, which this app does not type-check. */
+const NO_CHECK = "// @ts-nocheck: written by AI from the repo's code, whose types are not visible here (src/projects/repos.d.ts); the canvas checks it by rendering it\n"
+const markNoCheck = (file) => {
+  if (!fs.existsSync(file)) return
+  const code = fs.readFileSync(file, "utf8")
+  if (!code.startsWith("// @ts-nocheck")) fs.writeFileSync(file, NO_CHECK + code)
+}
+
 export function writeSpecimens({ root, repo, config, entries, failed }) {
   const file = path.join(root, "src/projects", config.id, "specimens.tsx")
   const prompt = [
@@ -88,7 +96,7 @@ export function writeSpecimens({ root, repo, config, entries, failed }) {
     "",
     "Write only that file. Reply with one sentence.",
   ].join("\n")
-  return claude(root, prompt, file, repo)
+  return claude(root, prompt, file, repo).then((r) => (markNoCheck(file), r))
 }
 
 /** Page apps: components.json, which parts of the page are components and which views the app has. */

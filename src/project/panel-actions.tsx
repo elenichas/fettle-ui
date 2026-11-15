@@ -46,12 +46,10 @@ export function ActionsTab(p: Props) {
   const blocked = autofixBlocked(entry)
 
   const hasFix = p.hasCode
-  const approved = (p.decision?.status === "apply-fix" || p.decision?.status === "approved") && p.status !== "fix-drafted"
   const live = !!p.applied && (p.applied.state === "done" || p.applied.state === "running") && !p.applied.retired
   const failing = p.a11y?.draft?.issues ?? 0
-  const s1: StepState = hasFix || approved ? "done" : "current"
-  const s2: StepState = approved ? "done" : hasFix ? "current" : "locked"
-  const s3: StepState = live ? (p.applied?.merged ? "done" : "current") : approved ? "current" : "locked"
+  const s1: StepState = hasFix || live ? "done" : "current"
+  const s2: StepState = live ? (p.applied?.merged ? "done" : "current") : hasFix ? "current" : "locked"
 
   return (
     <ol className="space-y-3">
@@ -112,42 +110,23 @@ export function ActionsTab(p: Props) {
         )}
       </Step>
 
-      <Step n={2} title="Compare and approve" state={s2} status={approved ? (hasFix ? "Fix approved" : "Approved") : hasFix ? "Waiting for you" : "After a fix"}>
+      <Step n={2} title="Compare and apply" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Applying…" : "In branch") : hasFix ? "Ready" : "After a fix"}>
         {s2 === "locked" ? (
-          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and approve it here.</p>
+          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and apply it to the repo here.</p>
         ) : (
-          <div className="space-y-2.5">
-            {hasFix && (
-              <label className="flex items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-foreground" />
-                Compare with the original (side by side on the canvas)
-              </label>
+          <div className="space-y-3">
+            {hasFix && !live && (
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-2 text-[13px]">
+                  <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-foreground" />
+                  Compare with the original (side by side on the canvas)
+                </label>
+                {p.a11y?.draft && <p className={cn("text-[12.5px]", failing ? "text-amber-700" : "text-emerald-700")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>}
+              </div>
             )}
-            {hasFix && p.a11y?.draft && (
-              <p className={cn("text-[12.5px]", failing ? "text-amber-700" : "text-emerald-700")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              {approved ? (
-                <>
-                  <span className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
-                    <Check className="size-4" /> {hasFix ? "Fix approved" : "Approved"}
-                  </span>
-                  <Btn className="ml-auto" onClick={() => p.setDecision(null)} title="Take the approval back">
-                    Unapprove
-                  </Btn>
-                </>
-              ) : (
-                <Btn primary disabled={!hasFix} onClick={() => (!failing || confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) && p.setDecision("apply-fix")}>
-                  <Check className="size-3.5" /> Approve fix
-                </Btn>
-              )}
-            </div>
+            <RepoSection {...p} />
           </div>
         )}
-      </Step>
-
-      <Step n={3} title="Apply to the repo" state={s3} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Working…" : "On a branch") : approved ? "Ready" : "After approval"}>
-        <RepoSection {...p} />
       </Step>
     </ol>
   )
@@ -283,8 +262,9 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
     return { kind: "brief", label: "Remove it in the repo", removes: true, brief: `Remove ${entry.title}${entry.where ? ` (${entry.where})` : ""} and every use of it. Where it is used, replace it with what the reviewer says, or remove the use when the screen works without it.${decision?.note ? `\nReviewer: ${decision.note}` : ""}` }
   if ((d === "merge" || d === "variant") && !hasDraft)
     return { kind: "brief", label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo", brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.` }
-  if (status === "fix-drafted" && d) return { blocked: "The fix changed after you approved it. Look at it again and approve it in step 2: only an approved version is applied." }
-  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "fix-drafted" ? "Approve the fix first, in step 2." : status === "needs-fix" || status === "regressed" ? "Fix it in step 1 and approve the fix in step 2; then it can be applied here." : "Nothing to apply yet: approve it (Approve above the component) first." }
+  // a drafted fix is applied as it is shown: applying it is the approval (recorded with its version)
+  if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || !entry.where ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
+  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then the fix can be applied here." : "Nothing to apply: there is no fix." }
   if (!hasDraft)
     return entry.proposal
       ? { blocked: "There is no code yet. Draft it with AI fix above, then apply." }
@@ -310,8 +290,12 @@ function RepoSection(p: Props) {
   const brief = `Apply the canvas decision for ${entry.title}${entry.where ? ` (${entry.where})` : ""} in ${repo}: ${DECISIONS.find((d) => d.id === decision?.status)?.label ?? "review"}.${decision?.note ? ` ${decision.note}` : ""}${p.hasDraft ? ` The approved version is in motioncn/src/projects/${project.manifest.id}/drafts/${key}.tsx.` : ""}\n${findings.map((f) => `- ${f.text}`).join("\n")}`
   const apply = async () => {
     if ("blocked" in plan) return
+    const failing = p.a11y?.draft?.issues ?? 0
+    if (plan.kind === "fix" && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Apply it anyway?`)) return
     setErr(null)
     setBusy(true)
+    // applying a fix is approving it: the decision records the version that went to the repo
+    if (p.hasDraft && decision?.status !== "apply-fix") p.setDecision("apply-fix")
     try {
       await repoApi.apply({ project: project.manifest.id, entry: key, id: entry.id, title: entry.title, where: entry.where, note: decision?.note || undefined, kind: plan.kind, brief: plan.brief, removes: plan.removes })
       onAppliedChanged()
@@ -332,7 +316,7 @@ function RepoSection(p: Props) {
         ) : (
           <span title="Claude Code on this machine (your Claude account) writes the change; if the repo's checks fail, it gets one go at fixing them. Each call is listed under AI activity.">
             <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-            Claude writes the approved fix into a local branch of {repo}, then the repo&apos;s checks run. Nothing is pushed.
+            Claude writes the fix into a local branch of {repo}, then the repo&apos;s checks run. Nothing is pushed.
           </span>
         )}
       </p>

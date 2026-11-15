@@ -156,7 +156,7 @@ try {
         for (const e of setup.entries) if (covered.includes(e.id)) (e.specimen = true), (e.sample = "code")
         if (covered.length) status.notes.push(`Sample content from the code (no AI) for ${covered.length} of ${setup.entries.length} components.`)
       }
-      write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and setup.json (written by onboarding). */\nimport config from "./config.json"\nimport setup from "./setup.json"\nimport { reactManifest } from "@/project/react-manifest"\n\nexport const manifest = reactManifest(config, setup)\n`)
+      write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and setup.json (written by onboarding). */\nimport config from "./config.json"\nimport setup from "./setup.json"\nimport { reactManifest } from "@/project/react-manifest"\n\n// setup.json is read as plain JSON (its "ai" reads as any string): it is the shape onboarding wrote\nexport const manifest = reactManifest(config, setup as Parameters<typeof reactManifest>[1])\n`)
     } else {
       const rec = await recordBackend(repo, config, root, log)
       status.notes.push(rec.note)
