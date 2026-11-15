@@ -7,7 +7,8 @@ import type { LayoutMetrics, LiveFinding } from "./types"
 import { CircleCheck, CircleX, EyeOff, Info, Lightbulb, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { PENDING, STATUS, type Status } from "./review-model"
+import { PENDING, STATUS, openFindings, type Status } from "./review-model"
+import { KINDS, countKinds, kindLabel, kindOf, KIND_ORDER } from "./finding-kinds"
 import type { ManualEdit, Picked } from "./manual"
 import type { Plan } from "./consolidate"
 
@@ -109,6 +110,58 @@ function A11yBadge({ r, prefix }: { r: A11yResult; prefix?: string }) {
 }
 
 /**
+ * What is open on a component, one chip per kind (finding-kinds.ts), with the same words and counts as the Checks
+ * tab. Nothing open: one green chip, unless the status already says so.
+ */
+function KindChips({ notes, quiet, checked }: { notes: Parameters<typeof countKinds>[0]; quiet: boolean; checked: boolean }) {
+  const counts = countKinds(notes).filter((c) => c.kind !== "info")
+  if (!counts.length)
+    return checked && !quiet ? (
+      <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-700">
+        <CircleCheck className="size-3" /> No failures
+      </span>
+    ) : null
+  return (
+    <>
+      {counts.map(({ kind, n }) => (
+        <span key={kind} title={KINDS[kind].hint} className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold", KINDS[kind].className)}>
+          {kind === "render" || kind === "a11y" ? <CircleX className="size-3" /> : kind === "eye" ? <TriangleAlert className="size-3" /> : null}
+          {kindLabel(kind, n)}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** The review's notes under a component, grouped by kind under a heading that says what they are. */
+function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>; maxWidth: number }) {
+  const groups = KIND_ORDER.map((k) => ({ k, list: notes.filter((n) => kindOf(n) === k) })).filter((g) => g.list.length)
+  return (
+    <div className="mt-5 space-y-4" style={{ maxWidth }}>
+      {groups.map(({ k, list }) => (
+        <section key={k}>
+          <h4 className="text-muted-foreground mb-1.5 text-[13px] font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
+            {KINDS[k].heading}
+            {k !== "info" && ` · ${list.length}`}
+          </h4>
+          <ul className="space-y-2.5">
+            {list.map((f, i) => {
+              const L = LEVEL_ICON[f.level]
+              return (
+                <li key={i} className="flex gap-2.5 text-[17px] leading-snug">
+                  <L.icon className={cn("mt-0.5 size-[18px] shrink-0", L.className)} />
+                  <span>{f.text.replace(/^Lint: |^Consistency: /, "")}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/**
  * One component on the project canvas: label, live preview frame(s), and what the review found.
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
@@ -200,7 +253,11 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         )}
         {d && d.id !== "apply-fix" && d.id !== "approved" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", DECISION_STYLE[d.id])}>{(d.id === "merge" || d.id === "variant") && decisionNote ? decisionNote : d.label}</span>}
         {/* one status chip and one checks chip; a green "No failures" next to a status that already says nothing is open is said twice */}
-        {showA11y && shown && !(!shown.issues && !shown.warnings && (status === "ok" || status === "local-ok" || status === "verified")) && <A11yBadge r={shown} />}
+        {kind === "draft" ? (
+          showA11y && shown && <A11yBadge r={shown} />
+        ) : (
+          <KindChips notes={openFindings({ entry, result: showA11y ? shown : undefined, reviewClosed: !!reviewClosed })} quiet={status === "ok" || status === "local-ok" || status === "verified"} checked={showA11y && !!shown} />
+        )}
         {responsive && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", VERDICT[responsive.verdict].className)} title={responsive.notes.map((n) => n.text).join("\n") || "Fits and adapts at every width"}>{VERDICT[responsive.verdict].label}</span>}
         {showA11y && kind === "draft" && beforeIssues !== undefined && beforeIssues !== shown?.issues && (
           <span className="shrink-0 text-[12px] text-zinc-500">was {beforeIssues ? `${beforeIssues} issue${beforeIssues > 1 ? "s" : ""}` : "no failures"}</span>
@@ -250,19 +307,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           <CircleCheck className="mt-0.5 size-[18px] shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
         </p>
       )}
-      {!!entry.findings?.length && !reviewClosed && (
-        <ul className="mt-5 space-y-2.5" style={{ maxWidth: Math.max(width, 380) }}>
-          {entry.findings.map((f, i) => {
-            const L = LEVEL_ICON[f.level]
-            return (
-              <li key={i} className="flex gap-2.5 text-[17px] leading-snug">
-                <L.icon className={cn("mt-0.5 size-[18px] shrink-0", L.className)} />
-                <span>{f.text}</span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {!!entry.findings?.length && !reviewClosed && <CardNotes notes={entry.findings} maxWidth={Math.max(width, 380)} />}
     </div>
   )
 }

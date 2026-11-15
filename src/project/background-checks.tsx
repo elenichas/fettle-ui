@@ -46,7 +46,7 @@ export function srcOf(project: Project, e: Entry, screen = 0) {
  * then desktop (some parts only exist on one: a desktop side navigation). null when it is on none of them.
  */
 async function checkComponent(project: Project, e: Entry, host: HTMLElement, onStep: (s: string) => void): Promise<A11yResult | null> {
-  if (!e.inPlace) return checkOne(project, e, host, 0, e.responsive ? PHONE.w : (e.w ?? 420), "Phone")
+  if (!e.inPlace) return checkOne(project, e, host, 0, e.responsive ? PHONE.w : (e.w ?? 420), e.responsive ? "Phone" : "Frame")
   const id = project.manifest.id
   const candidates = e.inPlace.screens.slice(0, 4).map((s, i) => ({ s, i }))
   // the screen it was found on last time first

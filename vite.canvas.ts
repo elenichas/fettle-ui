@@ -1373,6 +1373,26 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             // nothing: such results are not kept, and old ones are dropped
             const hiccup = (r?: Result) => (r?.findings ?? []).some((f) => f.check === "Renders" && /dynamically imported module|Importing a module script failed|Outdated Optimize Dep/i.test((f as { value?: string }).value ?? ""))
             for (const [k, r] of Object.entries(now.results)) if (hiccup(r)) (delete now.results[k], delete now.firstSeen[k])
+            // "does not render" is about the code and its sample content, not the width: once a newer check of it
+            // rendered, an older view's render failure is out of date (onboarding checks before sample content exists)
+            const dropStaleRenders = (r: Result) => {
+              const views = Object.values(r.views ?? {})
+              const rendered = views.filter((v) => !v.findings.some((f) => f.check === "Renders")).map((v) => v.at ?? 0)
+              if (!rendered.length) return false
+              const latest = Math.max(...rendered)
+              let changed = false
+              for (const v of views)
+                if ((v.at ?? 0) < latest && v.findings.some((f) => f.check === "Renders")) {
+                  v.findings = v.findings.filter((f) => f.check !== "Renders")
+                  changed = true
+                }
+              if (!changed) return false
+              r.findings = (r.findings ?? []).filter((f) => f.check !== "Renders" || views.some((v) => v.findings.some((g) => g.check === "Renders" && g.what === f.what && g.viewport === f.viewport)))
+              r.issues = r.findings.filter((f) => f.level === "fail").length
+              r.warnings = r.findings.filter((f) => f.level === "warn").length
+              return true
+            }
+            for (const r of Object.values(now.results)) dropStaleRenders(r)
             if (req.method === "GET") return send(200, { results: now.results, firstSeen: now.firstSeen, logs: now.logs })
             if (req.method === "PUT") {
               const body = (await readBody(req)) as unknown as { entry: string; result: Result }
@@ -1391,6 +1411,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
                 // results saved before themes were kept apart (keyed by width alone) give way to themed ones
                 for (const vp of covered.length ? covered : ["Frame"]) delete views[vp]
                 for (const vp of covered.length ? covered : ["Frame"]) views[`${theme}::${vp}`] = { theme, viewport: vp, findings: (body.result.findings ?? []).filter((f) => (f.viewport ?? "Frame") === vp), at: body.result.at }
+                // a newer check that rendered makes older render failures out of date (see dropStaleRenders)
+                if (!(body.result.findings ?? []).some((f) => f.check === "Renders")) for (const v of Object.values(views)) v.findings = v.findings.filter((f) => f.check !== "Renders")
                 // the same element failing in two themes is one finding, said once per theme
                 const findings = Object.values(views).flatMap((v) => v.findings.map((f) => (v.theme && Object.values(views).some((o) => o.theme !== v.theme) ? { ...f, value: /· in /.test(String((f as { value?: string }).value)) ? (f as { value?: string }).value : `${(f as { value?: string }).value ?? ""} · in ${v.theme}` } : f)))
                 const uniq = [...new Map(findings.map((f) => [`${f.check}|${f.what}|${f.viewport}|${(f as { value?: string }).value}`, f])).values()]

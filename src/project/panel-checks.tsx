@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import type { Entry, Note } from "./types"
 import { CONFIDENCE, LEVEL_ICON, type A11yResult, type FrameA11y } from "./project-frame"
 import { autofixBlocked, openFindings, type FixType } from "./review-model"
+import { KINDS, countKinds, kindLabel } from "./finding-kinds"
 import { ROUTE, issueOf, type IssueType, type Route } from "./issues"
 import { DISPOSITION_LABEL, type Disposition } from "./decisions"
 import { VERDICT, type ResponsiveResult } from "./responsive"
@@ -268,7 +269,7 @@ function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
   const eye = (vp?: string) => new Set(r.findings.filter((f) => f.level === "warn" && (!vp || f.viewport === vp)).map((f) => `${f.check}${f.what}`)).size
   const chip = (label: string, n: number, w: number) => (
     <span key={label} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", n ? "bg-red-500/15 text-red-600" : w ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
-      {label}: {n ? `${n} failing` : w ? `pass · ${w} to check by eye` : "pass"}
+      {label === "All widths" ? "Accessibility" : `Accessibility at ${label.toLowerCase()} width`}: {n ? `${n} failing` : w ? `pass · ${w} to check by eye` : "pass"}
     </span>
   )
   return (
@@ -364,7 +365,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
     body = (
       <div>
         <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
-          Open · {open.length}
+          Open, by how to fix it · {open.length}
           {/* where they come from: the live checks above can pass while the review's notes are still open */}
           {open.length > 0 && <span className="ml-1.5 font-normal tracking-normal normal-case">({liveCount(open) ? `${open.length - liveCount(open)} from the review's notes, ${liveCount(open)} from live checks` : "all from the review's notes; the live checks pass"})</span>}
         </h3>
@@ -437,10 +438,31 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, responsive, allWid
   const routes = routeFindings((fixed ? a11y?.draft : a11y?.current)?.findings ?? [], routing.self)
   const elsewhere = routes.length > 0
 
+  const summary = fixed ? [] : countKinds(openFindings({ entry, result: a11y?.current, reviewClosed, disposition })).filter((c) => c.kind !== "info")
   return (
     <div className="space-y-5">
+      {!fixed && (
+        <section>
+          <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">What is open · {summary.reduce((s, c) => s + c.n, 0)}</h3>
+          {summary.length ? (
+            <ul className="space-y-1.5">
+              {summary.map(({ kind, n }) => (
+                <li key={kind} className="flex items-baseline gap-2 text-[12.5px] leading-snug">
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", KINDS[kind].className)}>{kindLabel(kind, n)}</span>
+                  <span className="text-muted-foreground">{KINDS[kind].hint}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+              <Check className="size-3.5" /> Nothing open.
+            </p>
+          )}
+          {summary.length > 0 && <p className="text-muted-foreground mt-1.5 text-[12px]">The same chips are on the card. Each one is listed below, with how to fix it.</p>}
+        </section>
+      )}
       <section>
-        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live checks{fixed ? " · the fix" : ""}</h3>
+        <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live accessibility checks{fixed ? " · the fix" : ""}</h3>
         <ScanByWidth r={fixed ? a11y?.draft : a11y?.current} before={fixed ? a11y?.current : undefined} />
         <p className="text-muted-foreground mt-1.5 text-[12px] leading-snug">Automated checks: contrast, target size (WCAG AA 24px), names, focus, radio groups, tabs and dialogs, and whether it fits each screen. Passing them is not an accessibility sign-off: screen readers and full keyboard journeys still need a person.</p>
       </section>
