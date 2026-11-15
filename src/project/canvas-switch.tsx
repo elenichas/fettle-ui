@@ -7,12 +7,12 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 
 /** The canvases nested in a project. */
-export type CanvasId = "components" | "flows" | "map" | "audit"
+export type CanvasId = "components" | "audit" | "flows" | "map"
 export const CANVASES = [
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
+  { id: "audit" as const, label: "Audit", hint: "Each kind of problem across all components, how many places it is in, and fixing it everywhere at once", icon: ClipboardList, needsFlows: false },
   { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow, needsFlows: true },
   { id: "map" as const, label: "Map", hint: "Every screen once, and every way between them", icon: Network, needsFlows: true },
-  { id: "audit" as const, label: "Audit", hint: "Every open issue, by priority, ready to triage and hand to an agent", icon: ClipboardList, needsFlows: false },
 ]
 /** The canvases a project has: flows and the map need traced flows. */
 export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)

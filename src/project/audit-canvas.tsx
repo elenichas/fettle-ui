@@ -72,14 +72,10 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   const shown = filterIssues(all, filter)
   const impacts = [...new Set(all.map((x) => x.impact))]
   const kinds = [...new Set(all.map((x) => x.kind))]
-  const groups = useMemo(() => {
-    const ids = new Set(shown.map((x) => x.id))
-    const used = new Set<string>()
-    const pats = audit.patterns
-      .map((p) => ({ pattern: p, issues: shown.filter((x) => p.children.includes(x.id) && !used.has(x.id) && (used.add(x.id), true)) }))
-      .filter((g) => g.issues.length)
-    return { patterns: pats, rest: shown.filter((x) => ids.has(x.id) && !used.has(x.id)) }
-  }, [shown, audit.patterns])
+  // most places first (one fix that reaches the most), or most urgent first
+  const [sort, setSort] = useState<"places" | "priority">(() => (urlParam("so") === "priority" ? "priority" : "places"))
+  useEffect(() => setUrlParams({ so: sort === "priority" ? "priority" : null }), [sort])
+  const groups = useMemo(() => checkGroups(shown, audit.patterns, sort), [shown, audit.patterns, sort])
   const open = filterIssues(all, { status: "open" })
 
   return (
@@ -199,19 +195,25 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             </div>
           )}
 
-          {groups.patterns.map(({ pattern, issues }) => (
-            <PatternGroup key={pattern.id} pattern={pattern} issues={issues} {...{ project, audit, openId, setOpenId, openEntry, openOnMap }} />
-          ))}
-          {!!groups.rest.length && (
-            <section className="mt-6">
-              {!!groups.patterns.length && <h2 className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-wider uppercase">Other issues · {groups.rest.length}</h2>}
-              <ul className="bg-background divide-y overflow-hidden rounded-xl border">
-                {groups.rest.map((x) => (
-                  <IssueRow key={x.id} issue={x} {...{ project, audit, openId, setOpenId, openEntry, openOnMap }} />
-                ))}
-              </ul>
-            </section>
+          {!!groups.length && (
+            <div className="mb-2 flex items-center gap-2 text-[13px]">
+              <span className="text-muted-foreground">
+                {groups.length} kind{groups.length === 1 ? "" : "s"} of problem · {groups.reduce((n, g) => n + g.places, 0)} places
+              </span>
+              <label className="ml-auto flex items-center gap-1.5">
+                <span className="text-muted-foreground">Sort by</span>
+                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as "places" | "priority")} className="hover:bg-accent h-7 rounded-md border bg-transparent px-1.5 text-[13px] font-medium outline-none">
+                  <option value="places">Most places</option>
+                  <option value="priority">Priority</option>
+                </select>
+              </label>
+            </div>
           )}
+          <div className="space-y-3">
+            {groups.map((g) => (
+              <CheckGroupRow key={g.id} group={g} {...{ project, audit, openId, setOpenId, openEntry, openOnMap }} />
+            ))}
+          </div>
         </div>
       </main>
     </div>
@@ -298,28 +300,78 @@ const PRIORITY_HINT: Record<Priority, string> = {
 
 type RowContext = { project: Project; audit: Audit; openId: string | null; setOpenId: (id: string | null) => void; openEntry: (id: string) => void; openOnMap: (key: string) => void }
 
-function PatternGroup({ pattern, issues, ...ctx }: { pattern: Pattern; issues: AuditIssue[] } & RowContext) {
-  const [open, setOpen] = useState(true)
+/** One kind of problem across the project: the same check in every component it is in, or a consolidation plan. */
+type CheckGroup = { id: string; title: string; issues: AuditIssue[]; places: number; components: number; priority: Priority; consolidation?: Pattern }
+
+/** Every element or line a finding is about counts as a place: the 3 small targets in one component are 3. */
+const placesOf = (x: AuditIssue) => Math.max(1, x.findings.filter((f) => !/^Decided for the whole family/.test(f)).length)
+
+export function checkGroups(issues: AuditIssue[], patterns: Pattern[], sort: "places" | "priority"): CheckGroup[] {
+  const out: CheckGroup[] = []
+  const used = new Set<string>()
+  for (const p of patterns.filter((p) => p.kind === "consolidation")) {
+    const list = issues.filter((x) => p.children.includes(x.id))
+    if (!list.length) continue
+    list.forEach((x) => used.add(x.id))
+    out.push({ id: p.id, title: p.title, issues: list, places: list.reduce((n, x) => n + placesOf(x), 0), components: new Set(list.map((x) => x.component)).size, priority: p.priority, consolidation: p })
+  }
+  const byCheck = new Map<string, AuditIssue[]>()
+  for (const x of issues) if (!used.has(x.id)) byCheck.set(x.check, [...(byCheck.get(x.check) ?? []), x])
+  for (const [check, list] of byCheck) {
+    const first = list[0]
+    // the check, without the component the issue names ("Text contrast too low: Counter" → "Text contrast too low")
+    const title = first.title.replace(new RegExp(`:\\s*${first.component.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "").split(" · ")[0]
+    out.push({ id: `check.${check}`, title, issues: [...list].sort((a, b) => placesOf(b) - placesOf(a)), places: list.reduce((n, x) => n + placesOf(x), 0), components: new Set(list.map((x) => x.component)).size, priority: list.map((x) => x.priority.level).sort()[0] })
+  }
+  const byPlaces = (a: CheckGroup, b: CheckGroup) => b.places - a.places || b.components - a.components
+  return out.sort((a, b) => (sort === "places" ? byPlaces(a, b) || a.priority.localeCompare(b.priority) : a.priority.localeCompare(b.priority) || byPlaces(a, b)))
+}
+
+function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext) {
+  const has = g.issues.some((x) => x.id === ctx.openId)
+  const [open, setOpen] = useState(has)
+  const route = g.issues[0].fix.route
+  const R = ROUTE[route]
+  const underway = g.issues.filter((x) => x.entryStatus && FIX_PROGRESS.has(x.entryStatus)).length
+  const settleable = g.issues.filter((x) => x.status === "open")
+  const settleAll = () => {
+    const note = prompt(`Why is "${g.title}" fine as it is, in ${settleable.length === 1 ? "this component" : `all ${settleable.length} components`}? (shown to everyone)`)
+    if (!note?.trim()) return
+    for (const x of settleable) ctx.audit.setTriage(x, { state: "intentional", note: note.trim() })
+  }
   return (
-    <section className="mt-6">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="mb-2 flex w-full items-start gap-2 text-left">
-        <ChevronRight className={cn("text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform", open && "rotate-90")} />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className={cn("rounded px-1.5 text-[12px] font-semibold", PRIORITY_STYLE[pattern.priority])}>{pattern.priority}</span>
-            <span className="text-[15px] font-semibold">{pattern.title}</span>
-            <span className="text-muted-foreground text-[12px]">
-              {pattern.kind === "consolidation" ? "Consolidation" : "Pattern"} · {issues.length < pattern.children.length ? `${issues.length} of its ${pattern.children.length} issues match` : `${issues.length} issue${issues.length > 1 ? "s" : ""}`}
+    <section className="bg-background overflow-hidden rounded-xl border">
+      <div className="flex items-start gap-2 px-3 py-2.5">
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-start gap-2 text-left">
+          <ChevronRight className={cn("text-muted-foreground mt-1 size-4 shrink-0 transition-transform", open && "rotate-90")} />
+          <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-[12px] font-semibold", PRIORITY_STYLE[g.priority])}>{g.priority}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{g.title}</span>
+            <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+              <span>
+                <b className="text-foreground tabular-nums">{g.places}</b> place{g.places === 1 ? "" : "s"} in <b className="text-foreground tabular-nums">{g.components}</b> component{g.components === 1 ? "" : "s"}
+              </span>
+              {!g.consolidation && <span className={cn("rounded-full px-1.5 text-[12px] font-medium", R.className)} title={R.hint}>{R.label}</span>}
+              {underway > 0 && <span className="rounded-full bg-fuchsia-500/15 px-1.5 text-[12px] font-semibold text-fuchsia-700">{underway} with a fix under way</span>}
             </span>
           </span>
-          <span className="text-muted-foreground block text-[13px]">{pattern.goal}</span>
-        </span>
-      </button>
-      {pattern.kind === "check" && pattern.id.startsWith("pattern.consistency-") && <div className="mb-2 ml-6"><FamilyDecision project={ctx.project} audit={ctx.audit} check={pattern.id.slice("pattern.".length)} /></div>}
-      {pattern.kind === "check" && <div className="mb-2 ml-6"><PatternActions project={ctx.project} issues={issues} /></div>}
+        </button>
+        {!g.consolidation && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {settleable.length > 0 && (
+              <button onClick={settleAll} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-[12px] font-medium" title="Mark it fine as it is everywhere it occurs, with one reason. The components' Checks show it settled too.">
+                {settleable.length > 1 ? "Settle all" : "Settle"}
+              </button>
+            )}
+            <PatternActions project={ctx.project} issues={g.issues} />
+          </div>
+        )}
+      </div>
+      {g.consolidation && <p className="text-muted-foreground -mt-1 px-9 pb-2.5 text-[13px]">{g.consolidation.goal}</p>}
+      {g.id.startsWith("check.consistency-") && <div className="px-9 pb-2.5"><FamilyDecision project={ctx.project} audit={ctx.audit} check={g.id.slice("check.".length)} /></div>}
       {open && (
-        <ul className="bg-background divide-y overflow-hidden rounded-xl border">
-          {issues.map((x) => (
+        <ul className="divide-y border-t">
+          {g.issues.map((x) => (
             <IssueRow key={x.id} issue={x} {...ctx} />
           ))}
         </ul>
@@ -332,7 +384,6 @@ const FIX_PROGRESS = new Set<string>(["fix-drafted", "sketch", "approved", "need
 
 function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, openOnMap }: { issue: AuditIssue } & RowContext) {
   const expanded = openId === x.id
-  const R = ROUTE[x.fix.route]
   // the component's own status only when it says how a fix is getting on: "Nothing open" or "In library" on a row that
   // is an open issue would contradict it
   const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? STATUS[x.entryStatus] : null
@@ -344,8 +395,8 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
         <button onClick={() => setOpenId(expanded ? null : x.id)} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
           <span className="block text-[14px] font-medium">{x.title}</span>
           <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+            <span className="text-foreground font-medium tabular-nums">{placesOf(x)} place{placesOf(x) === 1 ? "" : "s"}</span>
             <span>{IMPACT_LABEL[x.impact]}</span>
-            <span className={cn("rounded-full px-1.5 text-[12px] font-medium", R.className)} title={R.hint}>{R.label}</span>
             {x.screens.length > 0 && <span>on {x.screens.length} screen{x.screens.length > 1 ? "s" : ""}</span>}
             {x.reach.uses > 1 && <span>{x.reach.uses} uses</span>}
             {st && <span className={cn("rounded-full px-1.5 text-[12px] font-semibold", st.className)} title={st.hint}>{st.label}</span>}

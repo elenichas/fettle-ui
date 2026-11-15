@@ -67,7 +67,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const drafted = outcomes.filter((o) => o.result === "drafted").length
   const Icon = by === "autofix" ? Wand2 : Sparkles
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px]">
+    <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
       {(todo.length > 0 || running) && <button
         onClick={(e) => (e.stopPropagation(), void start(route === "autofix" ? "autofix" : "ai"))}
         disabled={running || !todo.length}

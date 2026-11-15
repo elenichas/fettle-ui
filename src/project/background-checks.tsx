@@ -1,6 +1,6 @@
 /**
  * Live checks for every component, without anyone opening every page: while a project's canvases are open, the
- * components with no saved result for the scanned commit are checked in hidden frames, two at a time, at phone width,
+ * components with no saved result for the scanned commit are checked in hidden frames, four at a time, at phone width,
  * and saved like the canvas saves them. The Audit, To do and every status are then complete. Once all are checked it
  * stops, until the next scan or a component it has not seen.
  *
@@ -21,7 +21,7 @@ import { canvasBusy, whenIdle } from "./frame-queue"
 import { foundOn, rememberFound } from "./project-frame"
 import { setPending } from "./pending"
 
-const AT_ONCE = 2
+const AT_ONCE = 4
 const PHONE = { w: 390, h: 844 }
 export const RESULTS_EVENT = "canvas:results"
 
@@ -84,11 +84,11 @@ function checkOne(project: Project, e: Entry, host: HTMLElement, screen: number,
       if (m.data.type === "a11y") {
         last = { issues: m.data.issues, warnings: m.data.warnings, findings: m.data.findings.map((x) => ({ ...x, viewport })), viewports: [viewport], at: Date.now() }
         clearTimeout(quiet)
-        quiet = setTimeout(() => done(last), 3500)
+        quiet = setTimeout(() => done(last), 2000)
       }
     }
     // a frame that never settles still gives what it has
-    const cap = setTimeout(() => done(last), e.inPlace ? 20000 : 12000)
+    const cap = setTimeout(() => done(last), e.inPlace ? 12000 : 8000)
     window.addEventListener("message", on)
     f.src = srcOf(project, e, screen)
     host.append(f)
