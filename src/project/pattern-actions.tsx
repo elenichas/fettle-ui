@@ -67,7 +67,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const drafted = outcomes.filter((o) => o.result === "drafted").length
   const Icon = by === "autofix" ? Wand2 : Sparkles
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+    <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-[12.5px]">
       {(todo.length > 0 || running) && <button
         onClick={(e) => (e.stopPropagation(), void start(route === "autofix" ? "autofix" : "ai"))}
         disabled={running || !todo.length}
@@ -89,7 +89,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
       {!todo.length && !outcomes.length && issues.length > 1 && <span className="text-muted-foreground">Every component here has a fix under way.</span>}
 
       {!running && outcomes.length > 0 && (
-        <span className="text-muted-foreground">
+        <span className="text-muted-foreground basis-full text-right text-[12px] leading-snug">
           {drafted} fix{drafted === 1 ? "" : "es"} drafted
           {outcomes.some((o) => o.result === "nothing") && `, ${outcomes.filter((o) => o.result === "nothing").length} with nothing the ${by === "autofix" ? "rules" : "AI"} could change`}
           {outcomes.some((o) => o.result === "failed") && <span className="text-red-700">, {outcomes.filter((o) => o.result === "failed").length} failed ({outcomes.filter((o) => o.result === "failed").map((o) => o.title).join(", ")})</span>}

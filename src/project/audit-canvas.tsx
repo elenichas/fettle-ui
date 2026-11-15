@@ -348,7 +348,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
           </span>
         </button>
         {!g.consolidation && (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex max-w-[45%] shrink-0 flex-wrap items-center justify-end gap-1.5">
             {settleable.length > 0 && (
               <button onClick={settleAll} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-[12px] font-medium" title="Mark it fine as it is everywhere it occurs, with one reason. The components' Checks show it settled too.">
                 {settleable.length > 1 ? "Settle all" : "Settle"}
