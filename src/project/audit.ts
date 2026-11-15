@@ -51,7 +51,7 @@ export type AuditIssue = {
   screens: Array<{ key: string; title: string; flow: string }>
   /** Human steps to see it: open, press, look. */
   reproduce: string[]
-  fix: { route: Route | "other"; label: string; hypothesis: string }
+  fix: { route: Route | "other"; label: string; hypothesis: string; /** the fix policies it follows (policies.ts ids) */ policies?: string[] }
   acceptance: string[]
   status: "open" | "intentional" | "filed"
   triage?: Triage
@@ -314,7 +314,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
         reach: { uses: reach.uses, screens: screens.length },
         screens,
         reproduce: reproduceSteps(project, entry, screens, component),
-        fix: { route, label: ROUTE[route].label, hypothesis: famChoice ? (famChoice.choice === "keep" ? famBrief : `${famBrief} ${ROUTE[route].hint}`) : `${ROUTE[route].hint}${policies.length ? ` Policies: ${policies.join("; ")}.` : ""}` },
+        fix: { route, label: ROUTE[route].label, policies: famChoice ? ["consistency"] : (type?.policies ?? []), hypothesis: famChoice ? (famChoice.choice === "keep" ? famBrief : `${famBrief} ${ROUTE[route].hint}`) : `${ROUTE[route].hint}${policies.length ? ` Policies: ${policies.join("; ")}.` : ""}` },
         acceptance: g.live
           ? [`The ${g.title} check passes on ${component} at phone, tablet and desktop widths.`, ...(screens.length ? [`It passes on every screen that shows it (${screens.length}).`] : []), "No other check on it starts failing."]
           : [`A rescan (npm run scan ${project.manifest.id}) no longer reports this on ${component}.`, "Its live checks on the canvas still pass.", ...(reach.uses > 1 ? [`Its ${reach.uses} uses still look right.`] : [])],

@@ -7,7 +7,7 @@ import { setUrlParams, urlParam } from "./url-state"
 import { sidebarStartsOpen } from "./store"
 import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, RotateCcw, Search } from "lucide-react"
+import { Wand2, ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, RotateCcw, Search } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { Sidebar, SidebarToggle } from "./sidebar"
@@ -20,6 +20,8 @@ import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, 
 import { useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "./ai-activity"
 import { PatternActions } from "./pattern-actions"
+import { POLICIES, chosen } from "./policies"
+import { PoliciesMenu, openFixGuide, usePolicies } from "./policies-panel"
 import { FamilyDecision } from "./family-decision"
 import { ExportForAgents } from "./agent-export-button"
 
@@ -88,6 +90,11 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           <CanvasSwitch project={project} current="audit" set={setCanvas} />
         </div>
         <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+          <PoliciesMenu
+            project={project.manifest.id}
+            styling={(project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}
+            themes={(project.scan as unknown as { themes?: Array<{ id: string; name: string }> }).themes}
+          />
           <AiActivity project={project.manifest.id} />
           <ExportForAgents project={project} audit={audit} />
         </div>
@@ -288,6 +295,36 @@ export function checkGroups(issues: AuditIssue[], patterns: Pattern[], sort: "pl
   return out.sort((a, b) => (sort === "places" ? byPlaces(a, b) || a.priority.localeCompare(b.priority) : a.priority.localeCompare(b.priority) || byPlaces(a, b)))
 }
 
+/** For an Autofix kind: in one line, what the rules will do, as the project's policies say (changed in the Fix guide). */
+function HowFixed({ project, policies }: { project: Project; policies: string[] }) {
+  const { choices } = usePolicies(project.manifest.id)
+  const rules = policies
+    .map((id) => {
+      const p = POLICIES.find((x) => x.id === id)
+      const o = p?.options.find((x) => x.id === chosen(choices, id))
+      return p && o ? { id, title: p.title, rule: o.rule } : null
+    })
+    .filter((x): x is { id: string; title: string; rule: string } => !!x)
+  if (!rules.length) return null
+  return (
+    <p className="text-muted-foreground -mt-1 flex items-start gap-2 px-9 pb-2.5 text-[13px] leading-snug">
+      <Wand2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="text-foreground font-medium">How: </span>
+        {rules.map((r, i) => (
+          <span key={r.id} title={`Policy: ${r.title}`}>
+            {i > 0 && " "}
+            {r.rule}
+          </span>
+        ))}
+      </span>
+      <button onClick={() => openFixGuide(rules.map((r) => r.id))} className="hover:text-foreground shrink-0 text-[12px] font-medium underline underline-offset-2" title="Open the Fix guide at this policy">
+        Change policy
+      </button>
+    </p>
+  )
+}
+
 function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext) {
   const has = g.issues.some((x) => x.id === ctx.openId)
   const [open, setOpen] = useState(has)
@@ -329,6 +366,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
         )}
       </div>
       {g.consolidation && <p className="text-muted-foreground -mt-1 px-9 pb-2.5 text-[13px]">{g.consolidation.goal}</p>}
+      {route === "autofix" && !g.consolidation && <HowFixed project={ctx.project} policies={g.issues[0].fix.policies ?? []} />}
       {g.id.startsWith("check.consistency-") && <div className="px-9 pb-2.5"><FamilyDecision project={ctx.project} audit={ctx.audit} check={g.id.slice("check.".length)} /></div>}
       {open && (
         <ul className="divide-y border-t">
