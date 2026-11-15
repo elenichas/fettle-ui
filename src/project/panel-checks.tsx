@@ -211,7 +211,7 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
                 className={cn("flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:cursor-default", R.className)}
                 title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
-                {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {R.label}
+                {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {route === "ai" ? "AI fix…" : R.label}
               </button>
             </header>
             {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}

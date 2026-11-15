@@ -222,8 +222,11 @@ export function DetailPanel(p: Props) {
             preview={preview}
             logs={p.logs}
             onSuggest={(t) => {
-              // Autofix runs when you press it; AI fix and Manual open their tools
-              p.setTab(t === "autofix" ? null : t)
+              // Autofix is instant, rule-based and can be undone: pressing it here runs it, and Actions shows what it
+              // changed, with Compare and approve next. AI fix (it costs a Claude call) and Manual edit open their tool
+              // there, ready to start.
+              p.setTab(t)
+              if (t === "autofix") void runAutofix()
               setPanelTab("actions")
             }}
           />
