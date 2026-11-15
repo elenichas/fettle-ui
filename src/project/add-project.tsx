@@ -28,6 +28,12 @@ export function AddProject({ onClose }: { onClose: () => void }) {
   const [starting, setStarting] = useState(false)
   /** The dev server has not answered for a while (it may be restarting). */
   const [unreachable, setUnreachable] = useState(false)
+  /** Whether Claude Code is on this machine (null: not known yet), and whether to use it for this project. */
+  const [aiAvailable, setAiAvailable] = useState<boolean | null>(null)
+  const [useAi, setUseAi] = useState(true)
+  useEffect(() => {
+    fetch("/__canvas/ai").then((r) => r.json()).then((d: { available: boolean }) => setAiAvailable(d.available), () => setAiAvailable(false))
+  }, [])
 
   useEffect(() => {
     if (!id) return
@@ -68,7 +74,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     setErr(null)
     setStarting(true)
     try {
-      const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, app }) })
+      const r = await fetch("/__canvas/onboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, app, ai: !!aiAvailable && useAi }) })
       const d = await r.json().catch(() => ({ error: `The dev server answered ${r.status}.` }))
       if (!r.ok) return setErr(d.error ?? "Could not start.")
       setSt(null)
@@ -104,6 +110,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
         <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex flex-col gap-1.5">
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
           <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 rounded-md border px-2 py-1.5 font-mono text-[12px]" />
+          <AiChoice available={aiAvailable} on={useAi} set={setUseAi} />
           <button disabled={!url.trim() || starting} className="bg-foreground text-background flex h-8 items-center justify-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
             {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}
           </button>
@@ -127,7 +134,8 @@ export function AddProject({ onClose }: { onClose: () => void }) {
               <li key={i} className="flex gap-1.5">
                 {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-sky-600" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-red-600" />}
                 <span>
-                  <span className="font-medium">{s.name}</span>
+                  <span className="font-medium">{s.name.replace(/ \(AI\)$/, "")}</span>
+                  {/ \(AI\)$/.test(s.name) && <span className="ml-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700" title="This step uses AI: Claude Code on this machine">AI</span>}
                   {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
                     <span className="block text-[12px] leading-snug text-red-700">
                       {plainFailure(s.detail)}
@@ -179,6 +187,33 @@ export function AddProject({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Whether onboarding uses AI, said before it runs: what it adds, what the code does without it, and that it runs
+ * through Claude Code on this machine (the account it is signed in to).
+ */
+function AiChoice({ available, on, set }: { available: boolean | null; on: boolean; set: (v: boolean) => void }) {
+  if (available === null) return null
+  if (!available)
+    return (
+      <p className="text-muted-foreground text-[12px] leading-snug">
+        No AI: Claude Code is not installed here. Sample content and flows between pages come from the code. Install Claude Code to have AI write richer samples and user flows.
+      </p>
+    )
+  return (
+    <label className="flex items-start gap-1.5 text-[12px] leading-snug">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5" />
+      <span>
+        <span className="font-medium">Use AI for sample content and user flows</span>
+        <span className="text-muted-foreground block">
+          {on
+            ? "Claude Code on this machine (your Claude account) reads the repo and writes them; each AI step is marked, and logged under AI activity."
+            : "Without AI: samples and flows between pages come from the code. You can add AI later."}
+        </span>
+      </span>
+    </label>
   )
 }
 

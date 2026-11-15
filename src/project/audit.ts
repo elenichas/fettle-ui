@@ -189,7 +189,15 @@ export type AuditInput = {
   statusOf?: (entry: Entry) => Status
 }
 
-type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[]; settled?: { state: string; note: string; at?: string } }
+type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[]; settled?: { state: string; note: string; at?: string }; /** a typed check (lint-…, consistency-…) */ check?: string }
+
+/** The kind of a finding whose check is typed (the linter's, the consistency check's): not guessed from its words. */
+function typedKind(n: { check?: string }): FindingKind | null {
+  if (n.check === "lint-no-restyle") return "structure"
+  if (n.check?.startsWith("lint-")) return "tokens"
+  if (n.check?.startsWith("consistency-")) return "duplicate"
+  return null
+}
 
 export function issuesOf(i: AuditInput): AuditIssue[] {
   const { project } = i
@@ -239,7 +247,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       for (const n of entry.findings ?? []) {
         if (n.level === "info") continue
         const check = checkOf(n)
-        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component) })
+        add(check, false, checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[typedKind(n) ?? kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component), check: n.check })
       }
     const live = new Map<string, Item & { check: string }>()
     for (const f of i.results[entry.id]?.findings ?? []) {
@@ -261,11 +269,11 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const settledAs = open.length ? undefined : all.items.find((x) => x.settled)?.settled
       const g = { ...all, items: open.length ? open : all.items }
       const severity: Severity = g.items.some((x) => SEVERITY[x.level] === "high") ? "high" : g.items.some((x) => SEVERITY[x.level] === "medium") ? "medium" : "low"
-      const kind = kindOf({ level: "issue", text: g.items[0].text })
+      const kind = typedKind(g.items[0]) ?? kindOf({ level: "issue", text: g.items[0].text })
       const impact = impactOf(kind, severity)
       const level = priorityOf(impact, severity)
       const first = g.items[0]
-      const type = issueOf({ level: (first.level === "fail" ? "issue" : first.level) as Level, text: first.text })
+      const type = issueOf({ level: (first.level === "fail" ? "issue" : first.level) as Level, text: first.text, check: first.check })
       const route = type?.route ?? "other"
       const policies = (type?.policies ?? []).map((p) => POLICIES.find((x) => x.id === p)?.title).filter(Boolean)
       const evidence = g.items.map((x) => (x.viewports?.length ? `${x.text.replace(LIVE, "")} (${[...new Set(x.viewports)].join(", ")})` : x.text.replace(LIVE, "")))
@@ -363,7 +371,8 @@ export function patternsOf(issues: AuditIssue[]): Pattern[] {
   for (const [check, list] of byCheck) {
     const components = new Set(list.map((x) => x.component))
     if (components.size < PATTERN_MIN) continue
-    const name = list[0].title.split(" · ")[0]
+    // the check, without the component the first issue names ("Raw palette colours: Login" → "Raw palette colours")
+    const name = list[0].title.replace(new RegExp(`:\\s*${list[0].component.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "").split(" · ")[0]
     out.push({
       id: `pattern.${check}`,
       kind: "check",

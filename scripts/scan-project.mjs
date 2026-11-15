@@ -11,6 +11,8 @@ import fs from "node:fs"
 import path from "node:path"
 import { execSync } from "node:child_process"
 import { readCss, rootTokens } from "./css-tokens.mjs"
+import { uiLint } from "./ui-lint.mjs"
+import { consistency } from "./consistency.mjs"
 
 const id = process.argv[2]
 if (!id) {
@@ -604,6 +606,24 @@ if (!prev || !changes) {
   }
   out.moved = moved
 }
+// the consistency check: surfaces and component uses that differ from the rest of their family (consistency.mjs)
+{
+  const libraryNames = new Set(components.filter((c) => config.library.some((l) => c.file === l || c.file.startsWith(l + "/"))).map((c) => c.name))
+  const uses = []
+  for (const [f, text] of Object.entries(src)) {
+    if (!f.endsWith(".tsx") || isLibrary(f)) continue
+    for (const m of text.matchAll(/<([A-Z]\w*)\b([^<>]*?)\/?>/g)) {
+      if (!libraryNames.has(m[1])) continue
+      uses.push({ file: rel(f), line: lineOf(text, m.index), component: m[1], cls: m[2].match(/className="([^"]*)"/)?.[1] ?? null })
+    }
+  }
+  out.consistency = consistency(classStrings, uses)
+  console.log(`  consistency: ${out.consistency.deviations.length} difference${out.consistency.deviations.length === 1 ? "" : "s"} in ${out.consistency.families.length} families`)
+}
+// shadcn's design-system linter, when installed: one more detector, its findings kept with the commit they describe
+out.lint = await uiLint(repo, { dirs: config.sourceDirs, cssFile })
+if (out.lint.ran) console.log(`  ui lint: ${out.lint.findings.length} finding${out.lint.findings.length === 1 ? "" : "s"} (${out.lint.tool} ${out.lint.version})`)
+else console.log(`  ui lint: not run, ${out.lint.reason}`)
 fs.writeFileSync(changesPath, JSON.stringify(changes, null, 2) + "\n")
 fs.writeFileSync(scanPath, JSON.stringify(out, null, 2) + "\n")
 

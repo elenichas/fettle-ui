@@ -8,7 +8,7 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Applied, RepoChecks } from "./review-model"
 
-type Combined = { branch: string; worktree: string; sha: string; at: string; included: string[]; conflicts: Array<{ branch: string; files: string[] }>; files: string[]; checks?: RepoChecks; merged?: boolean; state?: "resolving" | "done"; resolving?: string[]; rebuilt?: string[]; error?: string }
+type Combined = { branch: string; worktree: string; sha: string; at: string; included: string[]; conflicts: Array<{ branch: string; files: string[] }>; files: string[]; checks?: RepoChecks; merged?: boolean; state?: "resolving" | "done"; resolving?: string[]; rebuilt?: string[]; error?: string; /** conflicting branches AI could make again on top */ canRebuild?: boolean }
 
 export function BranchesMenu({ project, applied, openEntry, ready }: { project: Project; applied: Applied[]; openEntry: (draftKey: string) => void; ready: Array<{ title: string; apply: () => Promise<void> }> }) {
   const [applying, setApplying] = useState(false)
@@ -36,11 +36,11 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
   const live = applied.filter((a) => !a.retired)
   const waiting = live.filter((a) => a.state === "done" && !a.merged)
   const running = live.filter((a) => a.state === "running").length
-  const combine = async () => {
+  const combine = async (ai = false) => {
     setBusy(true)
     setErr(null)
     try {
-      const r = await fetch(`/__canvas/combined?project=${id}`, { method: "POST" })
+      const r = await fetch(`/__canvas/combined?project=${id}${ai ? "&ai=1" : ""}`, { method: "POST" })
       // 202: combined what merges cleanly; still rebuilding the branches that conflicted (followed over the websocket)
       const body = await r.json()
       if (!r.ok) throw new Error(body.error)
@@ -91,7 +91,7 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
             </ul>
           )}
           {waiting.length > 1 && (
-            <button disabled={busy} onClick={combine} className="bg-primary text-primary-foreground mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50">
+            <button disabled={busy} onClick={() => void combine()} className="bg-primary text-primary-foreground mt-3 flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50">
               {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitMerge className="size-3.5" />} Combine {waiting.length} branches into one
             </button>
           )}
@@ -116,6 +116,14 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
                     <TriangleAlert className="mt-0.5 size-3 shrink-0" /> {c.branch} could not join ({c.files.join(", ") || "conflicts"}). Merge this branch first, then apply that one again.
                   </p>
                 ))}
+              {combined.state !== "resolving" && combined.canRebuild && !!combined.conflicts.length && (
+                <div className="mt-2 rounded-md border border-fuchsia-200 bg-fuchsia-50/60 p-2">
+                  <p className="text-fuchsia-900">Or let AI make the conflicting changes again on top of the combined ones (Claude, through Claude Code on this machine; one call per branch, listed under AI activity).</p>
+                  <button onClick={() => void combine(true)} disabled={busy} className="mt-1.5 rounded-md border border-fuchsia-300 bg-white px-2 py-1 font-medium text-fuchsia-900 hover:bg-fuchsia-100 disabled:opacity-50">
+                    Rebuild {combined.conflicts.length} with AI
+                  </button>
+                </div>
+              )}
               {combined.checks && (
                 <p className={cn("mt-1 font-medium", combined.checks.ok ? "text-emerald-700" : "text-red-700")}>
                   {combined.checks.ok ? `Repo checks pass on the combined branch${combined.checks.ran.length ? `: ${combined.checks.ran.join(", ")}` : ""}` : "Repo checks fail on the combined branch"}

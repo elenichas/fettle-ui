@@ -17,6 +17,8 @@ import { execFileSync } from "node:child_process"
 import { detect, detectApp, listApps } from "./detect.mjs"
 import { emptySpecimens, exportsOf, findLibrary, install, previewCss, reactParts, reactPreviews, recordBackend, sh, stubFor, tailwindRoles } from "./setup.mjs"
 import { findClaude, writeComponents, writeFlows, writeSpecimens } from "./ai.mjs"
+import { codeSpecimens } from "./code-specimens.mjs"
+import { flowsModule, linkFlows, nextRoutes, routesModule, screenIdOf } from "./next-routes.mjs"
 import { selfCheck } from "./selfcheck.mjs"
 import { pruneFlowsSource } from "./prune-flows.mjs"
 
@@ -136,10 +138,24 @@ try {
       }
       // ids are unique; a name used twice gets its file's name
       for (const e of setup.entries) if (setup.entries.filter((x) => x.id === e.id).length > 1) e.id = slug(`${path.basename(e.file).replace(/\.(t|j)sx$/, "")}-${e.title}`)
-      setup.screens = [{ id: "screen-app", title: "The app" }]
+      // a Next.js app's pages are its screens (read from app/, no AI); any other app has one screen, written by the AI
+      const routes = config.framework === "next" ? nextRoutes(repo, config) : []
+      write(path.join(dir, "routes.tsx"), routesModule(config, routes))
+      const shown = routes.filter((r) => !r.server && !r.path.includes("["))
+      setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts] })) : [{ id: "screen-app", title: "The app" }]
+      if (!shown.some((r) => r.path === "/")) setup.screens.unshift({ id: "screen-app", title: "The app", ...(shown.length ? { route: "/" } : {}) })
+      if (routes.length) status.notes.push(`Pages: ${routes.length} in app/ (${shown.length} shown as screens${routes.length > shown.length ? `; ${routes.length - shown.length} need the server or a parameter: ${routes.filter((r) => !shown.includes(r)).map((r) => r.path).join(", ")}` : ""}).`)
       write(path.join(dir, "parts.tsx"), reactParts(config, config.library, repo))
       write(path.join(dir, "previews.tsx"), reactPreviews(config))
-      if (!fs.existsSync(path.join(dir, "specimens.tsx"))) write(path.join(dir, "specimens.tsx"), emptySpecimens(config))
+      // sample content from the code (no AI); the AI step, when it runs, rewrites the file. A file someone or the AI
+      // wrote is kept.
+      const specimensFile = path.join(dir, "specimens.tsx")
+      if (!fs.existsSync(specimensFile) || /written by onboarding from the code/.test(read(specimensFile))) {
+        const { source, covered } = codeSpecimens(config, setup.entries, repo)
+        write(specimensFile, covered.length ? source : emptySpecimens(config))
+        for (const e of setup.entries) if (covered.includes(e.id)) (e.specimen = true), (e.sample = "code")
+        if (covered.length) status.notes.push(`Sample content from the code (no AI) for ${covered.length} of ${setup.entries.length} components.`)
+      }
       write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and setup.json (written by onboarding). */\nimport config from "./config.json"\nimport setup from "./setup.json"\nimport { reactManifest } from "@/project/react-manifest"\n\nexport const manifest = reactManifest(config, setup)\n`)
     } else {
       const rec = await recordBackend(repo, config, root, log)
@@ -186,7 +202,7 @@ try {
   const theme = JSON.parse(read(path.join(dir, "config.json"))).themes?.[0]?.appearances?.[0]?.id ?? "default"
 
   if (info.react) {
-    const targets = () => [...setup.entries.map((e) => ({ key: e.id, id: e.id, width: 900, theme })), { key: "screen-app", id: "screen-app", width: 1280, fixed: true, theme }]
+    const targets = () => [...setup.entries.map((e) => ({ key: e.id, id: e.id, width: 900, theme })), ...setup.screens.map((s) => ({ key: s.id, id: s.id, width: 1280, fixed: true, theme }))]
     let result = await step("Check every component renders", async () => {
       const r = await check(targets())
       status.lastCheck = r
@@ -199,7 +215,13 @@ try {
         if (round === 2 && !Object.keys(failed).length) break
         await step(round === 1 ? "Write sample content (AI)" : "Repair what did not render (AI)", async () => writeSpecimens({ root, repo, config, entries: setup.entries, failed }))
         const text = read(path.join(dir, "specimens.tsx"))
-        for (const e of setup.entries) e.specimen = new RegExp(`["']?${e.id}["']?\\s*:`).test(text)
+        for (const e of setup.entries) {
+          e.specimen = new RegExp(`["']?${e.id}["']?\\s*:`).test(text)
+          e.sample = e.specimen ? "ai" : undefined
+        }
+        // the samples are the AI's now: say so instead of the code's
+        status.notes = status.notes.filter((n) => !n.startsWith("Sample content from the code"))
+        if (round === 1) status.notes.push(`Sample content written by AI for ${setup.entries.filter((e) => e.specimen).length} of ${setup.entries.length} components (it replaced the samples written from the code).`)
         write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
         await new Promise((r) => setTimeout(r, 2500))
         result = await step("Check every component renders", async () => {
@@ -264,6 +286,7 @@ try {
     let failed
     for (let round = 1; round <= 2; round++) {
       await step(round === 1 ? "Trace the user flows (AI)" : "Repair flow steps that failed (AI)", async () => writeFlows({ root, repo, config, base, components, navigation: scan.navigation ?? [], failed }))
+      if (info.react) (setup.flowsBy = "ai"), write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
       await new Promise((r) => setTimeout(r, 3000))
       const flows = await loadFlows(dir)
       const r = await step("Drive every flow screen", async () => {
@@ -282,6 +305,46 @@ try {
       const text = read(path.join(dir, "flows.ts"))
       write(path.join(dir, "flows.ts"), pruneFlowsSource(text, failed))
       status.notes.push(`Flow screens the canvas could not reach were left out: ${Object.entries(failed).map(([k, v]) => `${k} (${v})`).join("; ")}.`)
+    }
+  }
+
+  /* flows without AI: a Next.js app's pages, linked as its code links them; driven, and links that cannot be pressed
+     (shown only when signed in) routed around */
+  if (!ai && info.react && config.framework === "next") {
+    const routes = nextRoutes(repo, config)
+    if (routes.some((r) => !r.server)) {
+      const blocked = new Set()
+      let failed = {}
+      let flows = []
+      for (let round = 1; round <= 3; round++) {
+        flows = linkFlows(repo, config, routes, blocked)
+        write(path.join(dir, "flows.ts"), flowsModule(flows))
+        await new Promise((r) => setTimeout(r, 2500))
+        const r = await step(round === 1 ? "Drive the flows between pages (from the code)" : "Drive them again, around links that could not be pressed", async () => {
+          const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
+          status.lastCheck = await check(targets)
+          const bad = Object.values(status.lastCheck).filter((x) => !x.ok).length
+          const n = Object.keys(status.lastCheck).length
+          return `${n - bad} of ${n} screens reached (desktop and phone)${bad ? `; ${bad} not` : ""}`
+        }).then(() => status.lastCheck)
+        failed = Object.fromEntries(Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+        // the link that could not be pressed on the desktop (the step the check names) is not a way between those
+        // pages here: go around it
+        const newly = flows
+          .flatMap((f) => f.screens.map((x) => ({ x, why: failed[`${f.id}/${x.id}`] })))
+          .map(({ x, why }) => x.edges?.[Number(why?.match(/\(step (\d+)\)/)?.[1] ?? 0) - 1])
+          .filter((e) => e && !blocked.has(e))
+        if (!Object.keys(failed).length || !newly.length) break
+        newly.forEach((e) => blocked.add(e))
+      }
+      if (Object.keys(failed).length) {
+        const short = Object.fromEntries(Object.entries(failed).map(([k, v]) => [k.replace(/ \(phone\)$/, ""), v]))
+        write(path.join(dir, "flows.ts"), pruneFlowsSource(read(path.join(dir, "flows.ts")), short))
+        status.notes.push(`Flow screens the canvas could not reach were left out: ${Object.entries(short).map(([k, v]) => `${k} (${v})`).join("; ")}.`)
+      }
+      setup.flowsBy = "code"
+      write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+      status.notes.push(`Flows between pages from the links in the code (no AI): ${flows.length} flow${flows.length === 1 ? "" : "s"}, ${flows.reduce((n, f) => n + f.screens.length, 0)} screens.`)
     }
   }
 
@@ -313,7 +376,12 @@ function summarise(dir, config, info) {
   if (info.react) {
     const shown = setup.entries.filter((e) => e.specimen).length
     lines.push(`· ${setup.entries.length} library components (${shown} with sample content), ${scan.components?.length ?? 0} components in the scan.`)
-    if (Object.keys(setup.failed ?? {}).length) lines.push(`· Not rendering yet: ${Object.entries(setup.failed).map(([k, v]) => `${k} (${v})`).join("; ")}.`)
+    if (Object.keys(setup.failed ?? {}).length) {
+      // one line per reason, not per component: a shared cause (a module that does not load) is said once
+      const byWhy = new Map()
+      for (const [k, v] of Object.entries(setup.failed)) byWhy.set(v, [...(byWhy.get(v) ?? []), k])
+      lines.push(`· Not rendering yet: ${[...byWhy].map(([why, ids]) => `${ids.length > 4 ? `${ids.slice(0, 4).join(", ")} and ${ids.length - 4} more` : ids.join(", ")} (${why.slice(0, 180)})`).join("; ")}.`)
+    }
   } else lines.push(`· ${config.components.length} components, ${config.views.length} views.`)
   lines.push("To decide: whether the library and components are the right ones, and the flows' names. Everything is in src/projects/" + config.id + "/ and can be edited.")
   return lines

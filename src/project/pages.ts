@@ -8,6 +8,7 @@ import type { Entry, Page, Section } from "./types"
 import type { Placement } from "./placements"
 import { withButtonGroups } from "./consolidate"
 import { withFound } from "./flows"
+import { consistencyNotes, lintNotes, type ScanDeviation, type ScanLint } from "./lint"
 
 /** Components that arrived from main since the scan before last, as Review entries rendered with no props. */
 export function newFromMain(project: Project): Section | null {
@@ -39,7 +40,7 @@ export function newFromMain(project: Project): Section | null {
  * a library page (placements.json); they leave Review and stay put there whatever later scans say. A component from
  * main that is no longer in the inbox is rebuilt from its id.
  */
-export function componentPages(project: Project, placements: Placement[]): Page[] {
+function pagesOf(project: Project, placements: Placement[]): Page[] {
   const fresh = newFromMain(project)
   let base = project.manifest.pages.map((p) => (p.kind === "review" && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
   base = withButtonGroups(project, base)
@@ -70,4 +71,35 @@ export function componentPages(project: Project, placements: Placement[]): Page[
     )
   }
   return withFound(project, base)
+}
+
+/**
+ * The canvas's pages for a project: its components, with the scan's code checks on each: the design-system linter
+ * (lint.ts) and the consistency check. A screen built from the app's own page (a Next.js route) gets what is in its
+ * files.
+ */
+export function componentPages(project: Project, placements: Placement[]): Page[] {
+  const pages = pagesOf(project, placements)
+  const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }> }
+  if (!scan.lint?.ran && !scan.consistency?.deviations.length) return pages
+  const components = scan.components ?? []
+  // each file is one screen's: its own page's, or (a layout several pages share) the shortest route's, so what is in a
+  // shared layout is reported once, not on every page under it
+  const screens = ((project.setup as { screens?: Array<{ id: string; route?: string; files?: string[] }> } | undefined)?.screens ?? []).filter((s) => s.files?.length)
+  const ownerOf = new Map<string, string>()
+  for (const s of screens) ownerOf.set(s.files![0], s.id)
+  for (const s of [...screens].sort((a, b) => (a.route ?? "").length - (b.route ?? "").length)) for (const f of s.files!.slice(1)) if (!ownerOf.has(f)) ownerOf.set(f, s.id)
+  const screenFiles = new Map(screens.map((s) => [s.id, s.files!.filter((f) => ownerOf.get(f) === s.id)]))
+  return pages.map((p) => ({
+    ...p,
+    sections: p.sections.map((s) => ({
+      ...s,
+      entries: s.entries.map((e) => {
+        if (e.inPlace) return e
+        const files = screenFiles.get(e.id)
+        const notes = [...lintNotes(scan.lint, components, files ? undefined : e.where, files), ...consistencyNotes(scan.consistency?.deviations, components, files ? undefined : e.where, files)]
+        return notes.length ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e
+      }),
+    })),
+  }))
 }

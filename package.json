@@ -12,7 +12,8 @@
     "test": "npm run registry:verify",
     "scan": "node scripts/scan-project.mjs",
     "onboard": "node scripts/onboard/onboard.mjs",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "setup:ui-lint": "npm --prefix tools/ui-lint install --no-audit --no-fund"
   },
   "keywords": [],
   "author": "",

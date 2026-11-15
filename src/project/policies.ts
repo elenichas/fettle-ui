@@ -192,6 +192,18 @@ export const POLICIES: Policy[] = [
     ],
   },
   {
+    id: "consistency",
+    area: "Theme",
+    title: "Things that should look the same",
+    problem: "Surfaces and uses of a component that differ from the rest of their family: a border on 3 of 10 popup cards, a Card whose border is removed on 2 pages.",
+    autofix: true,
+    default: "majority",
+    options: [
+      { id: "majority", label: "Align with the majority", rule: "Give the ones that differ the look most of their family has: add or remove the border, shadow or ring, and change nothing else." },
+      { id: "keep", label: "Report only", rule: "Do not change them automatically. Decide each: align it, or keep the difference and make it a named variant." },
+    ],
+  },
+  {
     id: "theme-alignment",
     area: "Theme",
     title: "Components that ignore the theme",

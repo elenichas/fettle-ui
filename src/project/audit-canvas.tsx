@@ -18,6 +18,7 @@ import { ROUTE } from "./issues"
 import { KIND_LABEL, STATUS, type FindingKind } from "./review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
 import { UNKNOWN_WIDTH, useAudit, type Audit } from "./audit-data"
+import { AiActivity } from "./ai-activity"
 import { PatternActions } from "./pattern-actions"
 import { ExportForAgents } from "./agent-export-button"
 
@@ -90,6 +91,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           <CanvasSwitch project={project} current="audit" set={setCanvas} />
         </div>
         <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+          <AiActivity project={project.manifest.id} />
           <ExportForAgents project={project} audit={audit} />
         </div>
       </div>
@@ -126,6 +128,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                   {audit.live.widths[UNKNOWN_WIDTH] > 0 && ` ${audit.live.widths[UNKNOWN_WIDTH]} were checked before widths were recorded; they are being checked again in the background.`}
                 </span>
               )}
+              <CodeChecks project={project} issues={audit.issues} />
             </p>
           </header>
 
@@ -255,6 +258,24 @@ function UnmatchedDecisions({ audit }: { audit: Audit }) {
       </ul>
     </section>
   )
+}
+
+/** What the scan's code checks covered: the design-system linter and the consistency check (no AI). */
+function CodeChecks({ project, issues }: { project: Project; issues: AuditIssue[] }) {
+  const scan = project.scan as unknown as { lint?: { ran: boolean; tool: string; version?: string; reason?: string; findings: unknown[] }; consistency?: { families: unknown[]; deviations: unknown[] } }
+  const placed = (prefix: string) => issues.filter((x) => x.check.startsWith(prefix)).reduce((n, x) => n + x.findings.length, 0)
+  const parts: string[] = []
+  if (scan.lint?.ran) {
+    const n = scan.lint.findings.length
+    const here = placed("lint-")
+    parts.push(`Design-system lint (${scan.lint.tool} ${scan.lint.version}): ${n} finding${n === 1 ? "" : "s"}, ${here} on components and screens here${n > here ? `; the other ${n - here} are in files the canvas does not show, and in the export (code-checks.json)` : ""}.`)
+  } else if (scan.lint) parts.push(`Design-system lint not run: ${scan.lint.reason}.`)
+  if (scan.consistency) {
+    const n = scan.consistency.deviations.length
+    parts.push(`Consistency: ${scan.consistency.families.length} families of look-alike surfaces and component uses, ${n ? `${n} that differ from the rest (${placed("consistency-")} here)` : "none differing from the rest"}.`)
+  }
+  if (!parts.length) return null
+  return <span className="text-muted-foreground block text-[12.5px]">{parts.join(" ")}</span>
 }
 
 /** Priorities on screens ("dev mode"): the highest open priority of the issues each screen shows, and how many. */

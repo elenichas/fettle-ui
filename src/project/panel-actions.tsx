@@ -265,7 +265,7 @@ function RepoSection(p: Props) {
       <p className="text-muted-foreground mb-2 text-xs">
         {direct
           ? <>The fix&apos;s edits to the app&apos;s files are merged into a local branch of {repo} as they are (no AI), then the canvas runs the repo&apos;s checks. Nothing is pushed.</>
-          : <>Claude makes the change on a local branch of {repo}, then the canvas runs the repo&apos;s checks. Nothing is pushed.</>}
+          : <><span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>Claude (through Claude Code on this machine, with your Claude account) writes the change into the code on a local branch of {repo}, then the canvas runs the repo&apos;s checks; if they fail, Claude gets one go at fixing them. Nothing is pushed. Each call is listed under AI activity.</>}
       </p>
       {applied?.retired && applied.merged && (
         <p className="mb-2 flex items-center gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-[12.5px] text-emerald-800">
@@ -340,7 +340,7 @@ function RepoSection(p: Props) {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Btn primary disabled={busy} onClick={apply}>
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />} {plan.label}
+              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />} {plan.label}{direct ? "" : " (uses AI)"}
             </Btn>
             <Btn onClick={() => copy("brief", brief)}>
               {copied === "brief" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy brief instead

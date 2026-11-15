@@ -119,19 +119,26 @@ export function sh(cmd, args, cwd, log, timeout = 600_000) {
 /** Install what the repo needs to run its code and its checks: its node packages, or a Python environment. */
 export async function install(repo, info, log) {
   const done = []
-  if (fs.existsSync(path.join(repo, "package.json")) && !fs.existsSync(path.join(repo, "node_modules"))) {
+  // installed by onboarding, to the end: a node_modules left by a failed install is not an install
+  const marker = path.join(repo, "node_modules", ".canvas-installed")
+  if (fs.existsSync(path.join(repo, "package.json")) && (!fs.existsSync(path.join(repo, "node_modules")) || (fs.existsSync(path.join(repo, "node_modules", ".canvas-install-started")) && !fs.existsSync(marker)))) {
+    fs.mkdirSync(path.join(repo, "node_modules"), { recursive: true })
+    fs.writeFileSync(path.join(repo, "node_modules", ".canvas-install-started"), new Date().toISOString())
     // the package manager the repo declares (packageManager: "pnpm@10.19.0"), run through npx so it need not be installed
     const declared = String(JSON.parse(read(path.join(repo, "package.json")) || "{}").packageManager ?? "").split("+")[0]
     const which = declared.split("@")[0] || (fs.existsSync(path.join(repo, "pnpm-lock.yaml")) ? "pnpm" : fs.existsSync(path.join(repo, "yarn.lock")) ? "yarn" : "npm")
     const spec = declared || `${which}@latest`
     const pm =
-      which === "pnpm" ? ["npx", ["--yes", spec, "install", "--frozen-lockfile=false"]] : which === "yarn" ? ["npx", ["--yes", spec, "install"]] : ["npm", ["install", "--no-audit", "--no-fund"]]
+      // pnpm 10+ skips dependencies' build scripts unless approved, and newer versions fail the install over it:
+      // the canvas needs no build scripts to show components, so skipping them is not a failure
+      which === "pnpm" ? ["npx", ["--yes", spec, "install", "--frozen-lockfile=false", "--config.strict-dep-builds=false"]] : which === "yarn" ? ["npx", ["--yes", spec, "install"]] : ["npm", ["install", "--no-audit", "--no-fund"]]
     await sh(pm[0], pm[1], repo, log, 900_000).catch(async (e) => {
       // npm cannot install a pnpm or yarn workspace ("workspace:" links): only fall back for a plain repo
       if (pm[0] === "npm" || /workspace:/.test(read(path.join(repo, "package.json"))) || fs.existsSync(path.join(repo, "pnpm-workspace.yaml"))) throw e
       log?.(`${spec} failed, trying npm`)
       await sh("npm", ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"], repo, log, 900_000)
     })
+    fs.writeFileSync(marker, new Date().toISOString())
     done.push("node packages")
   }
   if (info.py && !fs.existsSync(path.join(repo, ".venv"))) {
@@ -246,6 +253,8 @@ import { parts, Parts } from "./parts"
 import { specimens } from "./specimens"
 import setup from "./setup.json"
 import { ThemeSwatches } from "@/preview/repo-page"
+import { NextApp } from "@/preview/next/app"
+import { routes } from "./routes"
 
 export { parts, Parts }
 const scan = Object.values(import.meta.glob<{ tokens?: Array<{ name: string; value: string }> }>("./scan.json", { eager: true, import: "default" }))[0]
@@ -262,6 +271,8 @@ function Bare({ name }: { name: string }) {
 export const previews: Record<string, () => React.ReactNode> = {
   themes: () => <ThemeSwatches themes={[{ id: "app", name: ${JSON.stringify(config.name)}, scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} />,
   ...Object.fromEntries(setup.entries.map((e) => [e.id, () => <Bare name={e.title} />])),
+  // a Next.js app's pages (routes.tsx, read from its app/ folder): the app itself, starting at each page
+  ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => <NextApp routes={routes} start={s.route} />])),
   ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => React.createElement(Spec as React.FC)])),
 }
 `

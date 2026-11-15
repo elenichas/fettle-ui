@@ -17,7 +17,16 @@ const t = (n: Note) => n.text
 const live = (n: Note) => t(n).startsWith("Accessibility: ")
 const overPhoto = (n: Note) => n.level === "warn" && /contrast/i.test(t(n))
 
+const lint = (rule: string) => (n: Note) => n.check === `lint-${rule}`
+
 export const ISSUES: IssueType[] = [
+  // the consistency check (scripts/consistency.mjs): a family member that differs from the rest
+  { id: "consistency", title: "Inconsistent with its family", route: "autofix", policies: ["consistency"], match: (n) => !!n.check?.startsWith("consistency-") },
+  // shadcn's design-system linter (src/project/lint.ts): typed by its rule, not by its wording
+  { id: "lint-colours", title: "Raw palette colours", route: "autofix", policies: ["colour-tokens"], match: lint("no-raw-colors") },
+  { id: "lint-arbitrary", title: "Arbitrary values", route: "autofix", policies: ["shape", "type-size"], match: lint("no-arbitrary-values") },
+  { id: "lint-inline", title: "Inline styles", route: "autofix", policies: ["theme-alignment"], match: lint("no-inline-styles") },
+  { id: "lint-restyle", title: "Library components restyled", route: "ai", policies: ["consolidation"], match: lint("no-restyle") },
   { id: "photo", title: "Text or icons over photos", route: "eye", policies: ["photo-text"], match: (n) => live(n) && overPhoto(n) },
   { id: "contrast", title: "Contrast", route: "autofix", policies: ["text-contrast", "translucent-text", "glass-surface"], match: (n) => /contrast/i.test(t(n)) },
   { id: "target", title: "Touch targets", route: "autofix", policies: ["touch-target"], match: (n) => /target size|touch target|44px|are \d+px, under|\d+px tall/i.test(t(n)) },

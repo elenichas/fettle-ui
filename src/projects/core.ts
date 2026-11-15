@@ -7,7 +7,7 @@ import type aspraConfig from "./aspra/config.json"
 /** The shape of a scan (scripts/scan-project.mjs writes the same shape for every project). */
 export type Scan = typeof aspraScan
 /** A project's config.json. Aspra's has every field; other projects may leave optional ones out. */
-export type ProjectConfig = Partial<typeof aspraConfig> & { id: string; name: string; repo: string; library: string[]; aliasRoot?: string; jsxImportSource?: string; tokensFrom?: string; /** "page": plain HTML, CSS and scripts (see vite.pagedraft.ts) */ kind?: "page" }
+export type ProjectConfig = Partial<typeof aspraConfig> & { id: string; name: string; repo: string; library: string[]; aliasRoot?: string; jsxImportSource?: string; tokensFrom?: string; /** "page": plain HTML, CSS and scripts (see vite.pagedraft.ts) */ kind?: "page"; /** "next" for a Next.js app (its next/* modules get preview stand-ins) */ framework?: string }
 export type AddedComponent = { name: string; file: string; line: number; props: string; findings: Note[] }
 /** What the last rescan found new since the scan before it (written by scripts/scan-project.mjs). */
 export type Changes = {
@@ -44,6 +44,8 @@ export type ProjectSetup = {
   notes?: string[]
   failed?: Record<string, string>
   review?: SetupReview
+  /** Who wrote the flows: read from the links in the code, or traced by the AI step */
+  flowsBy?: "code" | "ai"
   /** Everything onboarding set up, before the review: for the review screen (added by the registry). */
   all?: { sections: Array<{ page: string; title: string; entries: Array<{ id: string; title: string; where?: string }> }>; flows: Array<{ id: string; title: string; screens: number }> }
 }

@@ -29,14 +29,25 @@ export function findClaude() {
   }) ?? null
 }
 
+/** One line in the project's AI log (<state>/ai-log/<id>.jsonl), the same file the canvas writes and shows. */
+function logAi(root, id, call) {
+  const state = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
+  fs.mkdirSync(path.join(state, "ai-log"), { recursive: true })
+  fs.appendFileSync(path.join(state, "ai-log", `${id}.jsonl`), JSON.stringify(call) + "\n")
+}
+
 function claude(root, prompt, file, repo) {
   const bin = findClaude()
   if (!bin) return Promise.reject(new Error("The Claude Code CLI is not installed: the AI step is skipped."))
   const rel = path.relative(root, file)
+  const id = rel.split(path.sep)[2]
+  const what = { "specimens.tsx": "Write sample content", "flows.ts": "Trace the user flows", "components.json": "Name the page's components" }[path.basename(file)] ?? `Write ${path.basename(file)}`
+  const started = Date.now()
   return new Promise((resolve, reject) =>
-    execFile(bin, ["-p", prompt, "--add-dir", repo, "--allowedTools", "Read", "Glob", "Grep", `Write(${rel})`, `Edit(${rel})`, "--disallowedTools", "Bash"], { cwd: root, timeout: 900_000, maxBuffer: 20 * 1024 * 1024 }, (e, stdout, stderr) =>
-      e ? reject(new Error(String(stderr || e.message).slice(-800))) : resolve(stdout.trim()),
-    ),
+    execFile(bin, ["-p", prompt, "--add-dir", repo, "--allowedTools", "Read", "Glob", "Grep", `Write(${rel})`, `Edit(${rel})`, "--disallowedTools", "Bash"], { cwd: root, timeout: 900_000, maxBuffer: 20 * 1024 * 1024 }, (e, stdout, stderr) => {
+      logAi(root, id, { at: new Date(started).toISOString(), kind: "onboarding", what, ok: !e, ms: Date.now() - started, ...(e ? { error: String(stderr || e.message).slice(-300) } : {}) })
+      return e ? reject(new Error(String(stderr || e.message).slice(-800))) : resolve(stdout.trim())
+    }),
   )
 }
 

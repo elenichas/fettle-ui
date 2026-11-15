@@ -3,12 +3,13 @@
  * - externalRepos(): runs a scanned repo's code inside this app without installing that repo
  * - canvasApi(): draft fixes on disk, and a watcher that follows each repo's main branch
  */
+import { serverActionStub } from "./vite.stubs"
 import fs from "node:fs"
 import path from "node:path"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
-import { autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "./vite.autofix.ts"
+import { alignToFamilies, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
 import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
@@ -20,6 +21,29 @@ const run = promisify(execFile)
 const root = import.meta.dirname
 /** Canvas bookkeeping that is not part of the project (history, applied branches, worktrees). CANVAS_STATE moves it, e.g. for a sandbox. */
 const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
+
+/**
+ * Every time the canvas uses AI (Claude Code on this machine) for a project: what for, on what, how long, and whether
+ * it worked. One line per call in <state>/ai-log/<project>.jsonl (onboarding writes the same file); the canvas shows it.
+ */
+export type AiCall = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine"; what: string; ok: boolean; ms: number; error?: string }
+function logAi(project: string, call: Omit<AiCall, "at" | "ms"> & { started: number }) {
+  const { started, ...rest } = call
+  const line: AiCall = { at: new Date(started).toISOString(), ms: Date.now() - started, ...rest }
+  fs.mkdirSync(path.join(stateDir, "ai-log"), { recursive: true })
+  fs.appendFileSync(path.join(stateDir, "ai-log", `${project}.jsonl`), JSON.stringify(line) + "\n")
+}
+/** Run a Claude call and log it. */
+function loggedAi<T>(project: string, kind: AiCall["kind"], what: string, call: () => Promise<T>): Promise<T> {
+  const started = Date.now()
+  return call().then(
+    (r) => (logAi(project, { kind, what, ok: true, started }), r),
+    (e) => {
+      logAi(project, { kind, what, ok: false, started, error: String((e as Error)?.message ?? e).slice(0, 300) })
+      throw e
+    },
+  )
+}
 
 export type ProjectConfig = {
   id: string
@@ -44,6 +68,8 @@ export type ProjectConfig = {
   /** "page": an app that is not built from React components (plain HTML, CSS and scripts); see vite.pagedraft.ts. */
   kind?: "page"
   page?: PageConfig
+  /** "next" for a Next.js app: its next/* modules get stand-ins in previews (src/preview/next). */
+  framework?: string
 }
 export type LoadedProject = ProjectConfig & { abs: string }
 
@@ -193,6 +219,8 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
     const m = file?.split("?")[0].match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|specimens\.tsx$)/)
     return m ? projects.find((p) => p.id === m[1]) : undefined
   }
+  /** Next.js modules that need its runtime, and their stand-ins for previews (src/preview/next). */
+  const NEXT_SHIMS: Record<string, string> = { "next/navigation": "navigation.ts", "next/link": "link.tsx", "next/image": "image.tsx", "next/headers": "headers.ts", "next/server": "server.ts" }
   const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".avif": "image/avif", ".glb": "model/gltf-binary" }
   return {
     name: "external-repos",
@@ -206,6 +234,9 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       // real packages they break Vite's dependency scan for every project (and each failed scan reloads every page).
       if (source === "server-only" || source === "client-only") return "\0canvas-empty"
       const d = draftOf(importer)
+      // a Next.js app's own modules, outside Next: stand-ins that work in a frame (src/preview/next)
+      const nextShim = NEXT_SHIMS[source]
+      if (nextShim && [d, owner(importer)].some((x) => x?.framework === "next")) return path.join(root, "src/preview/next", nextShim)
       // a project with its own package bundle: its code (and its drafts and specimens) import from that
       const bare = !source.startsWith(".") && !source.startsWith("@/") && !source.startsWith("@repo/") && !path.isAbsolute(source) && !source.startsWith("\0") && !source.startsWith("/")
       const withOwn = bare ? [d, owner(importer)].find((x) => x?.deps === "own") : undefined
@@ -245,8 +276,25 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       }
       return null
     },
+    transform(code, id) {
+      // next/font in a Next.js app: the canvas loads its fonts itself (preview.css), so a font call only needs to
+      // give the class names and variables the app passes on, here empty
+      const file = id.split("?")[0]
+      const p = owner(file) ?? draftOf(file)
+      if (p?.framework !== "next" || !/from\s+["']next\/font\/(google|local)["']/.test(code)) return null
+      return code.replace(/import\s*(?:(\w+)|{([^}]*)})\s*from\s*["']next\/font\/(?:google|local)["'];?/g, (_, def: string | undefined, named: string | undefined) => {
+        const names = def ? [def] : (named ?? "").split(",").map((x) => x.trim().split(/\s+as\s+/).pop()!).filter(Boolean)
+        return names.map((n) => `const ${n} = () => ({ className: "", variable: "", style: {} });`).join(" ")
+      })
+    },
     load(id) {
       if (id === "\0canvas-empty") return "export {}\n"
+      // a repo's server action file ('use server'): stand-ins, never its server code (vite.stubs.ts)
+      const file = id.split("?")[0]
+      if (/\.(m?[jt]sx?)$/.test(file) && owner(file) && fs.existsSync(file)) {
+        const stub = serverActionStub(fs.readFileSync(file, "utf8"), path.relative(owner(file)!.abs, file))
+        if (stub) return stub
+      }
       if (id === "\0canvas-missing-repo.css") return ""
       if (id === "\0canvas-missing-repo") return "export default undefined\nexport const __missing = true\n"
       // a project folder whose repo is not checked out: its previews and preview CSS are empty stand-ins, so the
@@ -299,6 +347,12 @@ const writeDraft = (id: string, entry: string, code: string | null) => {
  * A draft starts as a copy of the component's source: its function, the file's imports
  * (rewritten to "@repo/<id>/..."), and imports for anything else the function uses from the same file.
  */
+/** The consistency check's differences for a project (scan.json), for Autofix's consistency policy. */
+function familyDeviations(project: string): FamilyDeviation[] {
+  const file = path.join(root, "src/projects", project, "scan.json")
+  return fs.existsSync(file) ? ((JSON.parse(fs.readFileSync(file, "utf8")) as { consistency?: { deviations: FamilyDeviation[] } }).consistency?.deviations ?? []) : []
+}
+
 function draftFromSource(p: LoadedProject, where: string, title: string): string {
   const [file, lineStr] = where.split(":")
   const abs = path.join(p.abs, file)
@@ -904,8 +958,10 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       recs[body.entry] = { ...recs[body.entry], ...patch }
       writeApplied(p.id, recs)
     }
-    const claude = (prompt: string) =>
-      run(bin, ["-p", prompt, ...(draft ? ["--add-dir", path.dirname(draft)] : []), "--allowedTools", "Read", "Glob", "Grep", "Edit(**)", "Write(**)", "Bash(git rm:*)"], { cwd: worktree, timeout: 900_000, maxBuffer: 10 * 1024 * 1024 })
+    const claude = (prompt: string, kind: AiCall["kind"] = base ? "combine" : "apply") =>
+      loggedAi(p.id, kind, `${kind === "combine" ? "Rebuild on the combined branch" : kind === "repair" ? "Fix the repo's checks" : "Write the fix into the code"}: ${body.title ?? body.entry}`, () =>
+        run(bin, ["-p", prompt, ...(draft ? ["--add-dir", path.dirname(draft)] : []), "--allowedTools", "Read", "Glob", "Grep", "Edit(**)", "Write(**)", "Bash(git rm:*)"], { cwd: worktree, timeout: 900_000, maxBuffer: 10 * 1024 * 1024 }),
+      )
     try {
       const watch = p.watch?.branch ?? "main"
       await git(p.abs, "fetch", "--quiet", "origin", watch)
@@ -946,7 +1002,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       let summary = stdout.trim().split("\n").pop()
       if (!checks.ok && checks.ran.length && bin) {
         // one repair round with what the checks said
-        const fix = await claude(`You applied a change on this branch, and the repo's checks now fail. Fix the errors without undoing the change, and change nothing else.\n\n${checks.output}`)
+        const fix = await claude(`You applied a change on this branch, and the repo's checks now fail. Fix the errors without undoing the change, and change nothing else.\n\n${checks.output}`, "repair")
         files = [...new Set([...files, ...(await changed())])]
         checks = await withFidelity(await repoChecks(p, worktree, files))
         summary = `${summary} ${fix.stdout.trim().split("\n").pop() ?? ""}`.trim()
@@ -1059,6 +1115,13 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             return await servePage(pp, pageRoute[1] === "page" ? "file" : "api", pageRoute[3], url.searchParams, req, res)
           }
           if (url.pathname === "/status") return send(200, status)
+          if (url.pathname === "/ai") {
+            // whether AI is available here, and what it did for a project (newest first)
+            const id = url.searchParams.get("project") ?? ""
+            const file = /^[\w-]+$/.test(id) ? path.join(stateDir, "ai-log", `${id}.jsonl`) : ""
+            const calls = file && fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as AiCall).reverse().slice(0, 200) : []
+            return send(200, { available: !!findClaude(), calls })
+          }
           if (url.pathname === "/setup-review" && req.method === "PUT") {
             // the person's review of an onboarded setup: what to leave out and what to rename (setup.json › review)
             const body = (await readBody(req)) as unknown as { project: string; review: Record<string, unknown> }
@@ -1100,7 +1163,9 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const origin = `http://localhost:${server.config.server.port ?? 5173}`
               const { spawn } = await import("node:child_process")
               const app = typeof body.app === "string" && /^[\w./-]+$/.test(body.app) ? ["--app", body.app] : []
-              const child = spawn(process.execPath, [path.join(root, "scripts/onboard/onboard.mjs"), link, "--id", id, "--server", origin, ...app, ...(process.env.CANVAS_ONBOARD_INTO ? ["--into", process.env.CANVAS_ONBOARD_INTO] : [])], { cwd: root, detached: true, stdio: "ignore", env: process.env })
+              // AI (sample content and flows) only when the person chose it: without, both come from the code
+              const noAi = (body.ai as unknown) === false ? ["--no-ai"] : []
+              const child = spawn(process.execPath, [path.join(root, "scripts/onboard/onboard.mjs"), link, "--id", id, "--server", origin, ...app, ...noAi, ...(process.env.CANVAS_ONBOARD_INTO ? ["--into", process.env.CANVAS_ONBOARD_INTO] : [])], { cwd: root, detached: true, stdio: "ignore", env: process.env })
               child.unref()
               fs.mkdirSync(dir, { recursive: true })
               fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ source: link, id, state: "running", steps: [], notes: [], log: [] }))
@@ -1135,7 +1200,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const notify = () => (saveJobs(), live(server).ws.send({ type: "custom", event: "canvas:autofix", data: { project: p.id, entry: body.entry, job: jobs[jobKey] } }))
             notify()
             // Headless Claude Code: may read anything, may only edit this project's drafts, never runs commands.
-            run(bin, ["-p", prompt, "--add-dir", p.abs, "--allowedTools", "Read", "Glob", "Grep", `Edit(src/projects/${p.id}/drafts/**)`, "--disallowedTools", "Bash"], { cwd: root, timeout: 600_000, maxBuffer: 10 * 1024 * 1024 })
+            loggedAi(p.id, "fix", `AI fix: ${body.title ?? body.entry}`, () => run(bin, ["-p", prompt, "--add-dir", p.abs, "--allowedTools", "Read", "Glob", "Grep", `Edit(src/projects/${p.id}/drafts/**)`, "--disallowedTools", "Bash"], { cwd: root, timeout: 600_000, maxBuffer: 10 * 1024 * 1024 }))
               .then(async ({ stdout }) => {
                 let wrote = page ? (await pageDraftHash(p, body.entry)) !== hashBefore && (await pageDraftHash(p, body.entry)) !== "" : fs.existsSync(draft) && fs.statSync(draft).mtimeMs > before
                 // a page draft that changes nothing is no draft (the copies were only made for Claude to edit)
@@ -1433,7 +1498,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               if (cfgFile.autofix.styling === "css-in-js") return send(200, { created: false, dry: true, changes: autofixCssInJs(code, tokens, p.id).changes })
               const one = autofixCode(code, tokens, cfgFile.autofix, policies)
               const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
-              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes] })
+              const three = chosen(policies, "consistency") === "keep" ? { changes: [] } : alignToFamilies(two.code, familyDeviations(p.id))
+              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes] })
             }
             beforeFix(p.id, body.entry)
             if (created && copied) {
@@ -1447,7 +1513,9 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const first = cssInJs ? autofixCssInJs(before, scanJson.tokens, p.id) : autofixCode(before, scanJson.tokens, cfgFile.autofix, policies)
             // then, if the theme-alignment policy says so, give inline-styled elements the app's styling for their role
             const second = !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] }
-            const result = { code: second.code, changes: [...first.changes, ...second.changes] }
+            // then the consistency policy: class lists that differ from their family, aligned with the majority
+            const third = !cssInJs && chosen(policies, "consistency") !== "keep" ? alignToFamilies(second.code, familyDeviations(p.id)) : { code: second.code, changes: [] }
+            const result = { code: third.code, changes: [...first.changes, ...second.changes, ...third.changes] }
             const broken = result.code !== before ? await parseError(result.code, file) : null
             if (broken) {
               if (created) fs.rmSync(file)
@@ -1535,7 +1603,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const records = readApplied(p.id)
               const bin = findClaude()
               const rebuildable = conflicts.filter((c) => records[c.branch.replace(/^canvas\//, "")]?.request)
-              if (!rebuildable.length || !bin) return send(200, await finish())
+              // rebuilding uses AI: only when the person asked for it (?ai=1), after seeing which branches conflict
+              if (!rebuildable.length || !bin || url.searchParams.get("ai") !== "1") return send(200, await finish({ canRebuild: !!bin && rebuildable.length > 0 }))
               save({ branch, worktree, sha: await git(worktree, "rev-parse", "--short", "HEAD"), at: new Date().toISOString(), included, conflicts, state: "resolving", resolving: rebuildable.map((c) => c.branch) })
               send(202, read())
               void (async () => {

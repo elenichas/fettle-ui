@@ -18,6 +18,15 @@ function visible(el: HTMLElement) {
   return true
 }
 
+/** A visible control that opens a menu and is closed: aria-expanded="false" with a popup or a menu-like name. */
+function closedMenu(): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>("button[aria-expanded='false'], [role='button'][aria-expanded='false'], button[aria-haspopup]:not([aria-expanded='true'])")].filter(visible)
+  const named = (el: HTMLElement) => /menu|navigation|nav\b|open|toggle|more|sidebar|☰/i.test(`${el.getAttribute("aria-label") ?? ""} ${el.getAttribute("title") ?? ""} ${el.textContent ?? ""} ${el.className}`)
+  // many menu buttons say nothing of their state: a hamburger icon (lucide's "menu", a "menu" label) is the sign
+  const icon = [...document.querySelectorAll<HTMLElement>("button, [role='button']")].filter((el) => visible(el) && el.getAttribute("aria-expanded") !== "true" && (!!el.querySelector("svg[class*='menu' i]") || /^(menu|open menu|toggle menu|navigation)$/i.test((el.getAttribute("aria-label") ?? el.textContent ?? "").trim())))
+  return all.find(named) ?? (all.length === 1 ? all[0] : null) ?? icon[0] ?? null
+}
+
 function find(step: string): HTMLElement | null {
   const tab = step.startsWith("tab:")
   const want = norm(tab ? step.slice(4) : step)
@@ -115,6 +124,18 @@ export async function drive(steps: string[], onStep?: (i: number) => void): Prom
       if (!el) await wait(150)
     }
     if (!el && maybe) continue
+    // Not on screen: it may be behind a closed menu (a phone's navigation). Open the menu the app shows, once,
+    // and look again, so flows need no width-specific steps.
+    if (!el && !see) {
+      const menu = closedMenu()
+      if (menu) {
+        press(menu)
+        for (const until = Date.now() + 2500; !el && Date.now() < until; ) {
+          await wait(150)
+          el = find(step)
+        }
+      }
+    }
     // A menu or popover the previous step opened may have closed again (another frame on the canvas took the focus):
     // press the previous control once more and look again. Only while it is still on the page: a link the app has
     // removed (its route changed) would be followed by the browser itself, out of the preview.

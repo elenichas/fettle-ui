@@ -272,7 +272,14 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
-        <div className="text-muted-foreground text-3xl font-medium tabular-nums">Flow {index} · {flow.screens.length} screens</div>
+        <div className="text-muted-foreground flex items-center gap-4 text-3xl font-medium tabular-nums">
+          Flow {index} · {flow.screens.length} screens
+          {project.setup?.flowsBy && (
+            <span className={cn("rounded-xl px-3 py-1 text-2xl font-semibold", project.setup.flowsBy === "ai" ? "bg-fuchsia-500/10 text-fuchsia-700" : "bg-zinc-200/70 text-zinc-700")} title={project.setup.flowsBy === "ai" ? "Traced by AI (Claude) during onboarding, then driven and checked by the canvas" : "Read from the links in the code (no AI), then driven and checked by the canvas"}>
+              {project.setup.flowsBy === "ai" ? "Traced by AI" : "From the code"}
+            </span>
+          )}
+        </div>
         <h2 className="mt-1 text-7xl font-semibold tracking-tight">{flow.title}</h2>
         <p className="text-muted-foreground mt-3 max-w-5xl text-3xl">{flow.goal}</p>
       </div>

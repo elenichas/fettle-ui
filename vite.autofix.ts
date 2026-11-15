@@ -718,3 +718,32 @@ export function autofixMarkup(code: string, o: { rules: Array<{ selector: string
   }
   return { code: out, changes }
 }
+
+/* ───────────────────────── consistency (scripts/consistency.mjs) ───────────────────────── */
+
+export type FamilyDeviation = { family: string; label: string; prop: "border" | "shadow" | "ring"; value: string; majority: string; agree: number; of: number; file: string; line: number; cls: string }
+const PROP_TOKEN: Record<FamilyDeviation["prop"], RegExp> = {
+  border: /^(border(-(?:[trblxy]|[0-9]+|\[[^\]]+\]|[trblxy]-[0-9]+|0|none|solid|dashed|dotted))?|border-(?![trblxy]$|[0-9]+$|collapse$|separate$|spacing)[\w-]+(\/\d+)?)$/,
+  shadow: /^shadow(-[\w[\]./-]+)?$/,
+  ring: /^ring(-[\w[\]./-]+)?$/,
+}
+/** A class list with one property set as its family's majority does: its own classes for that property swapped. */
+export function alignClasses(cls: string, prop: FamilyDeviation["prop"], majority: string): string {
+  const kept = cls.split(/\s+/).filter((t) => t && (t.includes(":") || !PROP_TOKEN[prop].test(t)))
+  const add = /^(no |its own )/.test(majority) ? [] : majority.split(/\s+/)
+  return [...kept, ...add].join(" ")
+}
+/** Policy "consistency": the class lists in this code that differ from their family, aligned with the majority. */
+export function alignToFamilies(code: string, deviations: FamilyDeviation[]): { code: string; changes: Change[] } {
+  const changes: Change[] = []
+  let out = code
+  for (const d of deviations) {
+    const from = `"${d.cls}"`
+    if (!out.includes(from)) continue
+    const next = alignClasses(d.cls, d.prop, d.majority)
+    if (next === d.cls) continue
+    out = out.split(from).join(`"${next}"`)
+    changes.push({ rule: "Consistency", detail: `${d.label}: ${d.value} → ${d.majority} (as ${d.agree} of ${d.of} have it)`, policy: "consistency" })
+  }
+  return { code: out, changes }
+}

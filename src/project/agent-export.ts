@@ -75,6 +75,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
       `> **${o.unmatched.length === 1 ? "One earlier decision is" : `${o.unmatched.length} earlier decisions are`} not attached to an issue** (saved before same-named components were told apart). Until someone reattaches ${o.unmatched.length === 1 ? "it" : "them"} on the canvas, ${o.unmatched.length === 1 ? "its issues show" : "their issues show"} as open: ${o.unmatched.map((u) => `${u.triage.state}${u.triage.url ? ` (${u.triage.url})` : ""} may belong to ${u.candidates.map((c) => c.id).join(" or ")}`).join("; ")}. Do not file those again: see \`meta.unmatchedDecisions\`.`,
       "",
     )
+  const scan = project.scan as unknown as { lint?: { ran: boolean; tool: string; version?: string; reason?: string; findings: unknown[] }; consistency?: { families: unknown[]; deviations: unknown[] } }
   const files: Record<string, string> = {}
 
   files["llms.txt"] = [
@@ -94,6 +95,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     "- patterns.json: issues that recur across components, as suggested epics",
     ...(o.graph ? ["- screens.json: every screen of the app (the journey map), its kind, and how to reach it", "- journeys.json: the user flows, step by step, with the code that moves the user"] : []),
     "- decisions.json: what reviewers decided on the canvas, and issues already triaged (intentional or filed)",
+    ...(scan.lint || scan.consistency ? ["- code-checks.json: every finding of the design-system linter (@shadcn/lint) and the consistency check, file and line, including files not on the canvas"] : []),
     "",
   ].join("\n")
 
@@ -136,6 +138,15 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
     "",
   ].join("\n")
 
+  // the scan's code checks in full: the design-system linter and the consistency check, also in files the canvas does
+  // not show (pages, helpers), so nothing they found is lost on the way to an agent
+  if (scan.lint || scan.consistency) {
+    files["code-checks.json"] = json({
+      meta: { project: id, commit: meta.commit },
+      lint: scan.lint ? { tool: scan.lint.tool, version: scan.lint.version ?? null, ran: scan.lint.ran, reason: scan.lint.reason ?? null, findings: scan.lint.findings } : null,
+      consistency: scan.consistency ?? null,
+    })
+  }
   const row = (x: AuditIssue) => ({ id: x.id, priority: x.priority.level, impact: x.impact, title: x.title, component: x.component, where: x.where ?? null, status: x.status, patterns: x.patterns, ticket: ticketPath(x.id), dedupeKey: x.dedupeKey })
   files["issues-index.json"] = json({ meta, issues: issues.map(row) })
   const record = (x: AuditIssue) => ({ ...x, ticket: ticketPath(x.id) })

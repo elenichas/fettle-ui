@@ -6,7 +6,9 @@ import type { Entry, Manifest, Note, Page } from "./types"
 import { appearanceThemes } from "./page-manifest"
 
 export type Setup = {
-  entries: Array<{ id: string; title: string; file: string; line: number; section: string; specimen?: boolean }>
+  entries: Array<{ id: string; title: string; file: string; line: number; section: string; specimen?: boolean; /** who wrote its sample content */ sample?: "code" | "ai" }>
+  /** Who wrote the flows: read from the code's links, or traced by the AI step */
+  flowsBy?: "code" | "ai"
   screens: Array<{ id: string; title: string }>
   notes?: string[]
   /** What the last self-check found, per entry id: why it did not render, if it did not. */
@@ -19,6 +21,8 @@ export function reactManifest(config: Config, setup: Setup): Manifest {
   for (const e of setup.entries) {
     const findings: Note[] = []
     if (!e.specimen) findings.push({ level: "info", text: "Shown with no props: onboarding could not write sample content for it. Settle or describe its states in a fix." })
+    else if (e.sample === "ai") findings.push({ level: "info", text: "Sample content written by AI (Claude) during onboarding, from how the app uses it. Check it shows the states that matter." })
+    else if (e.sample === "code") findings.push({ level: "info", text: "Sample content written from the code (no AI): its parts composed, its variants side by side, placeholder text." })
     if (setup.failed?.[e.id]) findings.push({ level: "warn", text: `The onboarding check could not render it: ${setup.failed[e.id]}` })
     sections.set(e.section, [
       ...(sections.get(e.section) ?? []),
