@@ -102,6 +102,21 @@ const pageProjects = new Map<string, LoadedProject>()
  * This is what lets a real screen show a component's fix, local (non-exported) components included.
  * The rewrite keeps every line where it was, so source locations still match the repo.
  */
+/** Whether a file is inside a repo. A repo linked into place (a symlink) is reached by both paths, and Vite may hand over either. */
+const realDirs = new Map<string, string>()
+function inRepo(file: string, dir: string) {
+  if (!realDirs.has(dir)) {
+    let real = dir
+    try {
+      real = fs.realpathSync(dir)
+    } catch {
+      // not there (yet): only its own path counts
+    }
+    realDirs.set(dir, real)
+  }
+  return file.startsWith(dir + path.sep) || file.startsWith(realDirs.get(dir)! + path.sep)
+}
+
 export function canvasSwap(projects: LoadedProject[]): Plugin {
   const swap = path.join(root, "src/preview/swap.ts")
   return {
@@ -109,7 +124,7 @@ export function canvasSwap(projects: LoadedProject[]): Plugin {
     enforce: "pre",
     transform(code, id) {
       const file = id.split("?")[0]
-      if (!/\.(tsx|jsx)$/.test(file) || !projects.some((p) => file.startsWith(p.abs + path.sep)) || file.includes("node_modules")) return null
+      if (!/\.(tsx|jsx)$/.test(file) || !projects.some((p) => inRepo(file, p.abs)) || file.includes("node_modules")) return null
       return swapTransform(code, swap)
     },
   }
@@ -214,7 +229,7 @@ function ownPackage(repo: string, source: string, appDir = ""): string | null {
 export function externalRepos(projects: LoadedProject[]): Plugin {
   const src = path.join(root, "src")
   const anchor = path.join(src, "main.tsx")
-  const owner = (file?: string) => (file ? projects.find((p) => file.startsWith(p.abs + path.sep)) : undefined)
+  const owner = (file?: string) => (file ? projects.find((p) => inRepo(file, p.abs)) : undefined)
   /** A draft of a project's component imports what that component imports: the repo's packages too. */
   const draftOf = (file?: string) => {
     const m = file?.split("?")[0].match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|specimens\.tsx$)/)
@@ -285,7 +300,9 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       if (p?.framework !== "next" || !/from\s+["']next\/font\/(google|local)["']/.test(code)) return null
       return code.replace(/import\s*(?:(\w+)|{([^}]*)})\s*from\s*["']next\/font\/(?:google|local)["'];?/g, (_, def: string | undefined, named: string | undefined) => {
         const names = def ? [def] : (named ?? "").split(",").map((x) => x.trim().split(/\s+as\s+/).pop()!).filter(Boolean)
-        return names.map((n) => `const ${n} = () => ({ className: "", variable: "", style: {} });`).join(" ")
+        // destructured from one stand-in, so they do not read as components (canvasSwap wraps "const Name = () =>",
+        // and a wrapped font call at module level would call a hook outside a render)
+        return `const { ${names.join(", ")} } = new Proxy({}, { get: () => () => ({ className: "", variable: "", style: {} }) });`
       })
     },
     load(id) {
