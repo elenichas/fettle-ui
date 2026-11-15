@@ -31,6 +31,10 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // A project whose repo is not checked out here (CI, a fresh clone) still builds: its repo imports resolve to an
+      // empty stand-in (vite.canvas.ts, "\0canvas-missing-repo"), and the names its drafts and sample content import
+      // from it are undefined instead of a build error. Our own code is still type-checked by tsc -b before this.
+      shimMissingExports: true,
       // the canvas (every route), the frames' page, and the redirect for old project.html links
       input: {
         main: path.resolve(import.meta.dirname, "index.html"),
