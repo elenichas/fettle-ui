@@ -174,7 +174,7 @@ export function DetailPanel(p: Props) {
           </button>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} />
+          <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} checked={!!(fixed ? a11y?.draft : a11y?.current)} />
         </div>
         <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
           {(

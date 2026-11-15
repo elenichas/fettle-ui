@@ -239,6 +239,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
         <Badges
           status={status}
           decision={decision ? { status: decision, note: decisionNote } : undefined}
+          checked={showA11y && !!(kind === "draft" ? shown : (shown ?? saved))}
           notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
         />
       </div>

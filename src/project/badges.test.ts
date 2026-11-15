@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { issueBadges, stateBadge } from "./badges"
+import { badgesFor, issueBadges, stateBadge } from "./badges"
 
 const a11y = (t: string, level: "issue" | "warn" = "issue") => ({ level, text: `Accessibility: ${t}` })
 const lint = { level: "warn" as const, text: 'Lint: "text-[15px]" hardcodes an off-token value.', check: "lint-no-arbitrary-values" }
@@ -13,6 +13,14 @@ describe("badges", () => {
   })
   it("says Broken when it does not render", () => {
     expect(issueBadges([a11y("Renders TypeError on this preview")])[0]).toMatchObject({ tone: "red", text: "Broken" })
+  })
+  it("shows every badge that applies, side by side", () => {
+    const text = (...a: Parameters<typeof badgesFor>) => badgesFor(...a).map((b) => b.text)
+    expect(text("approved", undefined, [], true)).toEqual(["Approved", "No issues"])
+    expect(text("fix-drafted", undefined, [lint], true)).toEqual(["Draft", "1 lint"])
+    expect(text("fix-drafted", undefined, [], false)).toEqual(["Draft", "Not checked"])
+    expect(text("ok", undefined, [], true)).toEqual(["No issues"])
+    expect(text("unseen", undefined, [lint], false)).toEqual(["Not checked", "1 lint"])
   })
   it("gives each status one short state, or none when the issues say it", () => {
     expect(stateBadge("ok")).toMatchObject({ tone: "green", text: "No issues" })

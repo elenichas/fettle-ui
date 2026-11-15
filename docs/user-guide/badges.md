@@ -12,8 +12,10 @@ a longer explanation; the Checks tab of the component lists every issue behind t
 | Purple | the state | Where a fix or a decision stands (below). | What the hover says. |
 | Grey | **Not checked** | Nothing could be measured: it is still loading, the canvas cannot render it, or no traced flow reaches the screen it lives on. Not the same as "No issues". | Wait, or test it in the app. |
 
-A card shows at most one green, purple or grey badge, and a red and a blue one when there are issues. Red and blue
-can appear together. While a fix is drafted, red and blue describe the fix, not the original.
+A card shows every badge that applies, side by side: its state (purple) when it has one, then what is open (red,
+blue), or **No issues** once it was checked and nothing is open. For example **Approved · No issues**, **Draft · 2 a11y ·
+1 lint**, or **Not checked · 3 lint** (lint is read from the code, so it shows even when the component could not be
+checked). While a fix is drafted, red, blue and green describe the fix, not the original.
 
 ## Purple: the state
 

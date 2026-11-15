@@ -113,17 +113,31 @@ export function BadgeView({ b, className }: { b: Badge; className?: string }) {
   )
 }
 
-/** A component's badges: its state (when it has one worth saying), then what is open. */
-export function Badges({ status, decision, notes }: { status: Status; decision?: { status?: string | null; note?: string }; notes: Note[] }) {
-  const issues = issueBadges(notes, status)
+const NO_ISSUES: Badge = { tone: "green", text: "No issues", hint: "Every check passes, or what was found was settled. Nothing to fix." }
+
+/**
+ * Every badge that applies, side by side: the state (purple), then what is open (red, blue), or No issues (green)
+ * when it was checked and nothing is open, or Not checked (grey) when nothing could be measured.
+ * checked: a check result exists for what is shown (the fix, when there is one).
+ */
+export function badgesFor(status: Status, decision: { status?: string | null; note?: string } | undefined, notes: Note[], checked: boolean): Badge[] {
   const state = stateBadge(status, decision)
-  // "No issues" only when nothing is open (a component can be "ok" while its live checks are still loading)
-  const list = [...(state && !(state.tone === "green" && issues.length) ? [state] : []), ...issues]
-  // open findings it should have, but none measured here yet: say so rather than show nothing
-  if (!list.length) list.push(grey("Its checks have not reported here yet."))
+  const issues = issueBadges(notes, status)
+  // purple and grey say where it stands; they show with what is open (a component not checked can still have lint)
+  const list: Badge[] = state && state.tone !== "green" ? [state] : []
+  if (issues.length) list.push(...issues)
+  else if (state?.tone === "grey") return list
+  else if (state?.tone === "green") list.push(state)
+  else if (checked) list.push(NO_ISSUES)
+  else list.push(grey("Its checks have not reported here yet."))
+  return list
+}
+
+/** A component's badges (badgesFor), as chips. */
+export function Badges({ status, decision, notes, checked }: { status: Status; decision?: { status?: string | null; note?: string }; notes: Note[]; checked: boolean }) {
   return (
     <>
-      {list.map((b) => (
+      {badgesFor(status, decision, notes, checked).map((b) => (
         <BadgeView key={`${b.tone}-${b.text}`} b={b} />
       ))}
     </>
