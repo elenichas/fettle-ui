@@ -133,10 +133,29 @@ function KindChips({ notes, quiet, checked }: { notes: Parameters<typeof countKi
   )
 }
 
+/** About the preview (how it was made, sample content by AI, assumptions): an info icon by the name, read on hover or focus. */
+function InfoTip({ lines }: { lines: string[] }) {
+  if (!lines.length) return null
+  return (
+    <span className="group/info relative flex shrink-0 items-center" tabIndex={0} aria-label={`About this preview: ${lines.join(" ")}`} onDoubleClick={(e) => e.stopPropagation()}>
+      <Info className="text-muted-foreground group-hover/info:text-foreground size-3.5" aria-hidden="true" />
+      <span role="tooltip" className="bg-popover text-popover-foreground pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-64 space-y-1.5 rounded-lg border p-2.5 text-[12px] leading-snug font-normal whitespace-normal shadow-lg group-focus-visible/info:visible group-hover/info:visible">
+        <span className="text-muted-foreground block text-[11px] font-semibold tracking-wider uppercase">About this preview</span>
+        {lines.map((l) => (
+          <span key={l} className="block">
+            {l}
+          </span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
 /** The review's notes under a component (not its code lint: that is in the Checks tab), grouped by kind under a heading that says what they are. */
 function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>; maxWidth: number }) {
   // code lint is only counted on the card (its chip); the lines themselves are in the Checks tab
-  const groups = KIND_ORDER.filter((k) => k !== "code")
+  // nor what is said about how the preview was made: that is the info icon next to the name
+  const groups = KIND_ORDER.filter((k) => k !== "code" && k !== "info")
     .map((k) => ({ k, list: notes.filter((n) => kindOf(n) === k) }))
     .filter((g) => g.list.length)
   if (!groups.length) return null
@@ -146,7 +165,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
         <section key={k}>
           <h4 className="text-muted-foreground mb-1.5 text-[13px] font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
             {KINDS[k].heading}
-            {k !== "info" && ` · ${list.length}`}
+            {` · ${list.length}`}
           </h4>
           <ul className="space-y-2.5">
             {list.map((f, i) => {
@@ -226,7 +245,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
     <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width }} onPointerDown={onSelect}>
       {/* Label: counter-scaled so it stays readable when zoomed out (capped, so it never outgrows the frame) */}
       <div
-        className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2"
+        className="absolute bottom-full left-0 z-20 flex focus-within:z-40 hover:z-40 origin-bottom-left flex-wrap items-center gap-1.5 pb-2"
         style={{ width: width / labelScale(zoom), transform: `scale(${labelScale(zoom)})` }}
         onDoubleClick={onFocus}
         title="Double-click to zoom to this frame"
@@ -236,19 +255,16 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
             {actions}
           </div>
         )}
-        <span className="w-full truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
-          {entry.title}
+        <span className="flex w-full min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
+            {entry.title}
+          </span>
+          <InfoTip lines={[...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text), ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : [])]} />
         </span>
         <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS[status].className)} title={STATUS[status].hint}>{STATUS[status].label}</span>
         {hasDraft && showOriginal && <span className="shrink-0 rounded-full border border-dashed border-zinc-400 px-2 py-0.5 text-[12px] font-medium text-zinc-600">Showing the original</span>}
         {entry.inApp && !!fixes?.length && kind === "current" && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-[12px] font-semibold text-violet-700" title="Fixes you approved on the canvas are shown here. The repo does not have them yet.">With {fixes.length} approved fix{fixes.length > 1 ? "es" : ""}</span>}
         {!!notShown.length && <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title={`The running app could not take these fixes, so this frame shows the repo's version of them: ${notShown.join(", ")}`}>Not shown here: {notShown.join(", ")}</span>}
-        {/* how it was rendered is a detail, not a status: an icon with the assumptions in its tooltip */}
-        {entry.confidence === "assumed" && (
-          <span className="text-muted-foreground flex shrink-0 items-center" title={`Rendered with assumptions:\n${(entry.assumptions ?? ["sample props"]).join("\n")}`} aria-label="Rendered with assumptions">
-            <Info className="size-3.5" />
-          </span>
-        )}
         {entry.confidence === "not-rendered" && status !== "not-on-canvas" && status !== "kept" && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium", CONFIDENCE[entry.confidence].className)}>{CONFIDENCE[entry.confidence].label}</span>}
         {entry.proposal && (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[12px] font-medium text-fuchsia-700">
