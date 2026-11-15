@@ -49,7 +49,8 @@ Then, for the project canvas:
    writes sample content and traces user flows.
 2. **A project that is already listed** (its folder is in `src/projects/`) needs its repo checked out next to
    motioncn with its own packages installed (`pnpm install`, `npm install`…). The canvas says so when they are missing.
-3. **Read the Audit**, fix on the Components canvas, and send fixes to the repo: [From a finding to the repo](docs/user-guide/fixing.md).
+3. **Start on the Overview** (where a project opens): setup, where the work stands, what was checked, and the next step. What onboarding sets up for each kind of app: [Onboarding](docs/user-guide/onboarding.md).
+4. **Read the Audit**, fix on the Components canvas, and send fixes to the repo: [From a finding to the repo](docs/user-guide/fixing.md).
    Badges are explained in [Badges](docs/user-guide/badges.md).
 
 What needs what:

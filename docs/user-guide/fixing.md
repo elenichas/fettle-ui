@@ -23,6 +23,20 @@ The panel says which before you press the button.
 
 Without the Claude Code CLI the first kind still works end to end. The second kind offers *Copy brief*.
 
+## What the rules act on
+
+- **Role.** A colour is only replaced by a token doing the same job: text by a text colour, a fill by a surface, a
+  line by a border colour. This holds for Tailwind classes and for plain CSS.
+- **Meaning.** A raw hue goes to the theme's token for what it says (red to `destructive`, green to `success`) or to
+  the brand colour when that is the same hue. Otherwise it is left and listed.
+- **Measurement.** A link or button is made larger only when the live check measured it too small, and only where
+  the component being fixed draws it.
+- **Not on showcase pages.** A page that shows the design system itself (`/themes`, a style guide) hard-codes values
+  on purpose; the rules do not run there.
+
+Every rule change is run against real files from four repos (`src/project/__fixtures__/autofix`,
+`npm run test:unit`), so a change in what Autofix produces is a diff to read before it reaches a repo.
+
 ## What Autofix will not do
 
 - **Invent.** A field with no placeholder gets no made-up label; a button that can never be disabled gets no disabled
