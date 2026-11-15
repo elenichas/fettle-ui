@@ -622,8 +622,12 @@ if (!prev || !changes) {
 }
 // shadcn's design-system linter, when installed: one more detector, its findings kept with the commit they describe
 out.lint = await uiLint(repo, { dirs: config.sourceDirs, cssFile })
+// The linter could not run this time (not installed, or it failed): keep what it last found, marked stale. The Audit
+// must not look cleaner because a detector was missing; the canvas says the findings are old wherever they show.
+if (!out.lint.ran && prev?.lint?.findings?.length)
+  out.lint = { ...out.lint, findings: prev.lint.findings, stale: { commit: prev.lint.stale?.commit ?? prev.commit, version: prev.lint.stale?.version ?? prev.lint.version ?? null } }
 if (out.lint.ran) console.log(`  ui lint: ${out.lint.findings.length} finding${out.lint.findings.length === 1 ? "" : "s"} (${out.lint.tool} ${out.lint.version})`)
-else console.log(`  ui lint: not run, ${out.lint.reason}`)
+else console.log(`  ui lint: not run, ${out.lint.reason}${out.lint.stale ? ` (kept ${out.lint.findings.length} findings from ${out.lint.stale.commit})` : ""}`)
 fs.writeFileSync(changesPath, JSON.stringify(changes, null, 2) + "\n")
 fs.writeFileSync(scanPath, JSON.stringify(out, null, 2) + "\n")
 

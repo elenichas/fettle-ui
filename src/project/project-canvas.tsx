@@ -542,7 +542,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       />
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
-      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={() => setPageId("review")} />}
+      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage ? () => setPageId(reviewPage.id) : undefined} />}
 
       {isoEntry && (
         <div className="pointer-events-none absolute right-[444px] flex justify-center transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>

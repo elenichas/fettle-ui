@@ -2,6 +2,7 @@
  * Fixing a pattern at once: the same check in many components, fixed the same way everywhere. Autofix all or AI fix
  * all drafts a fix for each component that has none yet (following the project's policies); each fix is then checked
  * live on the canvas and approved there, one by one, like any other fix, and applied together (Branches › Apply all).
+ * A draft counts as a fix for the pattern only when the rules changed what the pattern is about.
  */
 import { useRef, useState } from "react"
 import { LoaderCircle, Sparkles, Wand2 } from "lucide-react"
@@ -9,7 +10,8 @@ import { draftKey, type Project } from "@/projects"
 import type { AuditIssue } from "./audit"
 import { autofix, autofixCodeApi } from "./draft-api"
 
-type Outcome = { entry: string; title: string; result: "drafted" | "nothing" | "skipped" | "failed"; why?: string }
+/** drafted: the rules changed what this pattern is about; other: they changed other things in it, not this; nothing: no change at all. */
+type Outcome = { entry: string; title: string; result: "drafted" | "other" | "nothing" | "skipped" | "failed"; why?: string }
 const WAITING_STATUS = new Set(["needs-fix", "regressed", undefined])
 
 export function PatternActions({ project, issues }: { project: Project; issues: AuditIssue[] }) {
@@ -17,7 +19,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const [running, setRunning] = useState(false)
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   // still waiting for a fix, and not already tried by the rules with nothing to change (AI fix is the way for those)
-  const tried = new Set(outcomes.filter((o) => o.result === "nothing").map((o) => o.entry))
+  const tried = new Set(outcomes.filter((o) => o.result === "nothing" || o.result === "other").map((o) => o.entry))
   const todo = issues.filter((x) => x.status === "open" && WAITING_STATUS.has(x.entryStatus as string | undefined) && (running || !tried.has(x.entry)))
   if (route !== "autofix" && route !== "ai") return null
   const id = project.manifest.id
@@ -27,7 +29,11 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
     for (const x of todo) {
       try {
         const r = await autofixCodeApi({ project: id, entry: draftKey(x.entry), where: x.where, title: x.entryTitle })
-        note({ entry: x.entry, title: x.component, result: r.changes.length ? "drafted" : "nothing" })
+        // a fix counts for this pattern only when a change followed one of its policies: fixing other things in the
+        // component is not fixing this
+        const pols = new Set(x.fix.policies ?? [])
+        const here = r.changes.filter((c) => !pols.size || (c.policy && pols.has(c.policy))).length
+        note({ entry: x.entry, title: x.component, result: here ? "drafted" : r.changes.length ? "other" : "nothing" })
       } catch (e) {
         note({ entry: x.entry, title: x.component, result: "failed", why: String((e as Error).message).slice(0, 160) })
       }
@@ -92,14 +98,19 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
 
       {!running && outcomes.length > 0 && (
         <span className="text-muted-foreground basis-full text-right text-[12px] leading-snug">
-          {drafted} fix{drafted === 1 ? "" : "es"} drafted
+          {drafted} fix{drafted === 1 ? "" : "es"} drafted for this problem
+          {outcomes.some((o) => o.result === "other") && (
+            <span title={outcomes.filter((o) => o.result === "other").map((o) => o.title).join(", ")}>
+              , {outcomes.filter((o) => o.result === "other").length} where the rules changed other things but not this (see each one&apos;s Actions for what was left)
+            </span>
+          )}
           {outcomes.some((o) => o.result === "nothing") && `, ${outcomes.filter((o) => o.result === "nothing").length} with nothing the ${by === "autofix" ? "rules" : "AI"} could change`}
           {outcomes.some((o) => o.result === "failed") && (
             <span className="text-red-700" title={outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("\n")}>
               , {outcomes.filter((o) => o.result === "failed").length} could not be fixed by the rules ({outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("; ")})
             </span>
           )}
-          {drafted > 0 && ". Check and approve each in To do (Fix drafted), then Branches › Apply all."}
+          {drafted > 0 && ". Check each on the Components canvas (show: Draft), then Branches › Apply all."}
         </span>
       )}
     </div>

@@ -6,7 +6,17 @@ import type { Level, Note } from "./types"
 import { familyCheck, familyKey } from "./families"
 
 export type LintFinding = { file: string; line: number; column: number; rule: string; message: string; hint?: string }
-export type ScanLint = { ran: boolean; tool: string; version?: string; reason?: string; findings: LintFinding[] }
+export type ScanLint = {
+  ran: boolean
+  tool: string
+  version?: string
+  reason?: string
+  findings: LintFinding[]
+  /** The linter did not run on this scan: these findings are what it found at an earlier commit, kept so they do not vanish. */
+  stale?: { commit: string; version?: string | null }
+}
+/** There are lint findings to show: from this scan, or kept (stale) from the last scan the linter ran on. */
+export const hasLint = (lint?: ScanLint): lint is ScanLint => !!lint && (lint.ran || (!!lint.stale && lint.findings.length > 0))
 
 /** Each rule: what to call it and how serious it is. */
 export const LINT_RULES: Record<string, { title: string; level: Level }> = {
@@ -24,7 +34,7 @@ export const LINT = "Lint: "
  * component the scan found (name, file, line); where: the entry's "file:line".
  */
 export function lintNotes(lint: ScanLint | undefined, components: Array<{ file: string; line: number }>, where: string | undefined, files?: string[]): Note[] {
-  if (!lint?.ran || (!where && !files?.length)) return []
+  if (!hasLint(lint) || (!where && !files?.length)) return []
   return lint.findings
     .filter((f) => within(f, components, where, files))
     .map((f) => ({ level: LINT_RULES[f.rule]?.level ?? "warn", text: `${LINT}${f.message}`, where: `${f.file}:${f.line}`, check: `lint-${f.rule}` }))
@@ -32,7 +42,7 @@ export function lintNotes(lint: ScanLint | undefined, components: Array<{ file: 
 
 /** How many findings are in components on the canvas, and how many elsewhere (pages, files with no component). */
 export function lintCoverage(lint: ScanLint | undefined, placed: number) {
-  const total = lint?.ran ? lint.findings.length : 0
+  const total = hasLint(lint) ? lint.findings.length : 0
   return { total, placed, elsewhere: Math.max(0, total - placed) }
 }
 

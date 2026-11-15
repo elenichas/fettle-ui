@@ -10,6 +10,7 @@ import { useStoreStatus } from "./store"
 /**
  * Everything the canvas tells you at the bottom of the screen goes in one stack, so notices never cover each other:
  * news from main, then background checks, then saving, then a failed save (nearest the edge, hardest to miss).
+ * The stack sits above the zoom widget's row (bottom-left of every canvas), so a notice never covers its buttons.
  */
 const HOST = "canvas-notices"
 export function Notice({ order, children }: { order: number; children: ReactNode }) {
@@ -21,7 +22,7 @@ export function Notice({ order, children }: { order: number; children: ReactNode
 export function SaveStatus() {
   const { saving, problems } = useStoreStatus()
   return (
-    <div id={HOST} className="pointer-events-none fixed inset-x-0 bottom-3 z-50 flex flex-col items-center gap-2 px-3">
+    <div id={HOST} className="pointer-events-none fixed inset-x-0 bottom-[62px] z-50 flex flex-col items-center gap-2 px-3">
       {problems.map((p) => (
         <div key={`${p.id}/${p.kind}`} role="alert" style={{ order: 40 }} className="pointer-events-auto flex max-w-xl items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-2.5 text-[13px] text-red-900 shadow-md">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />

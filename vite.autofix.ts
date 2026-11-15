@@ -304,7 +304,11 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
           if (attrs[i] === "{") depth++
           else if (attrs[i] === "}" && --depth === 0) {
             const expr = attrs.slice(at + "className={".length, i)
-            attrs = attrs.slice(0, at) + `className={\`\${${expr}} ${cls}\`}` + attrs.slice(i + 1)
+            // a class-merging call (cn, clsx, twMerge…) takes them as one more argument, on its own line when the
+            // call is written over several; anything else is wrapped in a template so its result keeps them
+            const call = /^(\s*(?:cn|clsx|cx|twMerge|classNames)\()([\s\S]*?)(,?)(\s*)\)\s*$/.exec(expr)
+            const merged = call ? (/\n/.test(call[4]) ? `${call[1]}${call[2]},${call[4]}  "${cls}"${call[3]}${call[4]})` : `${call[1]}${call[2]}, "${cls}")`) : `\`\${${expr}} ${cls}\``
+            attrs = attrs.slice(0, at) + `className={${merged}}` + attrs.slice(i + 1)
             return
           }
         }
@@ -326,19 +330,27 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
           note("Accessibility", `${label} keeps its size, with a 44px hit area`, "touch-target")
         }
       }
-      if ((name === "button" || rename === "button") && !/disabled:/.test(attrs)) {
-        addClass(pol("disabled-state") === "muted" ? "disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-70" : "disabled:opacity-45 disabled:cursor-not-allowed")
+      // Only a button that can be disabled (it takes `disabled`, or passes its props on) gets a disabled look: on one
+      // that never is, the classes would do nothing and the missing state would look handled. Those stay for AI fix.
+      const canDisable = /\bdisabled\b(?!:)/.test(attrs) || /\{\.\.\.\w+\}/.test(attrs)
+      if ((name === "button" || rename === "button") && !/disabled:/.test(attrs) && canDisable) {
+        const muted = ["ink-3", "muted-foreground"].find((t) => cfg.text?.includes(t))
+        addClass(pol("disabled-state") === "muted" && muted ? `disabled:cursor-not-allowed disabled:text-${muted} disabled:opacity-70` : "disabled:opacity-45 disabled:cursor-not-allowed")
         note("States", `${rename ? "<button>" : label} gets a disabled style`, "disabled-state")
       }
       if (name === "img" && !/\balt=/.test(attrs) && pol("images") === "decorative") {
         attrs = ` alt=""` + attrs
         note("Accessibility", "<img> gets alt=\"\" (decorative). Describe it instead if it carries meaning", "images")
       }
-      if (/^(textarea|input|select)$/.test(name) && !/\baria-label|\bid=/.test(attrs)) {
+      // A field with no label gets one from its own placeholder. With no placeholder there is nothing true to say,
+      // so nothing is invented (the finding stays, for AI fix or a person); a hidden field needs no label at all.
+      if (/^(textarea|input|select)$/.test(name) && !/\baria-label|\bid=/.test(attrs) && !/\btype=["']hidden["']/.test(attrs)) {
         const ph = attrs.match(/placeholder="([^"]*)"/)?.[1]?.replace(/\.+$/, "")
-        const text = ph ? ph.charAt(0).toUpperCase() + ph.slice(1) : "Your answer"
-        attrs = ` aria-label="${text}"` + attrs
-        note("Accessibility", `<${name}> gets a label: "${text}"`)
+        if (ph) {
+          const text = ph.charAt(0).toUpperCase() + ph.slice(1)
+          attrs = ` aria-label="${text}"` + attrs
+          note("Accessibility", `<${name}> gets a label: "${text}"`)
+        }
       }
       /* policy "photo-text": text over a photo is white, and its scrim is strong enough */
       if (overPhoto && pol("photo-text") !== "keep") {
@@ -773,11 +785,58 @@ const lintPolicy = (cls: string) => (/(^|:)text-\[/.test(cls) ? "type-size" : "s
  *   the policy for that value (type-size, shape) is "snap"; left as it is under "keep".
  * Values with no step on the scale (z-[var(--z-nav)], calc and env values) are left for a person to settle.
  */
-export function lintSwaps(code: string, findings: LintFinding[], choices: PolicyChoices = {}): { code: string; changes: Change[] } {
+export function lintSwaps(code: string, findings: LintFinding[], choices: PolicyChoices = {}, /** the theme's token names, for a general token when the nearest one belongs to one part of the UI */ themeTokens?: string[]): { code: string; changes: Change[]; /** raw colours left as they are: a hue the theme has no token for */ left: string[] } {
   const changes: Change[] = []
   let out = code
   const done = new Set<string>()
+  const left = new Set<string>()
+  const swap = (from: string, to: string) => {
+    const re = new RegExp(`(^|[\\s"'\`:])${escapeRe(from)}(?=[\\s"'\`]|$)`, "gm")
+    if (!re.test(out)) return false
+    out = out.replace(re, (_m, pre: string) => `${pre}${to}`)
+    return true
+  }
   for (const f of findings) {
+    // Raw palette colours (no-raw-colors), under the colour-tokens policy. A grey has a token for the same job in
+    // every theme (text, muted text, border, surface), so it goes to the nearest one the linter names. A hue (orange,
+    // blue) is a brand colour or a meaning; the nearest token may mean something else ("destructive"), so it is left
+    // for a person: add a token for it to the theme, or choose.
+    const raw = f.rule === "no-raw-colors" ? /^"([^"]+)" uses the raw Tailwind palette\. Nearest theme tokens: ([^.]+)\./.exec(f.message) : null
+    if (raw) {
+      const from = raw[1]
+      if (done.has(from) || left.has(from)) continue
+      const grey = /(?:^|[-:])(?:gray|slate|zinc|neutral|stone)-(\d+)(?:\/\d+)?$/.exec(from)
+      const present = new RegExp(`(^|[\\s"'\`:])${escapeRe(from)}(?=[\\s"'\`]|$)`, "m").test(out)
+      if (!present) continue
+      if (!grey) {
+        left.add(from)
+        continue
+      }
+      const options = raw[2].split(",").map((x) => x.trim()).filter(Boolean)
+      const shade = Number(grey[1])
+      const isText = /(^|:)text-/.test(from)
+      // for text, the theme's own two steps when the linter offers them: body text for dark greys, muted for mid ones
+      const prefer = isText ? (shade >= 700 ? "text-foreground" : shade >= 400 ? "text-muted-foreground" : null) : null
+      // a token that belongs to one part of the UI (the sidebar, a chart, a card) is not "the grey for this job"
+      // elsewhere, however near its value: a general token is used instead, when the theme has one
+      const general = options.filter((o) => !/(sidebar|chart|popover|card|destructive|ring)/.test(o))
+      const variant0 = /^((?:[\w-]+:)+)/.exec(from)?.[1] ?? ""
+      const utility = from.slice(variant0.length).replace(/-(?:gray|slate|zinc|neutral|stone)-\d+(?:\/\d+)?$/, "")
+      const role = isText || utility === "placeholder" ? (shade >= 700 ? "foreground" : "muted-foreground") : utility === "border" || utility === "divide" ? "border" : utility === "bg" && shade <= 200 ? "muted" : null
+      const fallback = role && themeTokens?.includes(role) ? `${utility}-${role}` : null
+      let to = (prefer && general.find((o) => o === prefer)) || general[0] || fallback
+      if (!to) {
+        left.add(from)
+        continue
+      }
+      const variant = /^((?:[\w-]+:)+)/.exec(from)?.[1] ?? ""
+      if (variant && !to.includes(":")) to = variant + to
+      if (swap(from, to)) {
+        done.add(from)
+        changes.push({ rule: "Design-system lint", detail: `${from} → ${to} (the theme's token for this grey)`, policy: "colour-tokens" })
+      }
+      continue
+    }
     if (f.rule !== "no-arbitrary-values") continue
     const same = /^"([^"]+)" hardcodes an off-token value\. Use "([^"]+)" instead \(same value/.exec(f.message)
     const near = /^"([^"]+)" hardcodes an off-token value\. Nearest on the scale: ([^\s,]+) \(([\d.]+)px\), ([^\s,]+) \(([\d.]+)px\)/.exec(f.message)
@@ -796,11 +855,9 @@ export function lintSwaps(code: string, findings: LintFinding[], choices: Policy
       detail = `${from} → ${to} (nearest on the scale)`
     } else continue
     if (done.has(from)) continue
-    const re = new RegExp(`(^|[\\s"'\`:])${escapeRe(from)}(?=[\\s"'\`]|$)`, "gm")
-    if (!re.test(out)) continue
+    if (!swap(from, to)) continue
     done.add(from)
-    out = out.replace(re, (_m, pre: string) => `${pre}${to}`)
     changes.push({ rule: "Design-system lint", detail, policy: lintPolicy(from) })
   }
-  return { code: out, changes }
+  return { code: out, changes, left: [...left] }
 }

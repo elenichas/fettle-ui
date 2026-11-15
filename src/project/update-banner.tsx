@@ -8,7 +8,7 @@ import type { Changes } from "@/projects"
  * Shown when the last rescan brought in commits from main that have not been looked at yet,
  * and while a pull or rescan is in flight (the canvas reloads with the new scan when it lands).
  */
-export function UpdateBanner({ project, changes, onReview }: { project: string; changes: Changes; onReview: () => void }) {
+export function UpdateBanner({ project, changes, onReview }: { project: string; changes: Changes; /** Opens the Review page; left out when there is nothing on it (the commit only changed files). */ onReview?: () => void }) {
   const key = `motioncn:seen:${project}`
   const [seen, setSeen] = useState(() => {
     try {
@@ -58,15 +58,17 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
         <b>{changes.commits.length === 1 ? "New commit on main" : `${changes.commits.length} new commits on main`}</b> · “{first.subject}” by {first.author}
         <span className="text-muted-foreground"> · {n ? `${n} new component${n > 1 ? "s" : ""} to review` : `${changes.changedFiles.length} files changed`}</span>
       </span>
-      <button
-        onClick={() => {
-          onReview()
-          dismiss()
-        }}
-        className="bg-primary text-primary-foreground ml-1 h-7 shrink-0 rounded-md px-2.5 text-xs font-medium"
-      >
-        Review
-      </button>
+      {onReview && (
+        <button
+          onClick={() => {
+            onReview()
+            dismiss()
+          }}
+          className="bg-primary text-primary-foreground ml-1 h-7 shrink-0 rounded-md px-2.5 text-xs font-medium"
+        >
+          Review
+        </button>
+      )}
       <button onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground hover:bg-accent flex size-7 shrink-0 items-center justify-center rounded-md">
         <X className="size-4" />
       </button>

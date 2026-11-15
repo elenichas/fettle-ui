@@ -34,5 +34,8 @@ export function reactManifest(config: Config, setup: Setup): Manifest {
     { id: "components", title: "Components", kind: "library", blurb: "The library: components the app uses from several places, with sample content.", sections: [...sections].map(([title, entries]) => ({ title, entries })) },
   ]
   if (setup.screens.length) pages.push({ id: "screens", title: "Screens", kind: "library", blurb: "The whole app.", sections: [{ title: "Screens", entries: setup.screens.map((s) => ({ id: s.id, title: s.title, confidence: "rendered" as const, responsive: true, inApp: true })) }] })
+  // What needs a person's decision: new components from main and the hand-written buttons to consolidate are added to
+  // it by pages.ts; it is left out while it is empty.
+  pages.push({ id: "review", title: "Review", kind: "review", blurb: "What needs a decision: new components from main, and buttons written by hand outside the library.", sections: [] })
   return { id: config.id, name: config.name, summary: config.summary ?? `Set up by onboarding. ${setup.notes?.[0] ?? ""}`.trim(), themes: appearanceThemes(config), pages }
 }

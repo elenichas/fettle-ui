@@ -22,12 +22,15 @@ export const autofix = {
 
 /** Autofix: rule-based code fixes on the draft (created from the source if needed). No AI. */
 export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string }) =>
-  call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }> }>("POST", "/__canvas/autofix-code", body)
+  call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; left?: string[] }>("POST", "/__canvas/autofix-code", body)
 
 /** Apply in repo: Claude edits a local branch (canvas/<entry>) in its own worktree; the server commits. Never pushes. */
 export const repoApi = {
   list: (project: string) => call<Applied[]>("GET", `/__canvas/applied?project=${encodeURIComponent(project)}`).catch(() => [] as Applied[]),
   apply: (body: { project: string; entry: string; id: string; title: string; where?: string; note?: string; kind: "fix" | "new" | "brief"; brief?: string; removes?: boolean }) => call<Applied>("POST", "/__canvas/apply", body),
+  /** Whether applying this entry's fix needs AI: not when it only changes code inside declarations the file already has. */
+  plan: (project: string, entry: string) =>
+    call<{ direct: boolean; reason?: string; names?: string[]; file?: string; claude: boolean }>("GET", `/__canvas/apply-plan?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`).catch(() => null),
   discard: (project: string, entry: string) => call<{ ok: true }>("DELETE", `/__canvas/applied?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`),
 }
 

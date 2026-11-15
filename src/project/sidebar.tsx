@@ -23,10 +23,10 @@ type Props = {
 
 function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
   if (busy) return <LoaderCircle className="size-3 shrink-0 animate-spin text-sky-600" />
-  const color = !s ? "bg-zinc-300" : s.error ? "bg-red-500" : s.behind ? "bg-amber-500" : "bg-emerald-500"
+  const color = !s ? "bg-zinc-300" : s.error ? "bg-red-500" : s.behind || s.packages?.missing ? "bg-amber-500" : "bg-emerald-500"
   return (
     <span className="relative flex size-2.5 shrink-0">
-      {s && !s.error && !s.behind && <span className={cn("absolute inset-0 animate-ping rounded-full opacity-40", color)} />}
+      {s && !s.error && !s.behind && !s.packages?.missing && <span className={cn("absolute inset-0 animate-ping rounded-full opacity-40", color)} />}
       <span className={cn("relative size-2.5 rounded-full", color)} />
     </span>
   )
@@ -54,6 +54,8 @@ const describe = (s?: RepoStatus) =>
     ? "Connecting…"
     : s.error
       ? problemOf(s.error)
+      : s.packages?.missing
+        ? `Its packages are not installed: run ${s.packages.install} in the repo`
       : s.behind
         ? `${s.watch} has new commits; the local clone has changes or is on ${s.branch}, so pull by hand`
         : `${s.watch} @ ${s.local} · checked ${ago(s.lastCheck)}`
@@ -134,7 +136,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
             </details>
           )}
           <p className="text-muted-foreground mt-1 leading-snug">
-            New commits on {s?.watch ?? "main"} are pulled (fast-forward only), rescanned and shown under Review. Checked every {projects[current].config.watch?.intervalSec ?? 30}s.
+            New commits on {s?.watch ?? "main"} are pulled (fast-forward only) and rescanned; new components show under Review. Checked every {projects[current].config.watch?.intervalSec ?? 30}s.
           </p>
           <button onClick={checkNow} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium">
             <RefreshCw className="size-3.5" /> {s?.error ? "Retry" : "Check now"}

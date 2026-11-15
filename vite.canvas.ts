@@ -412,6 +412,9 @@ function draftFromSource(p: LoadedProject, where: string, title: string): string
   }
   let body = text.slice(own.start, own.end)
   if (!body.startsWith("export ")) body = "export " + body
+  // a page's component (export default function HomePage): copied as a named export, since a draft's default export
+  // means "a whole preview of its own". It still replaces the page by its name; Apply puts "default" back.
+  body = body.replace(/^export default (?=(?:async )?function [A-Z])/, "export ")
   const name = namesOf(own)[0] ?? "Component"
 
   const toRepo = (spec: string) => {
@@ -461,6 +464,96 @@ function draftFromSource(p: LoadedProject, where: string, title: string): string
     `export const parts = { ${name} }`,
     "",
   ].join("\n")
+}
+
+/** A screen built from one of the app's own pages: where its page component is ("file:line"), from setup.json. */
+function screenWhere(p: LoadedProject, entry: string): string | null {
+  try {
+    const setup = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "setup.json"), "utf8")) as { screens?: Array<{ id: string; files?: string[] }> }
+    const file = setup.screens?.find((s) => s.id === entry)?.files?.[0]
+    if (!file) return null
+    const text = fs.readFileSync(path.join(p.abs, file), "utf8")
+    // a server component (async) cannot be drawn or swapped on the canvas: no rule-based fix for it here
+    const m = /^export default function ([A-Z]\w*)/m.exec(text)
+    return m ? `${file}:${text.slice(0, m.index).split("\n").length}` : null
+  } catch {
+    return null
+  }
+}
+
+/* ───────────── a fix written into the repo as it is (no AI) ───────────── */
+
+type Decl = { names: string[]; start: number; end: number; code: string }
+/** A file's imports and top-level declarations. A declaration's code is without its export keywords, so a draft's copy compares with the source's. */
+function topLevel(text: string, file: string): { imports: string[]; decls: Decl[] } {
+  type Node = { type: string; start: number; end: number; declaration?: Node | null; id?: { name?: string } | null; declarations?: Array<{ id?: { name?: string } }> }
+  const body = (parseAst(text, { lang: /x$/.test(file) ? "tsx" : "ts" } as never) as unknown as { body: Node[] }).body
+  const namesOf = (n: Node): string[] => {
+    const d = n.type === "ExportNamedDeclaration" || n.type === "ExportDefaultDeclaration" ? n.declaration : n
+    if (!d) return []
+    if (d.declarations) return d.declarations.map((x) => x.id?.name).filter((x): x is string => !!x)
+    return d.id?.name ? [d.id.name] : []
+  }
+  const squash = (s: string) => s.replace(/\s+/g, " ").trim()
+  return {
+    imports: body.filter((n) => n.type === "ImportDeclaration").map((n) => squash(text.slice(n.start, n.end)).replace(/;$/, "")),
+    decls: body
+      .filter((n) => n.type !== "ImportDeclaration")
+      .map((n) => ({ names: namesOf(n), start: n.start, end: n.end, code: text.slice(n.start, n.end).replace(/^export\s+(?:default\s+)?/, "") }))
+      .filter((d) => d.names.length),
+  }
+}
+
+export type DirectPlan = { file: string; names: string[]; edits: Array<{ name: string; code: string }> } | { reason: string }
+/**
+ * Whether a React fix can go into the repo as it is, and how. It can when the draft only changes code inside
+ * declarations the source file already has: the same imports, no declaration added or removed. Then each changed
+ * declaration replaces the one of the same name, and nothing else in the file moves. Anything more (a new import, a
+ * new helper, a changed signature other files must follow) is for Claude. `repoDir` is the checkout to compare with.
+ */
+export function directPlan(p: LoadedProject, draftFile: string, repoDir: string): DirectPlan {
+  try {
+    const draft = fs.readFileSync(draftFile, "utf8")
+    const from = /Copied from (\S+):\d+\./.exec(draft)?.[1]
+    const parts = (draft.match(/export const parts\s*=\s*\{([^}]*)\}/)?.[1] ?? "").split(",").map((x) => x.trim().split(":")[0].trim()).filter(Boolean)
+    if (!from || parts.length !== 1) return { reason: "the fix is not a copy of one component" }
+    const abs = path.join(repoDir, from)
+    if (!fs.existsSync(abs)) return { reason: `${from} is no longer in the repo` }
+    const source = fs.readFileSync(abs, "utf8")
+    const own = topLevel(source, from).decls.find((d) => d.names.includes(parts[0]))
+    if (!own) return { reason: `${parts[0]} is no longer in ${from}` }
+    // what a fresh copy of the component would be now: the draft may differ from it only inside declarations
+    const fresh = topLevel(draftFromSource({ ...p, abs: repoDir }, `${from}:${source.slice(0, own.start).split("\n").length}`, parts[0]), "draft.tsx")
+    const mine = topLevel(draft, "draft.tsx")
+    const set = (xs: string[]) => [...new Set(xs)].sort().join("\n")
+    if (set(fresh.imports) !== set(mine.imports)) return { reason: "the fix adds or changes imports" }
+    const key = (d: Decl) => d.names.join(",")
+    const real = (d: Decl) => key(d) !== "parts"
+    if (set(fresh.decls.filter(real).map(key)) !== set(mine.decls.filter(real).map(key))) return { reason: "the fix adds or removes a helper next to the component" }
+    const before = new Map(fresh.decls.map((d) => [key(d), d.code]))
+    const edits = mine.decls.filter((d) => real(d) && before.get(key(d)) !== d.code).map((d) => ({ name: d.names[0], code: d.code }))
+    if (!edits.length) return { reason: "the fix is the same as the code the repo has" }
+    return { file: from, names: edits.map((e) => e.name), edits }
+  } catch (e) {
+    return { reason: String((e as Error).message ?? e).split("\n")[0] }
+  }
+}
+
+/** Carry out a direct plan in a checkout: each changed declaration replaces the one of the same name, keeping its export keywords. */
+export function applyDirect(plan: Extract<DirectPlan, { edits: unknown }>, repoDir: string) {
+  const abs = path.join(repoDir, plan.file)
+  let text = fs.readFileSync(abs, "utf8")
+  const decls = topLevel(text, plan.file).decls
+  const todo = plan.edits.map((e) => ({ e, d: decls.find((d) => d.names[0] === e.name) }))
+  const lost = todo.find((x) => !x.d)
+  if (lost) throw new Error(`${lost.e.name} is no longer in ${plan.file}.`)
+  // from the end of the file back, so earlier offsets stay true
+  for (const { e, d } of todo.sort((a, b) => b.d!.start - a.d!.start)) {
+    const old = text.slice(d!.start, d!.end)
+    const exported = /^export\s+(?:default\s+)?/.exec(old)?.[0] ?? ""
+    text = text.slice(0, d!.start) + exported + e.code + text.slice(d!.end)
+  }
+  fs.writeFileSync(abs, text)
 }
 
 function draftTemplate(title: string): string {
@@ -729,6 +822,8 @@ function readManual(id: string, entry: string): ManualEdit[] {
 export type RepoChecks = { ok: boolean; ran: string[]; output?: string }
 export type AppliedRecord = {
   entry: string
+  /** Whether Claude wrote the change (false: the approved fix was written in as it is). */
+  ai?: boolean
   /** The canvas entry id (decisions are keyed by it). */
   id?: string
   title?: string
@@ -783,6 +878,24 @@ export type RepoStatus = {
   lastCheck: string
   lastPull?: { from: string; to: string; at: string; subjects: string[] }
   error?: string
+  /** The repo declares packages and none are installed: previews cannot load its code. `install` is the command to run there. */
+  packages?: { missing: true; install: string }
+}
+
+/** Whether the repo's own packages are installed (a fresh clone has none), and how to install them. */
+function packagesOfRepo(p: LoadedProject): RepoStatus["packages"] {
+  const dirs = [...new Set([path.join(p.abs, (p as { appDir?: string }).appDir ?? ""), p.abs])]
+  const declares = dirs.some((d) => {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(d, "package.json"), "utf8"))
+      return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length > 0
+    } catch {
+      return false
+    }
+  })
+  if (!declares || dirs.some((d) => fs.existsSync(path.join(d, "node_modules")))) return undefined
+  const has = (f: string) => fs.existsSync(path.join(p.abs, f))
+  return { missing: true, install: has("pnpm-lock.yaml") ? "pnpm install" : has("yarn.lock") ? "yarn install" : has("bun.lockb") || has("bun.lock") ? "bun install" : "npm install" }
 }
 
 const git = async (cwd: string, ...args: string[]) => (await run("git", args, { cwd, timeout: 30_000 })).stdout.trim()
@@ -877,7 +990,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
           local = remote
         } else behind = fastForward
       }
-      status[p.id] = { branch, watch, local, remote, dirty, behind, lastCheck: new Date().toISOString(), lastPull: pulled ?? status[p.id]?.lastPull }
+      status[p.id] = { branch, watch, local, remote, dirty, behind, lastCheck: new Date().toISOString(), lastPull: pulled ?? status[p.id]?.lastPull, packages: packagesOfRepo(p) }
       if (pulled) live(server).ws.send({ type: "custom", event: "canvas:pulled", data: { project: p.id, ...pulled } })
       // Rescan whenever the checked-out code differs from the last scan (a pull here, or a pull by hand).
       const short = local.slice(0, 7)
@@ -893,7 +1006,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       // fixes main now has, and the canvas has rescanned: retire their drafts
       await appliedList(server, p)
     } catch (e) {
-      status[p.id] = { ...(status[p.id] ?? { branch: "?", watch, local: "?", remote: null, dirty: false, behind: false }), lastCheck: new Date().toISOString(), error: String((e as Error).message ?? e) }
+      status[p.id] = { ...(status[p.id] ?? { branch: "?", watch, local: "?", remote: null, dirty: false, behind: false }), lastCheck: new Date().toISOString(), error: String((e as Error).message ?? e), packages: packagesOfRepo(p) }
     }
     live(server).ws.send({ type: "custom", event: "canvas:status", data: status })
   }
@@ -1022,19 +1135,26 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       })
       // A page project's fix is its files: merged in as approved, no model involved. Instructions still go to Claude.
       const direct = isPage(p) && body.kind === "fix" && !!draft
+      // A React fix that only changes code inside declarations the file already has is written in as it is, too.
+      const plan = !isPage(p) && body.kind === "fix" && draft ? directPlan(p, draft, worktree) : null
+      const written = !!plan && "edits" in plan
       let stdout = ""
       if (direct) {
         const merged = await applyPageDraft(p, body.entry, worktree)
         if (merged.conflicts.length) throw new Error(`The fix no longer merges cleanly into ${merged.conflicts.join(", ")}: main changed the same lines since it was drafted. Open the fix and run it again on the current code.`)
         stdout = `Merged the approved fix into ${merged.files.join(", ")}.`
-      } else stdout = (await claude(applyPrompt(p, body, branch, draft))).stdout
+      } else if (plan && "edits" in plan) {
+        applyDirect(plan, worktree)
+        stdout = `Wrote the approved fix into ${plan.file} as it is (${plan.names.join(", ")}). No AI was used: the fix changes nothing outside ${plan.names.length > 1 ? "them" : "it"}.`
+      } else if (!bin) throw new Error(`This fix cannot be written into the repo without AI (${plan && "reason" in plan ? plan.reason : "it is an instruction, not code"}), and the Claude Code CLI is not installed. Install it, or use Copy brief.`)
+      else stdout = (await claude(applyPrompt(p, body, branch, draft))).stdout
       const changed = async () => {
         // node_modules is linked in for the checks; the repo's .gitignore keeps it out of the commit
         await git(worktree, "add", "-A")
         return (await git(worktree, "diff", "--cached", "--name-only")).split("\n").filter(Boolean)
       }
       let files = await changed()
-      if (!files.length) throw new Error(`Claude made no changes in the repo. ${stdout.trim().slice(0, 300)}`)
+      if (!files.length) throw new Error(written || direct ? "The fix changed nothing in the repo: main already has it." : `Claude made no changes in the repo. ${stdout.trim().slice(0, 300)}`)
       const fidelity = async () => (draft && body.kind === "fix" ? (isPage(p) ? await pageMatchesDraft(p, body.entry, worktree) : matchesDraft(draft, worktree, files)) : null)
       const withFidelity = async (c: RepoChecks): Promise<RepoChecks> => {
         const f = await fidelity()
@@ -1042,7 +1162,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       }
       let checks = await withFidelity(await repoChecks(p, worktree, files))
       let summary = stdout.trim().split("\n").pop()
-      if (!checks.ok && checks.ran.length && bin) {
+      // a fix written in without AI stays without AI: failing checks are reported, not handed to Claude
+      if (!checks.ok && checks.ran.length && bin && !written) {
         // one repair round with what the checks said
         const fix = await claude(`You applied a change on this branch, and the repo's checks now fail. Fix the errors without undoing the change, and change nothing else.\n\n${checks.output}`, "repair")
         files = [...new Set([...files, ...(await changed())])]
@@ -1051,7 +1172,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       }
       await git(worktree, "commit", "--quiet", "-m", `Apply canvas ${body.kind === "brief" ? "decision" : "fix"}: ${body.title ?? body.entry}`, "-m", `Approved on the motioncn project canvas.${body.note ? `\n\n${body.note}` : ""}`)
       const sha = await git(worktree, "rev-parse", "--short", "HEAD")
-      update({ sha, files, state: "done", summary, checks, error: undefined, retired: undefined })
+      update({ sha, files, state: "done", summary, checks, error: undefined, retired: undefined, ai: !(written || direct) })
     } catch (e) {
       const err = e as { stderr?: string; message: string }
       update({ state: "error", error: String(err.stderr || err.message).slice(0, 600) })
@@ -1552,8 +1673,10 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               return send(200, { created, changes })
             }
             // copy the source first: if it cannot be read, fail before recording anything in the history
-            const copied = created ? (body.where && /:\d+$/.test(body.where) ? draftFromSource(p, body.where, body.title ?? body.entry) : null) : null
-            if (created && !copied) return send(400, { error: "Autofix needs the component's source location." })
+            // a screen that is one of the app's own pages: its page component, found from setup.json
+            const where = body.where && /:\d+$/.test(body.where) ? body.where : (screenWhere(p, body.entry) ?? undefined)
+            const copied = created ? (where ? draftFromSource(p, where, body.title ?? body.entry) : null) : null
+            if (created && !copied) return send(400, { error: "The rules cannot reach this one: it is not a component or a page with its own file (a server-rendered page, or the whole app)." })
             // Dry run: what the rules would change on the version shown (the draft, or the source), writing nothing.
             if (body.dry) {
               const code = created ? copied! : fs.readFileSync(file, "utf8")
@@ -1563,8 +1686,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               const one = autofixCode(code, tokens, cfgFile.autofix, policies)
               const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
               const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
-              const four = lintSwaps(three.code, lintFor(p.id, body.where), policies)
-              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes] })
+              const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name))
+              return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes], left: four.left })
             }
             beforeFix(p.id, body.entry)
             if (created && copied) {
@@ -1581,7 +1704,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             // then the consistency policy: class lists that differ from their family, aligned with the majority
             const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
             // then the design-system linter's own replacements (same value always; nearest step under a "snap" policy)
-            const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, body.where), policies) : { code: third.code, changes: [] }
+            const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name)) : { code: third.code, changes: [], left: [] as string[] }
             const result = { code: fourth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes] }
             const broken = result.code !== before ? await parseError(result.code, file) : null
             if (broken) {
@@ -1593,7 +1716,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             else if (created) fs.rmSync(file)
             afterFix(p.id, body.entry, "Autofix")
             live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
-            return send(200, { created: created && result.code !== before, changes: result.changes })
+            return send(200, { created: created && result.code !== before, changes: result.changes, left: fourth.left })
           }
           if (url.pathname === "/applied") {
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
@@ -1706,6 +1829,14 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               return
             }
           }
+          if (url.pathname === "/apply-plan") {
+            const p = projects.find((x) => x.id === url.searchParams.get("project"))
+            const entry = url.searchParams.get("entry") ?? ""
+            if (!p || !/^[\w-]+$/.test(entry)) return send(400, { error: "unknown project or entry" })
+            const draft = draftPath(p.id, entry)
+            const plan = !isPage(p) && fs.existsSync(draft) ? directPlan(p, draft, p.abs) : null
+            return send(200, { direct: isPage(p) || (!!plan && "edits" in plan), reason: plan && "reason" in plan ? plan.reason : undefined, names: plan && "edits" in plan ? plan.names : undefined, file: plan && "edits" in plan ? plan.file : undefined, claude: !!findClaude() })
+          }
           if (url.pathname === "/apply" && req.method === "POST") {
             const body = (await readBody(req)) as unknown as ApplyRequest
             const p = projects.find((x) => x.id === body.project)
@@ -1717,8 +1848,9 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             if (body.kind === "brief" && !body.brief?.trim()) return send(400, { error: "Nothing to apply: the decision has no instructions." })
             if (isPage(p) && body.kind === "fix" && !(await pageDraftHash(p, body.entry))) return send(400, { error: "The fix changes nothing in the app's files yet." })
             // a page project's fix is merged as it is: Claude is only needed if the repo's checks fail and want a repair
-            const bin = findClaude() ?? (isPage(p) && body.kind === "fix" ? "" : null)
-            if (bin === null) return send(501, { error: "claude-cli-missing" })
+            const simple = !isPage(p) && body.kind === "fix" && hasDraft ? directPlan(p, draft, p.abs) : null
+            const bin = findClaude() ?? ((isPage(p) && body.kind === "fix") || (simple && "edits" in simple) ? "" : null)
+            if (bin === null) return send(501, { error: "claude-cli-missing", reason: simple && "reason" in simple ? simple.reason : undefined })
             const records = readApplied(p.id)
             if (records[body.entry]?.state === "running") return send(409, { error: "already applying" })
             const branch = `canvas/${body.entry}`

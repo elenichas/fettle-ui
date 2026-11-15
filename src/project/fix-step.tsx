@@ -297,7 +297,7 @@ export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
 
 /* ── autofix ── */
 
-export type AutofixReport = { created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }> }
+export type AutofixReport = { created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; /** raw palette colours the rules left: hues the theme has no token for */ left?: string[] }
 
 export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: boolean; autofixReport: AutofixReport | null; autofixError: string | null }) {
   const { autofixReport: r, autofixBusy, autofixError } = p

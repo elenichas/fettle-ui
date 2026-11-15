@@ -310,10 +310,14 @@ function Bare({ name }: { name: string }) {
     </AutoFrame>
   )
 }
+/** Sample content exists for it but did not load: say so as an error (the card reads Broken), never as a clean render. */
+function SampleFailed({ name }: { name: string }): React.ReactNode {
+  throw new Error(\`Sample content for \${name} did not load (specimens.tsx: \${specimensFailed}). Are the project's packages installed?\`)
+}
 /** Each specimen renders as a component of its own, so it can use hooks (the parts context). */
 export const previews: Record<string, () => React.ReactNode> = {
   themes: () => <ThemeSwatches themes={[{ id: "app", name: ${JSON.stringify(config.name)}, scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} />,
-  ...Object.fromEntries(setup.entries.map((e) => [e.id, () => <Bare name={e.title} />])),
+  ...Object.fromEntries(setup.entries.map((e) => [e.id, () => (specimensFailed && (e as { specimen?: boolean }).specimen ? <SampleFailed name={e.title} /> : <Bare name={e.title} />)])),
   // a Next.js app's pages (routes.tsx, read from its app/ folder): the app itself, starting at each page
   ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => <NextApp routes={routes} start={s.route} />])),
   ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => React.createElement(Spec as React.FC)])),

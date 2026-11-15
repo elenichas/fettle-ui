@@ -11,6 +11,8 @@ export type RepoStatus = {
   lastCheck: string
   lastPull?: { from: string; to: string; at: string; subjects: string[] }
   error?: string
+  /** The repo's own packages are not installed on this machine; `install` is the command to run in the repo. */
+  packages?: { missing: true; install: string }
 }
 
 /** Live repo status: fetched once, then pushed by the dev server over Vite's websocket. */

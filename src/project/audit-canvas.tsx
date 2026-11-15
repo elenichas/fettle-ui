@@ -26,6 +26,7 @@ import { plainFix } from "./plain-fix"
 import { PoliciesMenu, openFixGuide, usePolicies } from "./policies-panel"
 import { FamilyDecision } from "./family-decision"
 import { ExportForAgents } from "./agent-export-button"
+import { HealthList, healthOf, lintStatus } from "./project-health"
 
 type Props = {
   project: Project
@@ -48,6 +49,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   const { manifest } = project
   const audit = useAudit(project)
   const repo = useRepoStatus()
+  const lintState = lintStatus(project)
   const toolbar = useToolbarHeight()
   const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
   // the filters and the open issue live in the address: a link shows the same list, opened at the same issue
@@ -114,7 +116,12 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               </span>
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">Audit</h1>
+            {/* which detectors this report is made of: one that did not run is said here, not left to be guessed */}
+            <p className={cn("mt-1 text-[12.5px]", lintState.state === "missing" || lintState.state === "failed" ? "font-medium text-amber-700" : "text-muted-foreground")}>
+              Detectors: live accessibility checks ({audit.live.checked} of {audit.live.total} components) · code scan · {lintState.text}
+            </p>
           </header>
+          <HealthList problems={healthOf(project, repo.status[manifest.id])} />
 
           {/* on a phone the filters wrap to several rows: they scroll away there instead of covering the list */}
           <div className="bg-background sticky top-0 z-[1] mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm max-sm:static">

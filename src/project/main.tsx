@@ -11,6 +11,7 @@ import { MapCanvas } from "./map-canvas"
 import { AuditCanvas } from "./audit-canvas"
 import { BackgroundChecks } from "./background-checks"
 import { SaveStatus } from "./save-status"
+import { HealthNotice } from "./project-health"
 import { canvasesOf, type CanvasId } from "./canvas-switch"
 import { parsePath, projectPath } from "./routes"
 import { AddProject } from "./add-project"
@@ -41,6 +42,7 @@ function Workspace({ project }: { project: Project }) {
       <Recover>
         <Canvases project={project} />
         <BackgroundChecks project={project} />
+        <HealthNotice project={project} />
       </Recover>
       <SaveStatus />
     </>

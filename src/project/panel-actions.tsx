@@ -41,7 +41,8 @@ const TOOLS: Array<{ id: FixType; label: string; sub: string; icon: typeof Wand2
 export function ActionsTab(p: Props) {
   const { entry, a11y, tab: tool, setTab: setTool, fixer, autofixBusy } = p
   // Start with Autofix when its rules would change something; AI fix for what is left.
-  const rec = p.preview?.changes.length && !autofixBlocked(entry) ? "autofix" : recommendedFix(entry, a11y) ? "ai" : null
+  const settled = p.hasCode && !!a11y?.draft && !a11y.draft.issues
+  const rec = p.preview?.changes.length && !autofixBlocked(entry) ? "autofix" : settled ? null : recommendedFix(entry, a11y) ? "ai" : null
   const fixable = entry.confidence !== "not-rendered" && import.meta.env.DEV
   const blocked = autofixBlocked(entry)
 
@@ -77,9 +78,9 @@ export function ActionsTab(p: Props) {
                       on ? "border-foreground bg-foreground text-background" : "hover:bg-accent",
                     )}
                   >
-                    {t.id === rec && <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 text-[11px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}>start here</span>}
                     {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
                     <span className="text-[13px] font-semibold">{t.label}</span>
+                    {t.id === rec && <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 text-[11px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}><span className="sr-only">: </span>start here</span>}
                   </button>
                 )
               })}
@@ -180,6 +181,11 @@ function AutofixResult(p: Props) {
           </ul>
         </details>
       ))}
+      {!!r.left?.length && (
+        <p className="mt-2 text-amber-700" title={r.left.join(" ")}>
+          {r.left.length} raw palette colour{r.left.length > 1 ? "s were" : " was"} left as {r.left.length > 1 ? "they are" : "it is"} ({r.left.slice(0, 4).join(", ")}{r.left.length > 4 ? "…" : ""}): the theme has no token for {r.left.length > 1 ? "these hues" : "this hue"}, and the nearest one could mean something else. Add a token for it to the theme, or use AI fix.
+        </p>
+      )}
       {!!left?.issues && <p className="mt-2 text-amber-700">Rules cannot fix the rest. Use Manual edit or AI fix.</p>}
       <div className="mt-2 flex items-start gap-2">
         <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
@@ -284,8 +290,20 @@ function RepoSection(p: Props) {
   const [copied, setCopied] = useState<string | null>(null)
   const copy = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => (setCopied(what), setTimeout(() => setCopied(null), 1500)))
   const plan = applyPlan(p)
-  // a page project's fix is its files: merged as they are, no AI port
-  const direct = project.config.kind === "page" && ("blocked" in plan || plan.kind === "fix")
+  // How the fix reaches the repo. A page project's fix is its files, merged as they are. A React fix is written in as
+  // it is when it only changes code inside what the file already declares (the server says: /apply-plan); anything
+  // more is written by Claude.
+  const isFix = "blocked" in plan || plan.kind === "fix"
+  const [how, setHow] = useState<Awaited<ReturnType<typeof repoApi.plan>>>(null)
+  useEffect(() => {
+    let live = true
+    if (project.config.kind === "page" || !p.hasCode || !isFix) return setHow(null)
+    void repoApi.plan(project.manifest.id, key).then((h) => live && setHow(h))
+    return () => void (live = false)
+    // p.preview changes with every version of the fix (Autofix, undo, an AI fix landing)
+  }, [project, key, p.hasCode, isFix, p.preview, applied?.state])
+  const direct = isFix && (project.config.kind === "page" || !!how?.direct)
+  const needsCli = !direct && how?.claude === false
   const findings = openNow(p)
   const brief = `Apply the canvas decision for ${entry.title}${entry.where ? ` (${entry.where})` : ""} in ${repo}: ${DECISIONS.find((d) => d.id === decision?.status)?.label ?? "review"}.${decision?.note ? ` ${decision.note}` : ""}${p.hasDraft ? ` The approved version is in motioncn/src/projects/${project.manifest.id}/drafts/${key}.tsx.` : ""}\n${findings.map((f) => `- ${f.text}`).join("\n")}`
   const apply = async () => {
@@ -312,11 +330,17 @@ function RepoSection(p: Props) {
     <section>
       <p className="text-muted-foreground mb-2.5 text-xs leading-snug">
         {direct ? (
-          <>The fix is merged into a local branch of {repo} as it is (no AI), then the repo&apos;s checks run. Nothing is pushed.</>
+          <>
+            <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
+            The fix is written into a local branch of {repo} as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}. Then the repo&apos;s checks run. Nothing is pushed.
+          </>
+        ) : needsCli ? (
+          <>This fix needs AI to be written into the repo{how?.reason ? ` (${how.reason})` : ""}, and the Claude Code CLI is not installed. Install it, or copy the brief for whoever makes the change.</>
         ) : (
           <span title="Claude Code on this machine (your Claude account) writes the change; if the repo's checks fail, it gets one go at fixing them. Each call is listed under AI activity.">
             <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
             Claude writes the fix into a local branch of {repo}, then the repo&apos;s checks run. Nothing is pushed.
+            {how?.reason && isFix ? ` It cannot be written in as it is: ${how.reason}.` : ""}
           </span>
         )}
       </p>
@@ -395,7 +419,7 @@ function RepoSection(p: Props) {
       ) : (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Btn primary disabled={busy} onClick={apply}>
+            <Btn primary disabled={busy || needsCli} onClick={apply}>
               {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />} {plan.label}{direct ? "" : " (uses AI)"}
             </Btn>
             <Btn onClick={() => copy("brief", brief)}>

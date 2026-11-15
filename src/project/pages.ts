@@ -4,11 +4,11 @@
  * components found on flow screens. Shared by the Components canvas and the audit, so both see the same entries.
  */
 import { autoId, type Project } from "@/projects"
-import type { Entry, Page, Section } from "./types"
+import type { Entry, Note, Page, Section } from "./types"
 import type { Placement } from "./placements"
 import { withButtonGroups } from "./consolidate"
 import { withFound } from "./flows"
-import { consistencyNotes, lintNotes, type ScanDeviation, type ScanLint } from "./lint"
+import { consistencyNotes, hasLint, lintNotes, type ScanDeviation, type ScanLint } from "./lint"
 
 /** Components that arrived from main since the scan before last, as Review entries rendered with no props. */
 export function newFromMain(project: Project): Section | null {
@@ -40,11 +40,14 @@ export function newFromMain(project: Project): Section | null {
  * a library page (placements.json); they leave Review and stay put there whatever later scans say. A component from
  * main that is no longer in the inbox is rebuilt from its id.
  */
+/** A Review page with nothing on it is left out (an onboarded project has one only while something waits there). */
+const shown = (p: Page) => p.kind !== "review" || p.sections.some((s) => s.entries.length)
+
 function pagesOf(project: Project, placements: Placement[]): Page[] {
   const fresh = newFromMain(project)
   let base = project.manifest.pages.map((p) => (p.kind === "review" && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
   base = withButtonGroups(project, base)
-  if (!placements.length) return withFound(project, base)
+  if (!placements.length) return withFound(project, base).filter(shown)
   const placed = new Set(placements.map((p) => p.id))
   const known = new Map(base.flatMap((p) => p.sections.flatMap((s) => s.entries)).map((e) => [e.id, e]))
   base = base.map((p) => ({
@@ -70,7 +73,7 @@ function pagesOf(project: Project, placements: Placement[]): Page[] {
           },
     )
   }
-  return withFound(project, base)
+  return withFound(project, base).filter(shown)
 }
 
 /**
@@ -78,10 +81,29 @@ function pagesOf(project: Project, placements: Placement[]): Page[] {
  * (lint.ts) and the consistency check. A screen built from the app's own page (a Next.js route) gets what is in its
  * files.
  */
+type Duplicate = { name: string; file: string; line: number; props?: string }
+/**
+ * Components the scan found written twice (the same props under two names): a note on each, naming the other, so
+ * they show in Checks and the Audit groups them as Duplicates. Deciding is done by comparing the two on the canvas.
+ */
+export function duplicateNotes(groups: Duplicate[][] | undefined, e: Pick<Entry, "where" | "inPlace" | "title">): Note[] {
+  const mine = (d: Duplicate) => e.where === `${d.file}:${d.line}` || (!!e.inPlace && e.inPlace.component === d.name && !!e.where?.startsWith(`${d.file}:`))
+  return (groups ?? [])
+    .filter((g) => g.some(mine))
+    .map((g) => {
+      const others = g.filter((d) => !mine(d))
+      return {
+        level: "warn" as const,
+        check: "duplicate",
+        text: `Duplicate of ${others.map((d) => `${d.name} (${d.file}:${d.line})`).join(" and ")}: the same props${g[0].props ? ` ${g[0].props}` : ""}. Keep one and replace the other, or keep both as named variants (Shift-click both to compare, then decide).`,
+      }
+    })
+}
+
 export function componentPages(project: Project, placements: Placement[]): Page[] {
   const pages = pagesOf(project, placements)
-  const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }> }
-  if (!scan.lint?.ran && !scan.consistency?.deviations.length) return pages
+  const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }>; duplicates?: Duplicate[][] }
+  if (!hasLint(scan.lint) && !scan.consistency?.deviations.length && !scan.duplicates?.length) return pages
   const components = scan.components ?? []
   // each file is one screen's: its own page's, or (a layout several pages share) the shortest route's, so what is in a
   // shared layout is reported once, not on every page under it
@@ -95,9 +117,10 @@ export function componentPages(project: Project, placements: Placement[]): Page[
     sections: p.sections.map((s) => ({
       ...s,
       entries: s.entries.map((e) => {
-        if (e.inPlace) return e
+        const dup = duplicateNotes(scan.duplicates, e)
+        if (e.inPlace) return dup.length ? { ...e, findings: [...(e.findings ?? []), ...dup] } : e
         const files = screenFiles.get(e.id)
-        const notes = [...lintNotes(scan.lint, components, files ? undefined : e.where, files), ...consistencyNotes(scan.consistency?.deviations, components, files ? undefined : e.where, files)]
+        const notes = [...dup, ...lintNotes(scan.lint, components, files ? undefined : e.where, files), ...consistencyNotes(scan.consistency?.deviations, components, files ? undefined : e.where, files)]
         return notes.length ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e
       }),
     })),
