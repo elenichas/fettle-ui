@@ -28,7 +28,7 @@ const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STAT
  * Every time the canvas uses AI (Claude Code on this machine) for a project: what for, on what, how long, and whether
  * it worked. One line per call in <state>/ai-log/<project>.jsonl (onboarding writes the same file); the canvas shows it.
  */
-export type AiCall = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine"; what: string; ok: boolean; ms: number; error?: string }
+export type AiCall = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine" | "review"; what: string; ok: boolean; ms: number; error?: string }
 function logAi(project: string, call: Omit<AiCall, "at" | "ms"> & { started: number }) {
   const { started, ...rest } = call
   const line: AiCall = { at: new Date(started).toISOString(), ms: Date.now() - started, ...rest }
@@ -693,6 +693,21 @@ export type AutofixJob = { state: "running" | "done" | "error"; startedAt: strin
 export type ManualEdit = { selector: string; label: string; styles: Record<string, string>; text?: string }
 /** What one edit changes, for a prompt: its styles, and its new words. */
 const editLine = (m: ManualEdit) => `- ${m.label}: ${[...Object.entries(m.styles).map(([k, v]) => `${k} ${v}`), ...(m.text !== undefined ? [`text changed to “${m.text}”`] : [])].join("; ")}`
+
+/** AI review of the flows: what code cannot judge (a step the goal needs, an expected action that is missing). */
+function flowReviewPrompt(context: string) {
+  return [
+    "You review the user flows of an app for logic problems: not looks or accessibility (other checks cover those), but whether a user can do what each flow is for, get back, and recover from mistakes.",
+    "Below are the app's flows (each a goal and its screens in order, with the action between them), what can be pressed on each screen that was checked live, and what deterministic checks already found. You may read the repo to confirm a guess before reporting it.",
+    "",
+    "Look for, for example: a step the goal needs that no flow shows (a review before paying, a way to edit what was entered); an action a user would expect on a screen that is missing (cancel, edit, undo, retry); a flow that ends without telling the user it worked; a choice that cannot be changed later; an error or empty state with no way forward.",
+    "Do not repeat what the deterministic checks found. Report at most 8 problems, the clearest first. Be concrete: name the screen and the missing action. If you are unsure, say so in the detail or leave it out.",
+    "",
+    'Answer with JSON only: an array of {"screen": "<screen id from the list, or empty for the whole app>", "level": "warn" | "info", "title": "<under 12 words>", "detail": "<one or two sentences: what is missing and why it matters>"}.',
+    "",
+    context,
+  ].join("\n")
+}
 
 /** AI fix: findings + the reviewer's instruction + their manual edits → a rewritten draft. */
 function autofixPrompt(p: LoadedProject, o: { entry: string; title: string; where?: string; findings: string[]; draft: string; hasDraft: boolean; instruction?: string; options?: boolean; manual: ManualEdit[]; attempt: number; proposal?: string }) {
@@ -1484,6 +1499,37 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               .catch((e) => (jobs[jobKey] = { ...jobs[jobKey], state: "error", endedAt: new Date().toISOString(), error: String(e.stderr || e.message).slice(-400) }))
               .finally(notify)
             return send(202, jobs[jobKey])
+          }
+          if (url.pathname === "/flow-review") {
+            // AI review of the flows' logic (Map and User flows): suggestions only, labelled as AI, saved per project
+            const id = url.searchParams.get("project") ?? ""
+            const file = (pid: string) => path.join(stateDir, "flow-review", `${pid}.json`)
+            if (req.method === "GET") {
+              if (!/^[\w-]+$/.test(id)) return send(400, { error: "unknown project" })
+              return send(200, { available: !!findClaude(), review: fs.existsSync(file(id)) ? JSON.parse(fs.readFileSync(file(id), "utf8")) : null })
+            }
+            const body = (await readBody(req)) as unknown as { project: string; context: string }
+            const p = projects.find((x) => x.id === body.project)
+            if (!p || typeof body.context !== "string") return send(400, { error: "unknown project" })
+            const bin = findClaude()
+            if (!bin) return send(501, { error: "claude-cli-missing" })
+            const prompt = flowReviewPrompt(body.context.slice(0, 60_000))
+            try {
+              // reads the repo to check its guesses, never edits or runs anything
+              const { stdout } = await loggedAi(p.id, "review", "AI review of the flows' logic", () => run(bin, ["-p", prompt, "--add-dir", p.abs, "--allowedTools", "Read", "Glob", "Grep", "--disallowedTools", "Bash", "Edit", "Write"], { cwd: p.abs, timeout: 300_000, maxBuffer: 10 * 1024 * 1024 }))
+              const json = stdout.slice(stdout.indexOf("["), stdout.lastIndexOf("]") + 1)
+              const raw = JSON.parse(json || "[]") as Array<Record<string, unknown>>
+              const findings = raw
+                .filter((f) => typeof f.title === "string")
+                .slice(0, 20)
+                .map((f) => ({ screen: String(f.screen ?? ""), level: f.level === "warn" ? "warn" : "info", title: String(f.title).slice(0, 160), detail: String(f.detail ?? "").slice(0, 800) }))
+              const review = { at: new Date().toISOString(), findings }
+              fs.mkdirSync(path.dirname(file(p.id)), { recursive: true })
+              fs.writeFileSync(file(p.id), JSON.stringify(review, null, 2))
+              return send(200, { review })
+            } catch (e) {
+              return send(500, { error: String((e as { stderr?: string }).stderr || (e as Error).message).slice(-400) })
+            }
           }
           if (url.pathname === "/placements") {
             // Where approved components live on the canvas: src/projects/<id>/placements.json (kept in git,

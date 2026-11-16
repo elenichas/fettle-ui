@@ -90,6 +90,8 @@ export type FromPreview =
   | { type: "size"; h: number }
   | { type: "a11y"; issues: number; warnings: number; findings: LiveFinding[] }
   | { type: "driven"; ok: boolean; done: number; wanted?: string }
+  /** A flow screen, once reached: what the user can press on it (src/preview/controls.ts). */
+  | { type: "controls"; controls: ScreenControls }
   /** Driving to a flow screen: pressing step `at` (from 0) of `of`. */
   | { type: "step"; at: number; of: number }
   | { type: "focus"; found: boolean }
@@ -105,6 +107,32 @@ export type FromPreview =
   | { type: "recordings"; recorded: number; live: number; missing: string[] }
   /** Approved fixes swapped into the running app, and the parts it could not swap (their component is not replaceable). */
   | { type: "swapped"; installed: string[]; missing: string[] }
+
+/** A control on a flow screen, as the user meets it: on top, visible. */
+export type ScreenControl = {
+  name: string
+  role: "button" | "link" | "tab" | "menuitem" | "switch" | "checkbox"
+  href?: string
+  disabled: boolean
+  /** Something happens when it is pressed (a handler, a real link). null: cannot tell (not a React app). */
+  handler: boolean | null
+  /** It takes the user back, closes what is open, or goes home. */
+  back: boolean
+}
+/** What a user can do on a flow screen: read from the running app after the presses, with no AI. */
+export type ScreenControls = {
+  /** A dialog is open on top: the controls are the dialog's. */
+  dialog: boolean
+  controls: ScreenControl[]
+  /** Text fields the user can fill in. */
+  fields: number
+  /** Something submits the fields (a submit button, a Save or Continue, Enter in a form). */
+  submit: boolean
+  /** Navigation stays on screen (a tab bar, a menu of links). */
+  nav: boolean
+  /** The app is React, so handlers can be read. */
+  react: boolean
+}
 
 /** One frame's layout at its width (measured in the preview), used to judge responsiveness across widths. */
 export type LayoutMetrics = {

@@ -7,13 +7,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ArrowUpRight, CircleCheck, CircleX, MousePointerClick, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, Viewport } from "./types"
+import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, ScreenControls, Viewport } from "./types"
 import { SELECT } from "./project-frame"
 import { useDecisions, useDispositions } from "./decisions"
 import { draftVersions, listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
 
-export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
+export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[]; /** What the user can press there (for the logic checks). */ controls?: ScreenControls }
 export type Pinned = { key: string; chain: Located[]; label: string }
 export const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
 
@@ -86,6 +86,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
       const d = e.data
       if (d.type === "a11y") cb.current.report({ a11y: { issues: d.issues, warnings: d.warnings, findings: d.findings } })
       else if (d.type === "driven") cb.current.report({ driven: d })
+      else if (d.type === "controls") cb.current.report({ controls: d.controls })
       else if (d.type === "step") setAt(d.at)
       else if (d.type === "error") cb.current.report({ error: d.message })
       else if (d.type === "located") ((pinnedOnce = true), cb.current.onLocated(d))

@@ -24,6 +24,9 @@ import { useAudit } from "./audit-data"
 import { nodePriorities, type Priority } from "./audit"
 import { screenGraph } from "./map"
 import { PriorityChip } from "./audit-canvas"
+import { LogicChip, LogicMenu, LogicSection, useFlowLogic, type FlowLogic } from "./logic-panel"
+import type { LogicFinding } from "./flow-logic"
+import type { ScreenControls } from "./types"
 
 const SIDEBAR = 272
 const ARROW = 260
@@ -53,13 +56,13 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
   const audit = useAudit(project)
+  const graph = useMemo(() => screenGraph(project), [project])
   // an issue lists each screen once (as on the Map); every flow screen that is that screen shows it
   const priorities = useMemo(() => {
     if (!showPriority) return {}
-    const g = screenGraph(project)
-    const byNode = nodePriorities(audit.issues, g)
-    return Object.fromEntries(Object.entries(g.byScreen).flatMap(([k, n]) => (byNode[n] ? [[k, byNode[n]]] : [])))
-  }, [audit.issues, showPriority, project])
+    const byNode = nodePriorities(audit.issues, graph)
+    return Object.fromEntries(Object.entries(graph.byScreen).flatMap(([k, n]) => (byNode[n] ? [[k, byNode[n]]] : [])))
+  }, [audit.issues, showPriority, graph])
   const [selected, setSelected] = useState<string | null>(focusScreen ?? null)
   // the selected screen is in the address, so a link (or a reload) opens it again
   useEffect(() => setUrlParams({ s: selected }), [selected])
@@ -73,6 +76,18 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
   const { report, shown: shownStates, dispositions } = useScreenStates(manifest.id)
   useEffect(() => setPinned(null), [selected, vpId])
+  // logic checks: the same as the Map's (one finding per screen, whichever flows pass through it)
+  const liveControls = useMemo(() => {
+    const out: Record<string, ScreenControls> = {}
+    for (const [k, st] of Object.entries(shownStates)) if (st.controls && graph.byScreen[k]) out[graph.byScreen[k]] = st.controls
+    return out
+  }, [shownStates, graph])
+  const logic = useFlowLogic(project, graph, liveControls)
+  const logicOf = useCallback((k: string) => logic.byNode[graph.byScreen[k]], [logic.byNode, graph])
+  const goNode = (id: string) => {
+    const at = graph.nodes.find((n) => n.id === id)?.at[0]
+    if (at) goScreen(screenKey(at.flow, at.screen))
+  }
 
   const fit = useCallback(
     (keys?: string[]) => {
@@ -149,7 +164,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               fixes={fixes}
               index={i + 1}
               flow={f}
-              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities }}
+              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities, logicOf }}
               onSelect={setSelected}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
@@ -186,6 +201,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               <option key={f.id} value={f.id}>{i + 1}. {f.title}</option>
             ))}
           </select>
+          <LogicMenu logic={logic} graph={graph} onGo={goNode} hint="Screens are checked once they load: scroll along the flows to check more." />
         </div>
         <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
@@ -221,6 +237,8 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             screen={sel.s}
             state={shownStates[selected!] ?? {}}
             pinned={pinned?.key === selected ? pinned : null}
+            logic={logic}
+            logicFindings={logicOf(selected!)}
             entries={entries}
             uses={uses}
             onOpen={(e, tab) => openEntry(e.id, tab)}
@@ -264,9 +282,10 @@ type RowProps = {
   onLocated: (k: string, d: { chain: Located[]; label: string; open: boolean }) => void
   goScreen: (k: string) => void
   priorities: Record<string, { level: Priority; count: number }>
+  logicOf: (k: string) => LogicFinding[] | undefined
 }
 
-function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities }: RowProps) {
+function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
@@ -309,7 +328,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
                   drive={s.drive}
                   component={s.component}
                   step={i + 1}
-                  chips={<PriorityChip p={priorities[k]} />}
+                  chips={<><PriorityChip p={priorities[k]} />{showA11y && <LogicChip findings={logicOf(k)} />}</>}
                   selected={selected === k}
                   state={states[k] ?? {}}
                   report={(st) => report(k, st)}
@@ -350,7 +369,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
 
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
-function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
+function ScreenPanel({ project, flow, screen, state, pinned, logic, logicFindings, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; logic: FlowLogic; logicFindings?: LogicFinding[]; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
@@ -392,6 +411,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             </ol>
           </section>
         )}
+        <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />
         <ScreenChecks state={state} component={screen.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />
         <section>
           <h3 className={h}>How the user gets here</h3>

@@ -12,6 +12,7 @@ import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/types"
 import { ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
 import { drive } from "./drive"
+import { readControls } from "./controls"
 import { centre } from "./centre"
 import { declared, overrides } from "./swap"
 import { ButtonGroupSpecimen } from "./button-groups"
@@ -609,6 +610,8 @@ async function main() {
   if (params.has("drive")) {
     const result = await drive(steps, (i) => post({ type: "step", at: i, of: steps.length }))
     post({ type: "driven", ...result })
+    // what the user can press on the screen reached, for the logic checks (once its entrance has settled)
+    if (result.ok && !focusName) setTimeout(() => post({ type: "controls", controls: readControls() }), 900)
     if (focusName) {
       // the view may still be loading its data (many frames load at once): give the component a moment to appear
       let roots = result.ok ? rootsOf(focusName) : []

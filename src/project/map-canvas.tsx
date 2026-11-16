@@ -25,6 +25,9 @@ import { canvasTop, useToolbarHeight } from "./project-toolbar"
 import { useAudit } from "./audit-data"
 import { nodePriorities } from "./audit"
 import { PriorityChip } from "./audit-canvas"
+import { LogicChip, LogicMenu, LogicSection, useFlowLogic, type FlowLogic } from "./logic-panel"
+import type { LogicFinding } from "./flow-logic"
+import type { ScreenControls } from "./types"
 
 const SIDEBAR = 272
 const PANEL = 400
@@ -75,6 +78,9 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
   useEffect(() => setPinned(null), [selected, vpId])
+  // logic checks: the map's arrows, and what each screen that has run offers the user
+  const liveControls = useMemo(() => Object.fromEntries(Object.entries(shown).flatMap(([k, st]) => (st.controls ? [[k, st.controls]] : []))) as Record<string, ScreenControls>, [shown])
+  const logic = useFlowLogic(project, graph, liveControls)
 
   const area = () => {
     const left = sidebarOpen ? SIDEBAR : 0
@@ -158,7 +164,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
             <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
             <h1 className="mt-2 text-8xl font-semibold tracking-tight">Map</h1>
             <p className="text-muted-foreground mt-5 text-4xl">
-              {screens.length} screens from {project.flows.length} flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo.
+              {screens.length} screens from {project.flows.length} flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo. Logic, in the toolbar, says where the user cannot get on or back.
             </p>
           </header>
           <Edges edges={laid.edges} zoom={view.z} dim={(e) => (!!kindFilter && !matches(graph, e, kindFilter)) || (!!focusId && e.from !== focusId && e.to !== focusId)} />
@@ -184,7 +190,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                     base={n.base}
                     drive={n.drive}
                     component={n.component}
-                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}</>}
+                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{showA11y && <LogicChip findings={logic.byNode[n.id]} />}</>}
                     canMount={view.z >= LIVE_ZOOM}
                     selected={selected === n.id}
                     state={shown[n.id] ?? {}}
@@ -209,6 +215,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
           <CanvasSwitch project={project} current="map" set={setCanvas} />
           <span className="bg-border mx-1 h-6 w-px" />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
+          <LogicMenu logic={logic} graph={graph} onGo={go} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
           {kinds.length > 1 && (
             <select aria-label="Show a kind of screen" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as ScreenKind | "")} className="hover:bg-accent h-8 max-w-44 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
               <option value="">Show: all screens</option>
@@ -261,6 +268,8 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
             project={project}
             graph={graph}
             node={sel}
+            logic={logic}
+            logicFindings={logic.byNode[sel.id]}
             state={shown[sel.id] ?? {}}
             entries={entries}
             uses={uses}
@@ -441,9 +450,11 @@ type PanelProps = {
   openScreen: (key: string) => void
   onClose: () => void
   settle: (findingText: string, owner?: string) => void
+  logic: FlowLogic
+  logicFindings?: LogicFinding[]
 }
 
-function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo, onOpen, openScreen, onClose, settle }: PanelProps) {
+function NodePanel({ logic, logicFindings, project, graph, node, state, entries, uses, flowTitle, onGo, onOpen, openScreen, onClose, settle }: PanelProps) {
   const comp = project.scan.components.find((c) => c.name === node.component)
   const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const incoming = graph.edges.filter((e) => e.to === node.id)
@@ -513,6 +524,7 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
             <ul className="space-y-2">{outgoing.map((e) => <Step key={e.id} e={e} other={e.to} />)}</ul>
           </section>
         )}
+        {!node.terminal && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />}
         {!node.terminal && <ScreenChecks state={state} component={node.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
         {!!parts.length && (
           <section>

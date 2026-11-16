@@ -29,6 +29,39 @@ Every flow merged into one graph.
 - **Priorities** (flag button, on Map and User flows): each screen shows the highest priority of the open issues it
   shows, and how many.
 
+### Logic checks (Map and User flows)
+
+Whether the user can get where they want, and back. This is about the journey, not how screens look (the
+Components canvas and the Audit cover that). **Logic** in the toolbar lists the findings, with *On <screen>* to go to
+each one. With **Checks** on, each screen shows a chip, and the selected screen's panel has a *Logic* section. The
+code lives in `src/project/flow-logic.ts` (pure, tested); the live screens report through `src/preview/controls.ts`.
+
+Found by code, with no AI:
+
+| Check | From | What it finds |
+|---|---|---|
+| No way back | live screen | A sheet, modal or drawer with no Close, Cancel, Done or Back control (an issue). A page reached by pressing with no Back, Home or navigation bar (a warning). An arrow on the map back towards the start counts as a way back. |
+| Dead end | live screen | Nothing to press and nothing to fill in. |
+| Does nothing | live screen | A button with no handler on it or around it (React apps only: elsewhere it cannot tell). Real links, submit buttons in a form and labels count as handled. |
+| Can't submit | live screen | Fields, but no Save, Continue or submit button and no form that sends on Enter. Search fields are left out. |
+| Same name, different place | live screen | Two links with the same name that go to different places. |
+| One action, two places | map | The same action on a screen leads to different screens in different flows. |
+| No confirmation | map | Delete, remove, discard, sign out and the like go straight to a page, with no modal, sheet or confirmation step. |
+| Overlay on overlay | map | A sheet or modal opened on top of another. |
+| Buried deep | map | More than 5 presses to reach a screen, not counting a wizard's Continue and Next. |
+| Exit to nowhere | map | An exit's `toScreen` names a flow screen that does not exist. |
+| No way to undo | live screens | An action whose counterpart is on none of the screens checked: Sign in but no Sign out, Subscribe but no way to cancel, Add but no Remove, Book but no way to change. |
+
+Live checks run on each screen once it has loaded. The menu says how many have been checked: on the Map, zoom in or
+move around to check more. *Fine as it is* sets a finding aside. This is remembered in this browser only, and the
+findings are not sent to the repo.
+
+**Review with AI** (optional, in the same menu): Claude reads each flow's goal, what every checked screen offers,
+and what code already found. It suggests up to 8 missing steps or actions, such as a review before paying or a way to
+edit or undo. It may read the repo but changes nothing. Its suggestions are labelled *AI*, are saved in
+`.canvas/flow-review/<project>.json`, and the call appears in the AI activity log. Without Claude Code installed, the
+code checks work as before.
+
 ## Audit
 
 Every open finding as an issue, by priority.
