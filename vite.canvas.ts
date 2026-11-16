@@ -1944,6 +1944,9 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             if (body.kind === "brief" && !body.brief?.trim() && !hasOps) return send(400, { error: "Nothing to apply: the decision has no instructions." })
             // a removal may only take what the scan found unused
             if (hasOps && body.ops!.some((o) => o.op === "remove" && o.path !== (readScan(p.id) as { unusedKit?: { dir?: string } }).unusedKit?.dir)) return send(400, { error: "Only the files the scan found unused can be removed this way." })
+            // a swap may only change what the scan found off the theme, into what it found the theme calls it
+            const drift = ((readScan(p.id) as { themeDrift?: Array<{ items?: Array<{ value: string; to?: string; files: string[] }> }> }).themeDrift ?? []).flatMap((n) => n.items ?? [])
+            if (hasOps && body.ops!.some((o) => o.op === "swap-classes" && o.swaps.some((w) => !drift.some((d) => d.value === w.from && d.to === w.to && d.files.includes(o.file))))) return send(400, { error: "Only what the scan found off the theme can be aligned this way. Rescan, then try again." })
             if (isPage(p) && body.kind === "fix" && !(await pageDraftHash(p, body.entry))) return send(400, { error: "The fix changes nothing in the app's files yet." })
             // a page project's fix is merged as it is: Claude is only needed if the repo's checks fail and want a repair
             const simple = !isPage(p) && body.kind === "fix" && hasDraft ? directPlan(p, draft, p.abs) : null

@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest"
 import { driftOf, shapesOf, themeOf, toPx } from "../../scripts/theme.mjs"
 import { withThemeDrift } from "./pages"
 import { issueOf } from "./issues"
+import { planThemeAlign } from "./theme-align"
+import { swapClasses } from "../../vite.ops"
 import type { Page } from "./types"
 
 const css = `
@@ -70,46 +72,103 @@ describe("themeOf", () => {
 
 describe("driftOf", () => {
   const theme = { ...themeOf(css), shapes: shapesOf([{ name: "Button", file: "ui.tsx", line: 4, base: "inline-flex rounded-full", props: { size: { md: { cls: "h-12 text-[15px]", height: 48 } } } }]) }
+  const classStrings = [
+    { file: "ui.tsx", line: 4, cls: "h-12 text-[15px]" },
+    { file: "a.tsx", line: 1, cls: "text-[14px] md:text-[15px] text-[13.5px]" },
+    { file: "a.tsx", line: 2, cls: "rounded-t-[18px]" },
+    { file: "a.tsx", line: 3, cls: "text-[#1d58f4] text-[#e8453c] bg-blue-500 bg-sea" },
+  ]
   const drift = driftOf({
     theme,
     shapes: theme.shapes,
     typeSizes: [
       { value: "text-[15px]", px: 15, count: 51, at: ["ui.tsx:4"] },
       { value: "text-[14px]", px: 14, count: 3, at: ["a.tsx:1"] },
+      { value: "text-[13.5px]", px: 13.5, count: 2, at: ["a.tsx:1"] },
     ],
     radii: [{ value: "rounded-t-[18px]", count: 2, at: ["a.tsx:2"] }, { value: "rounded-full", count: 70 }],
-    classStrings: [{ file: "a.tsx", line: 3, cls: "text-[#0b0d12] bg-blue-500 bg-sea" }],
+    classStrings,
     rawButtons: [
       { kind: "Pill button", label: "Book", file: "a.tsx", line: 5, cls: "h-10 rounded-xl bg-ink", looks: [{ fill: "bg-ink", outline: "none", height: 40 }] },
       { kind: "Pill button", label: "Ok", file: "a.tsx", line: 6, cls: "h-10 rounded-full bg-ink", looks: [{ fill: "bg-ink", outline: "none", height: 40 }] },
+      { kind: "Pill button", label: "Go", file: "a.tsx", line: 8, cls: "h-10 bg-ink", looks: [{ fill: "bg-ink", outline: "none", height: 40 }] },
       { kind: "List row", label: "Row", file: "a.tsx", line: 7, cls: "rounded-2xl bg-white", looks: [{ fill: "bg-white", outline: "none", height: 0 }] },
     ],
     library: ["ui.tsx"],
   })
   const by = Object.fromEntries(drift.map((d: { check: string }) => [d.check, d]))
-  it("names text sizes off the scale with the nearest step, and says when the library itself uses one", () => {
-    expect(by["theme-type-sizes"].text).toContain("15px ×51, nearest text-sm")
-    expect(by["theme-type-sizes"].text).toContain("text-[14px] is text-sm")
-    expect(by["theme-type-sizes"].text).toContain("The library uses 15px too")
+  const item = (check: string, value: string) => by[check].items.find((i: { value: string }) => i.value === value)
+  it("gives each text size what it becomes: its name, the nearest step, or why the rules cannot say", () => {
+    expect(item("theme-type-sizes", "text-[14px]")).toMatchObject({ to: "text-sm", how: "same", files: ["a.tsx"] })
+    expect(item("theme-type-sizes", "text-[13.5px]")).toMatchObject({ to: "text-sm", how: "nearest" })
+    const mid = item("theme-type-sizes", "text-[15px]")
+    expect(mid.to).toBeUndefined()
+    expect(mid.why).toContain("halfway between text-sm and text-base")
+    // every file it is in, including where a variant is in front of it
+    expect(mid.files).toEqual(["ui.tsx", "a.tsx"])
+    expect(mid.library).toBe(true)
   })
   it("names radii typed in px as the step they equal, keeping the side", () => {
-    expect(by["theme-radii"].text).toContain("rounded-t-[18px] ×2, same as rounded-t-xl")
+    expect(item("theme-radii", "rounded-t-[18px]")).toMatchObject({ to: "rounded-t-xl", how: "same" })
   })
-  it("names colours outside the theme, and the theme colour a hex is close to", () => {
-    expect(by["theme-colours"].text).toContain("text-[#0b0d12] ×1, close to ink")
-    expect(by["theme-colours"].text).toContain("bg-blue-500 ×1")
-    expect(by["theme-colours"].text).not.toContain("bg-sea")
+  it("swaps a colour only when it is the theme's, to the eye", () => {
+    expect(item("theme-colours", "text-[#1d58f4]")).toMatchObject({ to: "text-sea", how: "close" })
+    expect(item("theme-colours", "text-[#e8453c]").to).toBeUndefined()
+    expect(item("theme-colours", "bg-blue-500").why).toBeTruthy()
+    expect(by["theme-colours"].items.some((i: { value: string }) => i.value === "bg-sea")).toBe(false)
   })
   it("names hand-written buttons with other corners than the library's, not list rows", () => {
-    expect(by["theme-button-corners"].text).toContain("rounded-xl ×1")
-    expect(by["theme-button-corners"].items).toHaveLength(1)
+    expect(by["theme-button-corners"].items.map((i: { label: string; to: string; add?: boolean }) => [i.label, i.to, !!i.add])).toEqual([
+      ["Book", "rounded-full", false],
+      ["Go", "rounded-full", true],
+    ])
   })
-  it("becomes findings on the Theme entry only, typed as Off the theme", () => {
+  it("becomes findings on the Theme entry only, typed as Off the theme, with the values behind them", () => {
     const pages: Page[] = [{ id: "f", title: "F", blurb: "", sections: [{ title: "T", entries: [{ id: "themes", title: "Theme", confidence: "rendered" }, { id: "x", title: "X", confidence: "rendered" }] }] }]
     const [entryTheme, other] = withThemeDrift(pages, drift)[0].sections[0].entries
     expect(entryTheme.findings).toHaveLength(4)
-    expect(entryTheme.findings?.[0]).not.toHaveProperty("items")
+    expect(entryTheme.findings?.[0].items?.length).toBe(3)
     expect(other.findings).toBeUndefined()
     expect(issueOf(entryTheme.findings![0])?.id).toBe("theme-drift")
+  })
+
+  describe("planThemeAlign", () => {
+    // each policy at its default (policies.ts)
+    const defaults = (p: string) => (p === "colour-tokens" ? "nearest" : "snap")
+    it("swaps the same value always, the nearest step under snap, and leaves the rest with a reason", () => {
+      const snap = planThemeAlign(drift, defaults)
+      expect(snap.swaps.map((s) => `${s.from}>${s.to}`)).toContain("text-[13.5px]>text-sm")
+      expect(snap.left.map((l) => l.value)).toContain("text-[15px]")
+      const keep = planThemeAlign(drift, (p) => (p === "colour-tokens" ? "nearest" : "keep"))
+      expect(keep.swaps.map((s) => s.from)).toEqual(["text-[14px]", "rounded-t-[18px]", "text-[#1d58f4]"])
+      expect(keep.left.find((l) => l.value === "text-[13.5px]")?.why).toContain("keeps these")
+    })
+    it("makes one op per file, and one per hand-written button", () => {
+      const plan = planThemeAlign(drift, defaults)
+      expect(plan.ops.filter((o) => o.line != null)).toEqual([
+        { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-xl", to: "rounded-full" }], line: 5 },
+        { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-none", to: "rounded-full" }], line: 8, add: true },
+      ])
+      const a = plan.ops.find((o) => o.file === "a.tsx" && o.line == null)!
+      expect(a.swaps.map((w) => w.from)).toEqual(["text-[14px]", "text-[13.5px]", "rounded-t-[18px]", "text-[#1d58f4]"])
+      expect(planThemeAlign(drift, defaults, ["theme-radii"]).swaps).toHaveLength(1)
+    })
+  })
+})
+
+describe("swapClasses", () => {
+  it("swaps whole class tokens only, variants kept", () => {
+    const { text, swapped } = swapClasses(`<p className="md:text-[15px] text-[15px]/6 text-[15px] x-text-[15px]">a</p>`, { op: "swap-classes", file: "a.tsx", swaps: [{ from: "text-[15px]", to: "text-base" }] })
+    expect(text).toBe(`<p className="md:text-base text-[15px]/6 text-base x-text-[15px]">a</p>`)
+    expect(swapped).toBe(2)
+  })
+  it("changes one element's tag only, and adds the class when it has none", () => {
+    const src = `<div>\n  <button className="h-10 rounded-xl">A</button>\n  <button className="h-10 bg-ink">B</button>\n  <i className="rounded-xl" />\n</div>`
+    const one = swapClasses(src, { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-xl", to: "rounded-full" }], line: 2 })
+    expect(one.text).toContain(`<button className="h-10 rounded-full">A</button>`)
+    expect(one.text).toContain(`<i className="rounded-xl" />`)
+    const added = swapClasses(src, { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-none", to: "rounded-full" }], line: 3, add: true })
+    expect(added.text).toContain(`<button className="h-10 bg-ink rounded-full">B</button>`)
+    expect(() => swapClasses(src, { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-lg", to: "rounded-full" }], line: 2 })).toThrow(/main changed/)
   })
 })

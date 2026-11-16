@@ -9,6 +9,7 @@ import { LoaderCircle, Sparkles, Wand2 } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import type { AuditIssue } from "./audit"
 import { autofix, autofixCodeApi } from "./draft-api"
+import { ThemeAlign } from "./theme-align-panel"
 
 /** drafted: the rules changed what this pattern is about; other: they changed other things in it, not this; nothing: no change at all. */
 type Outcome = { entry: string; title: string; result: "drafted" | "other" | "nothing" | "skipped" | "failed"; why?: string }
@@ -22,6 +23,8 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const tried = new Set(outcomes.filter((o) => o.result === "nothing" || o.result === "other").map((o) => o.entry))
   const todo = issues.filter((x) => x.status === "open" && WAITING_STATUS.has(x.entryStatus as string | undefined) && (running || !tried.has(x.entry)))
   if (route !== "autofix" && route !== "ai") return null
+  // what is off the theme is aligned across the whole app at once, not component by component
+  if (issues[0]?.fix.type === "theme-drift") return <ThemeAlignButton project={project} check={issues[0].check} />
   const id = project.manifest.id
   const note = (o: Outcome) => setOutcomes((l) => [...l.filter((x) => x.entry !== o.entry), o])
 
@@ -114,5 +117,22 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
         </span>
       )}
     </div>
+  )
+}
+
+/** An Audit row of what is off the theme: Autofix opens its plan under the row, for this check only. */
+function ThemeAlignButton({ project, check }: { project: Project; check: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700" title="Shows what the rules would change across the app for this, as your policies say. Then one branch, no AI.">
+        <Wand2 className="size-3.5" /> Autofix
+      </button>
+      {open && (
+        <div className="basis-full">
+          <ThemeAlign project={project} only={[check]} onClose={() => setOpen(false)} />
+        </div>
+      )}
+    </>
   )
 }

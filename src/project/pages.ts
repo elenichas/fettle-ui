@@ -143,7 +143,7 @@ export function duplicateNotes(groups: Duplicate[][] | undefined, e: Pick<Entry,
  */
 export function withThemeDrift(pages: Page[], drift: Note[] | undefined): Page[] {
   if (!drift?.length) return pages
-  const notes = drift.map(({ level, text, check }) => ({ level, text, check }))
+  const notes = drift.map(({ level, text, check, items }) => ({ level, text, check, items }))
   return pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, entries: s.entries.map((e) => (e.id === "themes" ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e)) })) }))
 }
 

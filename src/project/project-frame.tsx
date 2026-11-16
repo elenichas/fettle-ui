@@ -119,9 +119,9 @@ function InfoTip({ lines }: { lines: string[] }) {
 
 /** The review's notes under a component (not its code lint: that is in the Checks tab), grouped by kind under a heading that says what they are. */
 function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>; maxWidth: number }) {
-  // code lint is only counted on the card (its chip); the lines themselves are in the Checks tab
-  // nor what is said about how the preview was made: that is the info icon next to the name
-  const groups = KIND_ORDER.filter((k) => k !== "code" && k !== "info")
+  // code lint and what is off the theme are only counted on the card (its chip); the lines themselves are in the
+  // Checks tab, nor what is said about how the preview was made: that is the info icon next to the name
+  const groups = KIND_ORDER.filter((k) => k !== "code" && k !== "theme" && k !== "info")
     .map((k) => ({ k, list: notes.filter((n) => kindOf(n) === k) }))
     .filter((g) => g.list.length)
   if (!groups.length) return null

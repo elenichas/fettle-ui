@@ -2,7 +2,7 @@
   "project": "arden-house-mobile",
   "repo": "../arden-house-mobile",
   "commit": "43bdc14",
-  "scannedAt": "2026-11-16T14:23:59.590Z",
+  "scannedAt": "2026-11-16T14:40:50.415Z",
   "files": 43,
   "tokens": [
     {
@@ -1334,7 +1334,7 @@
     {
       "level": "warn",
       "check": "theme-type-sizes",
-      "text": "Text sizes off the theme's type scale: 282 uses of 30 sizes typed in px. 23 sizes the type scale does not have (15px ×51, nearest text-sm; 13px ×30, nearest text-xs; 14.5px ×21, nearest text-sm; 13.5px ×20, nearest text-sm; …); 7 sizes the scale has, typed in px (text-[14px] is text-sm, text-[16px] is text-base, text-[12px] is text-xs). The library uses 15px, 13px, 14.5px too: add them to the theme as steps, or snap them to the nearest.",
+      "text": "Text sizes off the theme's type scale: 282 uses of 30 sizes typed in px, in 22 files.",
       "items": [
         {
           "value": "text-[15px]",
@@ -1350,9 +1350,25 @@
             "components/aspra/entry/gate.tsx:95",
             "components/aspra/entry/guest-entry.tsx:39"
           ],
-          "nearest": "text-sm",
-          "nearestPx": 14,
-          "library": true
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/gate.tsx",
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/entry/stay-calendar.tsx",
+            "components/aspra/shared.tsx",
+            "components/aspra/stay-sheet.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/aspra/ui.tsx",
+            "components/viewer/loading-overlay.tsx",
+            "components/viewer/upload-zone.tsx"
+          ],
+          "library": true,
+          "why": "15px is halfway between text-sm and text-base: choose one, or add 15px to the theme"
         },
         {
           "value": "text-[14px]",
@@ -1368,10 +1384,26 @@
             "components/aspra/entry/booking-flow.tsx:457",
             "components/aspra/entry/booking-flow.tsx:493"
           ],
-          "step": "text-sm",
-          "nearest": "text-sm",
-          "nearestPx": 14,
-          "library": false
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/gate.tsx",
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/entry/stay-calendar.tsx",
+            "components/aspra/shared.tsx",
+            "components/aspra/stay-sheet.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/aspra/ui.tsx",
+            "components/viewer/touchpoint-panel.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": true,
+          "to": "text-sm",
+          "how": "same"
         },
         {
           "value": "text-[13px]",
@@ -1387,9 +1419,25 @@
             "components/aspra/entry/guest-entry.tsx:68",
             "components/aspra/entry/guest-entry.tsx:244"
           ],
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": true
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/gate.tsx",
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/entry/stay-calendar.tsx",
+            "components/aspra/stay-sheet.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/aspra/ui.tsx",
+            "components/viewer/upload-zone.tsx",
+            "components/viewer/viewer-header.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": true,
+          "why": "13px is halfway between text-xs and text-sm: choose one, or add 13px to the theme"
         },
         {
           "value": "text-[16px]",
@@ -1405,10 +1453,21 @@
             "components/aspra/entry/booking-flow.tsx:688",
             "components/aspra/entry/guest-entry.tsx:48"
           ],
-          "step": "text-base",
-          "nearest": "text-base",
-          "nearestPx": 16,
-          "library": false
+          "files": [
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/entry/stay-calendar.tsx",
+            "components/aspra/shared.tsx",
+            "components/aspra/stay-sheet.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/aspra/ui.tsx"
+          ],
+          "library": true,
+          "to": "text-base",
+          "how": "same"
         },
         {
           "value": "text-[14.5px]",
@@ -1424,9 +1483,19 @@
             "components/aspra/stay-sheet.tsx:78",
             "components/aspra/stay-sheet.tsx:80"
           ],
-          "nearest": "text-sm",
-          "nearestPx": 14,
-          "library": true
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/stay-sheet.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": true,
+          "to": "text-sm",
+          "how": "nearest"
         },
         {
           "value": "text-[13.5px]",
@@ -1442,9 +1511,20 @@
             "components/aspra/shared.tsx:194",
             "components/aspra/suite3d/suite-tour.tsx:393"
           ],
-          "nearest": "text-sm",
-          "nearestPx": 14,
-          "library": true
+          "files": [
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/shared.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/aspra/ui.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": true,
+          "to": "text-sm",
+          "how": "nearest"
         },
         {
           "value": "text-[12.5px]",
@@ -1460,9 +1540,19 @@
             "components/aspra/suite3d/suite-tour.tsx:458",
             "components/aspra/suite3d/suite-tour.tsx:509"
           ],
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": true
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/gate.tsx",
+            "components/aspra/entry/stay-calendar.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": true,
+          "to": "text-xs",
+          "how": "nearest"
         },
         {
           "value": "text-[12px]",
@@ -1478,10 +1568,22 @@
             "components/viewer/loading-overlay.tsx:53",
             "components/viewer/touchpoint-panel.tsx:85"
           ],
-          "step": "text-xs",
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": true
+          "files": [
+            "components/aspra/entry/stay-calendar.tsx",
+            "components/aspra/suite3d/furniture.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/viewer/loading-overlay.tsx",
+            "components/viewer/touchpoint-panel.tsx",
+            "components/viewer/touchpoint.tsx",
+            "components/viewer/upload-zone.tsx",
+            "components/viewer/viewer-header.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": true,
+          "to": "text-xs",
+          "how": "same"
         },
         {
           "value": "text-[17px]",
@@ -1494,9 +1596,14 @@
             "components/aspra/tabs/plan.tsx:97",
             "components/aspra/tabs/today.tsx:287"
           ],
-          "nearest": "text-base",
-          "nearestPx": 16,
-          "library": true
+          "files": [
+            "components/aspra/entry/gate.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx"
+          ],
+          "library": true,
+          "why": "17px is halfway between text-base and text-lg: choose one, or add 17px to the theme"
         },
         {
           "value": "text-[38px]",
@@ -1509,9 +1616,15 @@
             "components/aspra/tabs/plan.tsx:61",
             "components/aspra/tabs/today.tsx:274"
           ],
-          "nearest": "text-4xl",
-          "nearestPx": 36,
-          "library": false
+          "files": [
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/tabs/plan.tsx",
+            "components/aspra/tabs/today.tsx"
+          ],
+          "library": false,
+          "to": "text-4xl",
+          "how": "nearest"
         },
         {
           "value": "text-[26px]",
@@ -1524,9 +1637,14 @@
             "components/aspra/ui.tsx:418",
             "components/aspra/ui.tsx:449"
           ],
-          "nearest": "text-2xl",
-          "nearestPx": 24,
-          "library": true
+          "files": [
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/tabs/journal.tsx",
+            "components/aspra/ui.tsx"
+          ],
+          "library": true,
+          "to": "text-2xl",
+          "how": "nearest"
         },
         {
           "value": "text-[34px]",
@@ -1538,9 +1656,15 @@
             "components/aspra/tabs/concierge.tsx:194",
             "app/themes/page.tsx:283"
           ],
-          "nearest": "text-4xl",
-          "nearestPx": 36,
-          "library": false
+          "files": [
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": false,
+          "to": "text-4xl",
+          "how": "nearest"
         },
         {
           "value": "text-[22px]",
@@ -1552,9 +1676,14 @@
             "components/aspra/tabs/today.tsx:234",
             "components/aspra/ui.tsx:32"
           ],
-          "nearest": "text-xl",
-          "nearestPx": 20,
-          "library": true
+          "files": [
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/today.tsx",
+            "components/aspra/ui.tsx"
+          ],
+          "library": true,
+          "why": "22px is halfway between text-xl and text-2xl: choose one, or add 22px to the theme"
         },
         {
           "value": "text-[11px]",
@@ -1565,9 +1694,14 @@
             "components/aspra/guest-feedback-panel.tsx:38",
             "app/themes/page.tsx:266"
           ],
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": false
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/guest-feedback-panel.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": false,
+          "to": "text-xs",
+          "how": "nearest"
         },
         {
           "value": "text-[11.5px]",
@@ -1578,9 +1712,14 @@
             "components/viewer/touchpoint-panel.tsx:118",
             "components/viewer/upload-zone.tsx:140"
           ],
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": true
+          "files": [
+            "components/aspra/app.tsx",
+            "components/viewer/touchpoint-panel.tsx",
+            "components/viewer/upload-zone.tsx"
+          ],
+          "library": true,
+          "to": "text-xs",
+          "how": "nearest"
         },
         {
           "value": "text-[18px]",
@@ -1591,10 +1730,14 @@
             "components/aspra/shared.tsx:146",
             "components/viewer/touchpoint-panel.tsx:82"
           ],
-          "step": "text-lg",
-          "nearest": "text-lg",
-          "nearestPx": 18,
-          "library": true
+          "files": [
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/shared.tsx",
+            "components/viewer/touchpoint-panel.tsx"
+          ],
+          "library": true,
+          "to": "text-lg",
+          "how": "same"
         },
         {
           "value": "text-[36px]",
@@ -1605,10 +1748,13 @@
             "components/aspra/entry/guest-entry.tsx:38",
             "components/aspra/entry/guest-entry.tsx:90"
           ],
-          "step": "text-4xl",
-          "nearest": "text-4xl",
-          "nearestPx": 36,
-          "library": false
+          "files": [
+            "components/aspra/entry/booking-flow.tsx",
+            "components/aspra/entry/guest-entry.tsx"
+          ],
+          "library": false,
+          "to": "text-4xl",
+          "how": "same"
         },
         {
           "value": "text-[15.5px]",
@@ -1619,9 +1765,14 @@
             "components/aspra/tabs/concierge.tsx:232",
             "app/themes/page.tsx:286"
           ],
-          "nearest": "text-base",
-          "nearestPx": 16,
-          "library": false
+          "files": [
+            "components/aspra/entry/guest-entry.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "app/themes/page.tsx"
+          ],
+          "library": false,
+          "to": "text-base",
+          "how": "nearest"
         },
         {
           "value": "text-[28px]",
@@ -1632,9 +1783,13 @@
             "components/aspra/tabs/today.tsx:505",
             "components/viewer/upload-zone.tsx:60"
           ],
-          "nearest": "text-3xl",
-          "nearestPx": 30,
-          "library": true
+          "files": [
+            "components/aspra/tabs/today.tsx",
+            "components/viewer/upload-zone.tsx"
+          ],
+          "library": true,
+          "to": "text-3xl",
+          "how": "nearest"
         },
         {
           "value": "text-[10px]",
@@ -1644,9 +1799,13 @@
             "components/aspra/app.tsx:271",
             "components/aspra/guest-feedback-panel.tsx:36"
           ],
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": false
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/guest-feedback-panel.tsx"
+          ],
+          "library": false,
+          "to": "text-xs",
+          "how": "nearest"
         },
         {
           "value": "text-[40px]",
@@ -1656,9 +1815,12 @@
             "components/aspra/entry/gate.tsx:49",
             "components/aspra/entry/gate.tsx:91"
           ],
-          "nearest": "text-4xl",
-          "nearestPx": 36,
-          "library": true
+          "files": [
+            "components/aspra/entry/gate.tsx"
+          ],
+          "library": true,
+          "to": "text-4xl",
+          "how": "nearest"
         },
         {
           "value": "text-[24px]",
@@ -1668,10 +1830,13 @@
             "components/aspra/suite3d/suite-tour.tsx:457",
             "components/aspra/tabs/journal.tsx:129"
           ],
-          "step": "text-2xl",
-          "nearest": "text-2xl",
-          "nearestPx": 24,
-          "library": false
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/journal.tsx"
+          ],
+          "library": false,
+          "to": "text-2xl",
+          "how": "same"
         },
         {
           "value": "text-[30px]",
@@ -1681,10 +1846,12 @@
             "components/aspra/tabs/today.tsx:99",
             "components/aspra/tabs/today.tsx:455"
           ],
-          "step": "text-3xl",
-          "nearest": "text-3xl",
-          "nearestPx": 30,
-          "library": false
+          "files": [
+            "components/aspra/tabs/today.tsx"
+          ],
+          "library": false,
+          "to": "text-3xl",
+          "how": "same"
         },
         {
           "value": "text-[25px]",
@@ -1693,9 +1860,12 @@
           "at": [
             "components/aspra/entry/booking-flow.tsx:422"
           ],
-          "nearest": "text-2xl",
-          "nearestPx": 24,
-          "library": false
+          "files": [
+            "components/aspra/entry/booking-flow.tsx"
+          ],
+          "library": false,
+          "to": "text-2xl",
+          "how": "nearest"
         },
         {
           "value": "text-[56px]",
@@ -1704,9 +1874,12 @@
           "at": [
             "components/aspra/entry/gate.tsx:91"
           ],
-          "nearest": "text-6xl",
-          "nearestPx": 60,
-          "library": true
+          "files": [
+            "components/aspra/entry/gate.tsx"
+          ],
+          "library": true,
+          "to": "text-6xl",
+          "how": "nearest"
         },
         {
           "value": "text-[64px]",
@@ -1715,9 +1888,12 @@
           "at": [
             "components/aspra/entry/gate.tsx:91"
           ],
-          "nearest": "text-6xl",
-          "nearestPx": 60,
-          "library": true
+          "files": [
+            "components/aspra/entry/gate.tsx"
+          ],
+          "library": true,
+          "to": "text-6xl",
+          "how": "nearest"
         },
         {
           "value": "text-[23px]",
@@ -1726,9 +1902,12 @@
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:318"
           ],
-          "nearest": "text-2xl",
-          "nearestPx": 24,
-          "library": false
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "library": false,
+          "to": "text-2xl",
+          "how": "nearest"
         },
         {
           "value": "text-[44px]",
@@ -1737,9 +1916,12 @@
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:715"
           ],
-          "nearest": "text-5xl",
-          "nearestPx": 48,
-          "library": false
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "library": false,
+          "to": "text-5xl",
+          "how": "nearest"
         },
         {
           "value": "text-[19px]",
@@ -1748,9 +1930,11 @@
           "at": [
             "components/aspra/tabs/plan.tsx:88"
           ],
-          "nearest": "text-lg",
-          "nearestPx": 18,
-          "library": false
+          "files": [
+            "components/aspra/tabs/plan.tsx"
+          ],
+          "library": false,
+          "why": "19px is halfway between text-lg and text-xl: choose one, or add 19px to the theme"
         },
         {
           "value": "text-[10.5px]",
@@ -1759,16 +1943,19 @@
           "at": [
             "components/viewer/time-of-day.tsx:62"
           ],
-          "nearest": "text-xs",
-          "nearestPx": 12,
-          "library": true
+          "files": [
+            "components/viewer/time-of-day.tsx"
+          ],
+          "library": true,
+          "to": "text-xs",
+          "how": "nearest"
         }
       ]
     },
     {
       "level": "warn",
       "check": "theme-radii",
-      "text": "Corner radii off the theme's radius scale: 16 uses of 10 radii typed in px (rounded-[28px] ×4, same as rounded-3xl; rounded-t-[28px] ×2, same as rounded-t-3xl; rounded-[20px] ×2, nearest rounded-xl (18px); rounded-[14px] ×2, same as rounded-lg; …).",
+      "text": "Corner radii off the theme's radius scale: 16 uses of 10 radii typed in px, in 8 files.",
       "items": [
         {
           "value": "rounded-[28px]",
@@ -1780,9 +1967,14 @@
             "components/aspra/tabs/concierge.tsx:171",
             "components/aspra/ui.tsx:415"
           ],
-          "step": "rounded-3xl",
-          "nearest": "rounded-3xl",
-          "nearestPx": 28
+          "files": [
+            "components/aspra/app.tsx",
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/tabs/concierge.tsx",
+            "components/aspra/ui.tsx"
+          ],
+          "to": "rounded-3xl",
+          "how": "same"
         },
         {
           "value": "rounded-t-[28px]",
@@ -1792,9 +1984,12 @@
             "components/aspra/suite3d/suite-tour.tsx:450",
             "components/aspra/ui.tsx:415"
           ],
-          "step": "rounded-t-3xl",
-          "nearest": "rounded-t-3xl",
-          "nearestPx": 28
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx",
+            "components/aspra/ui.tsx"
+          ],
+          "to": "rounded-t-3xl",
+          "how": "same"
         },
         {
           "value": "rounded-[20px]",
@@ -1804,8 +1999,11 @@
             "components/aspra/tabs/today.tsx:95",
             "components/aspra/tabs/today.tsx:453"
           ],
-          "nearest": "rounded-xl",
-          "nearestPx": 18
+          "files": [
+            "components/aspra/tabs/today.tsx"
+          ],
+          "to": "rounded-xl",
+          "how": "nearest"
         },
         {
           "value": "rounded-[14px]",
@@ -1815,9 +2013,11 @@
             "components/viewer/touchpoint-panel.tsx:108",
             "components/viewer/touchpoint-panel.tsx:133"
           ],
-          "step": "rounded-lg",
-          "nearest": "rounded-lg",
-          "nearestPx": 14
+          "files": [
+            "components/viewer/touchpoint-panel.tsx"
+          ],
+          "to": "rounded-lg",
+          "how": "same"
         },
         {
           "value": "rounded-[26px]",
@@ -1826,8 +2026,10 @@
           "at": [
             "components/aspra/tabs/concierge.tsx:306"
           ],
-          "nearest": "rounded-2xl",
-          "nearestPx": 24
+          "files": [
+            "components/aspra/tabs/concierge.tsx"
+          ],
+          "why": "26px is halfway between rounded-2xl and rounded-3xl"
         },
         {
           "value": "rounded-[5px]",
@@ -1836,8 +2038,11 @@
           "at": [
             "components/aspra/ui.tsx:187"
           ],
-          "nearest": "rounded-xs",
-          "nearestPx": 2
+          "files": [
+            "components/aspra/ui.tsx"
+          ],
+          "to": "rounded-xs",
+          "how": "nearest"
         },
         {
           "value": "rounded-[32px]",
@@ -1846,9 +2051,11 @@
           "at": [
             "components/aspra/ui.tsx:502"
           ],
-          "step": "rounded-4xl",
-          "nearest": "rounded-4xl",
-          "nearestPx": 32
+          "files": [
+            "components/aspra/ui.tsx"
+          ],
+          "to": "rounded-4xl",
+          "how": "same"
         },
         {
           "value": "rounded-t-[24px]",
@@ -1857,9 +2064,11 @@
           "at": [
             "components/viewer/touchpoint-panel.tsx:60"
           ],
-          "step": "rounded-t-2xl",
-          "nearest": "rounded-t-2xl",
-          "nearestPx": 24
+          "files": [
+            "components/viewer/touchpoint-panel.tsx"
+          ],
+          "to": "rounded-t-2xl",
+          "how": "same"
         },
         {
           "value": "rounded-[22px]",
@@ -1868,8 +2077,11 @@
           "at": [
             "components/viewer/upload-zone.tsx:83"
           ],
-          "nearest": "rounded-2xl",
-          "nearestPx": 24
+          "files": [
+            "components/viewer/upload-zone.tsx"
+          ],
+          "to": "rounded-2xl",
+          "how": "nearest"
         },
         {
           "value": "rounded-[36px]",
@@ -1878,15 +2090,18 @@
           "at": [
             "app/themes/page.tsx:164"
           ],
-          "nearest": "rounded-4xl",
-          "nearestPx": 32
+          "files": [
+            "app/themes/page.tsx"
+          ],
+          "to": "rounded-4xl",
+          "how": "nearest"
         }
       ]
     },
     {
       "level": "warn",
       "check": "theme-colours",
-      "text": "Colours outside the theme: 16 uses of 14 colours the theme does not define (text-[#5a6170] ×2, close to ink-3; text-[#3a3f49] ×2, close to ink-2; bg-[oklch(0.75_0.15_150)] ×1; bg-[#00ffff] ×1; text-[#ff00ff] ×1; …). Use the theme's colour, or add the colour to the theme if it is meant.",
+      "text": "Colours outside the theme: 16 uses of 14 colours the theme does not define, in 4 files.",
       "items": [
         {
           "value": "text-[#5a6170]",
@@ -1895,8 +2110,11 @@
             "app/themes/page.tsx:295",
             "app/themes/page.tsx:300"
           ],
-          "nearest": "ink-3",
-          "distance": 1
+          "files": [
+            "app/themes/page.tsx"
+          ],
+          "to": "text-ink-3",
+          "how": "close"
         },
         {
           "value": "text-[#3a3f49]",
@@ -1905,15 +2123,22 @@
             "app/themes/page.tsx:299",
             "app/themes/page.tsx:307"
           ],
-          "nearest": "ink-2",
-          "distance": 7
+          "files": [
+            "app/themes/page.tsx"
+          ],
+          "to": "text-ink-2",
+          "how": "close"
         },
         {
           "value": "bg-[oklch(0.75_0.15_150)]",
           "count": 1,
           "at": [
             "components/aspra/app.tsx:217"
-          ]
+          ],
+          "files": [
+            "components/aspra/app.tsx"
+          ],
+          "why": "a colour the scan cannot compare: choose the theme colour it should be"
         },
         {
           "value": "bg-[#00ffff]",
@@ -1921,8 +2146,10 @@
           "at": [
             "components/aspra/guest-feedback-panel.tsx:36"
           ],
-          "nearest": "sea",
-          "distance": 171
+          "files": [
+            "components/aspra/guest-feedback-panel.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, pumice, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#ff00ff]",
@@ -1930,8 +2157,10 @@
           "at": [
             "components/aspra/guest-feedback-panel.tsx:36"
           ],
-          "nearest": "stone",
-          "distance": 210
+          "files": [
+            "components/aspra/guest-feedback-panel.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, sulphur, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "bg-[#ff0000]",
@@ -1939,8 +2168,10 @@
           "at": [
             "components/aspra/guest-feedback-panel.tsx:38"
           ],
-          "nearest": "clay",
-          "distance": 81
+          "files": [
+            "components/aspra/guest-feedback-panel.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, clay, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#ff6666]",
@@ -1948,8 +2179,10 @@
           "at": [
             "components/aspra/guest-feedback-panel.tsx:38"
           ],
-          "nearest": "clay",
-          "distance": 104
+          "files": [
+            "components/aspra/guest-feedback-panel.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, clay, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#6a3d5a]",
@@ -1957,8 +2190,10 @@
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:849"
           ],
-          "nearest": "ink-3",
-          "distance": 45
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, ink-3, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#b77a32]",
@@ -1966,8 +2201,10 @@
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:849"
           ],
-          "nearest": "clay",
-          "distance": 76
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, clay, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#7a2f45]",
@@ -1975,8 +2212,10 @@
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:864"
           ],
-          "nearest": "ink-2",
-          "distance": 70
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, ink-2, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#e8453c]",
@@ -1984,8 +2223,10 @@
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:864"
           ],
-          "nearest": "clay",
-          "distance": 47
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, clay, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "border-[#1b1d22]",
@@ -1993,8 +2234,11 @@
           "at": [
             "app/themes/page.tsx:164"
           ],
-          "nearest": "obsidian-2",
-          "distance": 5
+          "files": [
+            "app/themes/page.tsx"
+          ],
+          "to": "border-obsidian-2",
+          "how": "close"
         },
         {
           "value": "text-[#4a4f5a]",
@@ -2002,8 +2246,10 @@
           "at": [
             "app/themes/page.tsx:286"
           ],
-          "nearest": "ink-3",
-          "distance": 32
+          "files": [
+            "app/themes/page.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, ink-3, is visibly different): use a role, or add it to the theme"
         },
         {
           "value": "text-[#7a808c]",
@@ -2011,33 +2257,47 @@
           "at": [
             "app/themes/page.tsx:297"
           ],
-          "nearest": "ink-3",
-          "distance": 54
+          "files": [
+            "app/themes/page.tsx"
+          ],
+          "why": "no theme colour is close (the nearest, ink-3, is visibly different): use a role, or add it to the theme"
         }
       ]
     },
     {
       "level": "warn",
       "check": "theme-button-corners",
-      "text": "Buttons with other corners than the library's Button (rounded-full, components/aspra/ui.tsx:45): 2 hand-written buttons rounded-xl ×2 (“Reset to the hotel standard” at components/aspra/suite3d/suite-tour.tsx:402; “(no text)” at components/aspra/tabs/plan.tsx:74). Give them the library's corners, or make the other shape a variant of Button.",
+      "text": "Buttons with other corners than the library's Button (rounded-full, components/aspra/ui.tsx:45): 2 hand-written buttons.",
       "items": [
         {
           "value": "rounded-xl",
           "label": "Reset to the hotel standard",
           "kind": "Other",
+          "count": 1,
           "at": [
             "components/aspra/suite3d/suite-tour.tsx:402"
           ],
-          "count": 1
+          "files": [
+            "components/aspra/suite3d/suite-tour.tsx"
+          ],
+          "line": 402,
+          "to": "rounded-full",
+          "how": "library"
         },
         {
           "value": "rounded-xl",
           "label": "(no text)",
           "kind": "Other",
+          "count": 1,
           "at": [
             "components/aspra/tabs/plan.tsx:74"
           ],
-          "count": 1
+          "files": [
+            "components/aspra/tabs/plan.tsx"
+          ],
+          "line": 74,
+          "to": "rounded-full",
+          "how": "library"
         }
       ]
     }

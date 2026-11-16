@@ -147,65 +147,82 @@ export function shapesOf(libraryButtons = []) {
   return [{ component: b.name, where: `${b.file}:${b.line}`, corners: radiusOf(b.base), sizes, variants: Object.keys(b.props?.variant ?? {}) }]
 }
 
-const nearest = (px, steps) => steps.filter((s) => s.px != null).reduce((best, s) => (Math.abs(s.px - px) < Math.abs(best.px - px) ? s : best), steps.find((s) => s.px != null))
+/** The step nearest a px value, or the two it sits exactly between (then which is a judgment, not a rule). */
+function nearestOf(px, steps) {
+  const known = steps.filter((s) => s.px != null && s.px !== 9999)
+  if (!known.length) return {}
+  const gap = Math.min(...known.map((s) => Math.abs(s.px - px)))
+  const at = known.filter((s) => Math.abs(s.px - px) === gap)
+  return at.length > 1 ? { tie: at.map((s) => s.name) } : { step: at[0] }
+}
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-const where = (at = []) => [...new Set(at.map((a) => a.replace(/:\d+$/, "")))]
+const fileOf = (at) => at.replace(/:\d+$/, "")
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+/** A class as one token in a class list: md:text-[15px] and !text-[15px] count, text-[15px]/6 does not. */
+export const classToken = (cls) => new RegExp(`(?<![\\w\\-\\[\\]#./])${esc(cls)}(?![\\w\\-/\\[\\]])`, "g")
 
 /**
- * Where the code departs from the theme: one finding per kind, on the Theme entry. `items` keep each value, its
- * count, where it is and the theme's nearest step, for the panel and for a fix across the app.
+ * Where the code departs from the theme: one finding per kind, on the Theme entry. Each of its `items` is one value
+ * typed in the code: how often, every file it is in (`files`), a few places (`at`), and what aligning it with the
+ * theme writes instead (`to`, `how`), or why the rules cannot say (`why`). Autofix follows the project's policies
+ * from these (src/project/theme-align.ts); nothing here changes code.
+ *
+ * how: "same" the theme has this exact value under a name; "nearest" the theme's nearest step; "close" a theme
+ * colour close enough to be the one meant; "library" the library component's shape.
  */
 export function driftOf({ theme, shapes, typeSizes = [], radii = [], classStrings = [], rawButtons = [], library = [] }) {
   const out = []
-  const inLibrary = (at) => where(at).some((f) => library.includes(f))
+  const filesWith = (cls) => {
+    const re = classToken(cls)
+    return [...new Set(classStrings.filter((c) => (re.lastIndex = 0, re.test(c.cls))).map((c) => c.file))]
+  }
+  const usedByLibrary = (files) => files.some((f) => library.includes(f))
+  const total = (items) => items.reduce((n, t) => n + t.count, 0)
 
-  // text sizes typed by hand: a step the scale has (written another way) or one it does not
+  // text sizes typed by hand: a size the scale has (written another way), or one it does not
+  const steps = theme.typeScale.steps
   const type = typeSizes
     .map((t) => {
       const px = t.px ?? parseFloat(t.value.slice(6))
-      const step = typeScale(theme).find((s) => s.px === px)
-      const near = nearest(px, typeScale(theme))
-      return { value: t.value, px, count: t.count, at: t.at, step: step?.name, nearest: near?.name, nearestPx: near?.px, library: inLibrary(t.at) }
+      const files = filesWith(t.value)
+      const same = steps.find((s) => s.px === px)
+      const near = nearestOf(px, steps)
+      const fix = same
+        ? { to: same.name, how: "same" }
+        : near.step
+          ? { to: near.step.name, how: "nearest" }
+          : { why: `${px}px is halfway between ${near.tie?.join(" and ")}: choose one, or add ${px}px to the theme` }
+      return { value: t.value, px, count: t.count, at: t.at, files, library: usedByLibrary(files), ...fix }
     })
     .sort((a, b) => b.count - a.count)
-  if (type.length) {
-    const total = type.reduce((s, t) => s + t.count, 0)
-    const same = type.filter((t) => t.step)
-    const off = type.filter((t) => !t.step)
-    const lib = off.filter((t) => t.library)
-    const parts = [
-      off.length ? `${plural(off.length, "size")} the type scale does not have (${off.slice(0, 4).map((t) => `${t.px}px ×${t.count}, nearest ${t.nearest}`).join("; ")}${off.length > 4 ? "; …" : ""})` : "",
-      same.length ? `${plural(same.length, "size")} the scale has, typed in px (${same.slice(0, 3).map((t) => `${t.value} is ${t.step}`).join(", ")})` : "",
-    ].filter(Boolean)
+  if (type.length)
     out.push({
       level: "warn",
       check: "theme-type-sizes",
-      text: `Text sizes off the theme's type scale: ${plural(total, "use")} of ${plural(type.length, "size")} typed in px. ${parts.join("; ")}.${lib.length ? ` The library uses ${lib.slice(0, 3).map((t) => `${t.px}px`).join(", ")} too: add ${lib.length > 1 ? "them" : "it"} to the theme as ${lib.length > 1 ? "steps" : "a step"}, or snap ${lib.length > 1 ? "them" : "it"} to the nearest.` : ""}`,
+      text: `Text sizes off the theme's type scale: ${plural(total(type), "use")} of ${plural(type.length, "size")} typed in px, in ${plural(new Set(type.flatMap((t) => t.files)).size, "file")}.`,
       items: type,
     })
-  }
 
-  // corner radii typed by hand
-  const radiusSteps = theme.radii.steps
+  // corner radii typed by hand; rounded-t-[28px] becomes rounded-t-3xl (the side is kept)
+  const rsteps = theme.radii.steps
   const handRadii = radii
     .filter((r) => /\[[\d.]+px\]/.test(r.value))
     .map((r) => {
       const px = parseFloat(r.value.match(/\[([\d.]+)px\]/)[1])
-      const step = radiusSteps.find((s) => s.px === px)
-      const near = nearest(px, radiusSteps)
-      // rounded-t-[28px] is rounded-t-3xl: the side is kept
-      const side = (name) => name && r.value.replace(/-\[[^\]]+\]$/, name.slice("rounded".length))
-      return { value: r.value, px, count: r.count, at: r.at, step: side(step?.name), nearest: side(near?.name), nearestPx: near?.px }
+      const side = (name) => r.value.replace(/-\[[^\]]+\]$/, name.slice("rounded".length))
+      const same = rsteps.find((s) => s.px === px)
+      const near = nearestOf(px, rsteps)
+      const fix = same ? { to: side(same.name), how: "same" } : near.step ? { to: side(near.step.name), how: "nearest" } : { why: `${px}px is halfway between ${near.tie?.join(" and ")}` }
+      return { value: r.value, px, count: r.count, at: r.at, files: filesWith(r.value), ...fix }
     })
-  if (handRadii.length) {
-    const total = handRadii.reduce((s, t) => s + t.count, 0)
+    .sort((a, b) => b.count - a.count)
+  if (handRadii.length)
     out.push({
       level: "warn",
       check: "theme-radii",
-      text: `Corner radii off the theme's radius scale: ${plural(total, "use")} of ${plural(handRadii.length, "radius", "radii")} typed in px (${handRadii.slice(0, 4).map((r) => `${r.value} ×${r.count}, ${r.step ? `same as ${r.step}` : `nearest ${r.nearest} (${r.nearestPx}px)`}`).join("; ")}${handRadii.length > 4 ? "; …" : ""}).`,
+      text: `Corner radii off the theme's radius scale: ${plural(total(handRadii), "use")} of ${plural(handRadii.length, "radius", "radii")} typed in px, in ${plural(new Set(handRadii.flatMap((t) => t.files)).size, "file")}.`,
       items: handRadii,
     })
-  }
 
   // colours outside the theme: typed in a class (bg-[#1a1a1a]) or Tailwind's own palette (bg-blue-500), which an app
   // whose colours are its own does not use
@@ -218,16 +235,25 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
       if (e.at.length < 8) e.at.push(`${c.file}:${c.line}`)
       colours.set(m[0], e)
     }
-  const offColours = [...colours.values()].sort((a, b) => b.count - a.count).map((c) => ({ ...c, ...closestColour(c.value, theme.colours.palette) }))
-  if (offColours.length && theme.colours.palette.length) {
-    const total = offColours.reduce((s, t) => s + t.count, 0)
+  const usable = theme.colours.palette.filter((p) => p.class !== false)
+  const offColours = [...colours.values()]
+    .map((c) => {
+      const near = closestColour(c.value, usable)
+      const [, prefix, , alpha = ""] = c.value.match(/^([a-z]+)-(\[[^\]]*\]|[a-z]+-\d+)(\/\d+)?$/) ?? []
+      const fix =
+        near.nearest && near.distance <= CLOSE
+          ? { to: `${prefix}-${near.nearest}${alpha}`, how: "close" }
+          : { why: near.nearest ? `no theme colour is close (the nearest, ${near.nearest}, is visibly different): use a role, or add it to the theme` : "a colour the scan cannot compare: choose the theme colour it should be" }
+      return { ...c, files: filesWith(c.value), ...fix }
+    })
+    .sort((a, b) => b.count - a.count)
+  if (offColours.length && theme.colours.palette.length)
     out.push({
       level: "warn",
       check: "theme-colours",
-      text: `Colours outside the theme: ${plural(total, "use")} of ${plural(offColours.length, "colour")} the theme does not define (${offColours.slice(0, 5).map((c) => `${c.value} ×${c.count}${c.nearest && c.distance <= 48 ? `, close to ${c.nearest}` : ""}`).join("; ")}${offColours.length > 5 ? "; …" : ""}). Use the theme's colour, or add the colour to the theme if it is meant.`,
+      text: `Colours outside the theme: ${plural(total(offColours), "use")} of ${plural(offColours.length, "colour")} the theme does not define, in ${plural(new Set(offColours.flatMap((t) => t.files)).size, "file")}.`,
       items: offColours,
     })
-  }
 
   // hand-written buttons shaped unlike the library's: what looks like a button (a fill or an outline, a set height)
   // with other corners
@@ -236,40 +262,52 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
     const looksLikeButton = (b) => (b.looks?.[0]?.fill ?? "none") !== "none" || (b.looks?.[0]?.outline ?? "none") !== "none"
     const off = rawButtons
       .filter((b) => b.kind !== "List row" && b.kind !== "Text link" && looksLikeButton(b) && (b.looks?.[0]?.height ?? 0) > 0)
-      .map((b) => ({ value: radiusOf(b.cls), label: b.label, kind: b.kind, at: [`${b.file}:${b.line}`] }))
+      .map((b) => ({ value: radiusOf(b.cls), label: b.label, kind: b.kind, count: 1, at: [`${b.file}:${b.line}`], files: [b.file], line: b.line, to: button.corners, how: "library",
+        // no corners written at all: the library's are added rather than swapped in
+        ...(/(?<![\w-])rounded(?:-|(?![\w-]))/.test(b.cls) ? {} : { add: true }) }))
       .filter((b) => b.value !== button.corners)
-    if (off.length) {
-      const by = new Map()
-      for (const b of off) by.set(b.value, [...(by.get(b.value) ?? []), b])
+    if (off.length)
       out.push({
         level: "warn",
         check: "theme-button-corners",
-        text: `Buttons with other corners than the library's ${button.component} (${button.corners}, ${button.where}): ${plural(off.length, "hand-written button")} ${[...by].map(([r, l]) => `${r} ×${l.length}`).join(", ")} (${off.slice(0, 3).map((b) => `“${b.label}” at ${b.at[0]}`).join("; ")}). Give them the library's corners, or make the other shape a variant of ${button.component}.`,
-        items: off.map((b) => ({ ...b, count: 1 })),
+        text: `Buttons with other corners than the library's ${button.component} (${button.corners}, ${button.where}): ${plural(off.length, "hand-written button")}.`,
+        items: off,
       })
-    }
   }
   return out
 }
 
+/** How close (OKLab distance × 100, about a just-noticeable difference) a typed colour must be to a theme colour to count as that colour mistyped: further than this, which colour was meant is a judgment. */
+const CLOSE = 5
+
 const typeScale = (theme) => theme.typeScale.steps
 
-/** The theme's palette colour closest to a hex colour typed in a class (by distance in RGB), when it is a hex. */
+/** sRGB to OKLab, so "close" means close to the eye, hue included. */
+function oklab([r, g, b]) {
+  const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const [R, G, B] = [lin(r), lin(g), lin(b)]
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B)
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B)
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B)
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+
+/** The theme's palette colour closest to a hex colour typed in a class (OKLab distance × 100), when it is a hex. */
 function closestColour(value, palette) {
   const hex = (v) => {
     const m = String(v).match(/#([0-9a-f]{3}|[0-9a-f]{6})\b/i)
     if (!m) return null
     const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1]
-    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+    return oklab([0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)))
   }
-  const rgb = hex(value)
-  if (!rgb) return {}
+  const lab = hex(value)
+  if (!lab) return {}
   let best = null
   for (const p of palette) {
     const q = hex(p.value)
     if (!q) continue
-    const d = Math.hypot(rgb[0] - q[0], rgb[1] - q[1], rgb[2] - q[2])
+    const d = Math.hypot(lab[0] - q[0], lab[1] - q[1], lab[2] - q[2]) * 100
     if (!best || d < best.d) best = { name: p.name, d }
   }
-  return best ? { nearest: best.name, distance: Math.round(best.d) } : {}
+  return best ? { nearest: best.name, distance: Math.round(best.d * 10) / 10 } : {}
 }

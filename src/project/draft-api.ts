@@ -27,7 +27,7 @@ export const autofixCodeApi = (body: { project: string; entry: string; where?: s
 /** Apply in repo: Claude edits a local branch (canvas/<entry>) in its own worktree; the server commits. Never pushes. */
 export const repoApi = {
   list: (project: string) => call<Applied[]>("GET", `/__canvas/applied?project=${encodeURIComponent(project)}`).catch(() => [] as Applied[]),
-  apply: (body: { project: string; entry: string; id: string; title: string; where?: string; note?: string; kind: "fix" | "new" | "brief"; brief?: string; removes?: boolean; /** changes the server writes in without AI (vite.ops.ts) */ ops?: Array<{ op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; from: string } | { op: "remove"; path: string }> }) => call<Applied>("POST", "/__canvas/apply", body),
+  apply: (body: { project: string; entry: string; id: string; title: string; where?: string; note?: string; kind: "fix" | "new" | "brief"; brief?: string; removes?: boolean; /** changes the server writes in without AI (vite.ops.ts) */ ops?: Array<{ op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; from: string } | { op: "remove"; path: string } | import("./theme-align").SwapOp> }) => call<Applied>("POST", "/__canvas/apply", body),
   /** Whether applying this entry's fix needs AI: not when it only changes code inside declarations the file already has. */
   plan: (project: string, entry: string) =>
     call<{ direct: boolean; reason?: string; names?: string[]; file?: string; claude: boolean }>("GET", `/__canvas/apply-plan?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`).catch(() => null),

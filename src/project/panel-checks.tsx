@@ -14,6 +14,7 @@ import { ROUTE, issueOf, type IssueType, type Route } from "./issues"
 import { DISPOSITION_LABEL, type Disposition } from "./decisions"
 import type { ResponsiveResult } from "./responsive"
 import type { Reach } from "./flows"
+import { DriftItems, ThemeAlign } from "./theme-align-panel"
 
 export type RoutingInfo = {
   /** The repo component this entry shows, when it is exactly one. */
@@ -120,6 +121,7 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
               <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
               <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-zinc-300")}>
                 {shortText(f.text)}
+                {!struck && f.items?.length ? <DriftItems items={f.items} /> : null}
                 {!struck && newSince(f.text) && (
                   <span className="ml-1.5 rounded bg-red-600 px-1 py-px text-[12px] font-semibold text-white" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
                     New in {newSince(f.text)!.commit}
@@ -181,7 +183,8 @@ export type AutofixPreview = { changes: Array<{ rule: string; detail: string; po
  * Findings grouped by issue type, each with the one route it takes. An Autofix route is only offered when the dry run
  * shows the rules would change something for it; otherwise the honest route is AI fix.
  */
-function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
+function Grouped({ notes, onSuggest, blocked, settle, preview, project }: { notes: Note[]; onSuggest?: (t: FixType) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview; /** for what is off the theme: its Autofix runs across the app, not on this entry's draft */ project?: Project }) {
+  const [aligning, setAligning] = useState(false)
   const acting = new Set((preview?.changes ?? []).map((c) => c.policy).filter(Boolean))
   const groups = new Map<string, { type: IssueType | null; notes: Note[] }>()
   for (const n of notes) {
@@ -192,6 +195,23 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
   return (
     <div className="divide-y">
       {[...groups.values()].map(({ type, notes: list }) => {
+        // what is off the theme: Autofix is one change across the whole app (theme-align-panel.tsx)
+        if (type?.id === "theme-drift" && project)
+          return (
+            <section key={type.id} className="space-y-2 px-3 py-2.5">
+              <header className="flex items-center gap-2">
+                <h4 className="text-[13px] font-semibold">Values typed by hand</h4>
+                <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
+                <span className="ml-auto" />
+                {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-[12px] font-medium" />}
+                <button onClick={() => setAligning(!aligning)} aria-expanded={aligning} className={cn("flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium", ROUTE.autofix.className)} title="Shows what the rules would change across the app, as your policies say, and what they leave for you. Then one branch with all of it, no AI.">
+                  <Wand2 className="size-3" /> Autofix
+                </button>
+              </header>
+              {aligning && <ThemeAlign project={project} onClose={() => setAligning(false)} />}
+              <NoteList notes={list} settle={list.length > 1 ? settle : undefined} />
+            </section>
+          )
         let route: Route | "other" = type?.route ?? "other"
         const rulesAct = !!type && type.policies.some((p) => acting.has(p))
         if (route === "autofix" && (blocked || (preview && !rulesAct))) route = "ai"
@@ -303,7 +323,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
               .filter((c) => c.kind !== "info")
               .map(({ kind, n }) => (
                 <KindCard key={kind} kind={kind} n={n}>
-                  <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+                  <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} project={project} />
                 </KindCard>
               ))}
           </div>

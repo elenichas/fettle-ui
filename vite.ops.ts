@@ -7,6 +7,9 @@
  *   props the decision names are added, and the import is added. Every other attribute (its handler, its label, its
  *   type) stays exactly as written.
  * - remove: files that nothing imports are deleted.
+ * - swap-classes: a value typed by hand becomes the theme's own class (text-[14px] → text-sm), in every place in a file,
+ *   or in one element's tag (a hand-written button given the library's corners). The plan is the canvas's, by rules
+ *   and the project's policies (src/project/theme-align.ts).
  *
  * The canvas sends replace-button for a plain <button> with no states in code, after measuring it next to its
  * replacement and showing the reviewer what changes, if anything (src/project/look-proof.ts): the decision is theirs,
@@ -15,11 +18,40 @@
  */
 import fs from "node:fs"
 import path from "node:path"
-import { tagEnd } from "./vite.autofix.ts"
+import { addClassTo, tagEnd } from "./vite.autofix.ts"
 
 export type Op =
   | { op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; /** the library file the component is in */ from: string }
   | { op: "remove"; path: string }
+  | { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; line?: number; add?: boolean }
+
+/** A class as one token in a class list: md:text-[15px] and !text-[15px] count, text-[15px]/6 does not (as scripts/theme.mjs). */
+const classToken = (cls: string) => new RegExp(`(?<![\\w\\-\\[\\]#./])${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w\\-/\\[\\]])`, "g")
+/** What a swap may write: one class, with its variants. */
+const CLASS = /^[\w:!.\-[\]#()/%,]+$/
+
+/** Swaps classes in a file's text; returns the new text and how many were swapped. */
+export function swapClasses(text: string, op: Extract<Op, { op: "swap-classes" }>): { text: string; swapped: number } {
+  if (!op.swaps.every((s) => CLASS.test(s.from) && CLASS.test(s.to))) throw new Error("That swap is not a class the canvas can write in by itself.")
+  let swapped = 0
+  const swapIn = (s: string) => op.swaps.reduce((t, w) => t.replace(classToken(w.from), () => (swapped++, w.to)), s)
+  if (op.line == null) return { text: swapIn(text), swapped }
+  // one element: the tag that starts on that line (the scan saw it there)
+  const lines = text.split("\n")
+  const lineStart = lines.slice(0, Math.max(0, op.line - 1)).join("\n").length + (op.line > 1 ? 1 : 0)
+  const at = text.slice(lineStart).search(/<[A-Za-z]/)
+  if (at < 0 || text.slice(lineStart, lineStart + at).includes("\n")) throw new Error(`There is no element at ${op.file}:${op.line} any more: main changed since the scan.`)
+  const start = lineStart + at
+  const { end } = tagEnd(text, start)
+  let tag = swapIn(text.slice(start, end))
+  if (!swapped && op.add) {
+    const name = /^<[\w.]+/.exec(tag)![0]
+    tag = name + addClassTo(tag.slice(name.length), op.swaps[0].to)
+    swapped = 1
+  }
+  if (!swapped) throw new Error(`The element at ${op.file}:${op.line} no longer has ${op.swaps.map((s) => s.from).join(", ")}: main changed since the scan.`)
+  return { text: text.slice(0, start) + tag + text.slice(end), swapped }
+}
 
 /**
  * Classes that say where an element sits in its parent, not what it looks like: they stay on a replaced button (the
@@ -133,6 +165,17 @@ export function applyOps(ops: Op[], repoDir: string, aliasRoot?: string): string
     fs.writeFileSync(abs, replaceButton(fs.readFileSync(abs, "utf8"), o, aliasRoot))
   }
   if (replaces.length) done.push(`Replaced ${replaces.length} hand-written button${replaces.length === 1 ? "" : "s"} with ${[...new Set(replaces.map((r) => r.component))].join(", ")} in ${[...new Set(replaces.map((r) => r.file))].join(", ")}`)
+  // one element's swaps first, from the bottom of each file up, then the swaps across whole files
+  const swaps = ops.filter((o): o is Extract<Op, { op: "swap-classes" }> => o.op === "swap-classes").sort((a, b) => a.file.localeCompare(b.file) || (b.line ?? -1) - (a.line ?? -1))
+  let swapped = 0
+  for (const o of swaps) {
+    const abs = inside(repoDir, o.file)
+    if (!abs || !fs.existsSync(abs)) throw new Error(`${o.file} is not in the repo.`)
+    const r = swapClasses(fs.readFileSync(abs, "utf8"), o)
+    fs.writeFileSync(abs, r.text)
+    swapped += r.swapped
+  }
+  if (swaps.length) done.push(`Aligned ${swapped} use${swapped === 1 ? "" : "s"} of values typed by hand with the theme's own classes, in ${new Set(swaps.map((s) => s.file)).size} files`)
   for (const o of ops.filter((x): x is Extract<Op, { op: "remove" }> => x.op === "remove")) {
     const abs = inside(repoDir, o.path)
     if (!abs || !fs.existsSync(abs)) throw new Error(`${o.path} is not in the repo.`)
