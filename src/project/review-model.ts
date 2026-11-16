@@ -40,6 +40,8 @@ export const KIND_FIX: Record<FindingKind, FixType | null> = {
 /** Sort a finding into a kind by what it talks about. */
 export function kindOf(n: Note): FindingKind {
   const t = n.text.toLowerCase()
+  // off the app's theme (scripts/theme.mjs), whatever its words mention (a hand-written button's corners)
+  if (n.check?.startsWith("theme-")) return "tokens"
   if (/fits the screen|too wide|scrolls sideways|fixed width|responsive/.test(t)) return "layout"
   if (/contrast|touch target|target size|44px|focus|keyboard|arrow-key|arrow key|tab stop|\blabel|alt text|\baria\b|role=|radiogroup|radio group|tab list|clickable div|screen reader|announced|12px minimum|accessib|^accessibility: font/.test(t)) return "a11y"
   if (/duplicate|same props|merge|written by hand|hand-written|repeat|copy in|copies|two versions|surface styles/.test(t)) return "duplicate"

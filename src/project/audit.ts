@@ -66,6 +66,11 @@ export type Pattern = { id: string; title: string; goal: string; doneWhen: strin
 
 /** The scanner's findings, by what they say. Their counts and values change between scans; these ids do not. */
 const KNOWN: Array<{ id: string; title: string; test: RegExp }> = [
+  // the Theme entry's findings (scripts/theme.mjs) carry their own check ids: these give them their titles
+  { id: "theme-type-sizes", title: "Text sizes off the type scale", test: /^Text sizes off the theme's type scale/ },
+  { id: "theme-radii", title: "Corner radii off the radius scale", test: /^Corner radii off the theme's radius scale/ },
+  { id: "theme-colours", title: "Colours outside the theme", test: /^Colours outside the theme/ },
+  { id: "theme-button-corners", title: "Buttons with other corners than the library's", test: /^Buttons with other corners than the library's/ },
   { id: "hard-coded-colours", title: "Hard-coded colours", test: /hard-coded colou?rs?/i },
   { id: "other-theme-colours", title: "Another theme's colours", test: /another theme's colou?rs/i },
   { id: "off-theme-colours", title: "Colours not in the theme", test: /colou?rs? not in the .* theme/i },

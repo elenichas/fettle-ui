@@ -11,7 +11,7 @@
 import type { Note } from "./types"
 
 export type Route = "autofix" | "ai" | "consolidate" | "eye"
-export type IssueType = { id: string; title: string; route: Route; policies: string[]; match: (n: Note) => boolean }
+export type IssueType = { id: string; title: string; route: Route | "other"; policies: string[]; match: (n: Note) => boolean }
 
 const t = (n: Note) => n.text
 const live = (n: Note) => t(n).startsWith("Accessibility: ")
@@ -20,6 +20,9 @@ const overPhoto = (n: Note) => n.level === "warn" && /contrast/i.test(t(n))
 const lint = (rule: string) => (n: Note) => n.check === `lint-${rule}`
 
 export const ISSUES: IssueType[] = [
+  // where the code departs from the theme (scripts/theme.mjs), on the Theme entry: one decision for the whole app
+  // (snap to the theme, or add the value to it), changed with written instructions until a fix across files exists
+  { id: "theme-drift", title: "Off the theme", route: "other", policies: ["type-size", "shape", "colour-tokens"], match: (n) => !!n.check?.startsWith("theme-") },
   // the consistency check (scripts/consistency.mjs): a family member that differs from the rest
   { id: "consistency", title: "Inconsistent with its family", route: "autofix", policies: ["consistency"], match: (n) => !!n.check?.startsWith("consistency-") },
   // shadcn's design-system linter (src/project/lint.ts): typed by its rule, not by its wording

@@ -11,6 +11,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { execSync } from "node:child_process"
 import { readCss, rootTokens } from "./css-tokens.mjs"
+import { driftOf, shapesOf, themeOf } from "./theme.mjs"
 import { uiLint } from "./ui-lint.mjs"
 import { consistency } from "./consistency.mjs"
 
@@ -523,6 +524,10 @@ for (const b of rawButtons) {
   b.match = matchLibrary(b, b.kind)
 }
 
+// the whole theme (what the stylesheet and the library settle), and where the code departs from it
+const theme = { ...themeOf(css), shapes: shapesOf(libraryButtons) }
+const themeDrift = driftOf({ theme, shapes: theme.shapes, typeSizes, radii, classStrings, rawButtons, library: config.library ?? [] })
+
 const out = {
   project: config.id,
   repo: config.repo,
@@ -533,6 +538,8 @@ const out = {
   utilities,
   typeSizes,
   radii,
+  theme,
+  themeDrift,
   surfaces: [...surfaceGroups.values()].sort((a, b) => b.count - a.count),
   rawButtons,
   libraryButtons,

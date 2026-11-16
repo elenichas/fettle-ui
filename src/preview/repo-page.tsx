@@ -7,6 +7,7 @@ import * as React from "react"
 import { useEffect } from "react"
 import { drive } from "./drive"
 import { requestInit } from "./request-init"
+import { ThemeView, type ScanTheme } from "./theme-view"
 
 type Options = {
   /** The project id. */
@@ -168,42 +169,9 @@ export function RepoPage(props: Options) {
 type ThemeScan = { id: string; name: string; scope: string; appearances: Array<{ id: string; name: string; selector: string; tokens: Array<{ name: string; value: string }> }> }
 
 /** Every theme of the app side by side: its scope, and each appearance's colour variables. */
-type Used = { value: string; count: number; at?: string[] }
-/**
- * What the code really uses, next to what the theme defines: the text sizes written by hand (each one is a size the
- * type scale does not have) and the corner radii in use, most used first. Where a design system drifts shows here
- * at a glance: one radius used 78 times and six used once each.
- */
-function Usage({ title, hint, items, flag }: { title: string; hint: string; items: Used[]; flag: (v: string) => boolean }) {
-  if (!items.length) return null
-  const max = Math.max(...items.map((i) => i.count))
-  const sorted = [...items].sort((a, b) => b.count - a.count)
-  return (
-    <section>
-      <h2 style={{ margin: "0 0 2px", fontSize: 16 }}>{title}</h2>
-      <p style={{ margin: "0 0 10px", color: "#555", fontSize: 12 }}>{hint}</p>
-      <div style={{ border: "1px solid #ddd", borderRadius: 10, padding: 12, display: "grid", gap: 6 }}>
-        {sorted.slice(0, 16).map((i) => (
-          <div key={i.value} title={(i.at ?? []).slice(0, 6).join("\n")} style={{ display: "grid", gridTemplateColumns: "190px 1fr 44px", gap: 10, alignItems: "center" }}>
-            <code style={{ fontFamily: "ui-monospace, monospace", fontSize: 11, color: flag(i.value) ? "#b45309" : "#1d1d1f", overflowWrap: "anywhere" }}>
-              {i.value}
-              {flag(i.value) ? " · one-off" : ""}
-            </code>
-            <span style={{ height: 8, borderRadius: 4, background: "#eee", overflow: "hidden" }}>
-              <span style={{ display: "block", height: "100%", width: `${Math.max(2, (i.count / max) * 100)}%`, background: flag(i.value) ? "#f59e0b" : "#1d1d1f" }} />
-            </span>
-            <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: 12 }}>{i.count}×</span>
-          </div>
-        ))}
-        {sorted.length > 16 && <p style={{ margin: "4px 0 0", color: "#555", fontSize: 12 }}>and {sorted.length - 16} more, each used {sorted[16].count} time{sorted[16].count === 1 ? "" : "s"} or fewer</p>}
-      </div>
-    </section>
-  )
-}
-
-export function ThemeSwatches({ themes, usage }: { themes: ThemeScan[]; /** from the scan: sizes and radii as the code uses them */ usage?: { typeSizes?: Used[]; radii?: Used[] } }) {
+export function ThemeSwatches({ themes, theme, source }: { themes: ThemeScan[]; /** the whole theme, from the scan (scripts/theme.mjs): shown instead of the swatches when there is one */ theme?: ScanTheme; source?: string; /** previews written before the whole theme was scanned pass the scan here: no longer shown (what is off the theme is a finding now) */ usage?: unknown }) {
+  if (theme) return <ThemeView name={themes[0]?.name ?? "Theme"} source={source} theme={theme} />
   const colour = (v: string) => /^(#|rgb|hsl|oklch|color\()/i.test(v.trim())
-  const arbitrary = (v: string) => /\[[^\]]+\]/.test(v)
   return (
     // the canvas's own view of the theme's tokens, not the app's UI: the accessibility checks leave it out (a11y.ts)
     <div data-canvas-label style={{ padding: 20, font: "13px -apple-system, system-ui, sans-serif", color: "#1d1d1f", background: "#fff", display: "grid", gap: 24 }}>
@@ -236,8 +204,6 @@ export function ThemeSwatches({ themes, usage }: { themes: ThemeScan[]; /** from
           </div>
         </section>
       ))}
-      <Usage title="Text sizes written by hand" hint="Sizes in brackets, outside the type scale. Each is a candidate for the nearest step (Fix guide › Text sizes off the scale)." items={usage?.typeSizes ?? []} flag={() => true} />
-      <Usage title="Corner radii in use" hint="Every radius the code uses, most used first. One-off values in brackets are marked." items={usage?.radii ?? []} flag={arbitrary} />
     </div>
   )
 }

@@ -137,8 +137,18 @@ export function duplicateNotes(groups: Duplicate[][] | undefined, e: Pick<Entry,
     })
 }
 
+/**
+ * Where the code departs from the theme (scripts/theme.mjs): alerts on the Theme entry, so its card shows the theme
+ * alone and what is off it reads as findings, like any component's.
+ */
+export function withThemeDrift(pages: Page[], drift: Note[] | undefined): Page[] {
+  if (!drift?.length) return pages
+  const notes = drift.map(({ level, text, check }) => ({ level, text, check }))
+  return pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, entries: s.entries.map((e) => (e.id === "themes" ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e)) })) }))
+}
+
 export function componentPages(project: Project, placements: Placement[]): Page[] {
-  const pages = pagesOf(project, placements)
+  const pages = withThemeDrift(pagesOf(project, placements), (project.scan as unknown as { themeDrift?: Note[] }).themeDrift)
   const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }>; duplicates?: Duplicate[][] }
   if (!hasLint(scan.lint) && !scan.consistency?.deviations.length && !scan.duplicates?.length) return pages
   const components = scan.components ?? []

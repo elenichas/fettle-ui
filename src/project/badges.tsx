@@ -84,12 +84,13 @@ const AFTER: Partial<Record<Status, string>> = {
 
 /** The red and blue badges for what is open. */
 export function issueBadges(notes: Note[], status?: Status): Badge[] {
-  const n = { render: 0, fail: 0, eye: 0, lint: 0 }
+  const n = { render: 0, fail: 0, eye: 0, lint: 0, theme: 0 }
   for (const x of notes) {
     const k = kindOf(x)
     if (k === "render") n.render++
     else if (k === "a11y") n.fail++
     else if (k === "eye") n.eye++
+    else if (k === "theme") n.theme++
     else if (k === "code" || k === "review") n.lint++
   }
   const after = (status && AFTER[status]) ?? ""
@@ -101,6 +102,7 @@ export function issueBadges(notes: Note[], status?: Status): Badge[] {
       text: `${n.fail + n.eye} a11y`,
       hint: `Accessibility, checked on the rendered component: ${[n.fail && `${n.fail} failing`, n.eye && `${n.eye} to check by eye`].filter(Boolean).join(", ")}.${after} See Checks.`,
     })
+  if (n.theme) out.push({ tone: "blue", text: `${n.theme} off the theme`, hint: "Where the app's code departs from its theme: values typed by hand, buttons shaped unlike the library's. See Checks." })
   if (n.lint) out.push({ tone: "blue", text: `${n.lint} lint`, hint: `Design-system rules its code breaks (values off the theme, raw colours, inconsistent with its family).${n.fail + n.eye + n.render ? "" : after} See Checks.` })
   return out
 }

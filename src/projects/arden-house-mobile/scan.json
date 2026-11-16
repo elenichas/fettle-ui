@@ -2,7 +2,7 @@
   "project": "arden-house-mobile",
   "repo": "../arden-house-mobile",
   "commit": "43bdc14",
-  "scannedAt": "2026-11-15T16:16:59.289Z",
+  "scannedAt": "2026-11-16T14:23:59.590Z",
   "files": 43,
   "tokens": [
     {
@@ -757,6 +757,1291 @@
       ]
     }
   ],
+  "theme": {
+    "colours": {
+      "palette": [
+        {
+          "name": "chalk",
+          "value": "#f4f5f7",
+          "class": true
+        },
+        {
+          "name": "chalk-2",
+          "value": "#eceef2",
+          "class": true
+        },
+        {
+          "name": "pumice",
+          "value": "#dfe2e8",
+          "class": true
+        },
+        {
+          "name": "stone",
+          "value": "#b9bec9",
+          "class": true
+        },
+        {
+          "name": "obsidian",
+          "value": "#0a0c11",
+          "class": true
+        },
+        {
+          "name": "obsidian-2",
+          "value": "#171b24",
+          "class": true
+        },
+        {
+          "name": "obsidian-3",
+          "value": "#232936",
+          "class": true
+        },
+        {
+          "name": "ink",
+          "value": "#0a0c11",
+          "class": true
+        },
+        {
+          "name": "ink-2",
+          "value": "#353b47",
+          "class": true
+        },
+        {
+          "name": "ink-3",
+          "value": "#596070",
+          "class": true
+        },
+        {
+          "name": "sea",
+          "value": "#1c57f5",
+          "class": true
+        },
+        {
+          "name": "sea-deep",
+          "value": "#1340c2",
+          "class": true
+        },
+        {
+          "name": "sea-light",
+          "value": "#a9c2ff",
+          "class": true
+        },
+        {
+          "name": "sea-wash",
+          "value": "#e6edff",
+          "class": true
+        },
+        {
+          "name": "sulphur",
+          "value": "#9dbaff",
+          "class": true
+        },
+        {
+          "name": "sulphur-deep",
+          "value": "#1340c2",
+          "class": true
+        },
+        {
+          "name": "clay",
+          "value": "#c8321f",
+          "class": true
+        },
+        {
+          "name": "clay-wash",
+          "value": "#fdecea",
+          "class": true
+        },
+        {
+          "name": "olive",
+          "value": "#17794a",
+          "class": true
+        },
+        {
+          "name": "border",
+          "value": "#e0e3e9",
+          "class": true
+        },
+        {
+          "name": "input",
+          "value": "#d3d7df",
+          "class": true
+        }
+      ],
+      "roles": [
+        {
+          "name": "background",
+          "value": "var(--chalk)",
+          "resolved": "#f4f5f7",
+          "ref": "chalk",
+          "class": true
+        },
+        {
+          "name": "foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "card",
+          "value": "white",
+          "resolved": "white",
+          "class": true
+        },
+        {
+          "name": "card-foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "popover",
+          "value": "white",
+          "resolved": "white",
+          "class": true
+        },
+        {
+          "name": "popover-foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "primary",
+          "value": "var(--sea)",
+          "resolved": "#1c57f5",
+          "ref": "sea",
+          "class": true
+        },
+        {
+          "name": "primary-foreground",
+          "value": "white",
+          "resolved": "white",
+          "class": true
+        },
+        {
+          "name": "secondary",
+          "value": "var(--chalk-2)",
+          "resolved": "#eceef2",
+          "ref": "chalk-2",
+          "class": true
+        },
+        {
+          "name": "secondary-foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "muted",
+          "value": "var(--chalk-2)",
+          "resolved": "#eceef2",
+          "ref": "chalk-2",
+          "class": true
+        },
+        {
+          "name": "muted-foreground",
+          "value": "var(--ink-3)",
+          "resolved": "#596070",
+          "ref": "ink-3",
+          "class": true
+        },
+        {
+          "name": "accent",
+          "value": "var(--sea-wash)",
+          "resolved": "#e6edff",
+          "ref": "sea-wash",
+          "class": true
+        },
+        {
+          "name": "accent-foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "destructive",
+          "value": "var(--clay)",
+          "resolved": "#c8321f",
+          "ref": "clay",
+          "class": true
+        },
+        {
+          "name": "destructive-foreground",
+          "value": "white",
+          "resolved": "white",
+          "class": true
+        },
+        {
+          "name": "ring",
+          "value": "var(--sea)",
+          "resolved": "#1c57f5",
+          "ref": "sea",
+          "class": true
+        },
+        {
+          "name": "chart-1",
+          "value": "var(--sea)",
+          "resolved": "#1c57f5",
+          "ref": "sea",
+          "class": true
+        },
+        {
+          "name": "chart-2",
+          "value": "var(--sulphur)",
+          "resolved": "#9dbaff",
+          "ref": "sulphur",
+          "class": true
+        },
+        {
+          "name": "chart-3",
+          "value": "var(--clay)",
+          "resolved": "#c8321f",
+          "ref": "clay",
+          "class": true
+        },
+        {
+          "name": "chart-4",
+          "value": "var(--olive)",
+          "resolved": "#17794a",
+          "ref": "olive",
+          "class": true
+        },
+        {
+          "name": "chart-5",
+          "value": "var(--stone)",
+          "resolved": "#b9bec9",
+          "ref": "stone",
+          "class": true
+        },
+        {
+          "name": "sidebar",
+          "value": "var(--chalk)",
+          "resolved": "#f4f5f7",
+          "ref": "chalk",
+          "class": true
+        },
+        {
+          "name": "sidebar-foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "sidebar-primary",
+          "value": "var(--sea)",
+          "resolved": "#1c57f5",
+          "ref": "sea",
+          "class": true
+        },
+        {
+          "name": "sidebar-primary-foreground",
+          "value": "white",
+          "resolved": "white",
+          "class": true
+        },
+        {
+          "name": "sidebar-accent",
+          "value": "var(--sea-wash)",
+          "resolved": "#e6edff",
+          "ref": "sea-wash",
+          "class": true
+        },
+        {
+          "name": "sidebar-accent-foreground",
+          "value": "var(--ink)",
+          "resolved": "#0a0c11",
+          "ref": "ink",
+          "class": true
+        },
+        {
+          "name": "sidebar-border",
+          "value": "var(--border)",
+          "resolved": "#e0e3e9",
+          "ref": "border",
+          "class": true
+        },
+        {
+          "name": "sidebar-ring",
+          "value": "var(--sea)",
+          "resolved": "#1c57f5",
+          "ref": "sea",
+          "class": true
+        }
+      ]
+    },
+    "typeScale": {
+      "from": "tailwind",
+      "steps": [
+        {
+          "name": "text-xs",
+          "px": 12,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-sm",
+          "px": 14,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-base",
+          "px": 16,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-lg",
+          "px": 18,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-xl",
+          "px": 20,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-2xl",
+          "px": 24,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-3xl",
+          "px": 30,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-4xl",
+          "px": 36,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-5xl",
+          "px": 48,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-6xl",
+          "px": 60,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-7xl",
+          "px": 72,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-8xl",
+          "px": 96,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-9xl",
+          "px": 128,
+          "from": "tailwind"
+        }
+      ]
+    },
+    "radii": {
+      "from": "both",
+      "steps": [
+        {
+          "name": "rounded-none",
+          "px": 0,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-xs",
+          "px": 2,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-sm",
+          "px": 10,
+          "value": "calc(var(--radius) - 4px)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-md",
+          "px": 12,
+          "value": "calc(var(--radius) - 2px)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-lg",
+          "px": 14,
+          "value": "var(--radius)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-xl",
+          "px": 18,
+          "value": "1.125rem",
+          "from": "app"
+        },
+        {
+          "name": "rounded-2xl",
+          "px": 24,
+          "value": "1.5rem",
+          "from": "app"
+        },
+        {
+          "name": "rounded-3xl",
+          "px": 28,
+          "value": "1.75rem",
+          "from": "app"
+        },
+        {
+          "name": "rounded-4xl",
+          "px": 32,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-full",
+          "px": 9999,
+          "from": "tailwind"
+        }
+      ],
+      "base": {
+        "value": "0.875rem",
+        "px": 14
+      }
+    },
+    "fonts": [
+      {
+        "name": "font-sans",
+        "value": "var(--font-instrument), ui-sans-serif, system-ui, sans-serif"
+      },
+      {
+        "name": "font-display",
+        "value": "var(--font-bricolage), var(--font-instrument), ui-sans-serif, system-ui, sans-serif"
+      },
+      {
+        "name": "font-mono",
+        "value": "ui-monospace, SFMono-Regular, Menlo, monospace"
+      }
+    ],
+    "shadows": [],
+    "easing": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)"
+      }
+    ],
+    "layers": [
+      {
+        "name": "z-nav",
+        "value": "30"
+      },
+      {
+        "name": "z-overlay",
+        "value": "40"
+      },
+      {
+        "name": "z-sheet",
+        "value": "50"
+      },
+      {
+        "name": "z-toast",
+        "value": "60"
+      }
+    ],
+    "spacing": [],
+    "breakpoints": [],
+    "other": [],
+    "utilities": [
+      {
+        "name": "font-display"
+      },
+      {
+        "name": "glass",
+        "note": "Frosted glass on light backgrounds: cards, bars, sheets."
+      },
+      {
+        "name": "glass-strong",
+        "note": "A more opaque pane for sheets and panels that hold a lot of text."
+      },
+      {
+        "name": "glass-dark",
+        "note": "Smoked glass on dark backgrounds and photos."
+      },
+      {
+        "name": "glass-smoke",
+        "note": "Darker smoked glass for text and controls that sit on photos or the 3D view."
+      },
+      {
+        "name": "ambient",
+        "note": "Soft colour behind the glass: sea blue, aqua and a little evening warmth."
+      },
+      {
+        "name": "ambient-dark"
+      },
+      {
+        "name": "no-scrollbar"
+      },
+      {
+        "name": "pb-nav"
+      },
+      {
+        "name": "photo-scrim"
+      },
+      {
+        "name": "photo-fade",
+        "note": "Photo that melts into the obsidian surface below it."
+      },
+      {
+        "name": "animate-typing"
+      }
+    ],
+    "appearances": [],
+    "darkVariant": true,
+    "shapes": [
+      {
+        "component": "Button",
+        "where": "components/aspra/ui.tsx:45",
+        "corners": "rounded-full",
+        "sizes": [
+          {
+            "name": "lg",
+            "height": 56,
+            "text": "text-[16px]"
+          },
+          {
+            "name": "md",
+            "height": 48,
+            "text": "text-[15px]"
+          },
+          {
+            "name": "sm",
+            "height": 36,
+            "text": "text-[14px]"
+          }
+        ],
+        "variants": [
+          "primary",
+          "dark",
+          "light",
+          "sulphur",
+          "outline",
+          "ghost"
+        ]
+      }
+    ]
+  },
+  "themeDrift": [
+    {
+      "level": "warn",
+      "check": "theme-type-sizes",
+      "text": "Text sizes off the theme's type scale: 282 uses of 30 sizes typed in px. 23 sizes the type scale does not have (15px ×51, nearest text-sm; 13px ×30, nearest text-xs; 14.5px ×21, nearest text-sm; 13.5px ×20, nearest text-sm; …); 7 sizes the scale has, typed in px (text-[14px] is text-sm, text-[16px] is text-base, text-[12px] is text-xs). The library uses 15px, 13px, 14.5px too: add them to the theme as steps, or snap them to the nearest.",
+      "items": [
+        {
+          "value": "text-[15px]",
+          "px": 15,
+          "count": 51,
+          "at": [
+            "components/aspra/app.tsx:202",
+            "components/aspra/entry/booking-flow.tsx:211",
+            "components/aspra/entry/booking-flow.tsx:318",
+            "components/aspra/entry/booking-flow.tsx:423",
+            "components/aspra/entry/booking-flow.tsx:715",
+            "components/aspra/entry/booking-flow.tsx:719",
+            "components/aspra/entry/gate.tsx:95",
+            "components/aspra/entry/guest-entry.tsx:39"
+          ],
+          "nearest": "text-sm",
+          "nearestPx": 14,
+          "library": true
+        },
+        {
+          "value": "text-[14px]",
+          "px": 14,
+          "count": 49,
+          "at": [
+            "components/aspra/app.tsx:173",
+            "components/aspra/app.tsx:376",
+            "components/aspra/app.tsx:385",
+            "components/aspra/entry/booking-flow.tsx:214",
+            "components/aspra/entry/booking-flow.tsx:256",
+            "components/aspra/entry/booking-flow.tsx:444",
+            "components/aspra/entry/booking-flow.tsx:457",
+            "components/aspra/entry/booking-flow.tsx:493"
+          ],
+          "step": "text-sm",
+          "nearest": "text-sm",
+          "nearestPx": 14,
+          "library": false
+        },
+        {
+          "value": "text-[13px]",
+          "px": 13,
+          "count": 30,
+          "at": [
+            "components/aspra/app.tsx:229",
+            "components/aspra/entry/booking-flow.tsx:366",
+            "components/aspra/entry/booking-flow.tsx:429",
+            "components/aspra/entry/booking-flow.tsx:675",
+            "components/aspra/entry/booking-flow.tsx:679",
+            "components/aspra/entry/gate.tsx:57",
+            "components/aspra/entry/guest-entry.tsx:68",
+            "components/aspra/entry/guest-entry.tsx:244"
+          ],
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": true
+        },
+        {
+          "value": "text-[16px]",
+          "px": 16,
+          "count": 26,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:238",
+            "components/aspra/entry/booking-flow.tsx:262",
+            "components/aspra/entry/booking-flow.tsx:557",
+            "components/aspra/entry/booking-flow.tsx:599",
+            "components/aspra/entry/booking-flow.tsx:611",
+            "components/aspra/entry/booking-flow.tsx:624",
+            "components/aspra/entry/booking-flow.tsx:688",
+            "components/aspra/entry/guest-entry.tsx:48"
+          ],
+          "step": "text-base",
+          "nearest": "text-base",
+          "nearestPx": 16,
+          "library": false
+        },
+        {
+          "value": "text-[14.5px]",
+          "px": 14.5,
+          "count": 21,
+          "at": [
+            "components/aspra/app.tsx:231",
+            "components/aspra/app.tsx:320",
+            "components/aspra/entry/booking-flow.tsx:428",
+            "components/aspra/entry/booking-flow.tsx:688",
+            "components/aspra/entry/guest-entry.tsx:265",
+            "components/aspra/stay-sheet.tsx:34",
+            "components/aspra/stay-sheet.tsx:78",
+            "components/aspra/stay-sheet.tsx:80"
+          ],
+          "nearest": "text-sm",
+          "nearestPx": 14,
+          "library": true
+        },
+        {
+          "value": "text-[13.5px]",
+          "px": 13.5,
+          "count": 20,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:523",
+            "components/aspra/entry/booking-flow.tsx:602",
+            "components/aspra/entry/booking-flow.tsx:607",
+            "components/aspra/entry/booking-flow.tsx:625",
+            "components/aspra/entry/booking-flow.tsx:652",
+            "components/aspra/entry/booking-flow.tsx:671",
+            "components/aspra/shared.tsx:194",
+            "components/aspra/suite3d/suite-tour.tsx:393"
+          ],
+          "nearest": "text-sm",
+          "nearestPx": 14,
+          "library": true
+        },
+        {
+          "value": "text-[12.5px]",
+          "px": 12.5,
+          "count": 16,
+          "at": [
+            "components/aspra/app.tsx:232",
+            "components/aspra/entry/booking-flow.tsx:406",
+            "components/aspra/entry/gate.tsx:123",
+            "components/aspra/entry/stay-calendar.tsx:91",
+            "components/aspra/suite3d/suite-tour.tsx:319",
+            "components/aspra/suite3d/suite-tour.tsx:399",
+            "components/aspra/suite3d/suite-tour.tsx:458",
+            "components/aspra/suite3d/suite-tour.tsx:509"
+          ],
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": true
+        },
+        {
+          "value": "text-[12px]",
+          "px": 12,
+          "count": 13,
+          "at": [
+            "components/aspra/entry/stay-calendar.tsx:106",
+            "components/aspra/suite3d/furniture.tsx:604",
+            "components/aspra/suite3d/suite-tour.tsx:545",
+            "components/aspra/suite3d/suite-tour.tsx:737",
+            "components/aspra/tabs/plan.tsx:85",
+            "components/aspra/tabs/today.tsx:432",
+            "components/viewer/loading-overlay.tsx:53",
+            "components/viewer/touchpoint-panel.tsx:85"
+          ],
+          "step": "text-xs",
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": true
+        },
+        {
+          "value": "text-[17px]",
+          "px": 17,
+          "count": 5,
+          "at": [
+            "components/aspra/entry/gate.tsx:95",
+            "components/aspra/entry/gate.tsx:113",
+            "components/aspra/tabs/concierge.tsx:176",
+            "components/aspra/tabs/plan.tsx:97",
+            "components/aspra/tabs/today.tsx:287"
+          ],
+          "nearest": "text-base",
+          "nearestPx": 16,
+          "library": true
+        },
+        {
+          "value": "text-[38px]",
+          "px": 38,
+          "count": 5,
+          "at": [
+            "components/aspra/entry/guest-entry.tsx:215",
+            "components/aspra/tabs/journal.tsx:34",
+            "components/aspra/tabs/plan.tsx:37",
+            "components/aspra/tabs/plan.tsx:61",
+            "components/aspra/tabs/today.tsx:274"
+          ],
+          "nearest": "text-4xl",
+          "nearestPx": 36,
+          "library": false
+        },
+        {
+          "value": "text-[26px]",
+          "px": 26,
+          "count": 5,
+          "at": [
+            "components/aspra/entry/guest-entry.tsx:233",
+            "components/aspra/entry/guest-entry.tsx:251",
+            "components/aspra/tabs/journal.tsx:148",
+            "components/aspra/ui.tsx:418",
+            "components/aspra/ui.tsx:449"
+          ],
+          "nearest": "text-2xl",
+          "nearestPx": 24,
+          "library": true
+        },
+        {
+          "value": "text-[34px]",
+          "px": 34,
+          "count": 4,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:210",
+            "components/aspra/entry/guest-entry.tsx:138",
+            "components/aspra/tabs/concierge.tsx:194",
+            "app/themes/page.tsx:283"
+          ],
+          "nearest": "text-4xl",
+          "nearestPx": 36,
+          "library": false
+        },
+        {
+          "value": "text-[22px]",
+          "px": 22,
+          "count": 4,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:564",
+            "components/aspra/suite3d/suite-tour.tsx:717",
+            "components/aspra/tabs/today.tsx:234",
+            "components/aspra/ui.tsx:32"
+          ],
+          "nearest": "text-xl",
+          "nearestPx": 20,
+          "library": true
+        },
+        {
+          "value": "text-[11px]",
+          "px": 11,
+          "count": 3,
+          "at": [
+            "components/aspra/app.tsx:215",
+            "components/aspra/guest-feedback-panel.tsx:38",
+            "app/themes/page.tsx:266"
+          ],
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": false
+        },
+        {
+          "value": "text-[11.5px]",
+          "px": 11.5,
+          "count": 3,
+          "at": [
+            "components/aspra/app.tsx:261",
+            "components/viewer/touchpoint-panel.tsx:118",
+            "components/viewer/upload-zone.tsx:140"
+          ],
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": true
+        },
+        {
+          "value": "text-[18px]",
+          "px": 18,
+          "count": 3,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:365",
+            "components/aspra/shared.tsx:146",
+            "components/viewer/touchpoint-panel.tsx:82"
+          ],
+          "step": "text-lg",
+          "nearest": "text-lg",
+          "nearestPx": 18,
+          "library": true
+        },
+        {
+          "value": "text-[36px]",
+          "px": 36,
+          "count": 3,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:712",
+            "components/aspra/entry/guest-entry.tsx:38",
+            "components/aspra/entry/guest-entry.tsx:90"
+          ],
+          "step": "text-4xl",
+          "nearest": "text-4xl",
+          "nearestPx": 36,
+          "library": false
+        },
+        {
+          "value": "text-[15.5px]",
+          "px": 15.5,
+          "count": 3,
+          "at": [
+            "components/aspra/entry/guest-entry.tsx:220",
+            "components/aspra/tabs/concierge.tsx:232",
+            "app/themes/page.tsx:286"
+          ],
+          "nearest": "text-base",
+          "nearestPx": 16,
+          "library": false
+        },
+        {
+          "value": "text-[28px]",
+          "px": 28,
+          "count": 3,
+          "at": [
+            "components/aspra/tabs/today.tsx:473",
+            "components/aspra/tabs/today.tsx:505",
+            "components/viewer/upload-zone.tsx:60"
+          ],
+          "nearest": "text-3xl",
+          "nearestPx": 30,
+          "library": true
+        },
+        {
+          "value": "text-[10px]",
+          "px": 10,
+          "count": 2,
+          "at": [
+            "components/aspra/app.tsx:271",
+            "components/aspra/guest-feedback-panel.tsx:36"
+          ],
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": false
+        },
+        {
+          "value": "text-[40px]",
+          "px": 40,
+          "count": 2,
+          "at": [
+            "components/aspra/entry/gate.tsx:49",
+            "components/aspra/entry/gate.tsx:91"
+          ],
+          "nearest": "text-4xl",
+          "nearestPx": 36,
+          "library": true
+        },
+        {
+          "value": "text-[24px]",
+          "px": 24,
+          "count": 2,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:457",
+            "components/aspra/tabs/journal.tsx:129"
+          ],
+          "step": "text-2xl",
+          "nearest": "text-2xl",
+          "nearestPx": 24,
+          "library": false
+        },
+        {
+          "value": "text-[30px]",
+          "px": 30,
+          "count": 2,
+          "at": [
+            "components/aspra/tabs/today.tsx:99",
+            "components/aspra/tabs/today.tsx:455"
+          ],
+          "step": "text-3xl",
+          "nearest": "text-3xl",
+          "nearestPx": 30,
+          "library": false
+        },
+        {
+          "value": "text-[25px]",
+          "px": 25,
+          "count": 1,
+          "at": [
+            "components/aspra/entry/booking-flow.tsx:422"
+          ],
+          "nearest": "text-2xl",
+          "nearestPx": 24,
+          "library": false
+        },
+        {
+          "value": "text-[56px]",
+          "px": 56,
+          "count": 1,
+          "at": [
+            "components/aspra/entry/gate.tsx:91"
+          ],
+          "nearest": "text-6xl",
+          "nearestPx": 60,
+          "library": true
+        },
+        {
+          "value": "text-[64px]",
+          "px": 64,
+          "count": 1,
+          "at": [
+            "components/aspra/entry/gate.tsx:91"
+          ],
+          "nearest": "text-6xl",
+          "nearestPx": 60,
+          "library": true
+        },
+        {
+          "value": "text-[23px]",
+          "px": 23,
+          "count": 1,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:318"
+          ],
+          "nearest": "text-2xl",
+          "nearestPx": 24,
+          "library": false
+        },
+        {
+          "value": "text-[44px]",
+          "px": 44,
+          "count": 1,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:715"
+          ],
+          "nearest": "text-5xl",
+          "nearestPx": 48,
+          "library": false
+        },
+        {
+          "value": "text-[19px]",
+          "px": 19,
+          "count": 1,
+          "at": [
+            "components/aspra/tabs/plan.tsx:88"
+          ],
+          "nearest": "text-lg",
+          "nearestPx": 18,
+          "library": false
+        },
+        {
+          "value": "text-[10.5px]",
+          "px": 10.5,
+          "count": 1,
+          "at": [
+            "components/viewer/time-of-day.tsx:62"
+          ],
+          "nearest": "text-xs",
+          "nearestPx": 12,
+          "library": true
+        }
+      ]
+    },
+    {
+      "level": "warn",
+      "check": "theme-radii",
+      "text": "Corner radii off the theme's radius scale: 16 uses of 10 radii typed in px (rounded-[28px] ×4, same as rounded-3xl; rounded-t-[28px] ×2, same as rounded-t-3xl; rounded-[20px] ×2, nearest rounded-xl (18px); rounded-[14px] ×2, same as rounded-lg; …).",
+      "items": [
+        {
+          "value": "rounded-[28px]",
+          "px": 28,
+          "count": 4,
+          "at": [
+            "components/aspra/app.tsx:189",
+            "components/aspra/suite3d/suite-tour.tsx:450",
+            "components/aspra/tabs/concierge.tsx:171",
+            "components/aspra/ui.tsx:415"
+          ],
+          "step": "rounded-3xl",
+          "nearest": "rounded-3xl",
+          "nearestPx": 28
+        },
+        {
+          "value": "rounded-t-[28px]",
+          "px": 28,
+          "count": 2,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:450",
+            "components/aspra/ui.tsx:415"
+          ],
+          "step": "rounded-t-3xl",
+          "nearest": "rounded-t-3xl",
+          "nearestPx": 28
+        },
+        {
+          "value": "rounded-[20px]",
+          "px": 20,
+          "count": 2,
+          "at": [
+            "components/aspra/tabs/today.tsx:95",
+            "components/aspra/tabs/today.tsx:453"
+          ],
+          "nearest": "rounded-xl",
+          "nearestPx": 18
+        },
+        {
+          "value": "rounded-[14px]",
+          "px": 14,
+          "count": 2,
+          "at": [
+            "components/viewer/touchpoint-panel.tsx:108",
+            "components/viewer/touchpoint-panel.tsx:133"
+          ],
+          "step": "rounded-lg",
+          "nearest": "rounded-lg",
+          "nearestPx": 14
+        },
+        {
+          "value": "rounded-[26px]",
+          "px": 26,
+          "count": 1,
+          "at": [
+            "components/aspra/tabs/concierge.tsx:306"
+          ],
+          "nearest": "rounded-2xl",
+          "nearestPx": 24
+        },
+        {
+          "value": "rounded-[5px]",
+          "px": 5,
+          "count": 1,
+          "at": [
+            "components/aspra/ui.tsx:187"
+          ],
+          "nearest": "rounded-xs",
+          "nearestPx": 2
+        },
+        {
+          "value": "rounded-[32px]",
+          "px": 32,
+          "count": 1,
+          "at": [
+            "components/aspra/ui.tsx:502"
+          ],
+          "step": "rounded-4xl",
+          "nearest": "rounded-4xl",
+          "nearestPx": 32
+        },
+        {
+          "value": "rounded-t-[24px]",
+          "px": 24,
+          "count": 1,
+          "at": [
+            "components/viewer/touchpoint-panel.tsx:60"
+          ],
+          "step": "rounded-t-2xl",
+          "nearest": "rounded-t-2xl",
+          "nearestPx": 24
+        },
+        {
+          "value": "rounded-[22px]",
+          "px": 22,
+          "count": 1,
+          "at": [
+            "components/viewer/upload-zone.tsx:83"
+          ],
+          "nearest": "rounded-2xl",
+          "nearestPx": 24
+        },
+        {
+          "value": "rounded-[36px]",
+          "px": 36,
+          "count": 1,
+          "at": [
+            "app/themes/page.tsx:164"
+          ],
+          "nearest": "rounded-4xl",
+          "nearestPx": 32
+        }
+      ]
+    },
+    {
+      "level": "warn",
+      "check": "theme-colours",
+      "text": "Colours outside the theme: 16 uses of 14 colours the theme does not define (text-[#5a6170] ×2, close to ink-3; text-[#3a3f49] ×2, close to ink-2; bg-[oklch(0.75_0.15_150)] ×1; bg-[#00ffff] ×1; text-[#ff00ff] ×1; …). Use the theme's colour, or add the colour to the theme if it is meant.",
+      "items": [
+        {
+          "value": "text-[#5a6170]",
+          "count": 2,
+          "at": [
+            "app/themes/page.tsx:295",
+            "app/themes/page.tsx:300"
+          ],
+          "nearest": "ink-3",
+          "distance": 1
+        },
+        {
+          "value": "text-[#3a3f49]",
+          "count": 2,
+          "at": [
+            "app/themes/page.tsx:299",
+            "app/themes/page.tsx:307"
+          ],
+          "nearest": "ink-2",
+          "distance": 7
+        },
+        {
+          "value": "bg-[oklch(0.75_0.15_150)]",
+          "count": 1,
+          "at": [
+            "components/aspra/app.tsx:217"
+          ]
+        },
+        {
+          "value": "bg-[#00ffff]",
+          "count": 1,
+          "at": [
+            "components/aspra/guest-feedback-panel.tsx:36"
+          ],
+          "nearest": "sea",
+          "distance": 171
+        },
+        {
+          "value": "text-[#ff00ff]",
+          "count": 1,
+          "at": [
+            "components/aspra/guest-feedback-panel.tsx:36"
+          ],
+          "nearest": "stone",
+          "distance": 210
+        },
+        {
+          "value": "bg-[#ff0000]",
+          "count": 1,
+          "at": [
+            "components/aspra/guest-feedback-panel.tsx:38"
+          ],
+          "nearest": "clay",
+          "distance": 81
+        },
+        {
+          "value": "text-[#ff6666]",
+          "count": 1,
+          "at": [
+            "components/aspra/guest-feedback-panel.tsx:38"
+          ],
+          "nearest": "clay",
+          "distance": 104
+        },
+        {
+          "value": "text-[#6a3d5a]",
+          "count": 1,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:849"
+          ],
+          "nearest": "ink-3",
+          "distance": 45
+        },
+        {
+          "value": "text-[#b77a32]",
+          "count": 1,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:849"
+          ],
+          "nearest": "clay",
+          "distance": 76
+        },
+        {
+          "value": "text-[#7a2f45]",
+          "count": 1,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:864"
+          ],
+          "nearest": "ink-2",
+          "distance": 70
+        },
+        {
+          "value": "text-[#e8453c]",
+          "count": 1,
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:864"
+          ],
+          "nearest": "clay",
+          "distance": 47
+        },
+        {
+          "value": "border-[#1b1d22]",
+          "count": 1,
+          "at": [
+            "app/themes/page.tsx:164"
+          ],
+          "nearest": "obsidian-2",
+          "distance": 5
+        },
+        {
+          "value": "text-[#4a4f5a]",
+          "count": 1,
+          "at": [
+            "app/themes/page.tsx:286"
+          ],
+          "nearest": "ink-3",
+          "distance": 32
+        },
+        {
+          "value": "text-[#7a808c]",
+          "count": 1,
+          "at": [
+            "app/themes/page.tsx:297"
+          ],
+          "nearest": "ink-3",
+          "distance": 54
+        }
+      ]
+    },
+    {
+      "level": "warn",
+      "check": "theme-button-corners",
+      "text": "Buttons with other corners than the library's Button (rounded-full, components/aspra/ui.tsx:45): 2 hand-written buttons rounded-xl ×2 (“Reset to the hotel standard” at components/aspra/suite3d/suite-tour.tsx:402; “(no text)” at components/aspra/tabs/plan.tsx:74). Give them the library's corners, or make the other shape a variant of Button.",
+      "items": [
+        {
+          "value": "rounded-xl",
+          "label": "Reset to the hotel standard",
+          "kind": "Other",
+          "at": [
+            "components/aspra/suite3d/suite-tour.tsx:402"
+          ],
+          "count": 1
+        },
+        {
+          "value": "rounded-xl",
+          "label": "(no text)",
+          "kind": "Other",
+          "at": [
+            "components/aspra/tabs/plan.tsx:74"
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ],
   "surfaces": [
     {
       "key": "glass · rounded-2xl · p-4",
@@ -1299,7 +2584,7 @@
       "cls": "grid size-11 place-items-center rounded-full bg-sea text-[14px] font-semibold uppercase text-white",
       "kind": "Icon button",
       "match": {
-        "component": "Splash",
+        "component": "IconButton",
         "props": {},
         "exact": true,
         "notes": [
@@ -1617,7 +2902,7 @@
       "cls": "group relative grid size-11 place-items-center transition-[opacity,transform] duration-300 pointer-events-none scale-75 opacity-0 opacity-100",
       "kind": "Other",
       "match": {
-        "component": "Splash",
+        "component": "IconButton",
         "props": {},
         "exact": true,
         "notes": []
@@ -1963,7 +3248,7 @@
       "cls": "grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white transition-opacity disabled:opacity-35",
       "kind": "Icon button",
       "match": {
-        "component": "Splash",
+        "component": "IconButton",
         "props": {},
         "exact": true,
         "notes": [
@@ -2228,34 +3513,6 @@
   ],
   "libraryButtons": [
     {
-      "name": "Splash",
-      "file": "components/aspra/entry/gate.tsx",
-      "line": 9,
-      "base": "on-dark fixed inset-0 z-[var(--z-toast)] grid place-items-center bg-obsidian text-white",
-      "props": {}
-    },
-    {
-      "name": "Gate",
-      "file": "components/aspra/entry/gate.tsx",
-      "line": 72,
-      "base": "flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/10",
-      "props": {}
-    },
-    {
-      "name": "StayCalendar",
-      "file": "components/aspra/entry/stay-calendar.tsx",
-      "line": 31,
-      "base": "grid size-11 place-items-center rounded-full hover:bg-ink/5 disabled:opacity-30",
-      "props": {}
-    },
-    {
-      "name": "SuitePrefs",
-      "file": "components/aspra/shared.tsx",
-      "line": 120,
-      "base": "mb-7 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl glass px-4 py-3 text-left",
-      "props": {}
-    },
-    {
       "name": "Button",
       "file": "components/aspra/ui.tsx",
       "line": 45,
@@ -2352,45 +3609,10 @@
       "props": {}
     },
     {
-      "name": "Segmented",
-      "file": "components/aspra/ui.tsx",
-      "line": 252,
-      "base": "relative h-9 rounded-full text-[13.5px] font-medium transition-colors",
-      "props": {}
-    },
-    {
-      "name": "Sheet",
-      "file": "components/aspra/ui.tsx",
-      "line": 369,
-      "base": "absolute inset-0 bg-obsidian/35 backdrop-blur-[2px]",
-      "props": {}
-    },
-    {
       "name": "TextLink",
       "file": "components/aspra/ui.tsx",
       "line": 455,
       "base": "min-h-11 shrink-0 text-[14px] font-medium text-sea underline-offset-4 hover:underline",
-      "props": {}
-    },
-    {
-      "name": "TouchpointPanel",
-      "file": "components/viewer/touchpoint-panel.tsx",
-      "line": 38,
-      "base": "flex h-8 w-8 items-center justify-center rounded-full bg-chalk-2 hover:bg-stone transition-colors duration-300",
-      "props": {}
-    },
-    {
-      "name": "UploadZone",
-      "file": "components/viewer/upload-zone.tsx",
-      "line": 11,
-      "base": "group relative flex flex-col items-center justify-center gap-5 w-full max-w-sm aspect-[4/3] rounded-[22px] cursor-pointer transition-all duration-500 ease-out",
-      "props": {}
-    },
-    {
-      "name": "ViewerHeader",
-      "file": "components/viewer/viewer-header.tsx",
-      "line": 13,
-      "base": "pointer-events-auto flex items-center gap-2 rounded-full px-3 py-2 bg-white/90 ring-1 ring-border backdrop-blur-md text-ink-3 hover:text-ink-2 transition-colors duration-300",
       "props": {}
     }
   ],
@@ -5235,7 +6457,9 @@
   "unusedKit": {
     "dir": "components/ui",
     "files": 57,
-    "importedBy": []
+    "importedBy": [
+      "hooks/use-toast.ts"
+    ]
   },
   "moved": {},
   "consistency": {
