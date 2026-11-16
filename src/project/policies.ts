@@ -117,7 +117,7 @@ export const POLICIES: Policy[] = [
     autofix: true,
     default: "snap",
     options: [
-      { id: "snap", label: "Snap to the type scale", rule: "Snap every text size to the nearest step of the project's type scale, never below 12px." },
+      { id: "snap", label: "Snap to the type scale", rule: "Snap every text size to the nearest step of the project's type scale (exactly halfway between two: the larger), never below 12px." },
       { id: "keep", label: "Keep sizes, only fix under 12px", rule: "Leave sizes as they are except text under 12px, which goes up to 12px." },
     ],
   },
@@ -140,7 +140,7 @@ export const POLICIES: Policy[] = [
     autofix: true,
     default: "snap",
     options: [
-      { id: "snap", label: "Snap to the theme's steps", rule: "Snap corner radii to the theme's radius steps and spacing to the 4px grid." },
+      { id: "snap", label: "Snap to the theme's steps", rule: "Snap corner radii to the theme's nearest radius step (exactly halfway between two: the larger) and spacing to the 4px grid." },
       { id: "keep", label: "Leave them", rule: "Do not change radii or spacing automatically." },
     ],
   },

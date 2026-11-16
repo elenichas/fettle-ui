@@ -264,7 +264,9 @@ function ValueRow({ item: it, open, onPick, entries }: { item: DriftItem; open: 
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {it.to ? (
             <>
-              <span className="text-muted-foreground">→</span>
+              <span className="text-muted-foreground" title={it.halfway ? `Halfway between ${it.halfway.join(" and ")}: the larger` : undefined}>
+                {it.halfway ? "↑" : "→"}
+              </span>
               <code className={cn(code, "rounded bg-emerald-500/10 px-1 text-emerald-800")}>{it.to}</code>
             </>
           ) : (
@@ -275,6 +277,11 @@ function ValueRow({ item: it, open, onPick, entries }: { item: DriftItem; open: 
       {open && used && (
         <div className="space-y-1.5 px-3 pb-2.5">
           {!it.to && <p className="text-[12px] text-amber-800">{it.why}</p>}
+          {it.halfway && (
+            <p className="text-muted-foreground text-[12px]">
+              Exactly halfway between <code className={code}>{it.halfway[0]}</code> and <code className={code}>{it.halfway[1]}</code>: it goes to the larger, <code className={code}>{it.to}</code>.
+            </p>
+          )}
           {it.label && <p className="text-muted-foreground text-[12px]">Its corners are <code className={code}>{it.value}</code>.</p>}
           <p className="text-muted-foreground text-[12px]">Used in</p>
           <div className="flex flex-wrap gap-1.5">

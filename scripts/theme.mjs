@@ -147,13 +147,16 @@ export function shapesOf(libraryButtons = []) {
   return [{ component: b.name, where: `${b.file}:${b.line}`, corners: radiusOf(b.base), sizes, variants: Object.keys(b.props?.variant ?? {}) }]
 }
 
-/** The step nearest a px value, or the two it sits exactly between (then which is a judgment, not a rule). */
+/**
+ * The step nearest a px value. Exactly halfway between two steps, the larger one (for readability, as the linter's
+ * own replacements do); `halfway` names both.
+ */
 function nearestOf(px, steps) {
   const known = steps.filter((s) => s.px != null && s.px !== 9999)
   if (!known.length) return {}
   const gap = Math.min(...known.map((s) => Math.abs(s.px - px)))
-  const at = known.filter((s) => Math.abs(s.px - px) === gap)
-  return at.length > 1 ? { tie: at.map((s) => s.name) } : { step: at[0] }
+  const at = known.filter((s) => Math.abs(s.px - px) === gap).sort((a, b) => a.px - b.px)
+  return { step: at[at.length - 1], ...(at.length > 1 ? { halfway: at.map((s) => s.name) } : {}) }
 }
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const fileOf = (at) => at.replace(/:\d+$/, "")
@@ -192,8 +195,8 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
       const fix = same
         ? { to: same.name, how: "same" }
         : near.step
-          ? { to: near.step.name, how: "nearest" }
-          : { why: `${px}px is halfway between ${near.tie?.join(" and ")}: choose one, or add ${px}px to the theme`, near: near.tie }
+          ? { to: near.step.name, how: "nearest", ...(near.halfway ? { halfway: near.halfway } : {}) }
+          : { why: "the theme has no type scale to compare it with" }
       return { value: t.value, px, count: t.count, at: placesOf(t.value), files, library: usedByLibrary(files), ...fix }
     })
     .sort((a, b) => b.count - a.count)
@@ -214,7 +217,7 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
       const side = (name) => r.value.replace(/-\[[^\]]+\]$/, name.slice("rounded".length))
       const same = rsteps.find((s) => s.px === px)
       const near = nearestOf(px, rsteps)
-      const fix = same ? { to: side(same.name), how: "same" } : near.step ? { to: side(near.step.name), how: "nearest" } : { why: `${px}px is halfway between ${near.tie?.join(" and ")}`, near: near.tie }
+      const fix = same ? { to: side(same.name), how: "same" } : near.step ? { to: side(near.step.name), how: "nearest", ...(near.halfway ? { halfway: near.halfway.map(side) } : {}) } : { why: "the theme has no radius scale to compare it with" }
       return { value: r.value, px, count: r.count, at: placesOf(r.value), files: filesWith(r.value), ...fix }
     })
     .sort((a, b) => b.count - a.count)

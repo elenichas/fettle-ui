@@ -102,9 +102,9 @@ describe("driftOf", () => {
   it("gives each text size what it becomes: its name, the nearest step, or why the rules cannot say", () => {
     expect(item("theme-type-sizes", "text-[14px]")).toMatchObject({ to: "text-sm", how: "same", files: ["a.tsx"] })
     expect(item("theme-type-sizes", "text-[13.5px]")).toMatchObject({ to: "text-sm", how: "nearest" })
+    // exactly halfway: the larger step
     const mid = item("theme-type-sizes", "text-[15px]")
-    expect(mid.to).toBeUndefined()
-    expect(mid.why).toContain("halfway between text-sm and text-base")
+    expect(mid).toMatchObject({ to: "text-base", how: "nearest", halfway: ["text-sm", "text-base"] })
     // every file it is in, including where a variant is in front of it
     expect(mid.files).toEqual(["ui.tsx", "a.tsx"])
     expect(mid.library).toBe(true)
@@ -139,7 +139,7 @@ describe("driftOf", () => {
     it("swaps the same value always, the nearest step under snap, and leaves the rest with a reason", () => {
       const snap = planThemeAlign(drift, defaults)
       expect(snap.swaps.map((s) => `${s.from}>${s.to}`)).toContain("text-[13.5px]>text-sm")
-      expect(snap.left.map((l) => l.value)).toContain("text-[15px]")
+      expect(snap.swaps.map((s) => `${s.from}>${s.to}`)).toContain("text-[15px]>text-base")
       const keep = planThemeAlign(drift, (p) => (p === "colour-tokens" ? "nearest" : "keep"))
       expect(keep.swaps.map((s) => s.from)).toEqual(["text-[14px]", "rounded-t-[18px]", "text-[#1d58f4]"])
       expect(keep.left.find((l) => l.value === "text-[13.5px]")?.why).toContain("keeps these")
@@ -151,7 +151,7 @@ describe("driftOf", () => {
         { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-none", to: "rounded-full" }], line: 8, add: true },
       ])
       const a = plan.ops.find((o) => o.file === "a.tsx" && o.line == null)!
-      expect(a.swaps.map((w) => w.from)).toEqual(["text-[14px]", "text-[13.5px]", "rounded-t-[18px]", "text-[#1d58f4]"])
+      expect(a.swaps.map((w) => w.from)).toEqual(["text-[15px]", "text-[14px]", "text-[13.5px]", "rounded-t-[18px]", "text-[#1d58f4]"])
       expect(planThemeAlign(drift, defaults, ["theme-radii"]).swaps).toHaveLength(1)
     })
   })

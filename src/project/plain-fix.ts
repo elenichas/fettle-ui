@@ -21,7 +21,7 @@ export function plainFix(type: string | undefined, c: Choice): string | null {
         ? "Swaps hard-coded values inside style={{…}} for the theme's own tokens."
         : "Replaces style={{…}} on headings, text, fields and buttons with the classes the app already uses for them, so they follow the theme."
     case "theme-drift":
-      return "Writes each value typed by hand as the theme's own class, everywhere in the app at once, on one branch: the same value by its name (text-[14px] → text-sm) always, the nearest step when your policy says snap, a colour only when it is the theme's. Values exactly between two steps are left for you."
+      return "Writes each value typed by hand as the theme's own class, everywhere in the app at once, on one branch: the same value by its name (text-[14px] → text-sm) always, the nearest step when your policy says snap, exactly halfway between two steps the larger, a colour only when it is the theme's."
     case "tokens":
       return "Swaps hard-coded colours, corner radii and spacing for the theme's own values (#1a1a1a → text-ink, 5px → rounded-sm)."
     case "contrast":

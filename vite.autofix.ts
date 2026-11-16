@@ -194,7 +194,8 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
   const snapType = (px: number) => (pol("type-size") === "keep" ? Math.max(px, cfg.minText) : snapTypeStep(px))
   // halfway between two steps: the larger, so text never gets harder to read
   const snapTypeStep = (px: number) => [...cfg.typeScale].sort((x, y) => x - y).filter((s) => s >= cfg.minText).reduce((a, b) => (Math.abs(b - px) <= Math.abs(a - px) ? b : a))
-  const snapRadius = (px: number) => cfg.radius.reduce((a, b) => (Math.abs(b - px) < Math.abs(a - px) ? b : a))
+  // exactly halfway between two steps: the larger, as for type
+  const snapRadius = (px: number) => [...cfg.radius].sort((x, y) => x - y).reduce((a, b) => (Math.abs(b - px) <= Math.abs(a - px) ? b : a))
   const snapGrid = (px: number) => Math.max(cfg.grid, Math.round(px / cfg.grid) * cfg.grid)
 
   /** photo: a photo was drawn in it, so later children sit over it; heading: the last heading text seen in it. */

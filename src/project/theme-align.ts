@@ -14,8 +14,10 @@ export type DriftItem = {
   files: string[]
   /** every place it is used, file:line */
   at?: string[]
-  /** the theme's values it sits between (a tie), or the nearest one when it is not close: for a person to choose */
+  /** the theme's nearest value when it is not close enough to swap: for a person to choose */
   near?: string[]
+  /** exactly halfway between these two steps: it goes to the larger */
+  halfway?: string[]
   to?: string
   how?: "same" | "nearest" | "close" | "library"
   why?: string

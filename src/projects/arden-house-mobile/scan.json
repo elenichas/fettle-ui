@@ -2,7 +2,7 @@
   "project": "arden-house-mobile",
   "repo": "../arden-house-mobile",
   "commit": "43bdc14",
-  "scannedAt": "2026-11-16T15:06:01.005Z",
+  "scannedAt": "2026-11-16T15:10:12.090Z",
   "files": 43,
   "tokens": [
     {
@@ -1411,8 +1411,9 @@
             "components/viewer/upload-zone.tsx"
           ],
           "library": true,
-          "why": "15px is halfway between text-sm and text-base: choose one, or add 15px to the theme",
-          "near": [
+          "to": "text-base",
+          "how": "nearest",
+          "halfway": [
             "text-sm",
             "text-base"
           ]
@@ -1547,8 +1548,9 @@
             "app/themes/page.tsx"
           ],
           "library": true,
-          "why": "13px is halfway between text-xs and text-sm: choose one, or add 13px to the theme",
-          "near": [
+          "to": "text-sm",
+          "how": "nearest",
+          "halfway": [
             "text-xs",
             "text-sm"
           ]
@@ -1773,8 +1775,9 @@
             "components/aspra/tabs/today.tsx"
           ],
           "library": true,
-          "why": "17px is halfway between text-base and text-lg: choose one, or add 17px to the theme",
-          "near": [
+          "to": "text-lg",
+          "how": "nearest",
+          "halfway": [
             "text-base",
             "text-lg"
           ]
@@ -1857,8 +1860,9 @@
             "components/aspra/ui.tsx"
           ],
           "library": true,
-          "why": "22px is halfway between text-xl and text-2xl: choose one, or add 22px to the theme",
-          "near": [
+          "to": "text-2xl",
+          "how": "nearest",
+          "halfway": [
             "text-xl",
             "text-2xl"
           ]
@@ -2112,8 +2116,9 @@
             "components/aspra/tabs/plan.tsx"
           ],
           "library": false,
-          "why": "19px is halfway between text-lg and text-xl: choose one, or add 19px to the theme",
-          "near": [
+          "to": "text-xl",
+          "how": "nearest",
+          "halfway": [
             "text-lg",
             "text-xl"
           ]
@@ -2211,8 +2216,9 @@
           "files": [
             "components/aspra/tabs/concierge.tsx"
           ],
-          "why": "26px is halfway between rounded-2xl and rounded-3xl",
-          "near": [
+          "to": "rounded-3xl",
+          "how": "nearest",
+          "halfway": [
             "rounded-2xl",
             "rounded-3xl"
           ]
