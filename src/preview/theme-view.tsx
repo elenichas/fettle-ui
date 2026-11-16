@@ -35,6 +35,9 @@ const HIGHLIGHT = `
 [data-hl-section] > div { border-color: #fca5a5 !important }
 [data-hl] { position: relative; outline: 2px solid #dc2626; outline-offset: 3px; border-radius: 6px; background: #fef2f2 }
 [data-hl][data-hl-note]::after { content: attr(data-hl-note); position: absolute; top: -9px; right: -9px; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; font: 600 11px/16px -apple-system, system-ui, sans-serif; white-space: nowrap; z-index: 1 }
+[data-hl="fixed"] { outline-color: #059669; background: #ecfdf5 }
+[data-hl="fixed"][data-hl-note]::after { background: #059669 }
+[data-hl-section]:not(:has([data-hl=""])) > div { border-color: #6ee7b7 !important }
 `
 const mono = "ui-monospace, SFMono-Regular, Menlo, monospace"
 const muted = "#5b5f66"

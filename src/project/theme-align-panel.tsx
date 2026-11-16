@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { chosen } from "./policies"
 import { usePolicies } from "./policies-panel"
 import { openChanges } from "./changes-menu"
-import { useWorkspace, workspaceApi } from "./workspace"
+import { useWorkspace, workspaceApi, type WorkspaceChange } from "./workspace"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote } from "./theme-align"
 import { componentPages } from "./pages"
 import { PART, focusTheme, openEntryOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
@@ -87,12 +87,27 @@ const places = (items: DriftItem[]) => items.reduce((n, i) => n + i.count, 0)
 /** The tokens a value is about: what it becomes, or the ones it sits between (or is nearest to). */
 const tokensOf = (check: string, it: DriftItem) => (it.to ? [it.to] : (it.near ?? [])).map((t) => tokenOf(check, t))
 
-/** The focus for a whole part: every token its values go to, each with how many places go there. */
-function partFocus(check: string, items: DriftItem[]): ThemeFocus {
-  const n = new Map<string, number>()
-  for (const it of items) for (const t of tokensOf(check, it)) n.set(t, (n.get(t) ?? 0) + it.count)
-  return { section: PART[check].section, tokens: [...n].map(([name, c]) => ({ name, note: `${c}×` })) }
+type Fixed = WorkspaceChange | undefined
+/** A value fixed on the canvas: its swap is in the part's change. */
+const isDone = (fixed: Fixed, it: DriftItem) => !!fixed && !!it.to && fixed.ops.some((o) => o.op === "swap-classes" && o.swaps.some((w) => w.from === it.value))
+
+/**
+ * The focus for a whole part: every token its values go to, each with how many places go there. Red while any of
+ * them is open; green once all of them are fixed on the canvas.
+ */
+function partFocus(check: string, items: DriftItem[], fixed: Fixed): ThemeFocus {
+  const n = new Map<string, { count: number; open: boolean }>()
+  for (const it of items)
+    for (const t of tokensOf(check, it)) {
+      const was = n.get(t) ?? { count: 0, open: false }
+      n.set(t, { count: was.count + it.count, open: was.open || !isDone(fixed, it) })
+    }
+  return { section: PART[check].section, tokens: [...n].map(([name, v]) => ({ name, note: v.open ? `${v.count}×` : `✓ ${v.count}`, fixed: !v.open })) }
 }
+const valueFocus = (check: string, it: DriftItem, fixed: Fixed): ThemeFocus => ({
+  section: PART[check].section,
+  tokens: tokensOf(check, it).map((name) => (isDone(fixed, it) ? { name, note: `✓ ${it.count}`, fixed: true } : { name, note: it.to ? `${it.count}×` : "?" })),
+})
 
 /**
  * The Theme entry's Checks: the source of truth (the theme, on the canvas), who breaks it (each part's values and the
@@ -112,20 +127,33 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
   )
   // leaving the panel leaves the theme as it is
   useEffect(() => () => void focusTheme(null), [])
-  const toggle = (check: string, items: DriftItem[]) => {
+  const fixedOf = (check?: string) => ws.changes.find((c) => c.check === check)
+  const left = (p: DriftNote) => p.items!.filter((it) => !isDone(fixedOf(p.check), it)).reduce((n, it) => n + it.count, 0)
+  const remaining = parts.reduce((n, p) => n + left(p), 0)
+  // what is still open first; parts fixed on the canvas after
+  const ordered = [...parts].sort((a, b) => Number(left(a) === 0) - Number(left(b) === 0))
+  const toggle = (check: string) => {
     const next = open === check ? null : check
     setOpen(next)
-    focusTheme(next ? partFocus(check, items) : null)
+    if (!next) focusTheme(null)
   }
   return (
     <div className="space-y-3">
       <section className="rounded-lg border p-3">
-        <p className="text-[13px] leading-snug">
-          <b className="text-[20px] font-semibold tabular-nums text-red-600">{total}</b> place{total === 1 ? "" : "s"} in the code break the theme, in <b>{parts.length}</b> of its parts.
-        </p>
-        <p className="text-muted-foreground mt-1 text-[12.5px]">
-          Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
-        </p>
+        {remaining ? (
+          <p className="text-[13px] leading-snug">
+            <b className="text-[20px] font-semibold tabular-nums text-red-600">{remaining}</b> place{remaining === 1 ? "" : "s"} in the code {fixedHere ? "still " : ""}break{remaining === 1 ? "s" : ""} the theme{fixedHere ? "" : <>, in <b>{parts.length}</b> of its parts</>}.
+          </p>
+        ) : (
+          <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+            <Check className="size-4" /> Nothing on the canvas breaks the theme now.
+          </p>
+        )}
+        {!fixedHere && (
+          <p className="text-muted-foreground mt-1 text-[12.5px]">
+            Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
+          </p>
+        )}
         {fixedHere > 0 && (
           <p className="mt-1.5 text-[12.5px] text-emerald-700">
             <b className="tabular-nums">{fixedHere}</b> fixed on the canvas, not in the repo yet.{" "}
@@ -140,8 +168,8 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
           {settle?.(parts.map((p) => p.text))}
         </div>
       </section>
-      {parts.map((p) => (
-        <Part key={p.check} note={p} open={open === p.check} onToggle={() => toggle(p.check!, p.items!)} entries={entries} project={project} settle={settle} />
+      {ordered.map((p) => (
+        <Part key={p.check} note={p} open={open === p.check} onToggle={() => toggle(p.check!)} entries={entries} project={project} settle={settle} />
       ))}
     </div>
   )
@@ -154,27 +182,30 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
   const [row, setRow] = useState<number | null>(null)
   const [all, setAll] = useState(false)
   const fixed = useWorkspace(project.manifest.id).changes.find((c) => c.check === check)
+  const left = items.filter((it) => !isDone(fixed, it)).reduce((n, it) => n + it.count, 0)
+  const clean = !left
+  // open: the theme shows this part, and again whenever it is fixed or undone
+  useEffect(() => {
+    if (open) focusTheme(row === null ? partFocus(check, items, fixed) : valueFocus(check, items[row], fixed))
+  }, [open, fixed]) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (i: number) => {
     const next = row === i ? null : i
     setRow(next)
-    const it = items[i]
-    focusTheme(next === null ? partFocus(check, items) : { section: part.section, tokens: tokensOf(check, it).map((name) => ({ name, note: it.to ? `${it.count}×` : "?" })) })
+    focusTheme(next === null ? partFocus(check, items, fixed) : valueFocus(check, items[i], fixed))
   }
   const shown = all ? items : items.slice(0, 10)
   return (
-    <section className={cn("overflow-hidden rounded-lg border", open && "border-red-300")}>
-      <button onClick={onToggle} aria-expanded={open} className={cn("flex w-full items-start gap-2 px-3 py-2.5 text-left", open ? "bg-red-50" : "hover:bg-accent/50")}>
+    <section className={cn("overflow-hidden rounded-lg border", open && (clean ? "border-emerald-300" : "border-red-300"))}>
+      <button onClick={onToggle} aria-expanded={open} className={cn("flex w-full items-start gap-2 px-3 py-2.5 text-left", open ? (clean ? "bg-emerald-50" : "bg-red-50") : "hover:bg-accent/50")}>
         <ChevronRight className={cn("text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform", open && "rotate-90")} />
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold">{part.title}</span>
-          <span className="text-muted-foreground block text-[12px]">
-            {items.length} value{items.length === 1 ? "" : "s"} · {part.what}
-          </span>
+          <span className="text-muted-foreground block text-[12px]">{clean ? "Fixed on the canvas, not in the repo yet." : `${items.length} value${items.length === 1 ? "" : "s"} · ${part.what}`}</span>
         </span>
         {fixed ? (
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-700" title="Fixed on the canvas, not in the repo yet">
             <Check className="size-3" /> {fixed.swapped}
-            {places(items) > fixed.swapped ? <span className="font-normal text-amber-800">· {places(items) - fixed.swapped} left</span> : null}
+            {left ? <span className="font-normal text-amber-800">· {left} left</span> : null}
           </span>
         ) : (
           <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700 tabular-nums">{places(items)}</span>
@@ -183,11 +214,12 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
       {open && (
         <div className="border-t">
           <p className="text-muted-foreground flex items-center gap-1.5 px-3 pt-2 text-[12px]">
-            <Crosshair className="size-3.5 text-red-600" /> Marked in red on the theme. Pick a value to see its token and who uses it.
+            <Crosshair className={cn("size-3.5", clean ? "text-emerald-600" : "text-red-600")} />
+            {clean ? "Its tokens are marked green on the theme: every place now uses them, on the canvas." : fixed ? "Red on the theme: still open. Green: fixed on the canvas." : "Marked in red on the theme. Pick a value to see its token and who uses it."}
           </p>
           <ul className="divide-y">
             {shown.map((it, i) => (
-              <ValueRow key={`${it.value}${i}`} item={it} done={!!fixed && !!it.to && fixed.ops.some((o) => o.op === "swap-classes" && o.swaps.some((w) => w.from === it.value))} open={row === i} onPick={() => pick(i)} entries={entries} />
+              <ValueRow key={`${it.value}${i}`} item={it} done={isDone(fixed, it)} open={row === i} onPick={() => pick(i)} entries={entries} />
             ))}
           </ul>
           {items.length > 10 && (

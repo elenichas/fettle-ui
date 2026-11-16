@@ -8,7 +8,7 @@ export const THEME_FOCUS = "canvas:theme-focus"
 export const OPEN_ENTRY = "canvas:open-entry"
 
 /** A part of the theme (theme-view.tsx's data-theme-section) and its tokens to mark, each with a short note ("49×"). */
-export type ThemeFocus = { section: string; tokens: Array<{ name: string; note?: string }> } | null
+export type ThemeFocus = { section: string; tokens: Array<{ name: string; note?: string; /** everything that goes to it is fixed on the canvas: marked green, not red */ fixed?: boolean }> } | null
 
 export const focusTheme = (f: ThemeFocus) => window.dispatchEvent(new CustomEvent(THEME_FOCUS, { detail: f }))
 export const openEntryOnCanvas = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_ENTRY, { detail: { id } }))
@@ -35,7 +35,7 @@ export function markTheme(doc: Document, f: ThemeFocus): Element[] {
   for (const t of f.tokens) {
     const el = (section ?? doc).querySelector(`[data-token="${CSS.escape(t.name)}"]`)
     if (!el) continue
-    el.setAttribute("data-hl", "")
+    el.setAttribute("data-hl", t.fixed ? "fixed" : "")
     if (t.note) el.setAttribute("data-hl-note", t.note)
     marked.push(el)
   }
