@@ -77,7 +77,13 @@ try {
     if (fs.existsSync(path.join(dir, ".git"))) return (status.repo = dir), `Already cloned at ${dir}`
     // the folder it goes in may not exist yet (git runs in it: a missing one reads as "git not found")
     fs.mkdirSync(into, { recursive: true })
-    await sh("git", ["clone", "--quiet", source, dir], into, log, 600_000)
+    // blobless: the whole history (drafts read old commits, fixes are pushed from it), file contents fetched as needed
+    await sh("git", ["clone", "--quiet", "--filter=blob:none", source, dir], into, log, 600_000).catch(async (e) => {
+      // a server or a local path that cannot filter: an ordinary clone
+      if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true })
+      log(`a partial clone was refused (${String(e.message).split("\n")[0].slice(0, 120)}): cloning in full`)
+      await sh("git", ["clone", "--quiet", source, dir], into, log, 600_000)
+    })
     status.repo = dir
     return `Cloned into ${dir}`
   }).then(() => status.repo)
@@ -212,35 +218,59 @@ try {
   const check = (targets) => selfCheck(server, config.id, targets.flatMap((t) => (t.drive && !t.once ? [t, { ...t, key: `${t.key} (phone)`, width: 390 }] : [t])), { log })
   const theme = JSON.parse(read(path.join(dir, "config.json"))).themes?.[0]?.appearances?.[0]?.id ?? "default"
 
+  /* The flows (AI) need only the scan and the first screen's sample (screen-app, in the first specimens): they are
+     traced while the components are checked and repaired, instead of after. */
+  const scanNow = () => JSON.parse(read(path.join(dir, "scan.json")))
+  const flowsInput = () => {
+    const scan = scanNow()
+    return { root, repo, config, base: info.react ? "screen-app" : "page", components: info.react ? [...new Set(scan.components.map((c) => c.name))] : config.components.map((c) => c.name), navigation: scan.navigation ?? [] }
+  }
+  let earlyFlows
+  const settle = (ms) => new Promise((r) => setTimeout(r, ms))
+  const fails = (r) => Object.values(r ?? {}).filter((x) => !x.ok).length
+
   if (info.react) {
     const targets = () => [...setup.entries.map((e) => ({ key: e.id, id: e.id, width: 900, theme })), ...setup.screens.map((s) => ({ key: s.id, id: s.id, width: 1280, fixed: true, theme }))]
-    let result = await step("Check every component renders", async () => {
-      const r = await check(targets())
-      status.lastCheck = r
-      const bad = Object.values(r).filter((x) => !x.ok).length
-      return `${Object.keys(r).length - bad} of ${Object.keys(r).length} render${bad ? `; ${bad} do not` : ""}`
-    }).then(() => status.lastCheck)
+    const checkAll = () =>
+      step("Check every component renders", async () => {
+        const r = await check(targets())
+        status.lastCheck = r
+        const bad = Object.values(r).filter((x) => !x.ok).length
+        return `${Object.keys(r).length - bad} of ${Object.keys(r).length} render${bad ? `; ${bad} do not` : ""}`
+      }).then(() => status.lastCheck)
+    const specimensFile = path.join(dir, "specimens.tsx")
+    const markSpecimens = (by) => {
+      const text = read(specimensFile)
+      for (const e of setup.entries) {
+        e.specimen = new RegExp(`["']?${e.id}["']?\\s*:`).test(text)
+        e.sample = e.specimen ? by : undefined
+      }
+      write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+    }
+    // With the AI step, the samples written from the code are replaced before anyone sees them: checking them first
+    // only cost time (its result was never used). Without it, they are what the canvas shows, and are checked.
+    let result = ai ? undefined : await checkAll()
     if (ai) {
       for (let round = 1; round <= 2; round++) {
         const failed = round === 1 ? undefined : Object.fromEntries(Object.entries(result).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
         if (round === 2 && !Object.keys(failed).length) break
+        const previous = read(specimensFile)
         await step(round === 1 ? "Write sample content (AI)" : "Repair what did not render (AI)", async () => writeSpecimens({ root, repo, config, entries: setup.entries, failed }))
-        const text = read(path.join(dir, "specimens.tsx"))
-        for (const e of setup.entries) {
-          e.specimen = new RegExp(`["']?${e.id}["']?\\s*:`).test(text)
-          e.sample = e.specimen ? "ai" : undefined
-        }
+        // (settled into a value, so a failure waits to be reported by its own step instead of ending the process)
+        if (round === 1) earlyFlows = writeFlows(flowsInput()).then((r) => ({ r }), (e) => ({ e }))
+        markSpecimens("ai")
         // the samples are the AI's now: say so instead of the code's
         status.notes = status.notes.filter((n) => !n.startsWith("Sample content from the code"))
         if (round === 1) status.notes.push(`Sample content written by AI for ${setup.entries.filter((e) => e.specimen).length} of ${setup.entries.length} components (it replaced the samples written from the code).`)
-        write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
-        await new Promise((r) => setTimeout(r, 2500))
-        result = await step("Check every component renders", async () => {
-          const r = await check(targets())
-          status.lastCheck = r
-          const bad = Object.values(r).filter((x) => !x.ok).length
-          return `${Object.keys(r).length - bad} of ${Object.keys(r).length} render${bad ? `; ${bad} do not` : ""}`
-        }).then(() => status.lastCheck)
+        await settle(1000)
+        const next = await checkAll()
+        // a repair is kept only if it helped: one that breaks more than it fixes goes back to the version before it
+        if (round === 2 && fails(next) > fails(result)) {
+          write(specimensFile, previous)
+          markSpecimens("ai")
+          status.lastCheck = result
+          log(`The repair left ${fails(next)} not rendering instead of ${fails(result)}: kept the version before it`)
+        } else result = next
       }
     }
     setup.failed = Object.fromEntries(Object.entries(result ?? {}).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
@@ -338,14 +368,19 @@ try {
 
   /* flows, for both kinds: written, then each screen driven; a flow stops before its first screen that fails */
   if (ai) {
-    const scan = JSON.parse(read(path.join(dir, "scan.json")))
-    const base = info.react ? "screen-app" : "page"
-    const components = info.react ? [...new Set(scan.components.map((c) => c.name))] : config.components.map((c) => c.name)
     let failed
+    let previousFlows = ""
     for (let round = 1; round <= 2; round++) {
-      await step(round === 1 ? "Trace the user flows (AI)" : "Repair flow steps that failed (AI)", async () => writeFlows({ root, repo, config, base, components, navigation: scan.navigation ?? [], failed }))
+      await step(round === 1 ? "Trace the user flows (AI)" : "Repair flow steps that failed (AI)", async () => {
+        if (round === 1 && earlyFlows) {
+          const { r, e } = await earlyFlows
+          if (e) throw e
+          return r
+        }
+        return writeFlows({ ...flowsInput(), failed })
+      })
       if (info.react) (setup.flowsBy = "ai"), write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
-      await new Promise((r) => setTimeout(r, 3000))
+      await settle(1000)
       const flows = await loadFlows(dir)
       const r = await step("Drive every flow screen", async () => {
         const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
@@ -354,8 +389,16 @@ try {
         const n = Object.keys(status.lastCheck).length
         return `${n - bad} of ${n} screens reached (desktop and phone)${bad ? `; ${bad} not` : ""}`
       }).then(() => status.lastCheck)
-      failed = Object.fromEntries(Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+      const nowFailed = Object.fromEntries(Object.entries(r).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
+      // a repair is kept only if it helped: one that reaches fewer screens goes back to the flows before it
+      if (round === 2 && Object.keys(nowFailed).length > Object.keys(failed).length) {
+        write(path.join(dir, "flows.ts"), previousFlows)
+        log(`The repair left ${Object.keys(nowFailed).length} screens unreached instead of ${Object.keys(failed).length}: kept the flows before it`)
+        break
+      }
+      failed = nowFailed
       if (!Object.keys(failed).length) break
+      previousFlows = read(path.join(dir, "flows.ts"))
     }
     if (failed && Object.keys(failed).length) {
       // keep each flow up to its first screen that cannot be reached; say so
@@ -377,7 +420,7 @@ try {
       for (let round = 1; round <= 3; round++) {
         flows = linkFlows(repo, config, routes, blocked)
         write(path.join(dir, "flows.ts"), flowsModule(flows))
-        await new Promise((r) => setTimeout(r, 2500))
+        await settle(1000)
         const r = await step(round === 1 ? "Drive the flows between pages (from the code)" : "Drive them again, around links that could not be pressed", async () => {
           const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
           status.lastCheck = await check(targets)
