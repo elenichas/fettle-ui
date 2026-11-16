@@ -237,7 +237,7 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
     return m ? projects.find((p) => p.id === m[1]) : undefined
   }
   /** Next.js modules that need its runtime, and their stand-ins for previews (src/preview/next). */
-  const NEXT_SHIMS: Record<string, string> = { "next/navigation": "navigation.ts", "next/link": "link.tsx", "next/image": "image.tsx", "next/headers": "headers.ts", "next/server": "server.ts" }
+  const NEXT_SHIMS: Record<string, string> = { "next/navigation": "navigation.ts", "next/link": "link.tsx", "next/image": "image.tsx", "next/headers": "headers.ts", "next/server": "server.ts", "next/og": "og.ts" }
   const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".avif": "image/avif", ".glb": "model/gltf-binary" }
   return {
     name: "external-repos",

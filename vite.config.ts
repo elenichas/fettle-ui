@@ -15,7 +15,12 @@ export default defineConfig({
     // A scanned repo has its own node_modules; one React for everything, or hooks fail in its components
     dedupe: ["react", "react-dom"],
     // "@/" is resolved by externalRepos() so it can mean a different root inside a scanned repo
-    alias: projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
+    alias: [
+      // a package that calls next/font/local (geist's fonts): pre-bundled, so the per-file rewrite in vite.canvas.ts
+      // never sees it, and Next's real module does not bundle (it stopped the dev server)
+      { find: /^next\/font\/local$/, replacement: path.resolve(import.meta.dirname, "src/preview/next/font-local.ts") },
+      ...projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
+    ],
   },
   optimizeDeps: {
     // what the canvas itself runs on, bundled up front: finding one of these later reloads every open canvas and frame

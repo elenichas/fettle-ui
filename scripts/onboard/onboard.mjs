@@ -178,7 +178,7 @@ try {
         for (const e of setup.entries) if (covered.includes(e.id)) (e.specimen = true), (e.sample = "code")
         if (covered.length) status.notes.push(`Sample content from the code (no AI) for ${covered.length} of ${setup.entries.length} components.`)
       }
-      write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and setup.json (written by onboarding). */\nimport config from "./config.json"\nimport setup from "./setup.json"\nimport { reactManifest } from "@/project/react-manifest"\n\n// setup.json is read as plain JSON (its "ai" reads as any string): it is the shape onboarding wrote\nexport const manifest = reactManifest(config, setup as Parameters<typeof reactManifest>[1])\n`)
+      write(path.join(dir, "manifest.ts"), `/** The ${config.name} canvas, built from config.json and setup.json (written by onboarding). */\nimport config from "./config.json"\nimport setup from "./setup.json"\nimport { reactManifest } from "@/project/react-manifest"\n\n// both are read as plain JSON (setup's "ai" reads as any string; themes whose appearances set different attributes\n// read as a union TypeScript will not match): they are the shapes onboarding wrote\nexport const manifest = reactManifest(config as Parameters<typeof reactManifest>[0], setup as Parameters<typeof reactManifest>[1])\n`)
     } else {
       const rec = await recordBackend(repo, config, root, log)
       status.notes.push(rec.note)
@@ -200,9 +200,14 @@ try {
   /* 6 ── reload the canvas with the new project, then the AI step and the self-check ── */
   await step("Load it on the canvas", async () => {
     await canvas("/reload", { method: "POST" }).catch(() => null)
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 1000))
-      const s = await canvas("/status").catch(() => null)
+    // the dev server restarts to load the new project; one that no longer answers at all has stopped (often a package
+    // of the repo it could not bundle): say so now, instead of after a minute of waiting
+    let gone = 0
+    for (let i = 0; i < 120; i++) {
+      await new Promise((r) => setTimeout(r, 500))
+      const s = await canvas("/status").catch((e) => (/ECONNREFUSED|fetch failed/i.test(String(e?.cause?.code ?? e?.message ?? e)) ? (gone++, null) : null))
+      if (s) gone = 0
+      if (gone >= 16) throw new Error(`The dev server at ${server} stopped while loading the project and did not come back: its terminal says why (often a package of the repo it could not bundle). Start it again; the project folder is written, so onboarding can be run again with --force.`)
       if (s && config.id in s) {
         // the frames' styles and previews must compile, or every frame fails for one reason: say which
         for (const f of ["preview.css", "previews.tsx"]) {
