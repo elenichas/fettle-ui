@@ -63,7 +63,7 @@ type Props = {
 /**
  * The panel for the selected component: a header with its status, then two tabs.
  * Checks: only what the canvas found. Actions: the three ways to fix, versions, and applying to the repo.
- * Approving, removing and choosing between components happen on the canvas itself.
+ * Removing and choosing between components happen on the canvas itself.
  */
 export function DetailPanel(p: Props) {
   const { project, entry, status, a11y, hasDraft, panelTab, setPanelTab } = p
@@ -225,7 +225,7 @@ export function DetailPanel(p: Props) {
             logs={p.logs}
             onSuggest={(t) => {
               // Autofix is instant, rule-based and can be undone: pressing it here runs it, and Actions shows what it
-              // changed, with Compare and approve next. AI fix (it costs a Claude call) opens its tool
+              // changed, with Compare and send next. AI fix (it costs a Claude call) opens its tool
               // there, ready to start.
               p.setTab(t)
               if (t === "autofix") void runAutofix()

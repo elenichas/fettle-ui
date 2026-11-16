@@ -79,7 +79,7 @@ type Props = {
   pick?: { selector: string; n: number }
   /** For a group of hand-written buttons: the reviewer's plan, shown as the "after" column. */
   plan?: Plan
-  /** Draft keys of fixes approved on the canvas: screens of the real app render with them swapped in. */
+  /** Draft keys of fixes made on the canvas: screens of the real app render with them swapped in. */
   fixes?: string[]
   onA11y: (id: string, r: FrameA11y) => void
   /** A fix for it is merged in main: the review's notes describe code that no longer exists. */
@@ -212,7 +212,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
     if (cloud && !fixing && fixEnded.current) setTimeout(() => setCloud(null), 350)
   }
 
-  /** Approved fixes the running app could not swap in: this frame does not show them. */
+  /** Canvas fixes the running app could not swap in: this frame does not show them. */
   const [notShown, setNotShown] = useState<string[]>([])
   return (
     <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width }} onPointerDown={onSelect}>
@@ -249,7 +249,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
             lines={[
               ...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text),
               ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : []),
-              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} you approved; the repo does not have them yet.`] : []),
+              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} made on the canvas; the repo does not have them yet.`] : []),
               ...(notShown.length ? [`The running app could not take these fixes, so this shows the repo's version of them: ${notShown.join(", ")}.`] : []),
             ]}
           />

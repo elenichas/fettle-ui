@@ -5,11 +5,12 @@
  * push and one pull request. Until then the repo is not touched.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Check, ChevronDown, CircleSlash, ExternalLink, GitPullRequest, LoaderCircle, Send, TriangleAlert, Undo2 } from "lucide-react"
+import { Check, ChevronDown, CircleSlash, ExternalLink, GitPullRequest, LoaderCircle, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { repoApi, type RepoChange, type SendInfo, type SendRecord } from "./draft-api"
 import { OPEN_SEND, useOutbox } from "./outbox"
+import { useDecisions } from "./decisions"
 import { useWorkspace, workspaceApi } from "./workspace"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
@@ -20,20 +21,21 @@ export type SendCandidate = {
   /** what it changes, in a few words */
   what: string
   change: RepoChange
-  /** ticked to start with: approved, or visual edits */
+  /** ticked to start with: everything, except a fix that still fails its checks */
   on: boolean
-  /** a drafted fix nobody approved yet: sending it approves it */
-  approve?: () => void
+  /** live checks the fix still fails */
+  failing?: number
+  /** put it back as the repo has it: drop the fix, the edits, the decision */
+  discard: () => Promise<void>
 }
 
-type Row = { key: string; title: string; what: string; group: "fixes" | "edits" | "decisions" | "theme" | "drafts"; change: RepoChange; on: boolean; approve?: () => void; undo?: () => void }
+type Row = { key: string; title: string; what: string; group: "fixes" | "edits" | "decisions" | "theme"; change: RepoChange; on: boolean; failing?: number; discard: () => Promise<void> }
 
-const GROUPS: Array<{ id: Row["group"]; label: string; hint?: string }> = [
+const GROUPS: Array<{ id: Row["group"]; label: string }> = [
   { id: "fixes", label: "Fixes" },
   { id: "edits", label: "Visual edits" },
   { id: "theme", label: "Theme" },
   { id: "decisions", label: "Decisions" },
-  { id: "drafts", label: "Drafted, not approved yet", hint: "Fixes drafted on the canvas that nobody approved. Tick one to send it: sending it approves it." },
 ]
 
 /** The remote in a few words: "owner/repo", or the path or host it is. */
@@ -43,6 +45,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 export function SendMenu({ project, candidates, openEntryByKey }: { project: Project; candidates: SendCandidate[]; openEntryByKey: (key: string) => void }) {
   const id = project.manifest.id
   const outbox = useOutbox(id)
+  const decisions = useDecisions(id)
   const ws = useWorkspace(id)
   const [open, setOpen] = useState(false)
   const [info, setInfo] = useState<SendInfo | null>(null)
@@ -89,9 +92,9 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
     const seen = new Set<string>()
     for (const [key, c] of Object.entries(outbox)) {
       seen.add(key)
-      out.push({ key, title: c.title, group: "decisions", what: c.note || (c.brief ?? "").split("\n")[0].slice(0, 140), change: c, on: true })
+      out.push({ key, title: c.title, group: "decisions", what: c.note || (c.brief ?? "").split("\n")[0].slice(0, 140), change: c, on: true, discard: () => repoApi.unqueue(id, key).then(() => void (c.id && decisions.get(c.id) && decisions.set(c.id, null))) })
     }
-    for (const c of candidates) if (!seen.has(c.key)) out.push({ ...c, group: c.approve ? "drafts" : c.group })
+    for (const c of candidates) if (!seen.has(c.key)) out.push(c)
     if (ws.changes.length) {
       const places = ws.changes.reduce((n, c) => n + c.swapped, 0)
       out.push({
@@ -101,10 +104,12 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
         what: `${ws.changes.map((c) => c.title).join("; ")} · ${places} place${places === 1 ? "" : "s"}`,
         change: { entry: "changes", id: "changes", title: "Theme changes from the canvas", kind: "brief", brief: ws.changes.map((c) => c.title).join("; "), ops: ws.changes.flatMap((c) => c.ops) as RepoChange["ops"] },
         on: true,
+        discard: () => workspaceApi.undo(id).then(() => {}),
       })
     }
     return out
-  }, [outbox, candidates, ws.changes])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outbox, candidates, ws.changes, id])
 
   // which rows Claude would write: a fix the canvas cannot write in as it is, instructions, visual edits
   useEffect(() => {
@@ -127,6 +132,17 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   const count = rows.filter((r) => r.on).length
   const remote = info?.remote ? short(info.remote) : ""
 
+  /** Put changes back as the repo has them, after asking. */
+  const discard = async (list: Row[]) => {
+    if (!confirm(list.length === 1 ? `Discard the change to ${list[0].title}? It goes back to what the repo has.` : `Discard ${list.length} changes? They go back to what the repo has.`)) return
+    setErr(null)
+    try {
+      for (const r of list) await r.discard()
+    } catch (e) {
+      setErr(String((e as Error).message))
+    }
+  }
+
   const send = async () => {
     const name = (branch || `canvas/${today()}`).trim()
     const byAi = chosen.filter((r) => ai[r.key] !== false).length
@@ -135,8 +151,6 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
     setErr(null)
     try {
       const rec = await repoApi.send(id, { branch: name, items: chosen.map((r) => ({ ...r.change, what: r.what })) })
-      // sending a fix nobody approved yet is approving it (once the send is under way, not when it was refused)
-      for (const r of chosen) r.approve?.()
       setShown(rec.id)
       setPicked({})
       setBranch("")
@@ -167,12 +181,11 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
             {!running && (
               <>
                 {!rows.length ? (
-                  <p className="text-muted-foreground text-[12.5px] leading-snug">Nothing waiting. Approve a fix, change a component in the Edit tab, align the theme or make a decision: it collects here until you send.</p>
+                  <p className="text-muted-foreground text-[12.5px] leading-snug">Nothing waiting. Fix a component, change it in the Edit tab, align the theme or make a decision: it collects here until you send.</p>
                 ) : (
                   GROUPS.map((g) => {
                     const list = rows.filter((r) => r.group === g.id)
                     if (!list.length) return null
-                    const ticked = list.filter(isOn).length
                     const body = (
                         <ul className="divide-y rounded-lg border">
                           {list.map((r) => (
@@ -205,24 +218,29 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                 ) : (
                                   <span className="text-muted-foreground line-clamp-2 leading-snug">{r.what}</span>
                                 )}
+                                {!!r.failing && <span className="block text-amber-700">Still fails {r.failing} check{r.failing === 1 ? "" : "s"}: open it to look, or tick it to send it anyway.</span>}
                                 {!usable(r) && <span className="block text-amber-700">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
                               </span>
+                              {r.group !== "theme" && (
+                                <button onClick={() => void discard([r])} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px]" title="Discard this change: it goes back to what the repo has">
+                                  <Trash2 className="size-3.5" /> Discard
+                                </button>
+                              )}
                             </li>
                           ))}
                         </ul>
                     )
-                    return g.id === "drafts" ? (
-                      <details key={g.id} open={ticked > 0 || undefined}>
-                        <summary className="text-muted-foreground mb-1 cursor-pointer text-[11.5px] font-semibold tracking-wide uppercase">
-                          {g.label} <span className="font-normal">{list.length}{ticked ? ` · ${ticked} ticked` : ""}</span>
-                        </summary>
-                        <p className="text-muted-foreground mb-1.5 text-[12px] leading-snug">{g.hint}</p>
-                        {body}
-                      </details>
-                    ) : (
+                    return (
                       <section key={g.id}>
-                        <h3 className="text-muted-foreground mb-1 text-[11.5px] font-semibold tracking-wide uppercase">
-                          {g.label} <span className="font-normal">{list.length}</span>
+                        <h3 className="text-muted-foreground mb-1 flex items-center text-[11.5px] font-semibold tracking-wide uppercase">
+                          <span>
+                            {g.label} <span className="font-normal">{list.length}</span>
+                          </span>
+                          {list.length > 1 && (
+                            <button onClick={() => void discard(list)} className="hover:text-foreground ml-auto text-[11.5px] font-medium normal-case tracking-normal">
+                              Discard all
+                            </button>
+                          )}
                         </h3>
                         {body}
                       </section>

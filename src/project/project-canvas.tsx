@@ -16,7 +16,7 @@ import { ownerIn, useDecisions, useDispositions } from "./decisions"
 import { Sidebar } from "./sidebar"
 import { UpdateBanner } from "./update-banner"
 import { useRepoStatus } from "./repo-status"
-import { draftVersions, listDrafts, repoApi } from "./draft-api"
+import { draftApi, draftVersions, listDrafts, repoApi } from "./draft-api"
 import { CanvasActions } from "./canvas-actions"
 import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
@@ -263,8 +263,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       queued: !!outbox[draftKey(e.id)],
     })
   /**
-   * What one component has waiting for Send to repo: an approved fix or decision, its visual edits, or a drafted fix
-   * nobody approved yet (offered unticked: sending it approves it). Null when it has nothing, or it is sent already.
+   * What one component has waiting for Send to repo: a fix, its visual edits, a decision. Everything is ticked to
+   * start with, except a fix that still fails its checks. Null when it has nothing, or it is sent already.
    */
   const sendFor = (e: Entry): SendCandidate | null => {
     const k = draftKey(e.id)
@@ -277,13 +277,20 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     const base = { entry: k, id: e.id, title: e.title, where: e.where, note: d?.note || undefined }
     const n = edits.length
     const editLine = n ? `${n} visual edit${n === 1 ? "" : "s"}: ${edits.slice(0, 2).map((m) => `${m.label} (${describeEdit(m)})`).join("; ")}${n > 2 ? "…" : ""}` : ""
-    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, change: { ...base, kind: "edits", edits: true }, on: true } : null
+    // putting it back as the repo has it: the fix, the edits and the decision go
+    const discard = async () => {
+      if (hasDraft) await draftApi(manifest.id, k).remove()
+      if (n) setManual(k, [])
+      if (d?.status && ["merge", "variant", "deprecate"].includes(d.status)) decisions.set(e.id, null)
+      await refreshDrafts()
+    }
+    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, change: { ...base, kind: "edits", edits: true }, on: true, discard } : null
     const change = { ...base, kind: plan.kind, brief: plan.brief, removes: plan.removes, ...(n ? { edits: true } : {}) }
-    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), change, on: true }
+    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), change, on: true, discard }
     const file = e.where?.split(":")[0]
+    const failing = a11y[e.id]?.draft?.issues ?? 0
     const what = [plan.kind === "new" ? "New library component" : `Fix${file ? ` in ${file}` : ""}`, n ? `with ${editLine}` : ""].filter(Boolean).join(" · ")
-    const approved = (d?.status === "apply-fix" || d?.status === "approved") && d.version === versions[k]
-    return approved ? { key: k, title: e.title, group: "fixes", what, change, on: true } : { key: k, title: e.title, group: "fixes", what, change, on: false, approve: () => decisions.set(e.id, "apply-fix", undefined, undefined, versions[k]) }
+    return { key: k, title: e.title, group: "fixes", what, change, on: !failing, failing, discard }
   }
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
@@ -559,8 +566,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setPageId(target.id)
     } else setTimeout(() => fit([id]), 120)
   }
-  // Fixes approved on the canvas that have draft code: screens of the real app show them swapped in.
-  const approvedFixes = onlyMain ? [] : all.filter((e) => statusFor(e) === "approved" && drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
+  // Fixes on the canvas (draft code): screens of the real app show them swapped in.
+  const approvedFixes = onlyMain ? [] : all.filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
   const fixesKey = approvedFixes.join(",")
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixes = useMemo(() => approvedFixes, [fixesKey])
@@ -718,8 +725,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               )
             })}
             <span className="bg-border mx-1 h-5 w-px" />
-            {focusFrom && ["apply-fix", "approved"].includes(decisions.get(isolate[0])?.status ?? "") && (
-              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 font-medium text-white" title="The screen now renders with the approved fix">
+            {focusFrom && drafts.has(draftKey(isolate[0])) && (
+              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 font-medium text-white" title="The screen renders with the fix">
                 See it on the screen <ArrowUpRight className="size-4" />
               </button>
             )}

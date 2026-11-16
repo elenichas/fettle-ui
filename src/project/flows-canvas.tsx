@@ -66,7 +66,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
-  // Fixes approved on the Components canvas (with draft code) are swapped into every screen here.
+  // Fixes made on the Components canvas (draft code) are swapped into every screen here.
   const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const notMapped = useMemo(() => untraced(project), [project])
@@ -200,8 +200,8 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           ))}
           <span className="bg-border mx-0.5 h-5 w-px" />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you approved. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your approved fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
-              <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} approved fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
+            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
+              <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
           <ChecksSwitch on={showA11y} set={setShowA11y} />

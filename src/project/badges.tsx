@@ -3,7 +3,7 @@
  * - green  "No issues": nothing to fix;
  * - red    "2 a11y" / "Broken": the rendered component fails accessibility checks, or does not render;
  * - blue   "3 lint": its code breaks design-system rules;
- * - purple the state of a fix or decision: Draft, Approved, In branch, Merged, New, Proposal, To remove…;
+ * - purple where a change stands: Changed, Sent, Merged, New, Proposal, To remove…;
  * - grey   "Not checked": nothing could be measured.
  * The explanation is on hover. Red and blue can show together, and with purple while a fix still has issues.
  */
@@ -41,14 +41,8 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
       return purple("Proposal", "Drawn on the canvas from existing parts; there is no code in the repo yet.")
     case "dropped":
       return purple("Dropped", "A proposal you decided not to build.")
-    case "fix-drafted":
-      return purple("Draft", "A fix is drafted on the canvas and not approved. The repo is unchanged.")
-    case "sketch":
-      return purple("Draft", "Visual edits made in the Edit tab. They wait in Send to repo, where Claude writes them into the code when you send.")
-    case "approved":
-      return purple("Approved", "You approved it. It waits in Send to repo; the repo does not have it yet.")
-    case "needs-code":
-      return purple("Approved", "Approved, but there is no code yet: draft it with AI fix, then send it.")
+    case "changed":
+      return purple("Changed", "Changed on the canvas (a fix, the Edit tab, or a decision). The repo does not have it yet: it goes with your next Send to repo.")
     case "applying":
       return purple("Sending", "Being written onto the branch you are sending.")
     case "apply-failed":
@@ -58,7 +52,7 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
     case "merged":
       return purple("Merged", "Main has the fix; the canvas is rescanning main.")
     case "removal":
-      return purple("To remove", "You decided it should go. The repo still has it: apply the removal (Actions).")
+      return purple("To remove", "You decided it should go. The repo still has it: your next Send to repo removes it.")
     case "removed":
       return purple("Removed", "You decided to remove it, and main no longer has it.")
     case "flagged":
@@ -68,7 +62,7 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
     case "not-on-canvas":
       return grey("The canvas cannot render it, so its accessibility was not checked.")
     case "kept":
-      return grey("Approved as it is, but the canvas cannot render it, so its accessibility was not checked.")
+      return grey("Kept as it is, but the canvas cannot render it, so its accessibility was not checked.")
     case "unseen":
       return grey("It lives inside a screen, and none of the traced flows reaches it at this width.")
     // needs-fix, regressed, merged-failing: the red and blue badges say what is open; a decision still shows

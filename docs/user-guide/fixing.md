@@ -5,18 +5,21 @@ One path for every component, whichever canvas you start from.
 | Step | Where | What happens |
 |---|---|---|
 | 1. Find | **Audit**, or **Components** with *Show: Needs a fix* | The Audit groups the same problem across components. *Show* (Components toolbar) lists the components at one stage. |
-| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The result is a **Draft**: the repo is unchanged. |
-| 3. Compare | Actions, step 2 | Tick *Compare with the original*. Checks re-run on the fix. |
-| 4. Approve | Actions, step 2, or *Approve fix* on the canvas | The fix joins **Send to repo**. Nothing reaches the repo yet. |
-| 5. Send | **Send to repo** (toolbar) | Everything waiting, with a line each: tick what goes, name the branch, send. One branch, one pull request (below). |
-| 6. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
+| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The component is now **Changed**: the repo is unchanged. |
+| 3. Compare | Actions, step 2 | Tick *Compare with the original*, as often as you like. Checks re-run on the fix. It is a view, not a step. |
+| 4. Send | **Send to repo** (toolbar) | Every change waits there, with a line each: tick what goes, name the branch, send. One branch, one pull request (below). The component is **Sent**. |
+| 5. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
+
+A component is in one of four places: as the repo has it, **Changed** on the canvas, **Sent** in a pull request, or
+in main once that is merged. There is no separate approval: making a change is the choice, and Send to repo is where
+you decide what goes.
 
 ## The component's panel: Checks, Actions, Edit
 
 Click a component and its panel opens with three tabs:
 
 - **Checks**: what the canvas found.
-- **Actions**: the fixes (Autofix, AI fix), comparing, and applying to the repo.
+- **Actions**: the fixes (Autofix, AI fix), comparing with the original, and where the change stands with the repo.
 - **Edit**: change it visually, and measure it. Opening the tab selects the component itself; its frame shows the
   edit layer (a pink border). The tab is laid out like a design tool's design panel: the layer path (select any
   element holding the selection), *Position and size* (X, Y, W, H, rotation, scale, corner radius), *Auto layout*
@@ -35,12 +38,13 @@ Claude writes them into the component's code (with its fix, when it has one). Th
 
 ## Send to repo
 
-The one place the canvas writes to the repo. The cards never do: approving a fix, adding instructions, confirming a
-consolidation plan or removing an unused folder only puts the change in Send to repo. It lists, in groups:
+The one place the canvas writes to the repo. The cards never do: a fix, an edit, instructions, a consolidation plan or
+an unused folder to remove only waits in Send to repo. It lists, in groups:
 
-- **Fixes**: approved fixes. **Visual edits**: components changed in the Edit tab. **Theme**: theme changes made on the
-  canvas (each can be undone there). **Decisions**: removals, merges, promotions, instructions and plans.
-- **Drafted, not approved yet** (collapsed): fixes nobody approved. Tick one to send it: sending it approves it.
+- **Fixes**, **Visual edits** (components changed in the Edit tab), **Theme** (theme changes made on the canvas, each
+  can be undone there) and **Decisions** (removals, merges, promotions, instructions and plans).
+- Everything starts ticked, except a fix that still fails its checks: its line says so. *Discard* (or *Discard all*
+  for a group) puts a component back as the repo has it.
 
 Each line says whether Claude writes it (**AI**) or the canvas writes it in as it is (**No AI**). Name the branch
 (it defaults to `canvas/<date>`) and press *Open branch and send*. After one confirmation that names the remote:
@@ -61,7 +65,7 @@ they are merged. A component that was sent shows its branch and pull request in 
 Send to repo says which for each change before you send.
 
 - **No AI.** The fix only changes code inside what the file already declares: the component itself and helpers next to
-  it, with the same imports. It is written into the branch exactly as you approved it. Every Autofix result is like
+  it, with the same imports. It is written into the branch exactly as it is on the canvas. Every Autofix result is like
   this, and so are most AI fixes.
 - **Uses AI.** The fix adds an import or a helper, the change is an instruction rather than code (remove it, make
   it a variant, promote it to the library), or it carries visual edits. Claude Code writes it, and the panel gives

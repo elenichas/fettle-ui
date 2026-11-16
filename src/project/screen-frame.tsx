@@ -9,8 +9,8 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, Viewport } from "./types"
 import { SELECT } from "./project-frame"
-import { useDecisions, useDispositions } from "./decisions"
-import { draftVersions, listDrafts } from "./draft-api"
+import { useDispositions } from "./decisions"
+import { listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
 
 export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
@@ -160,7 +160,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
             {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
           </span>
         )}
-        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
+        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
         {component && <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{component}</span>}
       </div>
       <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
@@ -188,18 +188,15 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   )
 }
 
-/** Fixes approved on the Components canvas (with draft code), swapped into every screen; and the switch to hide them. */
+/** Fixes made on the Components canvas (draft code), swapped into every screen; and the switch to hide them. */
 export function useApprovedFixes(project: Project, pages: Page[]) {
   const id = project.manifest.id
-  const decisions = useDecisions(id)
   const [drafts, setDrafts] = useState<Set<string>>(new Set())
-  const [versions, setVersions] = useState<Record<string, string>>({})
-  useEffect(() => void (listDrafts(id).then((d) => setDrafts(new Set(d))), draftVersions(id).then(setVersions)), [id])
+  useEffect(() => void listDrafts(id).then((d) => setDrafts(new Set(d))), [id])
   const [withFixes, setWithFixes] = useState(true)
   const approved = useMemo(
-    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => ["apply-fix", "approved"].includes(decisions.get(e.id)?.status ?? "") && drafts.has(draftKey(e.id)) && decisions.get(e.id)?.version === versions[draftKey(e.id)]).map((e) => draftKey(e.id)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, decisions.map, drafts, versions],
+    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id)),
+    [pages, drafts],
   )
   return { approved, withFixes, setWithFixes, fixes: withFixes ? approved.join(",") : "" }
 }

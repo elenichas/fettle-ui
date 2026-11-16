@@ -1,6 +1,6 @@
 /**
- * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between (undo / redo), and approving
- * the fix, which puts it in Send to repo. Nothing here writes to the repo. Decisions themselves are made on the canvas.
+ * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between (undo / redo), and comparing
+ * the fix with the original. Every change waits in Send to repo; nothing here writes to the repo.
  */
 import { useEffect, useState } from "react"
 import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Send, Sparkles, Undo2, Wand2 } from "lucide-react"
@@ -113,13 +113,13 @@ export function ActionsTab(p: Props) {
             <Versions {...p} />
           </>
         ) : (
-          <p className="text-muted-foreground text-[13px]">This one is not rendered on the canvas, so it cannot be fixed here. Approve or remove it on the canvas.</p>
+          <p className="text-muted-foreground text-[13px]">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>
         )}
       </Step>
 
-      <Step n={2} title="Compare and approve" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Sending…" : "Sent") : p.status === "approved" ? "Waiting to send" : hasFix ? "Ready" : "After a fix"}>
+      <Step n={2} title="Compare and send" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Sending…" : "Sent") : hasFix ? "Changed, not sent" : "After a fix"}>
         {s2 === "locked" ? (
-          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and approve it here. Approved fixes wait in Send to repo.</p>
+          <p className="text-muted-foreground text-[12.5px]">Once it is fixed, compare it with the original here, as often as you like. Every change waits in Send to repo until you send it.</p>
         ) : (
           <div className="space-y-3">
             {hasFix && !live && (
@@ -281,25 +281,18 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
     return {
       kind: "brief",
       label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo",
-      brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.${hasDraft ? ` A fix for ${entry.title} was approved on the canvas: its code is the draft in the added directory (${draftKey(entry.id)}.tsx). Carry that version over, not the one in the repo.` : ""}`,
+      brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.${hasDraft ? ` A fix for ${entry.title} was made on the canvas: its code is the draft in the added directory (${draftKey(entry.id)}.tsx). Carry that version over, not the one in the repo.` : ""}`,
     }
-  // a drafted fix is applied as it is shown: applying it is the approval (recorded with its version)
-  if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
-  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then approve the fix here." : "Nothing to apply: there is no fix." }
-  if (!hasDraft)
-    return entry.proposal
-      ? { blocked: "There is no code yet. Draft it with AI fix above, then approve it." }
-      : // approved as it was, and then a check found something (a merge broke it, or a new check): that approval is not the end
-        status === "needs-fix" || status === "regressed"
-        ? { blocked: status === "regressed" ? "This was approved, then a merge broke it. Fix it again above (Autofix or AI fix) and approve the fix." : "This was approved as it is, but its checks now find something open. Fix it above (Autofix or AI fix), or settle what is not real in Checks." }
-        : { blocked: "Approved as it is: nothing in the repo needs to change." }
-  return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
+  // the fix on the canvas is what goes, as it is shown
+  if (hasDraft) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Send the fix" }
+  if (entry.proposal) return { blocked: "There is no code yet. Draft it with AI fix above." }
+  return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first (Autofix, AI fix or the Edit tab); the change then waits in Send to repo." : "Nothing to send: it is as the repo has it." }
 }
 
 /**
- * Where this component's change stands with the repo. The panel never writes to the repo: approving puts the change
- * in Send to repo (toolbar), which sends everything waiting as one branch and pull request when you say so. Once
- * sent, this shows the branch and its pull request.
+ * Where this component's change stands with the repo. The panel never writes to the repo: every change waits in Send
+ * to repo (toolbar), which sends everything ticked as one branch and pull request when you say so. Once sent, this
+ * shows the branch and its pull request.
  */
 function RepoSection(p: Props) {
   const { project, entry, applied, decision, status } = p
@@ -323,13 +316,8 @@ function RepoSection(p: Props) {
   const findings = openNow(p)
   const brief = `Apply the canvas decision for ${entry.title}${entry.where ? ` (${entry.where})` : ""} in ${repo}: ${DECISIONS.find((d) => d.id === decision?.status)?.label ?? "review"}.${decision?.note ? ` ${decision.note}` : ""}${p.hasDraft ? ` The approved version is in motioncn/src/projects/${project.manifest.id}/drafts/${key}.tsx.` : ""}\n${findings.map((f) => `- ${f.text}`).join("\n")}`
   const copy = () => navigator.clipboard.writeText(brief).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))
-  const approve = () => {
-    const failing = p.a11y?.draft?.issues ?? 0
-    if (failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) return
-    p.setDecision("apply-fix")
-  }
   const live = applied && (applied.state === "done" || applied.state === "running") && !applied.retired
-  const waiting = status === "approved" || status === "removal" || status === "sketch"
+  const failing = p.hasCode ? (p.a11y?.draft?.issues ?? 0) : 0
   const how1 = direct ? (
     <>
       <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
@@ -385,29 +373,16 @@ function RepoSection(p: Props) {
       ) : (
         <>
           {applied?.state === "error" && <p className="text-xs text-red-700">The last send left it out: {applied.error}</p>}
-          {waiting || p.manual.length ? (
-            <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-2.5 text-[12.5px]">
-              <p className="font-medium">Waiting in Send to repo</p>
-              <p className="text-muted-foreground mt-0.5 leading-snug">{status === "removal" ? "Removing it and its uses" : status === "sketch" && !p.hasCode ? `Your ${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : "The approved fix"} go{status === "sketch" && !p.hasCode && p.manual.length > 1 ? "" : "es"} with your next send, on one branch with your other changes. Nothing reaches the repo until then.</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Btn onClick={openSend}>
-                  <Send className="size-3.5" /> Open Send to repo
-                </Btn>
-                {status === "approved" && (
-                  <Btn onClick={() => p.setDecision(null)} title="Take it out of Send to repo">
-                    Un-approve
-                  </Btn>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Btn primary onClick={approve}>
-                <Check className="size-3.5" /> Approve the fix
-              </Btn>
-              <span className="text-muted-foreground text-xs">It joins Send to repo (toolbar); you send everything together.</span>
-            </div>
-          )}
+          <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-2.5 text-[12.5px]">
+            <p className="font-medium">Changed on the canvas · not sent</p>
+            <p className="text-muted-foreground mt-0.5 leading-snug">
+              What goes: {[status === "removal" ? "removing it and its uses" : "", p.hasCode ? "the fix" : "", p.manual.length ? `${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : "", "blocked" in plan ? "" : plan.kind === "brief" && status !== "removal" ? plan.label.toLowerCase() : ""].filter(Boolean).join(", ")}. It waits in Send to repo with your other changes; nothing reaches the repo until you send.
+            </p>
+            {!!failing && <p className="mt-1 text-amber-700">The fix still fails {failing} check{failing > 1 ? "s" : ""} (see Checks): it starts unticked in Send to repo.</p>}
+            <Btn onClick={openSend} className="mt-2">
+              <Send className="size-3.5" /> Open Send to repo
+            </Btn>
+          </div>
           {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
           <button onClick={copy} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs underline underline-offset-2">
             {copied ? <Check className="size-3" /> : <ClipboardCopy className="size-3" />} Copy a brief instead, for someone else to make the change
@@ -464,7 +439,7 @@ function Promote(p: Props & { live: boolean }) {
     const brief = `Promote ${name} to the component library. Move it from ${entry.where} into ${to} and export it from there, with whatever it needs that is only its own (types, helpers, constants). In ${file} and every other file that uses it, import it from ${to} instead. Change nothing about how it looks or behaves, and do not rename it. If ${to} already exports something called ${name}, stop and say so instead of overwriting it.`
     repoApi
       .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief, note: `Promote ${name} to the library (${to})` })
-      .then(() => (p.setDecision("approved", `Promote to the library (${to})`), openSend()), (e) => setErr(String((e as Error).message)))
+      .then(() => openSend(), (e) => setErr(String((e as Error).message)))
       .finally(() => setBusy(false))
   }
   return (
@@ -516,7 +491,7 @@ function Promote(p: Props & { live: boolean }) {
 
 /**
  * For what has no single component file to draft (tokens, the type scale, a screen, a refactor): describe the change,
- * and Claude makes it on a branch like any other fix. Writing it is the approval; it is recorded as the decision's note.
+ * and it waits in Send to repo; when sent, Claude makes it on the branch like any other change.
  */
 function Instruct(p: Props) {
   const { project, entry } = p
@@ -534,12 +509,12 @@ function Instruct(p: Props) {
     setErr(null)
     repoApi
       .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief: text.trim(), note: text.trim().split("\n")[0].slice(0, 140) })
-      .then(() => (p.setDecision("approved", text.trim().split("\n")[0].slice(0, 140)), setOpen(false), openSend()), (e) => setErr(String((e as Error).message)))
+      .then(() => (setOpen(false), openSend()), (e) => setErr(String((e as Error).message)))
   }
   return (
     <div className="mt-2 space-y-2 rounded-lg border p-2.5">
       <label className="block">
-        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? It waits in Send to repo; when you send, Claude follows it on your branch. Adding it counts as your approval.</span>
+        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? It waits in Send to repo; when you send, Claude follows it on your branch.</span>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-[12.5px] outline-none focus-visible:ring-2" />
       </label>
       <div className="flex gap-2">

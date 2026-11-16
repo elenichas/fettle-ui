@@ -1,6 +1,6 @@
 /**
  * Decisions made on the canvas, in a small bar above the selected component(s).
- * One selected: Approve (or Approve fix) and Remove. Several (shift-click): keep one and merge the others into it,
+ * One selected: Fix, Edit and Remove (and Approve on the Review page, which accepts a new component into the library). Several (shift-click): keep one and merge the others into it,
  * or keep them all as variants of the first.
  */
 import { useState } from "react"
@@ -76,21 +76,24 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
       )
     return bar(
       <>
-        <button
-          onClick={() => {
-            if (approved) {
-              decisions.set(entry.id, null)
-              if (placement) placements.unplace(entry.id)
-            } else if (hasFix && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) {
-              return
-            } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
-            else decisions.set(entry.id, approveAs, undefined, undefined, version)
-          }}
-          className={cn(pill, "disabled:opacity-40", approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
-          title={approved && placement ? "Undo: un-approve and move it back to Review" : approved ? "Approved: it goes with your next Send to repo (toolbar). Press to un-approve." : hasFix ? "Approve the fix: it goes with your next Send to repo (toolbar)" : undefined}
-        >
-          <Check className="size-3.5" /> {approved ? (hasFix ? "Fix approved" : "Approved") : hasFix ? "Approve fix" : "Approve"}
-        </button>
+        {/* on Review, approving accepts a new component into the library; elsewhere a change needs no approval: it waits in Send to repo */}
+        {(inReview || !!placement) && (
+          <button
+            onClick={() => {
+              if (approved) {
+                decisions.set(entry.id, null)
+                if (placement) placements.unplace(entry.id)
+              } else if (hasFix && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) {
+                return
+              } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
+              else decisions.set(entry.id, approveAs, undefined, undefined, version)
+            }}
+            className={cn(pill, "disabled:opacity-40", approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
+            title={approved && placement ? "Undo: un-approve and move it back to Review" : approved ? "Approved into the library. Press to undo." : "Approve it into the library"}
+          >
+            <Check className="size-3.5" /> {approved ? "Approved" : "Approve"}
+          </button>
+        )}
         {approved && inReview && placeable(entry) && !placement && (
           <button onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn(pill, "bg-foreground text-background")} title="Move it out of Review onto a library page">
             <Layers className="size-3.5" /> Add to library

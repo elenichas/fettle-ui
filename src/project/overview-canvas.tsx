@@ -48,8 +48,8 @@ export function libraryHealth(scan: { rawButtons?: unknown[]; libraryButtons?: A
 /** The one thing to do next, from where the work stands. */
 export function nextStep(o: { setup: number; open: number; fixable: number; drafts: number; branches: number; unmerged: number; waiting: number }): { title: string; detail: string; to: "audit" | "components" | "branches" | "setup" | "none" } {
   if (o.setup) return { title: "Finish the setup", detail: "Until it is done, some of the numbers below describe the setup, not the app.", to: "setup" }
-  if (o.unmerged) return { title: `Push and merge ${o.unmerged} branch${o.unmerged === 1 ? "" : "es"}`, detail: "They are committed locally and pass the repo's checks or say why not. The canvas sees the merge by itself.", to: "branches" }
-  if (o.drafts) return { title: `Review ${o.drafts} drafted fix${o.drafts === 1 ? "" : "es"}`, detail: "Compare each with the original, then apply it. Applying is approving.", to: "components" }
+  if (o.unmerged) return { title: `Merge what you sent`, detail: `${o.unmerged} change${o.unmerged === 1 ? " is" : "s are"} on branches you sent, with the repo's checks run. Merge the pull request (Send to repo has the link); the canvas sees the merge by itself.`, to: "branches" }
+  if (o.drafts) return { title: `Send ${o.drafts} change${o.drafts === 1 ? "" : "s"} to the repo`, detail: "Changed on the canvas, not in the repo yet. Send to repo puts them on one branch and pull request when you are ready.", to: "components" }
   if (o.fixable) return { title: `Fix ${o.fixable} issue${o.fixable === 1 ? "" : "s"} with the rules`, detail: "Autofix follows the project's fix policies, with no AI, and every change can be undone.", to: "audit" }
   if (o.open) return { title: `Decide ${o.open} open issue${o.open === 1 ? "" : "s"}`, detail: "The rules cannot fix these: use AI fix, change them by hand, or settle what is intended.", to: "audit" }
   if (o.waiting) return { title: "Wait for the checks to finish", detail: `${o.waiting} component${o.waiting === 1 ? " has" : "s have"} not been measured yet. They are checked in the background.`, to: "none" }
@@ -85,7 +85,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const widths = [...new Set(coverage.flatMap((c) => c.widths))]
   const themes = [...new Set(coverage.flatMap((c) => c.themes))]
   const next = nextStep({ setup: problems.length, open: open.length, fixable, drafts: drafts.length, branches: live.length, unmerged, waiting: count("waiting") })
-  const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=draft`) : next.to === "branches" ? setCanvas("components") : undefined)
+  const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=changed`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
   const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
   const review = `${projectPath(manifest.id, "components", "review")}`
@@ -139,7 +139,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
             <span className="min-w-0 flex-1">
               <span className="text-muted-foreground block text-[12px] font-semibold tracking-wide uppercase">Next</span>
               <span className="block text-[15px] font-semibold">{next.title}</span>
-              <span className="text-muted-foreground block text-[13px] leading-snug">{next.detail}{next.to === "branches" ? " Open Branches on the Components canvas." : ""}</span>
+              <span className="text-muted-foreground block text-[13px] leading-snug">{next.detail}</span>
             </span>
             {next.to !== "none" && next.to !== "setup" && (
               <button onClick={go} className="bg-foreground text-background flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
@@ -158,8 +158,8 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               </span>
             </Stat>
             <Stat icon={<Wand2 className="size-4" />} n={fixable} label="the rules can fix" onClick={() => setCanvas("audit")}>no AI</Stat>
-            <Stat icon={<PenLine className="size-4" />} n={drafts.length} label={`draft${drafts.length === 1 ? "" : "s"} to review`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=draft`)}>not in the repo yet</Stat>
-            <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`branch${unmerged === 1 ? "" : "es"} to merge`} onClick={() => setCanvas("components")}>committed locally</Stat>
+            <Stat icon={<PenLine className="size-4" />} n={drafts.length} label={`change${drafts.length === 1 ? "" : "s"} not sent`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=changed`)}>not in the repo yet</Stat>
+            <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`sent, not merged`} onClick={() => setCanvas("components")}>in a pull request</Stat>
             <Stat icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
           </section>
 

@@ -15,8 +15,8 @@ describe("the project's Overview", () => {
   it("names one next step, in the order the work travels", () => {
     const none = { setup: 0, open: 0, fixable: 0, drafts: 0, branches: 0, unmerged: 0, waiting: 0 }
     expect(nextStep({ ...none, setup: 1, drafts: 3, open: 9 }).to).toBe("setup")
-    expect(nextStep({ ...none, unmerged: 2, drafts: 3 }).title).toBe("Push and merge 2 branches")
-    expect(nextStep({ ...none, drafts: 1, fixable: 5, open: 9 }).title).toBe("Review 1 drafted fix")
+    expect(nextStep({ ...none, unmerged: 2, drafts: 3 }).title).toBe("Merge what you sent")
+    expect(nextStep({ ...none, drafts: 1, fixable: 5, open: 9 }).title).toBe("Send 1 change to the repo")
     expect(nextStep({ ...none, fixable: 5, open: 9 }).to).toBe("audit")
     expect(nextStep({ ...none, open: 2 }).title).toBe("Decide 2 open issues")
     expect(nextStep({ ...none, waiting: 4 }).to).toBe("none")
