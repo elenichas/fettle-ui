@@ -6,7 +6,7 @@ import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
-import { draftKey, type Project } from "@/projects"
+import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
 import { componentPages, newFromMain } from "./pages"
 import { ProjectFrame, withOtherWidths, type FrameA11y } from "./project-frame"
@@ -28,7 +28,7 @@ import type { CanvasId } from "./canvas-switch"
 import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
 import { useWorkspace } from "./workspace"
-import { OPEN_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus } from "./theme-focus"
+import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type ToPlace } from "./theme-focus"
 
 const MIN_Z = 0.06
 const MAX_Z = 3
@@ -485,13 +485,40 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         return { z, x: left + (vw - (x1 - x0) * z) / 2 - x0 * z, y: top + Math.max(0, (vh - top - (y1 - y0) * z) / 2) - y0 * z }
       })
     }
+    // a component the canvas did not show: put it on the Components page (rendered with no props, like any found
+    // component), then go to it once it is there
+    const onPlace = (e: Event) => {
+      const c = (e as CustomEvent<ToPlace>).detail
+      const id = autoId(c.file, c.name)
+      if (!pageOfRef.current(id)) {
+        const used = ((project.scan as unknown as { usage?: Array<{ name: string }> }).usage ?? []).some((u) => u.name === c.name)
+        void placementsRef.current.place({ id, title: c.name, where: `${c.file}:${c.line}`, page: "components", section: used ? "Added from the theme" : "Not used in the app" })
+      }
+      toOpen.current = id
+      setPlacedTick((n) => n + 1)
+    }
     window.addEventListener(OPEN_ENTRY, onOpen)
     window.addEventListener(THEME_FOCUS, onFocus)
+    window.addEventListener(PLACE_ENTRY, onPlace)
     return () => {
       window.removeEventListener(OPEN_ENTRY, onOpen)
       window.removeEventListener(THEME_FOCUS, onFocus)
+      window.removeEventListener(PLACE_ENTRY, onPlace)
     }
-  }, [sidebarOpen])
+  }, [sidebarOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pageOfRef = useRef(pageOf)
+  pageOfRef.current = pageOf
+  const placementsRef = useRef(placements)
+  placementsRef.current = placements
+  const toOpen = useRef<string | null>(null)
+  const [placedTick, setPlacedTick] = useState(0)
+  useEffect(() => {
+    const id = toOpen.current
+    if (id && pageOf(id)) {
+      toOpen.current = null
+      openEntry(id)
+    }
+  }, [pages, placedTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Leave isolation and show the component among its neighbours. */
   const showAll = () => {

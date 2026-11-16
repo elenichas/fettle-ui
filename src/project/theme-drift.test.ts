@@ -186,8 +186,11 @@ describe("who breaks the theme, and which token", () => {
         { id: "b", title: "Footer", count: 2 },
         { id: "a", title: "Header", count: 1 },
       ],
+      unplaced: [],
       files: [{ file: "z.tsx", count: 1 }],
     })
+    // a component of the repo the canvas does not show yet is named, so it can be put on the canvas
+    expect(usedIn(["z.tsx:9"], entries, [{ name: "Panel", file: "z.tsx", line: 4 }]).unplaced).toEqual([{ name: "Panel", file: "z.tsx", line: 4, count: 1 }])
   })
   it("names the theme token a fix writes", () => {
     expect(tokenOf("theme-radii", "rounded-t-3xl")).toBe("rounded-3xl")

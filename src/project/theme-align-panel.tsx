@@ -15,7 +15,7 @@ import { useWorkspace, workspaceApi, workspaceOf, type WorkspaceChange } from ".
 import { closest, colourIn, hueName, rgbOf } from "./colour"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote, type SwapOp } from "./theme-align"
 import { componentPages } from "./pages"
-import { PART, focusTheme, openEntryOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
+import { PART, focusTheme, openEntryOnCanvas, placeOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
 
 const code = "font-mono text-[12px]"
 
@@ -244,7 +244,8 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
 }
 
 function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, project }: { item: DriftItem; open: boolean; onPick: () => void; entries: Array<{ id: string; title: string; where?: string }>; /** fixed on the canvas */ done?: boolean; fix?: WorkspaceChange; check: string; items: DriftItem[]; project: Project }) {
-  const used = useMemo(() => (open ? usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries) : null), [open, it, entries])
+  const known = (project.scan as unknown as { components?: Array<{ name: string; file: string; line: number }> }).components
+  const used = useMemo(() => (open ? usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries, known) : null), [open, it, entries, known])
   // what a person chose for it on the canvas (another theme colour, or one added to the theme)
   const swappedTo = fix?.ops.flatMap((o) => (o.op === "swap-classes" ? o.swaps : [])).find((w) => w.from === it.value)?.to
   return (
@@ -289,6 +290,13 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
             {used.components.map((c) => (
               <button key={c.id} onClick={() => openEntryOnCanvas(c.id)} className="hover:bg-accent flex h-6 items-center gap-1 rounded-md border px-1.5 text-[12px] font-medium" title={`Fly to ${c.title} on the canvas`}>
                 {c.title}
+                <span className="text-muted-foreground tabular-nums">×{c.count}</span>
+                <ArrowUpRight className="text-muted-foreground size-3" />
+              </button>
+            ))}
+            {used.unplaced.map((c) => (
+              <button key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="hover:bg-accent flex h-6 items-center gap-1 rounded-md border border-dashed px-1.5 text-[12px] font-medium" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
+                {c.name}
                 <span className="text-muted-foreground tabular-nums">×{c.count}</span>
                 <ArrowUpRight className="text-muted-foreground size-3" />
               </button>

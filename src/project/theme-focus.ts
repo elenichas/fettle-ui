@@ -12,6 +12,10 @@ export type ThemeFocus = { section: string; tokens: Array<{ name: string; note?:
 
 export const focusTheme = (f: ThemeFocus) => window.dispatchEvent(new CustomEvent(THEME_FOCUS, { detail: f }))
 export const openEntryOnCanvas = (id: string) => window.dispatchEvent(new CustomEvent(OPEN_ENTRY, { detail: { id } }))
+export const PLACE_ENTRY = "canvas:place-entry"
+/** A component of the repo the canvas does not show yet: put it on the Components page, then go to it. */
+export type ToPlace = { name: string; file: string; line: number }
+export const placeOnCanvas = (c: ToPlace) => window.dispatchEvent(new CustomEvent(PLACE_ENTRY, { detail: c }))
 
 /**
  * Marks the focus in the Theme card's document and returns what to zoom to: the marked tokens, or the part when

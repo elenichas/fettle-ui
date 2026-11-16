@@ -90,14 +90,21 @@ export function planThemeAlign(drift: DriftNote[], choice: (policy: string) => s
   return { swaps, left, ops, uses: swaps.reduce((n, s) => n + s.count, 0), files: [...new Set(swaps.flatMap((s) => s.files))].sort() }
 }
 
-/** A component on the canvas that uses a value, and how many times; or a file the canvas shows no component of. */
-export type UsedIn = { components: Array<{ id: string; title: string; count: number }>; files: Array<{ file: string; count: number }> }
+/**
+ * Who uses a value: components on the canvas, components of the repo the canvas does not show yet (the scan knows
+ * them: they can be put on it), and files with no component the scan knows.
+ */
+export type UsedIn = {
+  components: Array<{ id: string; title: string; count: number }>
+  unplaced: Array<{ name: string; file: string; line: number; count: number }>
+  files: Array<{ file: string; count: number }>
+}
 
 /**
  * Which components use a value, from its places (file:line): the canvas entry that starts nearest above each place in
  * the same file is the one it is in. A place in a file the canvas shows nothing of is named by its file.
  */
-export function usedIn(at: string[], entries: Array<{ id: string; title: string; where?: string }>): UsedIn {
+export function usedIn(at: string[], entries: Array<{ id: string; title: string; where?: string }>, /** the repo's components, from the scan */ known: Array<{ name: string; file: string; line: number }> = []): UsedIn {
   const byFile = new Map<string, Array<{ id: string; title: string; line: number }>>()
   for (const e of entries) {
     const m = e.where?.match(/^(.*):(\d+)$/)
@@ -105,6 +112,7 @@ export function usedIn(at: string[], entries: Array<{ id: string; title: string;
     byFile.set(m[1], [...(byFile.get(m[1]) ?? []), { id: e.id, title: e.title, line: Number(m[2]) }])
   }
   const comps = new Map<string, { id: string; title: string; count: number }>()
+  const unplaced = new Map<string, { name: string; file: string; line: number; count: number }>()
   const files = new Map<string, number>()
   for (const place of at) {
     const m = place.match(/^(.*):(\d+)$/)
@@ -115,7 +123,16 @@ export function usedIn(at: string[], entries: Array<{ id: string; title: string;
       const c = comps.get(owner.id) ?? { id: owner.id, title: owner.title, count: 0 }
       c.count++
       comps.set(owner.id, c)
+      continue
+    }
+    const repo = known.filter((c) => c.file === m[1] && c.line <= line).sort((a, b) => b.line - a.line)[0]
+    if (repo) {
+      const k = `${repo.file}~${repo.name}`
+      const c = unplaced.get(k) ?? { ...repo, count: 0 }
+      c.count++
+      unplaced.set(k, c)
     } else files.set(m[1], (files.get(m[1]) ?? 0) + 1)
   }
-  return { components: [...comps.values()].sort((a, b) => b.count - a.count), files: [...files].map(([file, count]) => ({ file, count })).sort((a, b) => b.count - a.count) }
+  const byCount = <T extends { count: number }>(l: T[]) => l.sort((a, b) => b.count - a.count)
+  return { components: byCount([...comps.values()]), unplaced: byCount([...unplaced.values()]), files: byCount([...files].map(([file, count]) => ({ file, count }))) }
 }
