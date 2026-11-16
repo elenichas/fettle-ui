@@ -23,11 +23,11 @@ checked). While a fix is drafted, red, blue and green describe the fix, not the 
 |---|---|
 | **New** | Arrived with a commit on main; not reviewed yet. |
 | **Proposal** | Drawn on the canvas from existing parts; no code in the repo yet. |
-| **Draft** | A fix is drafted on the canvas (Autofix, AI fix or your edits in the Edit tab) and not approved. The repo is unchanged. |
-| **Approved** | You approved the fix; the repo does not have it yet. Apply it (Actions, step 2). |
-| **Applying** | The fix is being written on a branch of the repo: as it is when it only changes the component's own code (no AI), by Claude otherwise. |
-| **Apply failed** | The last attempt to change the repo did not finish. |
-| **In branch** | Committed on a local branch. Push it and merge it; the canvas notices the merge. |
+| **Draft** | A fix is drafted on the canvas (Autofix, AI fix or your edits in the Edit tab). The repo is unchanged. Edit-tab changes wait in Send to repo; a drafted fix joins it once approved. |
+| **Approved** | You approved it; it waits in **Send to repo** and the repo does not have it yet. |
+| **Sending** | It is being written onto the branch you are sending: as it is when it only changes the component's own code (no AI), by Claude otherwise. |
+| **Not sent** | The last send left it out (the reason is in its Actions tab). Send it again. |
+| **Sent** | On a branch you sent. Merge its pull request; the canvas notices the merge. |
 | **Merged** | Main has the fix; the canvas is rescanning. It turns green once main passes. |
 | **Merge** / **Variant** | You decided it should be merged into, or kept as a variant of, another component. Shows next to where its fix stands (**Approved · Variant**). |
 | **To remove** / **Removed** | You decided it should go; Removed once main no longer has it. |

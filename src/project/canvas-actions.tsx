@@ -4,7 +4,7 @@
  * or keep them all as variants of the first.
  */
 import { useState } from "react"
-import { Check, Copy, GitBranch, GitMerge, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
+import { Check, Copy, GitMerge, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page } from "./types"
@@ -27,19 +27,15 @@ type Props = {
   pages: Page[]
   /** The component is on the Review page: approving it also places it in the library. */
   inReview: boolean
-  /** Visual edits (the Edit tab): approved, they go out with the decisions; Apply in repo does not take them. */
-  sketch: boolean
   /** The draft's current version: approving records it, and an approval of an older version no longer counts. */
   version?: string
-  /** Apply in repo, when it is approved and ready. */
-  apply?: () => Promise<void>
   /** Failed live checks on the fix as it is on screen: approving it anyway needs a second thought. */
   failing?: number
 }
 
 const pill = "flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium transition-colors"
 
-export function CanvasActions({ entry, selection, entries, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, sketch, version, apply, failing }: Props) {
+export function CanvasActions({ entry, selection, entries, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
   const d = decisions.get(entry.id)
   const [placing, setPlacing] = useState<string | null>(null)
   const options = targets(pages)
@@ -91,15 +87,10 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
             else decisions.set(entry.id, approveAs, undefined, undefined, version)
           }}
           className={cn(pill, "disabled:opacity-40", approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
-          title={sketch && !approved ? "Approve the visual edits: they go out with the decisions (export, agent brief)" : approved && placement ? "Undo: un-approve and move it back to Review" : undefined}
+          title={approved && placement ? "Undo: un-approve and move it back to Review" : approved ? "Approved: it goes with your next Send to repo (toolbar). Press to un-approve." : hasFix ? "Approve the fix: it goes with your next Send to repo (toolbar)" : undefined}
         >
           <Check className="size-3.5" /> {approved ? (hasFix ? "Fix approved" : "Approved") : hasFix ? "Approve fix" : "Approve"}
         </button>
-        {approved && apply && !inReview && (
-          <button onClick={() => void apply()} className={cn(pill, "bg-foreground text-background")} title="Claude makes the change on a branch of the repo, then its checks run">
-            <GitBranch className="size-3.5" /> Apply in repo
-          </button>
-        )}
         {approved && inReview && placeable(entry) && !placement && (
           <button onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn(pill, "bg-foreground text-background")} title="Move it out of Review onto a library page">
             <Layers className="size-3.5" /> Add to library
@@ -136,7 +127,7 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
         </button>
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />
-        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-red-50 hover:text-red-700")} title={removed ? "Undo: keep it" : entry.proposal ? "Drop this proposal" : "Mark it for removal: Apply in repo would then remove it and its uses. Press again to undo."}>
+        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-red-50 hover:text-red-700")} title={removed ? "Undo: keep it" : entry.proposal ? "Drop this proposal" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
           <Trash2 className="size-3.5" /> {entry.proposal ? (removed ? "Dropped" : "Drop") : removed ? "Marked for removal" : "Remove"}
         </button>
       </>,

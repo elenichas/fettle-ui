@@ -25,7 +25,7 @@ describe("badges", () => {
   it("gives each status one short state, or none when the issues say it", () => {
     expect(stateBadge("ok")).toMatchObject({ tone: "green", text: "No issues" })
     expect(stateBadge("fix-drafted")).toMatchObject({ tone: "purple", text: "Draft" })
-    expect(stateBadge("in-branch")).toMatchObject({ tone: "purple", text: "In branch" })
+    expect(stateBadge("in-branch")).toMatchObject({ tone: "purple", text: "Sent" })
     expect(stateBadge("unseen")).toMatchObject({ tone: "grey", text: "Not checked" })
     expect(stateBadge("needs-fix")).toBeNull()
     expect(stateBadge("needs-fix", { status: "merge", note: "Button" })).toMatchObject({ tone: "purple", text: "Merge" })

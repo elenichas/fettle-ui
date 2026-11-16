@@ -127,7 +127,7 @@ export const FIX_INFO: Record<FixType, { label: string; short: string; how: stri
   ai: {
     label: "AI fix",
     short: "AI fix",
-    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want. Your Edit-tab changes stay a visual layer; they are not written into the code. The canvas re-checks and sends failures back, up to 3 attempts.",
+    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want. Your Edit-tab changes stay a visual layer here; they are written into the code when you send them. The canvas re-checks and sends failures back, up to 3 attempts.",
   },
 }
 
@@ -194,12 +194,12 @@ export const STATUS: Record<Status, StatusInfo> = {
   ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: "bg-emerald-500/15 text-emerald-700" },
   "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: "bg-emerald-500/15 text-emerald-700" },
   "fix-drafted": { label: "Fix drafted · not approved", hint: "A fix exists on the canvas (new, or changed since you approved it). The repo is unchanged.", next: "Compare it with the original and approve it (Actions, step 2).", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  sketch: { label: "Visual edits", hint: "Changes made in the Edit tab: a visual layer, checked like any version. They go out with the decisions (export, agent brief); Apply in repo does not take them.", next: "Approve them and export the decisions (Decisions menu), or discard them in the Edit tab.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  approved: { label: "Approved · not in repo", hint: "You approved the fix. The repo does not have it yet.", next: "Actions › Apply in repo: Claude makes a branch with the change.", className: "bg-violet-500/15 text-violet-700" },
-  "needs-code": { label: "Approved · needs code", hint: "Approved, but there is no code for the repo yet.", next: "Actions › AI fix drafts the code. Then Apply in repo.", className: "bg-violet-500/15 text-violet-700" },
-  applying: { label: "Applying in repo…", hint: "Claude is editing a branch of the repo in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: "bg-amber-500/15 text-amber-700" },
-  "apply-failed": { label: "Apply failed", hint: "The last attempt to change the repo did not finish.", next: "Read the error in Actions, then Apply again.", className: "bg-red-500/15 text-red-700" },
-  "in-branch": { label: "In branch · not merged", hint: "Committed on a local branch. Main does not have it yet.", next: "Push the branch and merge its pull request. The canvas notices the merge by itself.", className: "bg-amber-500/15 text-amber-700" },
+  sketch: { label: "Visual edits", hint: "Changes made in the Edit tab: a visual layer, checked like any version. They wait in Send to repo, where Claude writes them into the code when you send.", next: "Send them with Send to repo (toolbar), or discard them in the Edit tab.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
+  approved: { label: "Approved · not sent", hint: "You approved it. It waits in Send to repo; the repo does not have it yet.", next: "Send it with Send to repo (toolbar): one branch and pull request with your other changes.", className: "bg-violet-500/15 text-violet-700" },
+  "needs-code": { label: "Approved · needs code", hint: "Approved, but there is no code for the repo yet.", next: "Actions › AI fix drafts the code. Then send it with Send to repo.", className: "bg-violet-500/15 text-violet-700" },
+  applying: { label: "Sending…", hint: "Being written onto the branch you are sending, in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: "bg-amber-500/15 text-amber-700" },
+  "apply-failed": { label: "Not sent", hint: "The last send left it out.", next: "Read the error in Actions, then send it again.", className: "bg-red-500/15 text-red-700" },
+  "in-branch": { label: "Sent · not merged", hint: "On a branch you sent. Main does not have it yet.", next: "Merge its pull request (Send to repo has the link). The canvas notices the merge by itself.", className: "bg-amber-500/15 text-amber-700" },
   merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: "bg-amber-500/15 text-amber-700" },
   "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: "bg-red-500/15 text-red-700" },
   verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: "bg-emerald-600 text-white" },
@@ -209,7 +209,7 @@ export const STATUS: Record<Status, StatusInfo> = {
   kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: "bg-zinc-500/15 text-zinc-700" },
   checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: "bg-zinc-500/10 text-zinc-500" },
   dropped: { label: "Proposal dropped", hint: "A proposal you decided not to build. Nothing in the repo changes.", next: "Nothing to do.", className: "bg-zinc-500/15 text-zinc-700" },
-  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Actions › Apply in repo removes it and its uses on a branch.", className: "bg-red-600 text-white" },
+  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: "bg-red-600 text-white" },
   flagged: { label: "Flagged", hint: "Sent back to the author; not fixed on the canvas.", next: "Waiting on the author.", className: "bg-zinc-800 text-white" },
 }
 
@@ -238,6 +238,8 @@ export function statusOf(o: {
   a11y?: FrameA11y
   applied?: Applied
   disposition?: DispositionOf
+  /** Waiting in Send to repo as instructions or a plan (the outbox): approved, not sent. */
+  queued?: boolean
 }): Status {
   const d = o.decision?.status
   const a = o.applied
@@ -255,6 +257,7 @@ export function statusOf(o: {
   if (a?.state === "done" && !newRound) return "in-branch"
   if (a?.state === "error" && d && APPROVING.includes(d)) return "apply-failed"
   if (o.manual) return "sketch"
+  if (o.queued) return "approved"
   // a consolidation plan that keeps every button as it is: decided, nothing for the repo
   if (o.entry.id.startsWith("buttons~") && d === "approved") return "local-ok"
   if (d === "deprecate") return o.entry.proposal ? "dropped" : "removal"
@@ -282,8 +285,8 @@ export function statusOf(o: {
 /** The next step for one entry: the status's, unless the entry is a group of hand-written buttons, which is consolidated rather than fixed. */
 export function nextStep(entry: Entry, status: Status): string {
   if (entry.id.startsWith("buttons~")) {
-    if (status === "needs-fix") return "Select it and choose what each button becomes, then Confirm plan and Apply the plan in the repo."
-    if (status === "approved") return "Apply the plan in the repo from its panel."
+    if (status === "needs-fix") return "Select it and choose what each button becomes, then confirm the plan and add it to Send to repo."
+    if (status === "approved") return "Send it with Send to repo (toolbar)."
   }
   return STATUS[status].next
 }

@@ -1,16 +1,16 @@
 /**
- * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between
- * (undo / redo), and applying an approved fix to the repo. Decisions themselves are made on the canvas.
+ * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between (undo / redo), and approving
+ * the fix, which puts it in Send to repo. Nothing here writes to the repo. Decisions themselves are made on the canvas.
  */
 import { useEffect, useState } from "react"
-import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
+import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Send, Sparkles, Undo2, Wand2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
 import { DECISIONS } from "./types"
 import type { AutofixPreview } from "./panel-checks"
 import { POLICIES } from "./policies"
 import { openFixGuide } from "./policies-panel"
-import { PublishButton } from "./publish-button"
+import { openSend } from "./outbox"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
 import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
@@ -117,9 +117,9 @@ export function ActionsTab(p: Props) {
         )}
       </Step>
 
-      <Step n={2} title="Compare and apply" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Applying…" : "In branch") : hasFix ? "Ready" : "After a fix"}>
+      <Step n={2} title="Compare and approve" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Sending…" : "Sent") : p.status === "approved" ? "Waiting to send" : hasFix ? "Ready" : "After a fix"}>
         {s2 === "locked" ? (
-          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and apply it to the repo here.</p>
+          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and approve it here. Approved fixes wait in Send to repo.</p>
         ) : (
           <div className="space-y-3">
             {hasFix && !live && (
@@ -265,14 +265,13 @@ function Versions(p: Props) {
 
 /* ── apply to the repo ── */
 
-/** What Apply would do for this decision, or why it cannot. */
+/** What sending this decision to the repo would do, or why there is nothing to send. */
 export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "manual" | "status">): { kind: "fix" | "new" | "brief"; brief?: string; label: string; removes?: boolean } | { blocked: string } {
-  const { entry, decision, hasCode: hasDraft, manual, status } = p
+  const { entry, decision, hasCode: hasDraft, status } = p
   const d = decision?.status
   // a screen that is one of the app's own pages has a source (its page file) though its entry names none: its fix is a
   // fix to that page, not something new for the library
   const noSource = !entry.where && !/^screen-/.test(entry.id)
-  if (manual.length) return { blocked: "This component has visual edits (Edit tab). Apply in repo does not take them: they go out with the decisions. Discard them in the Edit tab to apply the drafted code." }
   if (d === "deprecate" && entry.proposal) return { blocked: "A dropped proposal was never in the repo: there is nothing to apply." }
   if (d === "deprecate")
     return { kind: "brief", label: "Remove it in the repo", removes: true, brief: `Remove ${entry.title}${entry.where ? ` (${entry.where})` : ""} and every use of it. Where it is used, replace it with what the reviewer says, or remove the use when the screen works without it.${decision?.note ? `\nReviewer: ${decision.note}` : ""}` }
@@ -286,10 +285,10 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
     }
   // a drafted fix is applied as it is shown: applying it is the approval (recorded with its version)
   if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
-  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then the fix can be applied here." : "Nothing to apply: there is no fix." }
+  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then approve the fix here." : "Nothing to apply: there is no fix." }
   if (!hasDraft)
     return entry.proposal
-      ? { blocked: "There is no code yet. Draft it with AI fix above, then apply." }
+      ? { blocked: "There is no code yet. Draft it with AI fix above, then approve it." }
       : // approved as it was, and then a check found something (a merge broke it, or a new check): that approval is not the end
         status === "needs-fix" || status === "regressed"
         ? { blocked: status === "regressed" ? "This was approved, then a merge broke it. Fix it again above (Autofix or AI fix) and approve the fix." : "This was approved as it is, but its checks now find something open. Fix it above (Autofix or AI fix), or settle what is not real in Checks." }
@@ -297,18 +296,20 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
   return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
 }
 
+/**
+ * Where this component's change stands with the repo. The panel never writes to the repo: approving puts the change
+ * in Send to repo (toolbar), which sends everything waiting as one branch and pull request when you say so. Once
+ * sent, this shows the branch and its pull request.
+ */
 function RepoSection(p: Props) {
-  const { project, entry, applied, decision, onAppliedChanged } = p
+  const { project, entry, applied, decision, status } = p
   const key = draftKey(entry.id)
   const repo = project.config.repo.replace(/^\.\.\//, "")
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState<string | null>(null)
-  const copy = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => (setCopied(what), setTimeout(() => setCopied(null), 1500)))
+  const [copied, setCopied] = useState(false)
   const plan = applyPlan(p)
-  // How the fix reaches the repo. A page project's fix is its files, merged as they are. A React fix is written in as
-  // it is when it only changes code inside what the file already declares (the server says: /apply-plan); anything
-  // more is written by Claude.
+  // How the fix will reach the repo. A page project's fix is its files, merged as they are. A React fix is written in
+  // as it is when it only changes code inside what the file already declares (the server says: /apply-plan); anything
+  // more, and visual edits, are written by Claude.
   const isFix = "blocked" in plan || plan.kind === "fix"
   const [how, setHow] = useState<Awaited<ReturnType<typeof repoApi.plan>>>(null)
   useEffect(() => {
@@ -318,50 +319,34 @@ function RepoSection(p: Props) {
     return () => void (live = false)
     // p.preview changes with every version of the fix (Autofix, undo, an AI fix landing)
   }, [project, key, p.hasCode, isFix, p.preview, applied?.state])
-  const direct = isFix && (project.config.kind === "page" || !!how?.direct)
-  const needsCli = !direct && how?.claude === false
+  const direct = isFix && !p.manual.length && (project.config.kind === "page" || !!how?.direct)
   const findings = openNow(p)
   const brief = `Apply the canvas decision for ${entry.title}${entry.where ? ` (${entry.where})` : ""} in ${repo}: ${DECISIONS.find((d) => d.id === decision?.status)?.label ?? "review"}.${decision?.note ? ` ${decision.note}` : ""}${p.hasDraft ? ` The approved version is in motioncn/src/projects/${project.manifest.id}/drafts/${key}.tsx.` : ""}\n${findings.map((f) => `- ${f.text}`).join("\n")}`
-  const apply = async () => {
-    if ("blocked" in plan) return
+  const copy = () => navigator.clipboard.writeText(brief).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))
+  const approve = () => {
     const failing = p.a11y?.draft?.issues ?? 0
-    if (plan.kind === "fix" && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Apply it anyway?`)) return
-    setErr(null)
-    setBusy(true)
-    // applying a fix is approving it: the decision records the version that went to the repo
-    if (p.hasDraft && decision?.status !== "apply-fix") p.setDecision("apply-fix")
-    try {
-      await repoApi.apply({ project: project.manifest.id, entry: key, id: entry.id, title: entry.title, where: entry.where, note: decision?.note || undefined, kind: plan.kind, brief: plan.brief, removes: plan.removes })
-      onAppliedChanged()
-    } catch (e) {
-      setErr(String((e as Error).message))
-    } finally {
-      setBusy(false)
-    }
+    if (failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) return
+    p.setDecision("apply-fix")
   }
   const live = applied && (applied.state === "done" || applied.state === "running") && !applied.retired
-  const newRound = !!applied?.retired
+  const waiting = status === "approved" || status === "removal" || status === "sketch"
+  const how1 = direct ? (
+    <>
+      <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
+      When sent, the fix is written in as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}.
+    </>
+  ) : (
+    <span title="Claude Code on this machine (your Claude account) writes the change when you send; each call is listed under AI activity.">
+      <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
+      When sent, Claude writes it into the code{p.manual.length ? `, with your ${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : ""}{how?.reason && isFix && !p.manual.length ? ` (it cannot be written in as it is: ${how.reason})` : ""}.
+      {how?.claude === false ? " The Claude Code CLI is not installed here: copy the brief for whoever makes the change." : ""}
+    </span>
+  )
 
   return (
-    <section>
-      <p className="text-muted-foreground mb-2.5 text-xs leading-snug">
-        {direct ? (
-          <>
-            <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
-            The fix is written into a local branch of {repo} as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}. Then the repo&apos;s checks run. Nothing is pushed.
-          </>
-        ) : needsCli ? (
-          <>This fix needs AI to be written into the repo{how?.reason ? ` (${how.reason})` : ""}, and the Claude Code CLI is not installed. Install it, or copy the brief for whoever makes the change.</>
-        ) : (
-          <span title="Claude Code on this machine (your Claude account) writes the change; if the repo's checks fail, it gets one go at fixing them. Each call is listed under AI activity.">
-            <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-            Claude writes the fix into a local branch of {repo}, then the repo&apos;s checks run. Nothing is pushed.
-            {how?.reason && isFix ? ` It cannot be written in as it is: ${how.reason}.` : ""}
-          </span>
-        )}
-      </p>
+    <section className="space-y-2">
       {applied?.retired && applied.merged && (
-        <p className="mb-2 flex items-center gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-[12.5px] text-emerald-800">
+        <p className="flex items-center gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-[12.5px] text-emerald-800">
           <Check className="size-3.5 shrink-0" /> {applied.branch} @ {applied.sha} is merged in main. Main was rescanned, so the canvas now shows main&apos;s code.
         </p>
       )}
@@ -369,88 +354,66 @@ function RepoSection(p: Props) {
         <div className="rounded-lg border p-3">
           <div className="flex items-center gap-2 text-[13px] font-medium">
             {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-amber-600" /> : <GitBranch className="size-4" />}
-            <span className="font-mono text-xs">{applied.branch}</span>
+            <span className="truncate font-mono text-xs">{applied.branch}</span>
             {applied.sha && <span className="text-muted-foreground font-mono text-xs">@ {applied.sha}</span>}
-            {applied.merged ? <span className="ml-auto rounded-full bg-emerald-600 px-2 py-0.5 text-[12px] font-semibold text-white">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-semibold text-amber-700">Not merged</span>}
+            {applied.merged ? <span className="ml-auto rounded-full bg-emerald-600 px-2 py-0.5 text-[12px] font-semibold text-white">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-semibold text-amber-700">Sent · not merged</span>}
           </div>
           {applied.state === "running" ? (
-            <p className="text-muted-foreground mt-1.5 text-xs">{direct && applied.kind !== "brief" ? "Writing the fix into the branch in its own worktree" : "Claude is editing the branch in its own worktree"}, then the repo&apos;s checks run. Your clone and main are not touched. This takes a few minutes.</p>
+            <p className="text-muted-foreground mt-1.5 text-xs">Being written onto the branch you are sending. Send to repo shows how it goes.</p>
           ) : (
             <>
               {applied.summary && <p className="mt-1.5 text-xs">{applied.summary}</p>}
-              <ul className="text-muted-foreground mt-1.5 font-mono text-[12px]">
-                {applied.files.map((f) => (
-                  <li key={f} className="truncate">{f}</li>
-                ))}
-              </ul>
-              {applied.checks && (
-                <div className={cn("mt-2 rounded-md p-2 text-xs", applied.checks.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>
-                  <p className="font-medium">
-                    {applied.checks.ok ? (applied.checks.ran.length ? `Repo checks pass: ${applied.checks.ran.join(", ")}` : "No repo checks ran") : applied.checks.ran.length ? "Repo checks fail on this branch: do not merge it as it is" : "Repo checks could not run"}
-                  </p>
-                  {applied.checks.output && <pre className="mt-1 max-h-40 overflow-auto font-mono text-[12px] whitespace-pre-wrap">{applied.checks.output}</pre>}
-                </div>
-              )}
-              {!applied.merged && (
-                <>
-                  <p className="mt-2 mb-1.5 text-xs font-medium">To finish: push the branch, open a pull request and merge it. The canvas sees the merge on main by itself, rescans, and marks it verified.</p>
-                  <PublishButton project={project.manifest.id} entry={key} branch={applied.branch} sha={applied.sha} pushed={applied.pushed} checksFail={!!applied.checks && !applied.checks.ok} onDone={onAppliedChanged} />
-                  <details className="mt-1.5 text-xs">
-                    <summary className="text-muted-foreground cursor-pointer">Or do it by hand</summary>
-                    <pre className="bg-muted mt-1.5 overflow-x-auto rounded-md p-2 font-mono text-[12px] leading-relaxed">{`cd ${applied.worktree}\ngit push -u origin ${applied.branch}\ngh pr create --fill`}</pre>
-                  </details>
-                </>
-              )}
-              <div className="mt-2 flex flex-wrap gap-2">
-                {!applied.merged && (
-                  <Btn onClick={() => copy("push", `cd "${applied.worktree}" && git push -u origin ${applied.branch} && gh pr create --fill`)}>
-                    {copied === "push" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy commands
-                  </Btn>
-                )}
-                <a href={`vscode://file${applied.worktree}`} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[13px]">
-                  <ExternalLink className="size-3.5" /> Open branch
-                </a>
-                {!applied.merged && !("blocked" in plan) && (
-                  <Btn disabled={busy} onClick={() => confirm(`Apply again? The branch ${applied.branch} is rebuilt from main with the current fix; its current commit is replaced.`) && apply()}>
-                    <GitBranch className="size-3.5" /> Apply again
-                  </Btn>
-                )}
-                {!applied.merged && (
-                  <Btn
-                    danger
-                    className="ml-auto"
-                    onClick={() => confirm(`Delete the local branch ${applied.branch} and its worktree? Commits that were not pushed are lost.`) && repoApi.discard(project.manifest.id, key).then(onAppliedChanged, (e) => setErr(String(e)))}
-                  >
-                    <Trash2 className="size-3.5" /> Discard branch
-                  </Btn>
-                )}
-              </div>
+              {applied.checks && <p className={cn("mt-1.5 text-xs font-medium", applied.checks.ok ? "text-emerald-700" : "text-red-700")}>{applied.checks.ok ? "The repo's checks pass on the branch." : "The repo's checks fail on the branch: see Send to repo."}</p>}
+              <p className="mt-1.5 text-xs">
+                {applied.pushed?.pr ? (
+                  <a href={applied.pushed.pr} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
+                    Pull request <ExternalLink className="size-3" />
+                  </a>
+                ) : (
+                  (applied.pushed?.note ?? "Not pushed.")
+                )}{" "}
+                {!applied.merged && "Merge it there: the canvas sees the merge by itself."}
+              </p>
             </>
           )}
         </div>
-      ) : "blocked" in plan ? (
+      ) : "blocked" in plan && !p.manual.length ? (
         <>
-          <Btn primary disabled title={plan.blocked}>
-            <GitBranch className="size-3.5" /> Apply the fix
-          </Btn>
-          {!(newRound && !decision?.status) && <p className="text-muted-foreground mt-2 text-[12.5px]">{plan.blocked}</p>}
-          {!p.hasCode && !p.manual.length && <Instruct {...p} onApplied={onAppliedChanged} />}
+          <p className="text-muted-foreground text-[12.5px]">{plan.blocked}</p>
+          {!p.hasCode && <Instruct {...p} />}
         </>
       ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Btn primary disabled={busy || needsCli} onClick={apply}>
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />} {plan.label}{direct ? "" : " (uses AI)"}
-            </Btn>
-            <Btn onClick={() => copy("brief", brief)}>
-              {copied === "brief" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy brief instead
-            </Btn>
-          </div>
-          <p className="text-muted-foreground text-xs">Makes branch canvas/{key} from main{plan.kind === "fix" ? " with the approved fix, updating every use" : plan.kind === "new" ? ", adding it to the library" : ""}.</p>
-          {applied?.state === "error" && <p className="text-xs text-red-600">Last attempt failed: {applied.error}</p>}
-        </div>
+        <>
+          {applied?.state === "error" && <p className="text-xs text-red-700">The last send left it out: {applied.error}</p>}
+          {waiting || p.manual.length ? (
+            <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-2.5 text-[12.5px]">
+              <p className="font-medium">Waiting in Send to repo</p>
+              <p className="text-muted-foreground mt-0.5 leading-snug">{status === "removal" ? "Removing it and its uses" : status === "sketch" && !p.hasCode ? `Your ${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : "The approved fix"} go{status === "sketch" && !p.hasCode && p.manual.length > 1 ? "" : "es"} with your next send, on one branch with your other changes. Nothing reaches the repo until then.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Btn onClick={openSend}>
+                  <Send className="size-3.5" /> Open Send to repo
+                </Btn>
+                {status === "approved" && (
+                  <Btn onClick={() => p.setDecision(null)} title="Take it out of Send to repo">
+                    Un-approve
+                  </Btn>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn primary onClick={approve}>
+                <Check className="size-3.5" /> Approve the fix
+              </Btn>
+              <span className="text-muted-foreground text-xs">It joins Send to repo (toolbar); you send everything together.</span>
+            </div>
+          )}
+          {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
+          <button onClick={copy} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs underline underline-offset-2">
+            {copied ? <Check className="size-3" /> : <ClipboardCopy className="size-3" />} Copy a brief instead, for someone else to make the change
+          </button>
+        </>
       )}
-      {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
     </section>
   )
 }
@@ -499,10 +462,9 @@ function Promote(p: Props & { live: boolean }) {
     setErr(null)
     setBusy(true)
     const brief = `Promote ${name} to the component library. Move it from ${entry.where} into ${to} and export it from there, with whatever it needs that is only its own (types, helpers, constants). In ${file} and every other file that uses it, import it from ${to} instead. Change nothing about how it looks or behaves, and do not rename it. If ${to} already exports something called ${name}, stop and say so instead of overwriting it.`
-    p.setDecision("approved", `Promote to the library (${to})`)
     repoApi
-      .apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief, note: `Promote ${name} to the library (${to})` })
-      .then(p.onAppliedChanged, (e) => setErr(/claude-cli-missing/.test(String((e as Error).message)) ? "Moving a component between files needs the Claude Code CLI, which is not installed. Copy the brief for whoever makes the change." : String((e as Error).message)))
+      .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief, note: `Promote ${name} to the library (${to})` })
+      .then(() => (p.setDecision("approved", `Promote to the library (${to})`), openSend()), (e) => setErr(String((e as Error).message)))
       .finally(() => setBusy(false))
   }
   return (
@@ -539,10 +501,10 @@ function Promote(p: Props & { live: boolean }) {
           </label>
           <p className="text-muted-foreground text-xs">
             <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-            Claude moves the code on branch canvas/{draftKey(entry.id)}, then the repo&apos;s checks run. Nothing is pushed. Once merged, it arrives on Review as a new library component.
+            Promoting adds the move to Send to repo; when you send, Claude moves the code on your branch and the repo&apos;s checks run. Once merged, it arrives on Review as a new library component.
           </p>
           {clash && <p className="text-amber-700">{to.split("/").pop()} already has a component called {name}. Choose another file, or merge the two instead (Shift-click both on the canvas).</p>}
-          <Btn primary disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component already has a branch (step 2): merge or discard it first." : undefined}>
+          <Btn primary disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component was sent already (step 2): merge its pull request first." : undefined}>
             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LibraryBig className="size-3.5" />} Promote {name}
           </Btn>
           {err && <p className="text-xs text-red-600">{err}</p>}
@@ -556,7 +518,7 @@ function Promote(p: Props & { live: boolean }) {
  * For what has no single component file to draft (tokens, the type scale, a screen, a refactor): describe the change,
  * and Claude makes it on a branch like any other fix. Writing it is the approval; it is recorded as the decision's note.
  */
-function Instruct(p: Props & { onApplied: () => void }) {
+function Instruct(p: Props) {
   const { project, entry } = p
   const [text, setText] = useState("")
   const [open, setOpen] = useState(false)
@@ -570,20 +532,19 @@ function Instruct(p: Props & { onApplied: () => void }) {
     )
   const go = () => {
     setErr(null)
-    p.setDecision("approved", text.trim().split("\n")[0].slice(0, 140))
     repoApi
-      .apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief: text.trim() })
-      .then(p.onApplied, (e) => setErr(String((e as Error).message)))
+      .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief: text.trim(), note: text.trim().split("\n")[0].slice(0, 140) })
+      .then(() => (p.setDecision("approved", text.trim().split("\n")[0].slice(0, 140)), setOpen(false), openSend()), (e) => setErr(String((e as Error).message)))
   }
   return (
     <div className="mt-2 space-y-2 rounded-lg border p-2.5">
       <label className="block">
-        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? Claude follows this on branch canvas/{draftKey(entry.id)}; applying it counts as your approval.</span>
+        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? It waits in Send to repo; when you send, Claude follows it on your branch. Adding it counts as your approval.</span>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-[12.5px] outline-none focus-visible:ring-2" />
       </label>
       <div className="flex gap-2">
         <Btn primary disabled={!text.trim()} onClick={go}>
-          <GitBranch className="size-3.5" /> Apply these instructions
+          <Send className="size-3.5" /> Add to Send to repo
         </Btn>
         <Btn onClick={() => setOpen(false)}>Cancel</Btn>
       </div>

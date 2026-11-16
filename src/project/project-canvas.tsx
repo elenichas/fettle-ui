@@ -22,7 +22,9 @@ import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
-import { applyEdit, manualApi, type ManualEdit, type Picked } from "./manual"
+import { applyEdit, describeEdit, manualApi, type ManualEdit, type Picked } from "./manual"
+import { useOutbox } from "./outbox"
+import type { SendCandidate } from "./send-menu"
 import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
@@ -139,6 +141,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const consolidation = useConsolidation(manifest.id)
   const groups = useMemo(() => buttonGroups(project), [project])
   const repo = useRepoStatus()
+  const outbox = useOutbox(manifest.id)
 
   const [versions, setVersions] = useState<Record<string, string>>({})
   const refreshDrafts = useCallback(
@@ -257,13 +260,30 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       a11y: a11y[e.id],
       applied: applied[draftKey(e.id)],
       disposition: (text) => dispositions.get(e.id, text, ownerIn(a11y[e.id]?.current?.findings, text, e.inPlace?.component ?? e.title)),
+      queued: !!outbox[draftKey(e.id)],
     })
-  /** Apply in repo for one approved entry, the same request its Actions tab would send; null when it cannot be applied. */
-  const applyFor = (e: Entry) => {
+  /**
+   * What one component has waiting for Send to repo: an approved fix or decision, its visual edits, or a drafted fix
+   * nobody approved yet (offered unticked: sending it approves it). Null when it has nothing, or it is sent already.
+   */
+  const sendFor = (e: Entry): SendCandidate | null => {
     const k = draftKey(e.id)
-    const plan = applyPlan({ entry: e, decision: decisions.get(e.id), hasCode: drafts.has(k), manual: manual[k] ?? [], status: statusFor(e) })
-    if ("blocked" in plan || applied[k]?.state === "running" || (applied[k]?.state === "done" && !applied[k]?.retired)) return null
-    return () => repoApi.apply({ project: manifest.id, entry: k, id: e.id, title: e.title, where: e.where, note: decisions.get(e.id)?.note || undefined, kind: plan.kind, brief: plan.brief, removes: plan.removes }).then(refreshApplied)
+    const a = applied[k]
+    if (isGroup(e.id) || outbox[k] || a?.state === "running" || (a?.state === "done" && !a.retired)) return null
+    const d = decisions.get(e.id)
+    const edits = manual[k] ?? []
+    const hasDraft = drafts.has(k)
+    const plan = applyPlan({ entry: e, decision: d, hasCode: hasDraft, manual: edits, status: statusFor(e) })
+    const base = { entry: k, id: e.id, title: e.title, where: e.where, note: d?.note || undefined }
+    const n = edits.length
+    const editLine = n ? `${n} visual edit${n === 1 ? "" : "s"}: ${edits.slice(0, 2).map((m) => `${m.label} (${describeEdit(m)})`).join("; ")}${n > 2 ? "…" : ""}` : ""
+    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, change: { ...base, kind: "edits", edits: true }, on: true } : null
+    const change = { ...base, kind: plan.kind, brief: plan.brief, removes: plan.removes, ...(n ? { edits: true } : {}) }
+    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), change, on: true }
+    const file = e.where?.split(":")[0]
+    const what = [plan.kind === "new" ? "New library component" : `Fix${file ? ` in ${file}` : ""}`, n ? `with ${editLine}` : ""].filter(Boolean).join(" · ")
+    const approved = (d?.status === "apply-fix" || d?.status === "approved") && d.version === versions[k]
+    return approved ? { key: k, title: e.title, group: "fixes", what, change, on: true } : { key: k, title: e.title, group: "fixes", what, change, on: false, approve: () => decisions.set(e.id, "apply-fix", undefined, undefined, versions[k]) }
   }
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
@@ -615,7 +635,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
                     onSelect={(ev) => select(e.id, ev.shiftKey || ev.metaKey)}
-                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, entries: all, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", sketch: !!manual[draftKey(e.id)]?.length, version: versions[draftKey(e.id)], apply: applyFor(e) ?? undefined, failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
+                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, entries: all, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
                     onResponsive={onResponsive}
@@ -666,7 +686,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           if (e) (setIsolate([]), openEntry(e.id))
         }}
         applied={Object.values(applied)}
-        ready={all.filter((e) => !isGroup(e.id) && ["approved", "removal"].includes(statusFor(e))).map((e) => ({ title: e.title, apply: applyFor(e) })).filter((x): x is { title: string; apply: () => Promise<void> } => !!x.apply)}
+        sendable={all.map(sendFor).filter((c): c is SendCandidate => !!c)}
       />
 
       {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}

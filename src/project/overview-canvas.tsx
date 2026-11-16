@@ -18,6 +18,7 @@ import { useAudit } from "./audit-data"
 import { PRIORITY_STYLE, type Priority } from "./audit"
 import { HealthList, healthOf, lintStatus } from "./project-health"
 import { listDrafts, repoApi } from "./draft-api"
+import { useOutbox } from "./outbox"
 import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
 
@@ -90,15 +91,13 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const review = `${projectPath(manifest.id, "components", "review")}`
   const cleanup = applied.find((a) => a.entry === "unused-kit" && !a.retired)
   const [removing, setRemoving] = useState<string | null>(null)
+  const outbox = useOutbox(manifest.id)
   const removeUnused = () => {
-    if (!health.unused || !confirm(`Make a branch that deletes ${health.unused.dir} (${health.unused.files} files nothing imports)? The repo's checks run on it, and nothing is pushed.`)) return
+    if (!health.unused) return
     setRemoving("")
     repoApi
-      .apply({ project: manifest.id, entry: "unused-kit", id: "unused-kit", title: `Remove unused ${health.unused.dir}`, kind: "brief", brief: `Remove ${health.unused.dir}: nothing imports it.`, ops: [{ op: "remove", path: health.unused.dir }] })
-      .then(() => {
-        const poll = () => void repoApi.list(manifest.id).then((l) => (setApplied(l), l.find((a) => a.entry === "unused-kit")?.state === "running" ? setTimeout(poll, 2500) : setRemoving(null)))
-        poll()
-      }, (e) => setRemoving(String((e as Error).message)))
+      .queue(manifest.id, { entry: "unused-kit", id: "unused-kit", title: `Remove unused ${health.unused.dir}`, kind: "brief", brief: `Remove ${health.unused.dir}: nothing imports it.`, note: `${health.unused.files} files nothing imports`, ops: [{ op: "remove", path: health.unused.dir }] })
+      .then(() => setRemoving(null), (e: Error) => setRemoving(String(e.message)))
   }
   const rows = gapsOnly ? coverage.filter((c) => c.state !== "checked") : coverage
   const STATE: Record<Coverage["state"], { label: string; className: string; why: string }> = {
@@ -211,20 +210,24 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                       {cleanup && (
                         <span className={cn("mt-1 block text-[12.5px]", cleanup.state === "error" || (cleanup.checks && !cleanup.checks.ok) ? "text-red-700" : "text-emerald-700")}>
                           {cleanup.state === "running"
-                            ? "Removing them on a branch…"
+                            ? "Removing them on the branch being sent…"
                             : cleanup.state === "error"
                               ? `The removal did not finish: ${cleanup.error}`
                               : cleanup.merged
                                 ? `Removed: ${cleanup.branch} is merged.`
-                                : `${cleanup.branch} @ ${cleanup.sha} removes them. ${cleanup.checks?.ok ? `The repo's checks pass (${cleanup.checks.ran.join(", ")}): push and merge it from Branches.` : "The repo's checks fail without them, so something does use them: do not merge it."}`}
+                                : `Sent on ${cleanup.branch}. ${cleanup.checks?.ok ? `The repo's checks pass (${cleanup.checks.ran.join(", ")}): merge its pull request.` : "The repo's checks fail without them, so something does use them: do not merge it."}`}
                         </span>
                       )}
                       {removing && <span className="mt-1 block text-[12.5px] text-red-700">{removing}</span>}
                     </span>
-                    {(!cleanup || cleanup.state === "error") && (
-                      <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Makes a local branch that deletes the folder, with no AI, then the repo's checks run. Nothing is pushed.">
-                        <Trash2 className="size-3.5" /> Remove on a branch
-                      </button>
+                    {outbox["unused-kit"] ? (
+                      <span className="text-muted-foreground shrink-0 text-[12.5px]">Waiting in Send to repo (Components canvas)</span>
+                    ) : (
+                      (!cleanup || cleanup.state === "error") && (
+                        <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
+                          <Trash2 className="size-3.5" /> Add removal to Send to repo
+                        </button>
+                      )
                     )}
                   </li>
                 )}

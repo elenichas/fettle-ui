@@ -7,8 +7,8 @@ One path for every component, whichever canvas you start from.
 | 1. Find | **Audit**, or **Components** with *Show: Needs a fix* | The Audit groups the same problem across components. *Show* (Components toolbar) lists the components at one stage. |
 | 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The result is a **Draft**: the repo is unchanged. |
 | 3. Compare | Actions, step 2 | Tick *Compare with the original*. Checks re-run on the fix. |
-| 4. Apply | Actions, step 2 | Makes a local branch `canvas/<component>`. Applying is approving. |
-| 5. Push | Actions, step 2, or **Branches** | *Push branch* asks first and names the remote. With the GitHub CLI on a GitHub remote it opens the pull request too. *Combine* (Branches) puts every unmerged branch into one. |
+| 4. Approve | Actions, step 2, or *Approve fix* on the canvas | The fix joins **Send to repo**. Nothing reaches the repo yet. |
+| 5. Send | **Send to repo** (toolbar) | Everything waiting, with a line each: tick what goes, name the branch, send. One branch, one pull request (below). |
 | 6. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
 
 ## The component's panel: Checks, Actions, Edit
@@ -28,21 +28,47 @@ Click a component and its panel opens with three tabs:
   Alt shows distances. The edit layer is checked like any version of the component, so an edit that breaks something
   shows at once: red text on a red button fails contrast, on the canvas badge and in the tab (*Your edits broke*).
 
-Edits are visual only: nothing in the Edit tab changes the code, and an AI fix does not take them either. They are
-kept with the project (`drafts/<component>.manual.json`); approve them, and they go out with the decisions (the
-export and the agent brief) for a developer or an agent to make. Apply in repo does not take them.
+Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take
+them. They are kept with the project (`drafts/<component>.manual.json`) and wait in **Send to repo**; when you send,
+Claude writes them into the component's code (with its fix, when it has one). They also go out with the decisions
+(the export and the agent brief).
 
-## When applying needs AI, and when it does not
+## Send to repo
 
-The panel says which before you press the button.
+The one place the canvas writes to the repo. The cards never do: approving a fix, adding instructions, confirming a
+consolidation plan or removing an unused folder only puts the change in Send to repo. It lists, in groups:
+
+- **Fixes**: approved fixes. **Visual edits**: components changed in the Edit tab. **Theme**: theme changes made on the
+  canvas (each can be undone there). **Decisions**: removals, merges, promotions, instructions and plans.
+- **Drafted, not approved yet** (collapsed): fixes nobody approved. Tick one to send it: sending it approves it.
+
+Each line says whether Claude writes it (**AI**) or the canvas writes it in as it is (**No AI**). Name the branch
+(it defaults to `canvas/<date>`) and press *Open branch and send*. After one confirmation that names the remote:
+
+1. The branch is made from main in a worktree of its own: your clone is not touched.
+2. Each change is written and committed on its own, the canvas's own changes first, then Claude's. A change that
+   cannot be written is left out and said so; the others still go.
+3. The repo's checks run once on the result. When Claude wrote part of the branch and they fail, it gets one go at
+   fixing what they report.
+4. The branch is pushed and, with the GitHub CLI on a GitHub remote, one pull request opened. Its description lists
+   every change and what the checks said.
+
+The panel follows it as it runs and keeps earlier sends under *Sent before*, with their pull requests and whether
+they are merged. A component that was sent shows its branch and pull request in its Actions tab.
+
+## When sending needs AI, and when it does not
+
+Send to repo says which for each change before you send.
 
 - **No AI.** The fix only changes code inside what the file already declares: the component itself and helpers next to
   it, with the same imports. It is written into the branch exactly as you approved it. Every Autofix result is like
   this, and so are most AI fixes.
-- **Uses AI.** The fix adds an import or a helper, or the change is an instruction rather than code (remove it, make
-  it a variant, promote it to the library). Claude Code writes it, and the panel gives the reason.
+- **Uses AI.** The fix adds an import or a helper, the change is an instruction rather than code (remove it, make
+  it a variant, promote it to the library), or it carries visual edits. Claude Code writes it, and the panel gives
+  the reason.
 
-Without the Claude Code CLI the first kind still works end to end. The second kind offers *Copy brief*.
+Without the Claude Code CLI the first kind still works end to end, and the second cannot be ticked: its Actions tab
+offers *Copy a brief instead*, and visual edits go out with the decisions.
 
 ## What the rules act on
 
@@ -71,7 +97,7 @@ Every rule change is run against real files from four repos (`src/project/__fixt
 ## Pages
 
 A screen that is one of the app's own pages (a Next.js `page.tsx` with a named component) is fixed like a component:
-Autofix copies the page's component and its local helpers, and Apply writes them back. Server-rendered pages
+Autofix copies the page's component and its local helpers, and sending writes them back. Server-rendered pages
 (`async` components) and "the whole app" cannot be reached by rules.
 
 ## Consolidation and the library
@@ -101,8 +127,9 @@ would be drawn bare out of place. The canvas says so instead of comparing someth
 used, suggests the nearest library file, and warns when that file already has one of that name. Moving code between
 files uses AI. Once merged, the component is placed on the library page by itself.
 
-**A folder nothing imports** (an installed kit that was never used) is listed on the Overview and can be removed on
-a branch. The scan looks across the whole repo first, and the repo's own checks run on the branch before you merge.
+**A folder nothing imports** (an installed kit that was never used) is listed on the Overview; its removal can be added
+to Send to repo. The scan looks across the whole repo first, and the repo's own checks run on the branch before you
+merge: they fail if something does use it after all.
 
 ## When the numbers cannot be trusted
 

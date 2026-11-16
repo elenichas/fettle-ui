@@ -44,17 +44,17 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
     case "fix-drafted":
       return purple("Draft", "A fix is drafted on the canvas and not approved. The repo is unchanged.")
     case "sketch":
-      return purple("Draft", "Visual edits made in the Edit tab: they go out with the decisions, not into the code.")
+      return purple("Draft", "Visual edits made in the Edit tab. They wait in Send to repo, where Claude writes them into the code when you send.")
     case "approved":
-      return purple("Approved", "You approved the fix. The repo does not have it yet: apply it (Actions, step 2).")
+      return purple("Approved", "You approved it. It waits in Send to repo; the repo does not have it yet.")
     case "needs-code":
-      return purple("Approved", "Approved, but there is no code yet: draft it with AI fix, then apply it.")
+      return purple("Approved", "Approved, but there is no code yet: draft it with AI fix, then send it.")
     case "applying":
-      return purple("Applying", "Claude is writing the fix on a branch of the repo.")
+      return purple("Sending", "Being written onto the branch you are sending.")
     case "apply-failed":
-      return purple("Apply failed", "The last attempt to change the repo did not finish: see Actions, then apply again.")
+      return purple("Not sent", "The last send left it out: Actions says why. Send it again.")
     case "in-branch":
-      return purple("In branch", "Committed on a local branch. Push it and merge it; the canvas notices the merge.")
+      return purple("Sent", "On a branch you sent. Merge its pull request; the canvas notices the merge.")
     case "merged":
       return purple("Merged", "Main has the fix; the canvas is rescanning main.")
     case "removal":

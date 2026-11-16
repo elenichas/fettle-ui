@@ -8,7 +8,7 @@ import { Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Call = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine"; what: string; ok: boolean; ms: number; error?: string }
-const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI fix", apply: "Apply to repo", repair: "Repair after checks", combine: "Combine branches" }
+const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI fix", apply: "Send to repo", repair: "Repair after checks", combine: "Combine branches" }
 
 export function AiActivity({ project }: { project: string }) {
   const [data, setData] = useState<{ available: boolean; calls: Call[] } | null>(null)
