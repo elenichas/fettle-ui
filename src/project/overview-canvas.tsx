@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitMerge, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
 import { buttonGroups } from "./consolidate"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -19,6 +19,7 @@ import { PRIORITY_STYLE, type Priority } from "./audit"
 import { HealthList, healthOf, lintStatus } from "./project-health"
 import { listDrafts, repoApi } from "./draft-api"
 import { useOutbox } from "./outbox"
+import { duplicatePairs } from "./merges"
 import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
 
@@ -197,9 +198,13 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
                       <b className="tabular-nums">{health.duplicates}</b> component{health.duplicates === 1 ? "" : "s"} written twice under two names.
-                      <span className="text-muted-foreground"> Shift-click both on the Components canvas to compare, then keep one.</span>
+                      <span className="text-muted-foreground"> Merge them: keep one, or pick and choose from both.</span>
                     </span>
-                    <button onClick={() => setCanvas("audit")} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">See in the Audit <ArrowRight className="size-3.5" /></button>
+                    {duplicatePairs(project).map((x) => (
+                      <a key={x.id} href={`${projectPath(manifest.id, "components")}?merge=${x.id}`} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">
+                        <GitMerge className="size-3.5" /> Merge {x.a.name} and {x.b.name}
+                      </a>
+                    ))}
                   </li>
                 )}
                 {health.unused && (

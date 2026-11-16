@@ -30,7 +30,7 @@ checked). While a component is changed, red, blue and green describe the change,
 | **Not sent** | The last send left it out (the reason is in its Actions tab). Send it again. |
 | **Sent** | On a branch you sent. Merge its pull request; the canvas notices the merge. |
 | **Merged** | Main has the fix; the canvas is rescanning. It turns green once main passes. |
-| **Merge** / **Variant** | You decided it should be merged into, or kept as a variant of, another component. Shows next to where its fix stands (**Changed · Variant**). |
+| **dark → sulphur** (outlined) | A merge made on the canvas: what went → what it went into. Two values of a component (its Variants tab), or two duplicate components (**Line → Row**). Shows next to **Changed** until it is sent. |
 | **To remove** / **Removed** | You decided it should go; Removed once main no longer has it. |
 
 ## In the Audit

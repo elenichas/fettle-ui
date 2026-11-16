@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { ownerIn } from "./decisions"
 import { tabKeys } from "./tab-keys"
 import { motion } from "motion/react"
-import { FileCode2, ListChecks, PenTool, Wrench, X } from "lucide-react"
+import { FileCode2, Layers, ListChecks, PenTool, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Decision, Entry } from "./types"
@@ -18,9 +18,12 @@ import { Badges } from "./badges"
 import { ActionsTab } from "./panel-actions"
 import type { ResponsiveResult } from "./responsive"
 import type { RoutingInfo } from "./panel-checks"
+import { VariantsTab } from "./variants-panel"
+import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "./merges"
+import { openMerge } from "./duplicate-merge"
 
 /** The panel's tabs: what the canvas found, the fixes, and changing it yourself. */
-export type PanelTab = "checks" | "actions" | "edit"
+export type PanelTab = "checks" | "actions" | "edit" | "variants"
 
 type Props = {
   project: Project
@@ -49,6 +52,9 @@ type Props = {
   /** Which tab of the panel is open; kept by the canvas so it survives selecting another component. */
   panelTab: PanelTab
   setPanelTab: (t: PanelTab) => void
+  /** The project's merges (merges.ts): the Variants tab makes and undoes them. */
+  merges: Merges
+  setMerge: (id: string, m: VariantMerge | null) => void
   responsive: ResponsiveResult | null
   allWidths: boolean
   showAllWidths: () => void
@@ -68,6 +74,9 @@ type Props = {
 export function DetailPanel(p: Props) {
   const { project, entry, status, a11y, hasDraft, panelTab, setPanelTab } = p
   const fixer = useAiFixer(p)
+  const variantOf = variantComponentOf(project, entry)
+  // this component and another take the same props: they can be merged
+  const pair = duplicatePairs(project).find((x) => [x.a, x.b].some((s) => entry.where === `${s.file}:${s.line}` || (entry.inPlace?.component === s.name && !!entry.where?.startsWith(`${s.file}:`))))
 
   // Autofix: rule-based and instant; the cloud stays for a moment so the change is visible.
   const [autofixReport, setAutofixReport] = useState<AutofixReport | null>(null)
@@ -187,7 +196,9 @@ export function DetailPanel(p: Props) {
               { id: "checks", label: "Checks", icon: ListChecks, badge: open },
               { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
               { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
-            ] as const
+              // a library component with values to merge (Button's variants) gets its own tab
+              ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
+            ] as Array<{ id: PanelTab; label: string; icon: typeof Layers; badge: number }>
           ).map((t) => (
             <button
               key={t.id}
@@ -205,9 +216,22 @@ export function DetailPanel(p: Props) {
       </header>
 
       <div className={cn("flex-1 overflow-y-auto", panelTab !== "edit" && "p-4")}>
-        {panelTab === "edit" ? (
+        {panelTab === "variants" && variantOf ? (
+          <VariantsTab project={project} component={variantOf} merges={p.merges} setMerge={p.setMerge} />
+        ) : panelTab === "edit" ? (
           <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} />
         ) : panelTab === "checks" ? (
+          <>
+          {pair && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 p-2.5 text-[12.5px]">
+              <span className="min-w-0 flex-1">
+                {p.merges[pair.id] ? <>Merged: <b>{mergeLabel(p.merges[pair.id])}</b>, waiting in Send to repo.</> : <>{pair.a.name} and {pair.b.name} are duplicates: the same props, written twice.</>}
+              </span>
+              <button onClick={() => openMerge(pair.id)} className="hover:bg-accent flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 text-[12px] font-medium">
+                <Layers className="size-3.5" /> {p.merges[pair.id] ? "See the merge" : "Merge duplicates…"}
+              </button>
+            </div>
+          )}
           <ChecksTab
             project={project}
             entry={entry}
@@ -232,6 +256,7 @@ export function DetailPanel(p: Props) {
               setPanelTab("actions")
             }}
           />
+          </>
         ) : (
           <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}

@@ -38,7 +38,7 @@ export type RepoChange = {
   /** the Edit tab's changes go too */
   edits?: boolean
   /** changes the server writes in without AI (vite.ops.ts) */
-  ops?: Array<{ op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; from: string } | { op: "remove"; path: string } | import("./theme-align").SwapOp | import("./theme-align").AddTokenOp>
+  ops?: Array<{ op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; from: string } | { op: "remove"; path: string } | import("./theme-align").SwapOp | import("./theme-align").AddTokenOp | { op: "merge-variant"; file: string; component: string; prop: string; from: string; into: string; classes?: string }>
 }
 
 /** A send (vite.canvas.ts › SendRecord): one branch with every change ticked, pushed, and its pull request. */

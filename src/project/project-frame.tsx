@@ -84,6 +84,8 @@ type Props = {
   onA11y: (id: string, r: FrameA11y) => void
   /** A fix for it is merged in main: the review's notes describe code that no longer exists. */
   reviewClosed?: string
+  /** Merges made on the canvas: the frames render with them (key: their fingerprint), the card names them. */
+  merges?: { key: string; /** this card is the component whose variants were merged: its frame shows them */ view?: string; labels: Array<{ text: string; hint: string }>; /** this card's component was merged into another */ into?: string }
   /** The responsiveness verdict, when the component is shown at two or more widths. */
   onResponsive?: (id: string, r: ResponsiveResult | null) => void
 }
@@ -161,7 +163,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -261,7 +263,14 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           checked={showA11y && !!(kind === "draft" ? shown : (shown ?? saved))}
           notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
         />
+        {/* what was merged into what, said in full on hover */}
+        {merges?.labels.map((l) => (
+          <span key={l.text} title={l.hint} className="shrink-0 rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-violet-700">
+            {l.text}
+          </span>
+        ))}
       </div>
+      {merges?.into && <p className="mb-2 -mt-1 text-[12.5px] font-medium text-violet-700">Merged into {merges.into} on the canvas: its uses will use {merges.into}.</p>}
 
       {entry.confidence === "not-rendered" ? (
         <div className="bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center" style={{ boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
@@ -269,7 +278,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
       ) : (
-        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
+        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
               <div key={v}>
@@ -283,6 +292,8 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
                       draft={v === "draft"}
                       fixes={entry.inApp ? fixes : undefined}
                       plan={plan}
+                      merges={compare && v === "current" ? undefined : merges?.key || undefined}
+                      mergeView={merges?.view}
                       manual={v === "draft" ? manual : undefined}
                       tool={v === "draft" ? tool : tool === "measure" ? "measure" : "off"}
                       zoom={zoom}
@@ -321,7 +332,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -339,7 +350,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   const at = place?.screens[attempt]
   // The theme in the URL is only the starting one; later changes are posted, so frames keep their state.
   const [startTheme] = useState(theme.id)
-  const applied = fixes?.length ? `&fixes=${fixes.join(",")}` : ""
+  const applied = (fixes?.length ? `&fixes=${fixes.join(",")}` : "") + (merges ? `&merges=${merges}${mergeView ? `&mergeview=${encodeURIComponent(mergeView)}` : ""}` : "")
   const src = at
     ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
     : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`

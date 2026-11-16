@@ -124,8 +124,8 @@ Claude, and the panel says which.
 **What cannot be measured.** A button with no classes of its own, styled by a rule around it (`.toolbar button`),
 would be drawn bare out of place. The canvas says so instead of comparing something the app never shows.
 
-**Duplicates** the scan finds show in each component's Checks and in the Audit. Shift-click both to compare, then
-*Keep A*, *Keep B* or *Keep all as variants*.
+**Duplicates** the scan finds (two components with the same props) show in each one's Checks, on the Overview and in
+the Audit, with *Merge duplicates* (below).
 
 **Promote to the library** (Actions) moves a component out of a screen's file. It shows where the component is
 used, suggests the nearest library file, and warns when that file already has one of that name. Moving code between
@@ -134,6 +134,39 @@ files uses AI. Once merged, the component is placed on the library page by itsel
 **A folder nothing imports** (an installed kit that was never used) is listed on the Overview; its removal can be added
 to Send to repo. The scan looks across the whole repo first, and the repo's own checks run on the branch before you
 merge: they fail if something does use it after all.
+
+## Merging
+
+Two things that should be one become one: pick two, then **Keep A**, **Keep B**, or **Pick and choose**. A merge is a
+change like any other: the canvas shows it at once, and it waits in Send to repo.
+
+**Variants of a component.** A library component with values for a prop (Button's `variant`: primary, dark, sulphur…)
+gets a **Variants** tab. Every value is drawn as it is, with how many times the app uses it. Click two of the same prop:
+
+- *Keep A* or *Keep B*: the other value goes, and its uses become the one kept.
+- *Pick and choose*: each part of the look (fill, text colour, border, effects, hover) from A or B, with the tile of
+  the value kept showing the result as you choose. You also choose which name stays.
+
+The merge plays on the tiles and on the component's card: the value that goes slides into the one kept. The card then
+shows a strip (the old look, an arrow, the kept look, how many uses move) and a chip that says it in short:
+**dark → sulphur**. Every card that uses the component draws it merged. Undo is in the Variants tab, or *Discard* in Send
+to repo.
+
+When sent, the canvas writes it without AI for a component written the plain way (`variant === "dark" && "…"`): the
+value's line and its place in the type go, the default moves if it was the default, and every use
+(`variant="dark"`, and string choices like `variant={x ? "dark" : "light"}`) becomes the value kept. Only files that
+import that component count: a kit's own `Button` is left alone. A use that computes the value some other way
+(`variant={tone}`) is finished by Claude, and the line says so.
+
+**Duplicate components.** *Merge duplicates* opens both side by side, drawn with the same sample content.
+
+- *Keep A* or *Keep B*: the other one's uses use the one kept, and it is removed.
+- *Pick and choose*: colours, typography, spacing and shape, each from A or B. Both are measured, the differences are
+  listed, and the result is drawn live.
+
+The one that goes slides into the one kept; afterwards its card is faded, says *Merged into Row*, and both cards carry
+**Line → Row**. When sent, Claude makes the change (it moves imports and removes a component), with the measured
+values in its brief.
 
 ## When the numbers cannot be trusted
 

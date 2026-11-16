@@ -74,6 +74,11 @@ export type ToPreview =
   | { type: "pick"; selector: string }
   | { type: "locate"; on: boolean }
   | { type: "consolidate"; plan: import("./consolidate").Plan }
+  /** The Variants tab: what is selected, merged and being picked (src/preview/merges.tsx). */
+  | ({ type: "variants" } & import("../preview/merges").VariantsState)
+  /** Duplicates: read these computed values of every element, or apply values to elements by path. */
+  | { type: "styles-request"; props: string[] }
+  | { type: "style-overrides"; rules: Array<{ path: string; styles: Record<string, string> }> }
 
 /** A component from the repo found around an element on screen, innermost first. */
 export type Located = { name: string; file: string; line: number; library: boolean }
@@ -105,6 +110,10 @@ export type FromPreview =
   | { type: "recordings"; recorded: number; live: number; missing: string[] }
   /** Approved fixes swapped into the running app, and the parts it could not swap (their component is not replaceable). */
   | { type: "swapped"; installed: string[]; missing: string[] }
+  /** A variant tile was clicked (the Variants tab). */
+  | { type: "variant-click"; value: string }
+  /** Every element's computed values, by path from the component's root (merging duplicates). */
+  | { type: "styles"; elements: Array<{ path: string; styles: Record<string, string> }> }
 
 /** One frame's layout at its width (measured in the preview), used to judge responsiveness across widths. */
 export type LayoutMetrics = {

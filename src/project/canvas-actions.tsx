@@ -4,7 +4,7 @@
  * or keep them all as variants of the first.
  */
 import { useState } from "react"
-import { Check, Copy, GitMerge, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
+import { Check, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page } from "./types"
@@ -17,7 +17,6 @@ type Props = {
   project: Project
   entry: Entry
   selection: string[]
-  entries: Entry[]
   decisions: Decisions
   hasFix: boolean
   setSelected: (id: string | null) => void
@@ -35,7 +34,7 @@ type Props = {
 
 const pill = "flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium transition-colors"
 
-export function CanvasActions({ entry, selection, entries, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
+export function CanvasActions({ entry, selection, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
   const d = decisions.get(entry.id)
   const [placing, setPlacing] = useState<string | null>(null)
   const options = targets(pages)
@@ -137,32 +136,6 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
     )
   }
 
-  const picked = selection.map((id) => entries.find((e) => e.id === id)).filter((e): e is Entry => !!e)
-  const [first, ...rest] = picked
-  const keep = (winner: Entry) => {
-    decisions.set(winner.id, "approved")
-    for (const e of picked) if (e.id !== winner.id) decisions.set(e.id, "merge", `Merge into ${winner.title}`, winner.id)
-  }
-  const variants = () => {
-    decisions.set(first.id, "approved")
-    for (const e of rest) decisions.set(e.id, "variant", `Keep as a variant of ${first.title}`, first.id)
-  }
-  const winner = (e: Entry) => decisions.get(e.id)?.status === "approved" && picked.every((x) => x.id === e.id || decisions.get(x.id)?.target === e.id)
-  return bar(
-    <>
-      <span className="px-1.5 text-[12px] font-semibold">Compare {picked.length}</span>
-      {picked.map((e, i) => (
-        <button key={e.id} onClick={() => keep(e)} className={cn(pill, winner(e) && decisions.get(rest[0]?.id)?.status === "merge" ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")} title={`Keep ${e.title}; merge the others into it`}>
-          <GitMerge className="size-3.5" /> Keep {String.fromCharCode(65 + i)}
-          <span className="max-w-28 truncate font-normal opacity-70">· {e.title}</span>
-        </button>
-      ))}
-      <button onClick={variants} className={cn(pill, rest.every((e) => decisions.get(e.id)?.status === "variant") ? "bg-sky-600 text-white" : "hover:bg-sky-50 hover:text-sky-800")} title="Keep them all; the others become named variants of A">
-        <Layers className="size-3.5" /> Keep all as variants
-      </button>
-      <span className="text-muted-foreground flex items-center gap-1 px-1.5 text-[12px]">
-        <Copy className="size-3" /> A is {first.title}
-      </span>
-    </>,
-  )
+  // several selected: nothing to do across components here (merging is in the Variants tab and for duplicates)
+  return null
 }

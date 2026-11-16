@@ -11,6 +11,7 @@ import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
 import { applyOps as applyRepoOps, type Op } from "./vite.ops.ts"
+import { applyMergeVariant, countUses, type MergeVariantOp } from "./vite.merge.ts"
 import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
@@ -128,7 +129,7 @@ export function canvasSwap(projects: LoadedProject[]): Plugin {
     transform(code, id) {
       const file = id.split("?")[0]
       if (!/\.(tsx|jsx)$/.test(file) || !projects.some((p) => inRepo(file, p.abs)) || file.includes("node_modules")) return null
-      return swapTransform(code, swap)
+      return swapTransform(code, swap, file)
     },
   }
 }
@@ -141,7 +142,7 @@ export function canvasSwap(projects: LoadedProject[]): Plugin {
  * Every line stays where it was. The module also declares the names it made replaceable, so a preview frame can
  * tell which approved fixes it could not install.
  */
-export function swapTransform(code: string, swapModule: string): { code: string; map: null } | null {
+export function swapTransform(code: string, swapModule: string, file?: string): { code: string; map: null } | null {
   const names: string[] = []
   const wrap = (name: string) =>
     `function ${name}(props, ...rest) { return rest.some((x) => x !== undefined) ? ${name}__orig(props, ...rest) : __canvasRender(${JSON.stringify(name)}, ${name}__orig, props) }`
@@ -161,7 +162,8 @@ export function swapTransform(code: string, swapModule: string): { code: string;
   )
   if (!names.length) return null
   return {
-    code: `${out}\n${tail.join("\n")}\nimport { __canvasRender, __canvasDeclare } from ${JSON.stringify(swapModule)}\n__canvasDeclare(${JSON.stringify(names)})\n`,
+    // the components themselves too, by file, so a frame can render a local one on its own (merging duplicates)
+    code: `${out}\n${tail.join("\n")}\nimport { __canvasRender, __canvasDeclare } from ${JSON.stringify(swapModule)}\n__canvasDeclare(${JSON.stringify(names)}${file ? `, ${JSON.stringify(file)}, { ${names.map((n) => `${n}: ${n}__orig`).join(", ")} }` : ""})\n`,
     map: null,
   }
 }
@@ -985,6 +987,10 @@ function itemProblem(p: LoadedProject, body: SendItem | ApplyRequest): string | 
   const drift = ((readScan(p.id) as { themeDrift?: Array<{ items?: Array<{ value: string; files: string[] }> }> }).themeDrift ?? []).flatMap((n) => n.items ?? [])
   if (ops.some((o) => o.op === "swap-classes" && o.swaps.some((w) => !drift.some((d) => d.value === w.from && d.files.includes(o.file)) || !/^[a-z]+(?:-[\w-]+)+(?:\/\d+)?$/.test(w.to)))) return "only what the scan found off the theme can be aligned this way. Rescan, then try again."
   if (ops.some((o) => o.op === "add-token" && o.file !== p.css)) return "a colour can only be added to the app's stylesheet."
+  // a merge may only join two values the scan found on that component
+  const lib = (readScan(p.id) as { libraryButtons?: Array<{ name: string; file: string; props?: Record<string, Record<string, unknown>> }> }).libraryButtons ?? []
+  if (ops.some((o) => o.op === "merge-variant" && !lib.some((b) => b.name === o.component && b.file === o.file && !!b.props?.[o.prop]?.[o.from] && !!b.props?.[o.prop]?.[o.into] && o.from !== o.into && (o.classes === undefined || /^[\w:/.\-[\]#()%! ]*$/.test(o.classes)))))
+    return "only two values the scan found on that component can be merged this way. Rescan, then try again."
   return null
 }
 
@@ -1277,6 +1283,21 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
         run(bin, ["-p", prompt, ...(draft ? ["--add-dir", path.dirname(draft)] : []), "--allowedTools", "Read", "Glob", "Grep", "Edit(**)", "Write(**)", "Bash(git rm:*)"], { cwd: worktree, timeout: 900_000, maxBuffer: 10 * 1024 * 1024 }),
       )
       return { summary: stdout.trim().split("\n").pop() ?? "", ai: true }
+    }
+    // two values of a prop become one: written in by the canvas; what it cannot read from the code goes to Claude
+    const merge = body.ops?.find((o): o is MergeVariantOp => o.op === "merge-variant")
+    if (merge) {
+      let done: { summary: string; left: string[] }
+      try {
+        done = applyMergeVariant(merge, worktree, p.aliasRoot)
+      } catch (e) {
+        // not written the plain way (cva, a map of classes): Claude makes the same merge
+        return claude(`Apply an approved design change to this repository (a working copy on branch ${branch}).\n${body.brief ?? ""}\n${(e as Error).message}. Make the merge by hand: remove the value "${merge.from}" of ${merge.component}'s ${merge.prop} prop from its definition and type${merge.classes !== undefined ? `, give "${merge.into}" exactly these classes: ${merge.classes}` : ""}, and change every use of "${merge.from}" to "${merge.into}". Change nothing else. When done, reply with one sentence listing what you changed.`)
+      }
+      if (!done.left.length) return { summary: `${done.summary} No AI was used.`, ai: false }
+      if (!bin) return { summary: `${done.summary} ${done.left.length} use${done.left.length === 1 ? "" : "s"} with a computed value ${done.left.length === 1 ? "was" : "were"} left as ${done.left.length === 1 ? "it is" : "they are"} (the code does not say which value): ${done.left.join(", ")}. Check ${done.left.length === 1 ? "it" : "them"}. No AI was used.`, ai: false }
+      const more = await claude(`${merge.component}'s ${merge.prop} value "${merge.from}" was merged into "${merge.into}" on this branch, and "${merge.from}" no longer exists. These uses compute the ${merge.prop} instead of naming it, so they could not be changed by rule: ${done.left.join(", ")}. Make each of them never produce "${merge.from}" (use "${merge.into}" where it did), and change nothing else. When done, reply with one sentence listing what you changed.`)
+      return { summary: `${done.summary} ${more.summary}`, ai: true }
     }
     if (Array.isArray(body.ops) && body.ops.length) return { summary: applyRepoOps(body.ops, worktree, p.aliasRoot), ai: false }
     // only the Edit tab's changes: Claude makes the component's code match them
@@ -1991,6 +2012,16 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
             if (!p) return send(400, { error: "unknown project" })
             return send(200, await appliedList(server, p))
+          }
+          if (url.pathname === "/variant-uses") {
+            // how many uses each value of a component's prop has in the repo (merges show what moves)
+            const p = projects.find((x) => x.id === url.searchParams.get("project"))
+            const component = url.searchParams.get("component") ?? ""
+            const prop = url.searchParams.get("prop") ?? ""
+            const lib = p && ((readScan(p.id) as { libraryButtons?: Array<{ name: string; file: string }> }).libraryButtons ?? []).find((b) => b.name === component)
+            if (!p || !lib || !/^\w+$/.test(prop)) return send(400, { error: "unknown project, component or prop" })
+            const c = countUses(p.abs, lib.file, component, prop, p.aliasRoot)
+            return send(200, { ...c, unknown: c.unknown.map((u) => ({ file: u.file, line: u.line, expr: u.expr })) })
           }
           if (url.pathname === "/outbox") {
             // Changes waiting for Send to repo that are not a drafted fix: instructions, decisions, consolidation plans,

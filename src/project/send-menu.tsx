@@ -17,7 +17,7 @@ import { useWorkspace, workspaceApi } from "./workspace"
 export type SendCandidate = {
   key: string
   title: string
-  group: "fixes" | "edits" | "decisions"
+  group: "fixes" | "edits" | "decisions" | "merges"
   /** what it changes, in a few words */
   what: string
   change: RepoChange
@@ -25,15 +25,18 @@ export type SendCandidate = {
   on: boolean
   /** live checks the fix still fails */
   failing?: number
+  /** whether Claude writes it, when the canvas knows it already */
+  ai?: boolean
   /** put it back as the repo has it: drop the fix, the edits, the decision */
   discard: () => Promise<void>
 }
 
-type Row = { key: string; title: string; what: string; group: "fixes" | "edits" | "decisions" | "theme"; change: RepoChange; on: boolean; failing?: number; discard: () => Promise<void> }
+type Row = { key: string; title: string; what: string; group: "fixes" | "edits" | "decisions" | "merges" | "theme"; change: RepoChange; on: boolean; failing?: number; ai?: boolean; discard: () => Promise<void> }
 
 const GROUPS: Array<{ id: Row["group"]; label: string }> = [
   { id: "fixes", label: "Fixes" },
   { id: "edits", label: "Visual edits" },
+  { id: "merges", label: "Merges" },
   { id: "theme", label: "Theme" },
   { id: "decisions", label: "Decisions" },
 ]
@@ -116,7 +119,8 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
     if (!open) return
     for (const r of rows) {
       if (r.key in ai) continue
-      if (r.change.ops?.length) setAi((a) => ({ ...a, [r.key]: false }))
+      if (r.ai !== undefined) setAi((a) => ({ ...a, [r.key]: r.ai! }))
+      else if (r.change.ops?.length) setAi((a) => ({ ...a, [r.key]: false }))
       else if (r.change.kind === "fix" && !r.change.edits)
         project.config.kind === "page" ? setAi((a) => ({ ...a, [r.key]: false })) : void repoApi.plan(id, r.key).then((h) => setAi((a) => ({ ...a, [r.key]: !h?.direct })))
       else setAi((a) => ({ ...a, [r.key]: true }))
@@ -193,7 +197,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                               <input type="checkbox" checked={isOn(r)} disabled={!usable(r)} onChange={(e) => setPicked((p) => ({ ...p, [r.key]: e.target.checked }))} className="accent-foreground mt-0.5" aria-label={`Send ${r.title}`} />
                               <span className="min-w-0 flex-1 text-[12.5px]">
                                 <span className="flex items-center gap-1.5">
-                                  {r.group === "theme" ? (
+                                  {r.group === "theme" || r.group === "merges" ? (
                                     <span className="truncate font-medium">{r.title}</span>
                                   ) : (
                                     <button data-send-keep onClick={() => openEntryByKey(r.key)} className="truncate text-left font-medium hover:underline">

@@ -25,6 +25,8 @@ import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
 import { applyEdit, describeEdit, manualApi, type ManualEdit, type Picked } from "./manual"
 import { useOutbox } from "./outbox"
+import { componentBrief, duplicatePairs, entryMerges, mergeLabel, mergesKey, mergeSentence, useMerges, type ComponentMerge, type VariantMerge } from "./merges"
+import { DuplicateMerge, OPEN_MERGE } from "./duplicate-merge"
 import type { SendCandidate } from "./send-menu"
 import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "./flows"
@@ -143,6 +145,16 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const groups = useMemo(() => buttonGroups(project), [project])
   const repo = useRepoStatus()
   const outbox = useOutbox(manifest.id)
+  // merges made on the canvas (variants of a component, duplicate components), and the merge view for duplicates
+  const { merges, set: setMerge } = useMerges(manifest.id)
+  const mKey = mergesKey(merges)
+  const pairs = useMemo(() => duplicatePairs(project), [project])
+  const [mergePair, setMergePair] = useState<string | null>(() => urlParam("merge"))
+  useEffect(() => {
+    const on = (e: Event) => setMergePair((e as CustomEvent<{ pair: string }>).detail.pair)
+    window.addEventListener(OPEN_MERGE, on)
+    return () => window.removeEventListener(OPEN_MERGE, on)
+  }, [])
 
   const [versions, setVersions] = useState<Record<string, string>>({})
   const refreshDrafts = useCallback(
@@ -259,10 +271,44 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       library: !!e.where && libraryFiles.some((f) => e.where!.startsWith(f + ":")),
       decision: decisions.get(e.id),
       a11y: a11y[e.id],
-      applied: applied[draftKey(e.id)],
+      // a card whose only change is a merge that was sent shows where that send stands
+      // (a merge not sent yet is a new change: the card is Changed again, whatever was sent before)
+      applied: mergeWaiting(e) ? undefined : (applied[draftKey(e.id)] ?? mergeSent(e)),
       disposition: (text) => dispositions.get(e.id, text, ownerIn(a11y[e.id]?.current?.findings, text, e.inPlace?.component ?? e.title)),
-      queued: !!outbox[draftKey(e.id)],
+      queued: !!outbox[draftKey(e.id)] || mergeWaiting(e),
     })
+  /** A merge on this card that is not sent yet. */
+  const mergeWaiting = (e: Entry) => entryMerges(project, merges, e).ids.some((id) => !applied[id] || applied[id].state === "error" || !!applied[id].retired)
+  /** The send of this card's merges, when all of them were sent. */
+  const mergeSent = (e: Entry) => {
+    const ids = entryMerges(project, merges, e).ids
+    return ids.length && ids.every((id) => applied[id] && applied[id].state !== "error" && !applied[id].retired) ? applied[ids[0]] : undefined
+  }
+  /** Merges, as Send to repo offers them: one line each, the canvas's own writing for variants, Claude's for duplicates. */
+  const mergeCandidates: SendCandidate[] = Object.entries(merges).flatMap(([id, m]): SendCandidate[] => {
+    const a = applied[id]
+    if (a && (a.state === "running" || (a.state === "done" && !a.retired))) return []
+    const discard = async () => setMerge(id, null)
+    if (m.kind === "variant") {
+      const vm = m as VariantMerge
+      return [{ key: id, title: `${vm.component} · ${mergeLabel(vm)}`, group: "merges", what: mergeSentence(vm), on: true, discard, change: { entry: id, id, title: `${vm.component}: merge ${vm.prop} ${mergeLabel(vm)}`, kind: "brief", brief: mergeSentence(vm), ops: [{ op: "merge-variant", file: vm.file, component: vm.component, prop: vm.prop, from: vm.from, into: vm.into, ...(vm.mode === "pick" && vm.classes !== undefined ? { classes: vm.classes } : {}) }] } }]
+    }
+    const cm = m as ComponentMerge
+    return [{ key: id, title: `${cm.keep.name} ← ${cm.drop.name}`, group: "merges", what: mergeSentence(cm), on: true, ai: true, discard, change: { entry: id, id, title: `Merge ${cm.drop.name} into ${cm.keep.name}`, kind: "brief", brief: componentBrief(cm) } }]
+  })
+  // a merge whose send is merged in main, and rescanned, is done: it leaves the canvas
+  useEffect(() => {
+    for (const id of Object.keys(merges)) if (applied[id]?.merged && applied[id]?.scanned) setMerge(id, null)
+  }, [applied, merges, setMerge])
+  /** What a card shows of the merges: its frames render with them, chips say what went into what. */
+  const frameMerges = (e: Entry) => {
+    const em = entryMerges(project, merges, e)
+    const labels = [
+      ...em.variant.map((m) => ({ text: mergeLabel(m), hint: `${mergeSentence(m)}. Made on the canvas; it goes with your next Send to repo.` })),
+      ...(em.component ? [{ text: em.role === "keep" ? `${em.component.keep.name} ← ${em.component.drop.name}` : `${em.component.drop.name} → ${em.component.keep.name}`, hint: `${mergeSentence(em.component)}.` }] : []),
+    ]
+    return { key: onlyMain ? "" : mKey, view: em.view, labels, into: em.role === "drop" ? em.component!.keep.name : undefined }
+  }
   /**
    * What one component has waiting for Send to repo: a fix, its visual edits, a decision. Everything is ticked to
    * start with, except a fix that still fails its checks. Null when it has nothing, or it is sent already.
@@ -642,12 +688,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     pick={selected === e.id ? pick : undefined}
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
-                    onSelect={(ev) => select(e.id, ev.shiftKey || ev.metaKey)}
-                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, entries: all, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
+                    onSelect={() => select(e.id, false)}
+                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
                     onResponsive={onResponsive}
                     reviewClosed={applied[draftKey(e.id)]?.merged && applied[draftKey(e.id)]?.retired ? applied[draftKey(e.id)].sha : undefined}
+                    merges={frameMerges(e)}
                   />
                 ))}
               </div>
@@ -694,7 +741,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           if (e) (setIsolate([]), openEntry(e.id))
         }}
         applied={Object.values(applied)}
-        sendable={all.map(sendFor).filter((c): c is SendCandidate => !!c)}
+        sendable={[...all.map(sendFor).filter((c): c is SendCandidate => !!c), ...mergeCandidates]}
       />
 
       {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}
@@ -783,6 +830,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             onClose={() => setSelected(null)}
             panelTab={panelTab}
             setPanelTab={setPanelTab}
+            merges={merges}
+            setMerge={setMerge}
             responsive={responsive[selectedEntry.id] ?? null}
             allWidths={viewport === "all"}
             showAllWidths={() => setViewport("all")}
@@ -793,6 +842,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           />
         )}
       </AnimatePresence>
+      {mergePair && pairs.find((x) => x.id === mergePair) && (
+        <DuplicateMerge project={project} pair={pairs.find((x) => x.id === mergePair)!} merges={merges} setMerge={setMerge} onClose={() => (setMergePair(null), setUrlParams({ merge: null }))} />
+      )}
     </div>
   )
 }

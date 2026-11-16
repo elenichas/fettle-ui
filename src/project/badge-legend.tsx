@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { BadgeView, type Badge, type Tone } from "./badges"
 
 /** One badge: its chip, a few words, and the full meaning on hover. */
-type Row = { b: Badge; short: string }
+type Row = { b: Badge; short: string; /** the merge chip: outlined, says what went into what */ merge?: boolean }
 const row = (tone: Tone, text: string, short: string, means: string): Row => ({ b: { tone, text, hint: means }, short })
 
 const GROUPS: Array<{ title: string; rows: Row[] }> = [
@@ -26,8 +26,7 @@ const GROUPS: Array<{ title: string; rows: Row[] }> = [
   {
     title: "Decisions",
     rows: [
-      row("purple", "Merge", "into another", "To be merged into another component."),
-      row("purple", "Variant", "of another", "To be kept as a named variant of another component."),
+      { ...row("purple", "dark → sulphur", "merged", "Merged on the canvas: what went → what it went into (two values of a component, or two duplicate components). Hover one on a card for the details."), merge: true },
       row("purple", "To remove", "next send", "Marked for removal: your next Send to repo removes it and its uses."),
       row("purple", "Removed", "gone", "You removed it, and main no longer has it."),
       row("purple", "New", "from main", "Arrived with a commit on main; not reviewed yet."),
@@ -84,7 +83,11 @@ export function BadgeLegend({ right = 12 }: { right?: number }) {
                 <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
                   {g.rows.map((r) => (
                     <li key={r.b.text} className="flex min-w-0 items-center gap-1" title={r.b.hint}>
-                      <BadgeView b={r.b} className="px-1.5 py-0 text-[10.5px]" />
+                      {r.merge ? (
+                        <span className="shrink-0 rounded-full border border-violet-300 bg-violet-50 px-1.5 text-[10.5px] font-semibold whitespace-nowrap text-violet-700">{r.b.text}</span>
+                      ) : (
+                        <BadgeView b={r.b} className="px-1.5 py-0 text-[10.5px]" />
+                      )}
                       <span className="text-muted-foreground truncate text-[10.5px]">{r.short}</span>
                     </li>
                   ))}
