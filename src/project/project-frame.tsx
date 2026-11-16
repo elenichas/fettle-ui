@@ -269,7 +269,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
       ) : (
-        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed")} title={PENDING.includes(status) ? "Decided on the canvas; the repo has not caught up yet" : undefined}>
+        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
               <div key={v}>

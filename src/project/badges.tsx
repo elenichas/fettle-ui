@@ -122,9 +122,9 @@ export function badgesFor(status: Status, decision: { status?: string | null; no
   const issues = issueBadges(notes, status)
   // purple and grey say where it stands; they show with what is open (a component not checked can still have lint)
   const list: Badge[] = state && state.tone !== "green" ? [state] : []
-  // a decision to merge it or keep it as a variant always shows, next to where its fix stands (Draft, Approved…)
+  // a decision to merge it or keep it as a variant always shows, next to where its change stands (Changed, Sent…)
   const d = decision?.status
-  const decided = d === "merge" ? purple("Merge", `To be merged${decision?.note ? `: ${decision.note}` : " into another component"}. Apply it in Actions.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}. Apply it in Actions.`) : null
+  const decided = d === "merge" ? purple("Merge", `To be merged${decision?.note ? `: ${decision.note}` : " into another component"}. It goes with your next Send to repo.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}. It goes with your next Send to repo.`) : null
   if (decided && !list.some((b) => b.text === decided.text)) list.push(decided)
   if (issues.length) list.push(...issues)
   else if (state?.tone === "grey") return list

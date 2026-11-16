@@ -1,5 +1,8 @@
 # Badges
 
+The **Badges** widget in the bottom-right corner of the Components canvas is this page in short: every badge, and the
+two outlines a component can have (dashed amber: not in main yet; pink: it shows your change, not the repo's code).
+
 Every component on the canvas shows a few short badges under its name. There are five colours. Hover any badge for
 a longer explanation; the Checks tab of the component lists every issue behind them.
 

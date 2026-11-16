@@ -18,6 +18,7 @@ import { UpdateBanner } from "./update-banner"
 import { useRepoStatus } from "./repo-status"
 import { draftApi, draftVersions, listDrafts, repoApi } from "./draft-api"
 import { CanvasActions } from "./canvas-actions"
+import { BadgeLegend } from "./badge-legend"
 import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
@@ -697,6 +698,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       />
 
       {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}
+
+      {/* what the badges mean; it moves left of a component's panel while one is open */}
+      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend right={selectedEntry ? 444 : 12} />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
       {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
