@@ -9,6 +9,10 @@ import { cn } from "@/lib/utils"
 import type { Applied, Pushed, RepoChecks } from "./review-model"
 import { PublishButton } from "./publish-button"
 
+export const OPEN_BRANCHES = "canvas:open-branches"
+/** Opens the Branches menu from anywhere (a fix that made a branch, to merge it). */
+export const openBranches = () => window.dispatchEvent(new Event(OPEN_BRANCHES))
+
 type Combined = { branch: string; worktree: string; sha: string; at: string; included: string[]; conflicts: Array<{ branch: string; files: string[] }>; files: string[]; checks?: RepoChecks; merged?: boolean; state?: "resolving" | "done"; pushed?: Pushed; resolving?: string[]; rebuilt?: string[]; error?: string; /** conflicting branches AI could make again on top */ canRebuild?: boolean }
 
 export function BranchesMenu({ project, applied, openEntry, ready }: { project: Project; applied: Applied[]; openEntry: (draftKey: string) => void; ready: Array<{ title: string; apply: () => Promise<void> }> }) {
@@ -20,6 +24,12 @@ export function BranchesMenu({ project, applied, openEntry, ready }: { project: 
   const [copied, setCopied] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const id = project.manifest.id
+  // opened from elsewhere: a fix that just made a branch says where to merge it (openBranches)
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener(OPEN_BRANCHES, show)
+    return () => window.removeEventListener(OPEN_BRANCHES, show)
+  }, [])
   // Combine keeps working after it answers (rebuilding branches that conflicted): follow it
   useEffect(() => {
     const hot = import.meta.hot

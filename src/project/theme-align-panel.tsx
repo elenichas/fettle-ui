@@ -1,61 +1,61 @@
 /**
  * What is off the theme, in the Theme entry's panel (ThemeChecks): how many places break it and which parts of it,
  * each part's values and the components that use them (links that fly there), with the canvas zoomed to the tokens
- * they break, marked red. And Autofix (ThemeAlign): the plan the rules make from the project's policies, what they
- * leave for a person and why, then one branch with every change, written in without AI.
+ * they break, marked red. And Autofix (AutofixTheme): one press changes them to the theme's values, by rules and the
+ * project's policies, on a separate branch of the app's repo; main is untouched until it is merged. No AI.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowUpRight, ChevronRight, Crosshair, GitBranch, Wand2 } from "lucide-react"
+import { ArrowUpRight, ChevronRight, Crosshair, Wand2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { chosen } from "./policies"
-import { openFixGuide, usePolicies } from "./policies-panel"
+import { usePolicies } from "./policies-panel"
+import { openBranches } from "./branches-menu"
 import { repoApi } from "./draft-api"
 import type { Applied } from "./review-model"
-import { HOW, planThemeAlign, usedIn, type DriftItem, type DriftNote } from "./theme-align"
+import { planThemeAlign, usedIn, type DriftItem, type DriftNote } from "./theme-align"
 import { componentPages } from "./pages"
 import { PART, focusTheme, openEntryOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
 
 const code = "font-mono text-[12px]"
 
-/** The branch that aligns them, once made: its state in a line. */
-function BranchState({ a }: { a: Applied }) {
-  const bad = a.state === "error" || (a.checks && !a.checks.ok)
-  return (
-    <p className={cn("text-[12.5px]", bad ? "text-red-700" : "text-emerald-700")}>
-      {a.state === "running"
-        ? "Making the branch…"
-        : a.state === "error"
-          ? `It did not finish: ${a.error}`
-          : a.merged
-            ? `Aligned: ${a.branch} is merged.`
-            : `${a.branch} @ ${a.sha} aligns ${a.files.length} file${a.files.length === 1 ? "" : "s"}. ${a.checks ? (a.checks.ok ? `The repo's checks pass (${a.checks.ran.join(", ")}): push and merge it from Branches.` : "The repo's checks fail on it: look before merging.") : ""}`}
-    </p>
-  )
+const WHAT: Record<string, string> = {
+  "theme-type-sizes": "text sizes",
+  "theme-radii": "corner radii",
+  "theme-colours": "colours",
+  "theme-button-corners": "button corners",
 }
 
 /**
- * Autofix for what is off the theme: the plan, as the policies say, and one branch with all of it. `only`: the checks
- * to align (one Audit row), else all of them.
+ * Autofix for what breaks the theme (all of it, or one part): one press, one sentence of what it changes, then the
+ * result in a line. The change is made on its own branch of the app's repo, so main is untouched until it is merged.
  */
-export function ThemeAlign({ project, only, onClose }: { project: Project; only?: string[]; onClose?: () => void }) {
+export function AutofixTheme({ project, only, label = "Autofix" }: { project: Project; only?: string[]; label?: string }) {
   const id = project.manifest.id
   const { choices } = usePolicies(id)
   const drift = ((project.scan as unknown as { themeDrift?: DriftNote[] }).themeDrift ?? []) as DriftNote[]
   const plan = useMemo(() => planThemeAlign(drift, (p) => chosen(choices, p), only), [drift, choices, only])
   const entry = only?.length === 1 ? `theme-align-${only[0].replace(/^theme-/, "")}` : "theme-align"
+  const repo = project.config.repo.replace(/^.*\//, "")
   const [applied, setApplied] = useState<Applied | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => void repoApi.list(id).then((l) => setApplied(l.find((a) => a.entry === entry && !a.retired) ?? null)), [id, entry])
 
-  const apply = () => {
-    if (!confirm(`Make a branch that writes ${plan.uses} values typed by hand as the theme's own classes, in ${plan.files.length} files? No AI: each is a class swap. The repo's checks run on it, and nothing is pushed.`)) return
+  const what = only?.length === 1 ? WHAT[only[0]] : "values"
+  const example = plan.swaps[0]
+  const left = plan.left.reduce((n, l) => n + l.count, 0)
+  const run = () => {
+    const sentence =
+      `Change ${plan.uses} ${what} in ${plan.files.length} file${plan.files.length === 1 ? "" : "s"} to the theme's values` +
+      (example ? ` (for example ${example.from} → ${example.to})` : "") +
+      `?\n\nThe change is made on a separate branch of ${repo}, and the app's checks run on it. Your main branch does not change until you merge it.` +
+      (left ? `\n\n${left} ${left === 1 ? "place needs" : "places need"} your choice and ${left === 1 ? "is" : "are"} left as ${left === 1 ? "it is" : "they are"}.` : "")
+    if (!confirm(sentence)) return
     setBusy(true)
     setErr(null)
-    const brief = `Align with the theme: ${plan.swaps.map((s) => `${s.from} → ${s.to}`).join(", ")}.`
     repoApi
-      .apply({ project: id, entry, id: "themes", title: "Align with the theme", kind: "brief", brief, ops: plan.ops })
+      .apply({ project: id, entry, id: "themes", title: `Autofix ${what} to the theme`, kind: "brief", brief: `Align with the theme: ${plan.swaps.map((s) => `${s.from} → ${s.to}`).join(", ")}.`, ops: plan.ops })
       .then(() => {
         const poll = () =>
           void repoApi.list(id).then((l) => {
@@ -68,69 +68,34 @@ export function ThemeAlign({ project, only, onClose }: { project: Project; only?
       }, (e) => (setErr(String((e as Error).message)), setBusy(false)))
   }
 
-  const groups = [...new Set(plan.swaps.map((s) => s.how))]
+  const running = busy || applied?.state === "running"
+  const made = applied && applied.state === "done"
   return (
-    <div className="bg-muted/30 space-y-2.5 rounded-lg border p-3 text-[13px]">
-      <p className="flex items-start gap-2">
-        <Wand2 className="mt-0.5 size-3.5 shrink-0 text-sky-700" />
-        <span className="min-w-0 flex-1">
-          {plan.uses ? (
-            <>
-              Autofix writes <b className="tabular-nums">{plan.uses}</b> value{plan.uses === 1 ? "" : "s"} typed by hand as the theme&apos;s own classes, in <b className="tabular-nums">{plan.files.length}</b> file{plan.files.length === 1 ? "" : "s"}, on one branch. No AI.
-            </>
-          ) : (
-            "Nothing the rules can align: what is left needs a person to choose."
-          )}{" "}
-          <button onClick={() => openFixGuide(["type-size", "shape", "colour-tokens"])} className="text-muted-foreground hover:text-foreground underline underline-offset-2">
-            Change how (Fix guide)
-          </button>
-        </span>
-        {onClose && (
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground text-[12px]">
-            Close
-          </button>
-        )}
-      </p>
-      {groups.map((how) => {
-        const list = plan.swaps.filter((s) => s.how === how)
-        return (
-          <section key={how}>
-            <h5 className="text-muted-foreground mb-1 text-[12px] font-semibold">
-              To {HOW[how]} · {list.reduce((n, s) => n + s.count, 0)}
-            </h5>
-            <p className="flex flex-wrap gap-x-3 gap-y-0.5">
-              {list.map((s, i) => (
-                <span key={`${s.from}${i}`} className="whitespace-nowrap" title={s.files.join("\n")}>
-                  <code className={code}>{s.from}</code> → <code className={code}>{s.to}</code>
-                  <span className="text-muted-foreground tabular-nums"> ×{s.count}</span>
-                </span>
-              ))}
-            </p>
-          </section>
-        )
-      })}
-      {plan.left.length > 0 && (
-        <section>
-          <h5 className="mb-1 text-[12px] font-semibold text-amber-800">Left for you · {plan.left.reduce((n, s) => n + s.count, 0)}</h5>
-          <ul className="space-y-0.5">
-            {plan.left.map((l, i) => (
-              <li key={`${l.value}${i}`} title={l.files.join("\n")}>
-                <code className={code}>{l.value}</code>
-                <span className="text-muted-foreground tabular-nums"> ×{l.count}</span>
-                <span className="text-muted-foreground">: {l.why}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {applied && <BranchState a={applied} />}
-      {err && <p className="text-[12.5px] text-red-700">{err}</p>}
-      {plan.uses > 0 && (!applied || applied.state === "error") && (
-        <button onClick={apply} disabled={busy} className="flex h-7 items-center gap-1.5 rounded-md bg-sky-600 px-2.5 text-[12px] font-medium text-white hover:bg-sky-700 disabled:opacity-50" title="Makes a local branch with every swap, with no AI, then the repo's checks run. Nothing is pushed.">
-          <GitBranch className="size-3.5" /> Align on a branch
+    <span className="contents">
+      {(!applied || applied.state === "error") && (
+        <button onClick={run} disabled={running || !plan.uses} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700 disabled:opacity-50" title={`Changes ${plan.uses} ${what} to the theme's values, on a separate branch. No AI.`}>
+          <Wand2 className="size-3.5" /> {label}
         </button>
       )}
-    </div>
+      {(running || made || err || applied?.state === "error") && (
+        <span className={cn("basis-full text-[12.5px] leading-snug", err || applied?.state === "error" || (made && applied!.checks && !applied!.checks.ok) ? "text-red-700" : made ? "text-emerald-700" : "text-muted-foreground")}>
+          {running ? (
+            "Fixing…"
+          ) : err || applied?.state === "error" ? (
+            `It did not finish: ${err ?? applied?.error}`
+          ) : applied!.merged ? (
+            "Fixed and merged into main."
+          ) : (
+            <>
+              Fixed on a separate branch ({applied!.files.length} file{applied!.files.length === 1 ? "" : "s"}){applied!.checks ? (applied!.checks.ok ? "; the app's checks pass." : "; the app's checks fail on it, so look before merging.") : "."} It reaches main when you merge it.{" "}
+              <button onClick={openBranches} className="font-medium underline underline-offset-2">
+                Merge it in Branches
+              </button>
+            </>
+          )}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -152,7 +117,6 @@ function partFocus(check: string, items: DriftItem[]): ThemeFocus {
  */
 export function ThemeChecks({ project, notes, settle }: { project: Project; notes: DriftNote[]; settle?: (texts: string[]) => ReactNode }) {
   const [open, setOpen] = useState<string | null>(null)
-  const [aligning, setAligning] = useState(false)
   const { choices } = usePolicies(project.manifest.id)
   const parts = notes.filter((n) => n.check && PART[n.check] && n.items?.length)
   const total = parts.reduce((n, p) => n + places(p.items!), 0)
@@ -177,17 +141,10 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
         <p className="text-muted-foreground mt-1 text-[12.5px]">
           Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
         </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <button onClick={() => setAligning(!aligning)} aria-expanded={aligning} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700">
-            <Wand2 className="size-3.5" /> Autofix all
-          </button>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <AutofixTheme project={project} label="Autofix all" />
           {settle?.(parts.map((p) => p.text))}
         </div>
-        {aligning && (
-          <div className="mt-2.5">
-            <ThemeAlign project={project} onClose={() => setAligning(false)} />
-          </div>
-        )}
       </section>
       {parts.map((p) => (
         <Part key={p.check} note={p} open={open === p.check} onToggle={() => toggle(p.check!, p.items!)} entries={entries} project={project} settle={settle} />
@@ -202,7 +159,6 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
   const items = note.items!
   const [row, setRow] = useState<number | null>(null)
   const [all, setAll] = useState(false)
-  const [aligning, setAligning] = useState(false)
   const pick = (i: number) => {
     const next = row === i ? null : i
     setRow(next)
@@ -238,16 +194,9 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
             </button>
           )}
           <div className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2">
-            <button onClick={() => setAligning(!aligning)} aria-expanded={aligning} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700">
-              <Wand2 className="size-3.5" /> Autofix {part.title.toLowerCase()}
-            </button>
+            <AutofixTheme project={project} only={[check]} label={`Autofix ${part.title.toLowerCase()}`} />
             {settle?.([note.text])}
           </div>
-          {aligning && (
-            <div className="px-3 pb-3">
-              <ThemeAlign project={project} only={[check]} onClose={() => setAligning(false)} />
-            </div>
-          )}
         </div>
       )}
     </section>

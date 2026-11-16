@@ -9,7 +9,7 @@ import { LoaderCircle, Sparkles, Wand2 } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import type { AuditIssue } from "./audit"
 import { autofix, autofixCodeApi } from "./draft-api"
-import { ThemeAlign } from "./theme-align-panel"
+import { AutofixTheme } from "./theme-align-panel"
 
 /** drafted: the rules changed what this pattern is about; other: they changed other things in it, not this; nothing: no change at all. */
 type Outcome = { entry: string; title: string; result: "drafted" | "other" | "nothing" | "skipped" | "failed"; why?: string }
@@ -120,19 +120,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   )
 }
 
-/** An Audit row of what is off the theme: Autofix opens its plan under the row, for this check only. */
+/** An Audit row of what is off the theme: Autofix for this part of the theme, across the app. */
 function ThemeAlignButton({ project, check }: { project: Project; check: string }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700" title="Shows what the rules would change across the app for this, as your policies say. Then one branch, no AI.">
-        <Wand2 className="size-3.5" /> Autofix
-      </button>
-      {open && (
-        <div className="basis-full">
-          <ThemeAlign project={project} only={[check]} onClose={() => setOpen(false)} />
-        </div>
-      )}
-    </>
-  )
+  return <AutofixTheme project={project} only={[check]} />
 }
