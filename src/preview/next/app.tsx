@@ -2,7 +2,8 @@
  * A Next.js app's pages in a preview, without Next: the route table onboarding read from its app/ folder, matched
  * against the in-memory router (./router.ts), each page inside its section layouts. Links and router.push move between
  * them, so pressing through the app works. The root layout (<html>, <body>) is left out: the frame is the document.
- * A page that loads its data on the server (an async server component) is said, not shown: it needs the server.
+ * A page or layout that is an async server component (most read a cookie or a preference) is called and awaited here,
+ * then shown; one that really needs the server (a database) fails in the frame, which says why.
  */
 import * as React from "react"
 import { startAt, useLocation } from "./router"
@@ -18,14 +19,47 @@ export type Route = {
   server?: string
 }
 
-const cache = new Map<() => Promise<Module>, React.LazyExoticComponent<React.ComponentType<{ children?: React.ReactNode }>>>()
+type Props = { children?: React.ReactNode }
+const cache = new Map<() => Promise<Module>, React.LazyExoticComponent<React.ComponentType<Props>>>()
 function lazyOf(load: () => Promise<Module>) {
   let c = cache.get(load)
   if (!c) {
-    c = React.lazy(() => load().then((m) => ({ default: (m.default ?? (() => null)) as React.ComponentType<{ children?: React.ReactNode }> })))
+    c = React.lazy(() =>
+      load().then((m) => {
+        const C = (m.default ?? (() => null)) as React.ComponentType<Props>
+        return { default: isAsync(C) ? awaited(C as unknown as (p: object) => Promise<React.ReactNode>) : C }
+      }),
+    )
     cache.set(load, c)
   }
   return c
+}
+
+const isAsync = (f: unknown) => typeof f === "function" && f.constructor?.name === "AsyncFunction"
+/** Where an awaited layout puts its children: they change with the route, the layout is awaited once. */
+const Slot = React.createContext<React.ReactNode>(null)
+function Children() {
+  return <>{React.useContext(Slot)}</>
+}
+/**
+ * An async server component, rendered on the client: called once (server components have no hooks) with its children
+ * as a slot and Next's promised params, then what it returned is shown. Its server calls are the canvas's stand-ins
+ * (next/headers, server actions), so a layout that reads a cookie or a preference renders with their defaults. An
+ * error goes to the frame's boundary, which says why it does not render.
+ */
+function awaited(fn: (p: object) => Promise<React.ReactNode>) {
+  return function Awaited({ children }: Props) {
+    const [state, set] = React.useState<{ el?: React.ReactNode; error?: unknown }>({})
+    React.useEffect(() => {
+      let live = true
+      Promise.resolve()
+        .then(() => fn({ children: <Children />, params: Promise.resolve({}), searchParams: Promise.resolve({}) }))
+        .then((el) => live && set({ el }), (error) => live && set({ error }))
+      return () => void (live = false)
+    }, [])
+    if (state.error) throw state.error
+    return <Slot.Provider value={children}>{state.el ?? null}</Slot.Provider>
+  }
 }
 const match = (pattern: string, path: string) => {
   const a = pattern.split("/").filter(Boolean)

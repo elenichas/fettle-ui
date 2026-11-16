@@ -281,7 +281,8 @@ try {
       const bad = done.filter((d) => d.status === "rejected")
       if (bad.length === done.length) throw bad[0].reason
       if (bad.length) log(`${bad.length} of ${done.length} sample-content parts failed: ${String(bad[0].reason?.message ?? bad[0].reason).slice(0, 200)}`)
-      return groups.length > 1 ? `${groups.length} parts at once (${groups.map((g) => g.length).join(", ")} components)${bad.length ? `; ${bad.length} failed` : ""}` : done[0].value
+      const ran = groups.map((g, i) => (!failedByPart || Object.keys(failedByPart[i]).length ? g.length : 0)).filter(Boolean)
+      return groups.length > 1 ? `${ran.length === 1 ? "1 part" : `${ran.length} parts at once`} (${ran.join(", ")} components)${bad.length ? `; ${bad.length} failed` : ""}` : done[0].value
     }
     // With the AI step, the samples written from the code are replaced before anyone sees them: checking them first
     // only cost time (its result was never used). Without it, they are what the canvas shows, and are checked.
