@@ -17,6 +17,8 @@ import { createHash } from "node:crypto"
 const root = import.meta.dirname
 const SHARED = ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"]
 const BUILTIN = /^(node:|fs$|path$|url$|crypto$|stream$|util$|events$|buffer$|os$|child_process$)/
+/** Modules the canvas stands in for itself (vite.canvas.ts › externalRepos): never resolved from the bundle. */
+const STOOD_IN = /^(next\/(navigation|link|image|headers|server|og|font\/.*)|server-only|client-only)$/
 
 type P = { id: string; abs: string; appDir?: string; sourceDirs?: string[]; stubs?: Record<string, string>; jsxImportSource?: string }
 
@@ -62,7 +64,7 @@ function readPackages(p: P): string[] {
     for (const m of fs.readFileSync(f, "utf8").matchAll(/(?:^|[^\w.])(?:import|export)\s+(?!type\b)(?:[^"';]*?\s+from\s+)?["']([^"'.\/][^"']*)["']|import\(\s*["']([^"'.\/][^"']*)["']\s*\)/gm)) {
       const s = m[1] ?? m[2]
       if (!s || s.startsWith("@/") || s.startsWith("@repo/") || s.startsWith("~") || BUILTIN.test(s) || /\.(css|scss|svg|png|jpe?g|webp|json|glsl)$/.test(s)) continue
-      if (SHARED.includes(s) || /^react(-dom)?(\/|$)/.test(s)) continue
+      if (SHARED.includes(s) || /^react(-dom)?(\/|$)/.test(s) || STOOD_IN.test(s)) continue
       specs.add(s)
     }
   if (p.jsxImportSource && p.jsxImportSource !== "react") for (const s of ["jsx-runtime", "jsx-dev-runtime"]) specs.add(`${p.jsxImportSource}/${s}`)
@@ -71,6 +73,8 @@ function readPackages(p: P): string[] {
 
 type Built = { dir: string; files: Map<string, string> }
 const builds = new Map<string, Promise<Built | null>>()
+/** The builds that finished with a bundle on disk */
+const built = new Set<string>()
 
 /** The project's bundle (built once per set of packages and lockfile), or null when it cannot be built. */
 export function repoDeps(p: P, log: (m: string) => void = () => {}): Promise<Built | null> {
@@ -78,7 +82,9 @@ export function repoDeps(p: P, log: (m: string) => void = () => {}): Promise<Bui
   const lock = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb"].map((f) => path.join(p.abs, f)).find(fs.existsSync)
   const key = createHash("sha1").update(`${specs.join("\n")}\n${lock ? fs.statSync(lock).mtimeMs : ""}`).digest("hex").slice(0, 12)
   const id = `${p.id}/${key}`
-  if (!builds.has(id)) builds.set(id, build(p, specs, key, log).catch((e) => (log(`could not bundle ${p.id}'s packages, so it uses the shared ones: ${((e?.errors as Array<{ message: string }> | undefined)?.map((x) => x.message).join("; ") ?? String(e?.message ?? e)).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 600)}`), null)))
+  // a finished bundle whose folder was removed (cleared by hand, a fresh checkout): built again, not served as 404s
+  if (built.has(id) && !fs.existsSync(path.join(root, ".canvas-deps", p.id, key, "manifest.json"))) (builds.delete(id), built.delete(id))
+  if (!builds.has(id)) builds.set(id, build(p, specs, key, log).then((b) => (built.add(id), b)).catch((e) => (log(`could not bundle ${p.id}'s packages, so it uses the shared ones: ${((e?.errors as Array<{ message: string }> | undefined)?.map((x) => x.message).join("; ") ?? String(e?.message ?? e)).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 600)}`), null)))
   return builds.get(id)!
 }
 
@@ -96,18 +102,31 @@ async function build(p: P, wanted: string[], key: string, log: (m: string) => vo
   const started = Date.now()
   // an import of types only (csstype, "pkg/dist/types") has no code to bundle and disappears when compiled: drop
   // entries that cannot be resolved and build again
+  let probed = false
   for (let tries = 0; ; tries++) {
     try {
       await bundle(specs)
       break
     } catch (e) {
       const missing = ((e as { errors?: Array<{ message: string }> }).errors ?? []).map((x) => x.message.match(/Cannot resolve entry module ([^\s.][^\s]*?)\.?(\s|$)/)?.[1]).filter(Boolean) as string[]
-      if (!missing.length || tries > 4) throw e
-      specs = specs.filter((s) => !missing.includes(s))
+      if (missing.length && tries <= 4) {
+        specs = specs.filter((s) => !missing.includes(s))
+        continue
+      }
+      // Some package does not bundle for the browser (server code, a .wasm it loads): one such package used to send
+      // the whole project to the shared packages. Each is tried alone (nothing written), the ones that fail are left
+      // to Vite, and the rest keep their own versions.
+      if (probed) throw e
+      probed = true
+      const bad = (await Promise.all(specs.map((s) => bundle([s], false).then(() => null, () => s)))).filter((s): s is string => !!s)
+      if (!bad.length) throw e
+      log(`left out of ${p.id}'s own packages (they do not bundle for the browser): ${bad.join(", ")}`)
+      specs = specs.filter((s) => !bad.includes(s))
     }
   }
-  async function bundle(specs: string[]) {
+  async function bundle(specs: string[], write = true) {
   await rolldown({
+    write,
     input: Object.fromEntries(specs.map((s) => [safe(s), s])),
     cwd: appRoot,
     platform: "browser",
@@ -118,6 +137,10 @@ async function build(p: P, wanted: string[], key: string, log: (m: string) => vo
         name: "canvas-shared-react",
         resolveId(source: string) {
           if (SHARED.includes(source) || /^react(-dom)?\//.test(source)) return `\0shared:${source}`
+          // a package that calls next/font/local (geist's fonts): the canvas's stand-in, as in the dev server
+          // (vite.config.ts). Without it such a package was left to Vite's optimizer, found only once frames asked for
+          // it, and every frame of a page that uses it got an outdated copy (504) while Vite bundled it again.
+          if (source === "next/font/local") return path.join(root, "src/preview/next/font-local.ts")
           return null
         },
         load(id: string) {
