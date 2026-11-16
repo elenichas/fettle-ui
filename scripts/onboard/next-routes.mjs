@@ -1,6 +1,7 @@
 /**
  * A Next.js app's pages, read from its app/ folder (no AI): each page.tsx is a route, with the section layouts around
- * it (the root layout is the document, left out). An async server component (page or layout) is shown too: the preview
+ * it, and the root layout as the document around them (its <html> and <head> are the frame's, see
+ * src/preview/next/app.tsx; its providers matter: without them most pages of a dashboard did not render). An async server component (page or layout) is shown too: the preview
  * awaits it (src/preview/next/app.tsx), and one that really needs the server says so when it fails. Before, any async
  * one was left out, which in a dashboard whose section layout reads a cookie was every page. Parallel (@slot) and
  * intercepting ((.)) routes are skipped.
@@ -26,7 +27,8 @@ export function nextRoutes(repo, config) {
     if (page) {
       const file = path.join(dir, page)
       const text = read(file)
-      const route = { path: `/${segs.join("/")}`, page: path.relative(repo, file), layouts: here }
+      const root = fs.readdirSync(appRoot).find((n) => LAYOUT.test(n))
+      const route = { path: `/${segs.join("/")}`, page: path.relative(repo, file), layouts: here, ...(root ? { document: path.relative(repo, path.join(appRoot, root)) } : {}) }
       routes.push(route)
     }
     for (const n of names) {
@@ -42,7 +44,7 @@ export function nextRoutes(repo, config) {
 /** routes.tsx for the project: imports the canvas can load lazily, one per page and layout. */
 export function routesModule(config, routes) {
   const imp = (f) => `() => import(${JSON.stringify(`@repo/${config.id}/${f.replace(/\.(t|j)sx?$/, "")}`)})`
-  const rows = routes.map((r) => `  { path: ${JSON.stringify(r.path)}, ${r.server ? `server: ${JSON.stringify(r.server)}` : `page: ${imp(r.page)}, layouts: [${r.layouts.map(imp).join(", ")}]`} },`)
+  const rows = routes.map((r) => `  { path: ${JSON.stringify(r.path)}, ${r.server ? `server: ${JSON.stringify(r.server)}` : `page: ${imp(r.page)}, layouts: [${r.layouts.map(imp).join(", ")}]${r.document ? `, document: ${imp(r.document)}` : ""}`} },`)
   return `/** The app's pages, read from its app/ folder by onboarding (no AI): each is a screen on the canvas. */
 import type { Route } from "@/preview/next/app"
 

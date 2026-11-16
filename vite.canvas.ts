@@ -298,7 +298,32 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       // give the class names and variables the app passes on, here empty
       const file = id.split("?")[0]
       const p = owner(file) ?? draftOf(file)
-      if (p?.framework !== "next" || !/from\s+["']next\/font\/(google|local)["']/.test(code)) return null
+      if (p?.framework !== "next") return null
+      // The root layout (app/layout.tsx) is the document: in a frame, which is a document already, its <html>, <head>
+      // and <body> are stand-ins (src/preview/next/document.tsx) and it renders like any layout, with the providers
+      // every page needs. (Before, it was left out, and most pages of a dashboard did not render.)
+      const rel = path.relative(path.join(p.abs, p.appDir ?? ""), file).split(path.sep).join("/")
+      const isRoot = /^(src\/)?app\/layout\.(t|j)sx$/.test(rel) && /<(html|body|head)[\s>]/.test(code)
+      // An async server component (a page, a layout, or one they render) as one React can render on the client
+      // (src/preview/next/server-component.tsx): `export async function X` becomes X awaited. Not in a client file.
+      const asyncExports = /\.(t|j)sx$/.test(file) && !/^\s*["']use client["']/.test(code) && /export\s+(default\s+)?async\s+function\b/.test(code)
+      if (!isRoot && !asyncExports && !/from\s+["']next\/font\/(google|local)["']/.test(code)) return null
+      if (asyncExports) {
+        const tail: string[] = []
+        // components only (a capitalised name, or a page's or layout's default): an async helper stays a function
+        const route = /(^|\/)(page|layout|template)\.(t|j)sx$/.test(rel)
+        code = code.replace(/export\s+(default\s+)?async\s+function\s*(\w*)\s*\(/g, (whole: string, def: string | undefined, name: string) => {
+          if (!/^[A-Z]/.test(name) && !(def && route)) return whole
+          const inner = `${name || "Default"}__server`
+          tail.push(def ? `export default __canvasAwaited(${inner})` : `export const ${name} = __canvasAwaited(${inner})`)
+          return `async function ${inner}(`
+        })
+        code = `import { canvasAwaited as __canvasAwaited } from ${JSON.stringify(path.join(root, "src/preview/next/server-component.tsx"))};\n${code}\n${tail.join("\n")}\n`
+      }
+      if (isRoot) {
+        const doc = JSON.stringify(path.join(root, "src/preview/next/document.tsx"))
+        code = `import { CanvasHtml, CanvasHead, CanvasBody } from ${doc};\n` + code.replace(/<(\/?)(html|head|body)(?=[\s>/])/g, (_, close: string, tag: string) => `<${close}Canvas${tag[0].toUpperCase()}${tag.slice(1)}`)
+      }
       return code.replace(/import\s*(?:(\w+)|{([^}]*)})\s*from\s*["']next\/font\/(?:google|local)["'];?/g, (_, def: string | undefined, named: string | undefined) => {
         const names = def ? [def] : (named ?? "").split(",").map((x) => x.trim().split(/\s+as\s+/).pop()!).filter(Boolean)
         // destructured from one stand-in, so they do not read as components (canvasSwap wraps "const Name = () =>",
