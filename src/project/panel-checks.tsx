@@ -296,27 +296,37 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
   let body: React.ReactNode
   if (!fixed) {
     const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition })
-    body = (
+    // the Theme entry: what breaks the theme, from the scan, fixed on the canvas or not (theme-align-panel.tsx)
+    const drift = entry.id === "themes" ? ((project.scan as unknown as { themeDrift?: Note[] }).themeDrift ?? []).filter((n) => !disposition(n.text)) : []
+    const themeView = drift.length ? (
+      <ThemeChecks
+        project={project}
+        notes={drift}
+        settle={(texts) => <Settle texts={texts} settle={settle} label={texts.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-[12px] font-medium" />}
+      />
+    ) : null
+    body = themeView ? (
+      <div className="space-y-3">
+        {themeView}
+        {countKinds(open)
+          .filter((c) => c.kind !== "info" && c.kind !== "theme")
+          .map(({ kind, n }) => (
+            <KindCard key={kind} kind={kind} n={n}>
+              <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+            </KindCard>
+          ))}
+      </div>
+    ) : (
       <div>
         {open.length ? (
           <div className="space-y-3">
             {countKinds(open)
               .filter((c) => c.kind !== "info")
-              .map(({ kind, n }) =>
-                // what breaks the theme: by the part of the theme it breaks, shown on the canvas (theme-align-panel.tsx)
-                kind === "theme" ? (
-                  <ThemeChecks
-                    key={kind}
-                    project={project}
-                    notes={open.filter((x) => kindOf(x) === kind)}
-                    settle={(texts) => <Settle texts={texts} settle={settle} label={texts.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-[12px] font-medium" />}
-                  />
-                ) : (
-                  <KindCard key={kind} kind={kind} n={n}>
-                    <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
-                  </KindCard>
-                ),
-              )}
+              .map(({ kind, n }) => (
+                <KindCard key={kind} kind={kind} n={n}>
+                  <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
+                </KindCard>
+              ))}
           </div>
         ) : (
           <>

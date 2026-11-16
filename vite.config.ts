@@ -3,6 +3,7 @@ import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { canvasApi, canvasSwap, externalRepos, loadProjects, repoJsx } from "./vite.canvas.ts"
+import { canvasWorkspace } from "./vite.workspace.ts"
 
 /** Repos shown on project canvases (src/projects/<id>/config.json), when they are checked out next to this one. */
 const projects = loadProjects()
@@ -10,7 +11,7 @@ const projects = loadProjects()
 export default defineConfig({
   // the canvas has routes (/p/<project>/<canvas>/<page>): assets come from the root, whatever the path
   base: "/",
-  plugins: [externalRepos(projects), repoJsx(projects), canvasSwap(projects), canvasApi(projects), react(), tailwindcss()],
+  plugins: [externalRepos(projects), canvasWorkspace(projects), repoJsx(projects), canvasSwap(projects), canvasApi(projects), react(), tailwindcss()],
   resolve: {
     // A scanned repo has its own node_modules; one React for everything, or hooks fail in its components
     dedupe: ["react", "react-dom"],

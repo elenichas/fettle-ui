@@ -27,6 +27,7 @@ import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
 import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
+import { useWorkspace } from "./workspace"
 import { OPEN_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus } from "./theme-focus"
 
 const MIN_Z = 0.06
@@ -76,7 +77,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
 
   const placements = usePlacements(manifest.id)
-  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list])
+  // what was fixed on the canvas is not open any more (workspace.ts)
+  const workspace = useWorkspace(manifest.id)
+  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list, workspace])
   const pageOf = (id: string) => pages.find((p) => p.sections.some((s) => s.entries.some((e) => e.id === id)))
   const [pageId, setPageId] = useState(() => (focusEntry && pageOf(focusEntry)?.id) || routePage || pages[0].id)
   /** An entry to select and zoom to once its page is on screen. */

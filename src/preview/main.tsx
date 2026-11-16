@@ -607,6 +607,8 @@ main().catch((e) => renderFailed(String((e as Error)?.message ?? e))).then(() =>
 // A new or edited draft reloads only this frame. Without this, Vite reloads every open page, the canvas included.
 if (import.meta.hot) {
   // a page project's fix is files, not a module: the dev server says when one changed
+  // a fix made on the canvas changed the repo's files as the canvas renders them (vite.workspace.ts)
+  import.meta.hot.on("canvas:workspace", (d: { project: string }) => d.project === project?.manifest.id && location.reload())
   import.meta.hot.on("canvas:page-draft", (d: { project: string; entry: string }) => d.project === project?.manifest.id && fixKeys.includes(d.entry) && location.reload())
   import.meta.hot.accept(["@/projects/drafts"], () => location.reload())
   import.meta.hot.accept(() => location.reload())

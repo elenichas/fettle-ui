@@ -5,14 +5,13 @@
  * project's policies, on a separate branch of the app's repo; main is untouched until it is merged. No AI.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowUpRight, ChevronRight, Crosshair, Wand2 } from "lucide-react"
+import { ArrowUpRight, Check, ChevronRight, Crosshair, Undo2, Wand2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { chosen } from "./policies"
 import { usePolicies } from "./policies-panel"
-import { openBranches } from "./branches-menu"
-import { repoApi } from "./draft-api"
-import type { Applied } from "./review-model"
+import { openChanges } from "./changes-menu"
+import { useWorkspace, workspaceApi } from "./workspace"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote } from "./theme-align"
 import { componentPages } from "./pages"
 import { PART, focusTheme, openEntryOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
@@ -27,74 +26,58 @@ const WHAT: Record<string, string> = {
 }
 
 /**
- * Autofix for what breaks the theme (all of it, or one part): one press, one sentence of what it changes, then the
- * result in a line. The change is made on its own branch of the app's repo, so main is untouched until it is merged.
+ * Autofix for what breaks the theme (all of it, or one part): it happens on the canvas at once, in the workspace
+ * (workspace.ts), and can be undone; nothing goes to the repo until it is sent from Changes. Each part is its own
+ * change, so one can be undone without the others.
  */
 export function AutofixTheme({ project, only, label = "Autofix" }: { project: Project; only?: string[]; label?: string }) {
   const id = project.manifest.id
   const { choices } = usePolicies(id)
+  const ws = useWorkspace(id)
   const drift = ((project.scan as unknown as { themeDrift?: DriftNote[] }).themeDrift ?? []) as DriftNote[]
-  const plan = useMemo(() => planThemeAlign(drift, (p) => chosen(choices, p), only), [drift, choices, only])
-  const entry = only?.length === 1 ? `theme-align-${only[0].replace(/^theme-/, "")}` : "theme-align"
-  const repo = project.config.repo.replace(/^.*\//, "")
-  const [applied, setApplied] = useState<Applied | null>(null)
-  const [err, setErr] = useState<string | null>(null)
+  const checks = (only ?? drift.map((n) => n.check ?? "")).filter((c) => PART[c])
+  const plans = useMemo(() => checks.map((check) => ({ check, plan: planThemeAlign(drift, (p) => chosen(choices, p), [check]) })).filter((x) => x.plan.uses), [drift, choices, checks.join()])
+  const done = ws.changes.filter((c) => c.check && checks.includes(c.check))
   const [busy, setBusy] = useState(false)
-  useEffect(() => void repoApi.list(id).then((l) => setApplied(l.find((a) => a.entry === entry && !a.retired) ?? null)), [id, entry])
+  const [err, setErr] = useState<string | null>(null)
+  const todo = plans.filter((x) => !done.some((c) => c.check === x.check))
 
-  const what = only?.length === 1 ? WHAT[only[0]] : "values"
-  const example = plan.swaps[0]
-  const left = plan.left.reduce((n, l) => n + l.count, 0)
-  const run = () => {
-    const sentence =
-      `Change ${plan.uses} ${what} in ${plan.files.length} file${plan.files.length === 1 ? "" : "s"} to the theme's values` +
-      (example ? ` (for example ${example.from} → ${example.to})` : "") +
-      `?\n\nThe change is made on a separate branch of ${repo}, and the app's checks run on it. Your main branch does not change until you merge it.` +
-      (left ? `\n\n${left} ${left === 1 ? "place needs" : "places need"} your choice and ${left === 1 ? "is" : "are"} left as ${left === 1 ? "it is" : "they are"}.` : "")
-    if (!confirm(sentence)) return
+  const fix = async () => {
     setBusy(true)
     setErr(null)
-    repoApi
-      .apply({ project: id, entry, id: "themes", title: `Autofix ${what} to the theme`, kind: "brief", brief: `Align with the theme: ${plan.swaps.map((s) => `${s.from} → ${s.to}`).join(", ")}.`, ops: plan.ops })
-      .then(() => {
-        const poll = () =>
-          void repoApi.list(id).then((l) => {
-            const a = l.find((x) => x.entry === entry) ?? null
-            setApplied(a)
-            if (a?.state === "running") setTimeout(poll, 2500)
-            else setBusy(false)
-          })
-        poll()
-      }, (e) => (setErr(String((e as Error).message)), setBusy(false)))
+    try {
+      for (const { check, plan } of todo) await workspaceApi.change(id, { title: `${PART[check].title}: ${WHAT[check]} to the theme's values`, check, ops: plan.ops })
+    } catch (e) {
+      setErr(String((e as Error).message))
+    } finally {
+      setBusy(false)
+    }
   }
-
-  const running = busy || applied?.state === "running"
-  const made = applied && applied.state === "done"
+  const undo = async () => {
+    setBusy(true)
+    try {
+      for (const c of done) await workspaceApi.undo(id, c.id)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const fixed = done.reduce((n, c) => n + c.swapped, 0)
   return (
     <span className="contents">
-      {(!applied || applied.state === "error") && (
-        <button onClick={run} disabled={running || !plan.uses} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700 disabled:opacity-50" title={`Changes ${plan.uses} ${what} to the theme's values, on a separate branch. No AI.`}>
-          <Wand2 className="size-3.5" /> {label}
+      {todo.length > 0 && (
+        <button onClick={fix} disabled={busy} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700 disabled:opacity-50" title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it from Changes.">
+          <Wand2 className="size-3.5" /> {busy ? "Fixing…" : label}
         </button>
       )}
-      {(running || made || err || applied?.state === "error") && (
-        <span className={cn("basis-full text-[12.5px] leading-snug", err || applied?.state === "error" || (made && applied!.checks && !applied!.checks.ok) ? "text-red-700" : made ? "text-emerald-700" : "text-muted-foreground")}>
-          {running ? (
-            "Fixing…"
-          ) : err || applied?.state === "error" ? (
-            `It did not finish: ${err ?? applied?.error}`
-          ) : applied!.merged ? (
-            "Fixed and merged into main."
-          ) : (
-            <>
-              Fixed on a separate branch ({applied!.files.length} file{applied!.files.length === 1 ? "" : "s"}){applied!.checks ? (applied!.checks.ok ? "; the app's checks pass." : "; the app's checks fail on it, so look before merging.") : "."} It reaches main when you merge it.{" "}
-              <button onClick={openBranches} className="font-medium underline underline-offset-2">
-                Merge it in Branches
-              </button>
-            </>
-          )}
+      {done.length > 0 && !todo.length && (
+        <span className="flex items-center gap-1.5 text-[12.5px] text-emerald-700">
+          <Check className="size-3.5" /> Fixed on the canvas: {fixed} place{fixed === 1 ? "" : "s"}
+          <button onClick={undo} disabled={busy} className="text-muted-foreground hover:text-foreground ml-1 flex items-center gap-1 underline underline-offset-2">
+            <Undo2 className="size-3" /> Undo
+          </button>
         </span>
       )}
+      {err && <span className="basis-full text-[12.5px] text-red-700">{err}</span>}
     </span>
   )
 }
@@ -121,6 +104,8 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
   const parts = notes.filter((n) => n.check && PART[n.check] && n.items?.length)
   const total = parts.reduce((n, p) => n + places(p.items!), 0)
   const plan = useMemo(() => planThemeAlign(parts, (p) => chosen(choices, p)), [parts, choices])
+  const ws = useWorkspace(project.manifest.id)
+  const fixedHere = ws.changes.filter((c) => c.check && PART[c.check]).reduce((n, c) => n + c.swapped, 0)
   const entries = useMemo(
     () => componentPages(project, []).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => e.id !== "themes" && !e.id.startsWith("buttons~")),
     [project],
@@ -141,6 +126,15 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
         <p className="text-muted-foreground mt-1 text-[12.5px]">
           Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
         </p>
+        {fixedHere > 0 && (
+          <p className="mt-1.5 text-[12.5px] text-emerald-700">
+            <b className="tabular-nums">{fixedHere}</b> fixed on the canvas, not in the repo yet.{" "}
+            <button onClick={openChanges} className="font-medium underline underline-offset-2">
+              Send them from Changes
+            </button>{" "}
+            when you are ready.
+          </p>
+        )}
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <AutofixTheme project={project} label="Autofix all" />
           {settle?.(parts.map((p) => p.text))}
@@ -159,6 +153,7 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
   const items = note.items!
   const [row, setRow] = useState<number | null>(null)
   const [all, setAll] = useState(false)
+  const fixed = useWorkspace(project.manifest.id).changes.find((c) => c.check === check)
   const pick = (i: number) => {
     const next = row === i ? null : i
     setRow(next)
@@ -176,7 +171,14 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
             {items.length} value{items.length === 1 ? "" : "s"} · {part.what}
           </span>
         </span>
-        <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700 tabular-nums">{places(items)}</span>
+        {fixed ? (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-700" title="Fixed on the canvas, not in the repo yet">
+            <Check className="size-3" /> {fixed.swapped}
+            {places(items) > fixed.swapped ? <span className="font-normal text-amber-800">· {places(items) - fixed.swapped} left</span> : null}
+          </span>
+        ) : (
+          <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700 tabular-nums">{places(items)}</span>
+        )}
       </button>
       {open && (
         <div className="border-t">
@@ -185,7 +187,7 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
           </p>
           <ul className="divide-y">
             {shown.map((it, i) => (
-              <ValueRow key={`${it.value}${i}`} item={it} open={row === i} onPick={() => pick(i)} entries={entries} />
+              <ValueRow key={`${it.value}${i}`} item={it} done={!!fixed && !!it.to && fixed.ops.some((o) => o.op === "swap-classes" && o.swaps.some((w) => w.from === it.value))} open={row === i} onPick={() => pick(i)} entries={entries} />
             ))}
           </ul>
           {items.length > 10 && (
@@ -203,12 +205,13 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
   )
 }
 
-function ValueRow({ item: it, open, onPick, entries }: { item: DriftItem; open: boolean; onPick: () => void; entries: Array<{ id: string; title: string; where?: string }> }) {
+function ValueRow({ item: it, open, onPick, entries, done }: { item: DriftItem; open: boolean; onPick: () => void; entries: Array<{ id: string; title: string; where?: string }>; /** fixed on the canvas */ done?: boolean }) {
   const used = useMemo(() => (open ? usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries) : null), [open, it, entries])
   return (
     <li className={cn(open && "bg-red-50/60")}>
       <button onClick={onPick} aria-expanded={open} className="hover:bg-accent/40 flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px]">
-        <code className={cn(code, "min-w-0 truncate")}>{it.label ? `“${it.label}”` : it.value}</code>
+        {done && <Check className="size-3.5 shrink-0 text-emerald-600" aria-label="Fixed on the canvas" />}
+        <code className={cn(code, "min-w-0 truncate", done && "text-muted-foreground line-through")}>{it.label ? `“${it.label}”` : it.value}</code>
         <span className="text-muted-foreground shrink-0 tabular-nums">×{it.count}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {it.to ? (

@@ -10,6 +10,7 @@ import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
 import type { Row } from "./work-list"
 import { BranchesMenu } from "./branches-menu"
+import { ChangesMenu } from "./changes-menu"
 import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
 import type { Applied } from "./review-model"
@@ -172,6 +173,7 @@ export function ProjectToolbar(p: Props) {
             styling={(p.project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}
             themes={(p.project.scan as unknown as { themes?: Array<{ id: string; name: string }> }).themes}
           />
+          <ChangesMenu project={p.project} applied={p.applied} ready={p.ready.length} />
           <BranchesMenu project={p.project} applied={p.applied} openEntry={(k) => p.openEntryByKey(k)} ready={p.ready} />
           <DecisionsMenu {...p} />
           <AiActivity project={p.project.manifest.id} />

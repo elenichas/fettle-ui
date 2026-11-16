@@ -1,0 +1,53 @@
+/**
+ * The canvas workspace, on the canvas's side (vite.workspace.ts is the server's): the fixes made on the canvas and
+ * not yet sent to the repo. Autofix adds to it and the canvas renders with it at once; the Changes menu lists it,
+ * undoes it, and sends it all to the repo as one branch when the reviewer says so.
+ */
+import { useEffect, useSyncExternalStore } from "react"
+import type { Workspace } from "../../vite.workspace"
+import type { SwapOp } from "./theme-align"
+
+export type { Workspace, WorkspaceChange } from "../../vite.workspace"
+
+const EMPTY: Workspace = { changes: [], files: [] }
+const state = new Map<string, Workspace>()
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+async function call(method: string, project: string, query = "", body?: unknown): Promise<Workspace> {
+  const r = await fetch(`/__canvas/workspace?project=${encodeURIComponent(project)}${query}`, { method, headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined })
+  const out = (await r.json()) as Workspace & { error?: string }
+  if (!r.ok) throw new Error(out.error ?? `The workspace answered ${r.status}`)
+  state.set(project, out)
+  emit()
+  return out
+}
+
+export const workspaceApi = {
+  load: (project: string) => call("GET", project).catch(() => EMPTY),
+  /** A fix made on the canvas: its class swaps, on top of the changes before (the same check again replaces its own). */
+  change: (project: string, change: { title: string; check?: string; ops: SwapOp[] }) => call("POST", project, "", change),
+  /** Undo one change, or all of them. */
+  undo: (project: string, change?: string) => call("DELETE", project, change ? `&change=${encodeURIComponent(change)}` : ""),
+}
+
+/** The workspace as last read (for code that is not a component: what the canvas shows as fixed). */
+export const workspaceOf = (project: string): Workspace => state.get(project) ?? EMPTY
+
+/** The theme checks the workspace has fixed. */
+export const fixedChecks = (project: string) => new Set(workspaceOf(project).changes.map((c) => c.check).filter((c): c is string => !!c))
+
+/** The workspace, kept up to date: read once, then again whenever a change is made (here or in another tab). */
+export function useWorkspace(project: string): Workspace {
+  useEffect(() => {
+    if (!state.has(project)) void workspaceApi.load(project)
+    const hot = import.meta.hot
+    const on = (d: { project: string }) => d.project === project && void workspaceApi.load(project)
+    hot?.on("canvas:workspace", on)
+    return () => hot?.off("canvas:workspace", on)
+  }, [project])
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => state.get(project) ?? EMPTY,
+  )
+}

@@ -1,0 +1,159 @@
+/**
+ * The canvas workspace: fixes made on the canvas, before anything goes to the repo. Autofix writes its changes
+ * here (changed copies of the repo's files), and the canvas renders the repo through them at once: the repo itself
+ * is not touched. When the reviewer chooses to, "Send to repo" carries every change over to one branch of the repo
+ * (the same edits, replayed there: /__canvas/apply with their ops), and from there to a pull request.
+ *
+ * State, per project: .canvas/workspace/<project>.json (the changes, in order: each a title and its edits, as
+ * vite.ops.ts ops) and .canvas/workspace/<project>/<repo path> (each changed file as it is now). Undoing a change
+ * replays the others from the repo's files.
+ */
+import fs from "node:fs"
+import path from "node:path"
+import type { Plugin, ViteDevServer } from "vite"
+import { swapClasses, type Op } from "./vite.ops.ts"
+
+type Project = { id: string; abs: string }
+export type WorkspaceChange = { id: string; title: string; at: string; /** what it fixes (a theme check), when it is one */ check?: string; ops: Op[]; files: string[]; swapped: number }
+export type Workspace = { changes: WorkspaceChange[]; files: string[] }
+
+const root = import.meta.dirname
+const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
+const dirOf = (id: string) => path.join(stateDir, "workspace", id)
+const fileOf = (id: string) => path.join(stateDir, "workspace", `${id}.json`)
+
+export function readWorkspace(id: string): Workspace {
+  try {
+    const changes = (JSON.parse(fs.readFileSync(fileOf(id), "utf8")) as { changes: WorkspaceChange[] }).changes
+    return { changes, files: [...new Set(changes.flatMap((c) => c.files))].sort() }
+  } catch {
+    return { changes: [], files: [] }
+  }
+}
+
+/** Writes the workspace for these changes: every changed file made again from the repo's, the changes replayed in order. */
+export function rebuild(p: Project, changes: WorkspaceChange[]): WorkspaceChange[] {
+  fs.rmSync(dirOf(p.id), { recursive: true, force: true })
+  const text = new Map<string, string>()
+  const read = (rel: string) => text.get(rel) ?? fs.readFileSync(path.join(p.abs, rel), "utf8")
+  const out: WorkspaceChange[] = []
+  for (const c of changes) {
+    let swapped = 0
+    const files = new Set<string>()
+    // one element's swaps from the bottom of a file up, then whole-file swaps (as vite.ops.ts applies them)
+    const ops = c.ops.filter((o): o is Extract<Op, { op: "swap-classes" }> => o.op === "swap-classes").sort((a, b) => a.file.localeCompare(b.file) || (b.line ?? -1) - (a.line ?? -1))
+    for (const o of ops) {
+      if (!fs.existsSync(path.join(p.abs, o.file)) || path.relative(p.abs, path.join(p.abs, o.file)).startsWith("..")) continue
+      try {
+        const r = swapClasses(read(o.file), o)
+        if (!r.swapped) continue
+        text.set(o.file, r.text)
+        files.add(o.file)
+        swapped += r.swapped
+      } catch {
+        // the element moved since the scan: that one edit is left out, the rest stand
+      }
+    }
+    if (swapped) out.push({ ...c, files: [...files].sort(), swapped })
+  }
+  for (const [rel, t] of text) {
+    if (t === fs.readFileSync(path.join(p.abs, rel), "utf8")) continue
+    const to = path.join(dirOf(p.id), rel)
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.writeFileSync(to, t)
+  }
+  fs.mkdirSync(path.dirname(fileOf(p.id)), { recursive: true })
+  fs.writeFileSync(fileOf(p.id), JSON.stringify({ changes: out }, null, 2))
+  return out
+}
+
+/** The workspace's copy of a repo file, when the canvas changed it. */
+function overlay(projects: Project[], file: string): string | null {
+  for (const p of projects) {
+    // a repo linked into place is reached by both its paths
+    const real = (() => {
+      try {
+        return fs.realpathSync(p.abs)
+      } catch {
+        return p.abs
+      }
+    })()
+    const base = file.startsWith(p.abs + path.sep) ? p.abs : file.startsWith(real + path.sep) ? real : null
+    if (!base) continue
+    const copy = path.join(dirOf(p.id), path.relative(base, file))
+    return fs.existsSync(copy) ? copy : null
+  }
+  return null
+}
+
+export function canvasWorkspace(projects: Project[]): Plugin {
+  let server: ViteDevServer | undefined
+  // after a change: the files it touched load again, Tailwind looks at them again, and open canvases reload
+  const refresh = (p: Project, files: string[]) => {
+    if (!server) return
+    for (const rel of files) for (const m of server.moduleGraph.getModulesByFile(path.join(p.abs, rel)) ?? []) server.moduleGraph.invalidateModule(m)
+    for (const m of server.moduleGraph.idToModuleMap.values()) if (m.file?.endsWith(`/src/projects/${p.id}/theme.css`) || m.file?.endsWith(`/src/projects/${p.id}/preview.css`)) server.moduleGraph.invalidateModule(m)
+    // the preview frames render the repo: they load again (src/preview/main.tsx); the canvas itself only re-reads the workspace
+    server.ws.send({ type: "custom", event: "canvas:workspace", data: { project: p.id } })
+  }
+  return {
+    name: "canvas-workspace",
+    enforce: "pre",
+    configureServer(s) {
+      server = s
+      s.middlewares.use("/__canvas/workspace", async (req, res) => {
+        const url = new URL(req.url ?? "/", "http://x")
+        const send = (code: number, body: unknown) => {
+          res.statusCode = code
+          res.setHeader("Content-Type", "application/json")
+          res.end(JSON.stringify(body))
+        }
+        const p = projects.find((x) => x.id === url.searchParams.get("project"))
+        if (!p) return send(400, { error: "unknown project" })
+        try {
+          if (req.method === "GET") return send(200, readWorkspace(p.id))
+          if (req.method === "POST") {
+            // a change made on the canvas: its edits on top of the ones before
+            const body = JSON.parse(await new Promise<string>((ok) => {
+              let b = ""
+              req.on("data", (c) => (b += c))
+              req.on("end", () => ok(b))
+            })) as { title: string; check?: string; ops: Op[] }
+            if (!Array.isArray(body.ops) || !body.ops.length || body.ops.some((o) => o.op !== "swap-classes")) return send(400, { error: "Only class swaps can be made on the canvas." })
+            const before = readWorkspace(p.id)
+            // fixing the same thing again replaces what was done for it
+            const kept = before.changes.filter((c) => !body.check || c.check !== body.check)
+            const change: WorkspaceChange = { id: `${Date.now().toString(36)}`, title: body.title, at: new Date().toISOString(), check: body.check, ops: body.ops, files: [], swapped: 0 }
+            const after = rebuild(p, [...kept, change])
+            refresh(p, [...new Set([...before.files, ...after.flatMap((c) => c.files)])])
+            return send(200, readWorkspace(p.id))
+          }
+          if (req.method === "DELETE") {
+            // undo one change (?change=<id>), or all of them
+            const which = url.searchParams.get("change")
+            const before = readWorkspace(p.id)
+            rebuild(p, which ? before.changes.filter((c) => c.id !== which) : [])
+            refresh(p, before.files)
+            return send(200, readWorkspace(p.id))
+          }
+          return send(405, { error: "GET, POST or DELETE" })
+        } catch (e) {
+          return send(500, { error: String((e as Error).message) })
+        }
+      })
+    },
+    // the repo's files as the canvas changed them
+    load(id) {
+      const file = id.split("?")[0]
+      const copy = overlay(projects, file)
+      return copy ? fs.readFileSync(copy, "utf8") : null
+    },
+    // Tailwind makes classes from the files it reads on disk: the workspace's copies too, so a class only a canvas
+    // fix uses (rounded-4xl) has its CSS
+    transform(code, id) {
+      const p = projects.find((x) => id.split("?")[0].endsWith(`/src/projects/${x.id}/theme.css`))
+      if (!p || !fs.existsSync(dirOf(p.id))) return null
+      return { code: `${code}\n@source ${JSON.stringify(dirOf(p.id))};\n`, map: null }
+    },
+  }
+}
