@@ -380,7 +380,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
   )
 }
 
-const FIX_PROGRESS = new Set<string>(["changed", "applying", "apply-failed", "in-branch", "merged", "merged-failing", "removal", "flagged"])
+const FIX_PROGRESS = new Set<string>(["changed", "applying", "apply-failed", "in-branch", "merged", "merged-failing", "removal"])
 
 function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, openOnMap }: { issue: AuditIssue } & RowContext) {
   const expanded = openId === x.id

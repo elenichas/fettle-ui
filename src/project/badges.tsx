@@ -3,7 +3,7 @@
  * - green  "No issues": nothing to fix;
  * - red    "2 a11y" / "Broken": the rendered component fails accessibility checks, or does not render;
  * - blue   "3 lint": its code breaks design-system rules;
- * - purple where a change stands: Changed, Sent, Merged, New, Proposal, To remove…;
+ * - purple where a change stands: Changed, Sent, Merged, New, To remove…;
  * - grey   "Not checked": nothing could be measured.
  * The explanation is on hover. Red and blue can show together, and with purple while a fix still has issues.
  */
@@ -37,10 +37,6 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
       return { tone: "green", text: "No issues", hint: "Fixed: the fix is merged in main, main was rescanned, and every check passes." }
     case "incoming":
       return purple("New", "Arrived with a commit on main and not reviewed yet.")
-    case "proposal":
-      return purple("Proposal", "Drawn on the canvas from existing parts; there is no code in the repo yet.")
-    case "dropped":
-      return purple("Dropped", "A proposal you decided not to build.")
     case "changed":
       return purple("Changed", "Changed on the canvas (a fix, the Edit tab, or a decision). The repo does not have it yet: it goes with your next Send to repo.")
     case "applying":
@@ -55,8 +51,6 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
       return purple("To remove", "You decided it should go. The repo still has it: your next Send to repo removes it.")
     case "removed":
       return purple("Removed", "You decided to remove it, and main no longer has it.")
-    case "flagged":
-      return purple("Flagged", "Sent back to its author; not fixed on the canvas.")
     case "checking":
       return grey("Its checks have not reported yet (the preview is loading or off screen).")
     case "not-on-canvas":

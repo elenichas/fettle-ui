@@ -161,7 +161,6 @@ export function openFindings(o: { entry: Entry; result?: FrameA11y["current"]; r
 
 export type Status =
   | "incoming"
-  | "proposal"
   | "not-on-canvas"
   | "needs-fix"
   | "ok"
@@ -174,18 +173,15 @@ export type Status =
   | "merged-failing"
   | "verified"
   | "removal"
-  | "dropped"
   | "checking"
   | "kept"
   | "removed"
   | "regressed"
   | "unseen"
-  | "flagged"
 
 type StatusInfo = { label: string; hint: string; next: string; className: string }
 export const STATUS: Record<Status, StatusInfo> = {
   incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: "bg-sky-500/15 text-sky-700" },
-  proposal: { label: "Proposal · no code yet", hint: "Drawn on the canvas from existing parts. It does not exist in the repo.", next: "Draft its code with AI fix, then approve it and apply it.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
   "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: "bg-zinc-500/15 text-zinc-700" },
   "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: "bg-red-500/15 text-red-700" },
   ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: "bg-emerald-500/15 text-emerald-700" },
@@ -202,9 +198,7 @@ export const STATUS: Record<Status, StatusInfo> = {
   removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: "bg-emerald-600 text-white" },
   kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: "bg-zinc-500/15 text-zinc-700" },
   checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: "bg-zinc-500/10 text-zinc-500" },
-  dropped: { label: "Proposal dropped", hint: "A proposal you decided not to build. Nothing in the repo changes.", next: "Nothing to do.", className: "bg-zinc-500/15 text-zinc-700" },
   removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: "bg-red-600 text-white" },
-  flagged: { label: "Flagged", hint: "Sent back to the author; not fixed on the canvas.", next: "Waiting on the author.", className: "bg-zinc-800 text-white" },
 }
 
 export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks; /** false: written in as it is, no AI */ ai?: boolean; pushed?: Pushed }
@@ -235,7 +229,6 @@ export function statusOf(o: {
 }): Status {
   const d = o.decision?.status
   const a = o.applied
-  if (d === "flag") return "flagged"
   if (a?.state === "running") return "applying"
   // After a merged fix was retired, new work (a new draft, new edits) starts a new round
   const newRound = !!a?.retired && (o.hasDraft || !!o.manual)
@@ -249,11 +242,10 @@ export function statusOf(o: {
   if (a?.state === "error") return "apply-failed"
   // a consolidation plan that keeps every button as it is: decided, nothing for the repo
   if (o.entry.id.startsWith("buttons~") && d === "approved" && !o.queued) return "local-ok"
-  if (d === "deprecate") return o.entry.proposal ? "dropped" : "removal"
+  if (d === "deprecate") return "removal"
   // anything done to it on the canvas and not sent yet: a fix, the Edit tab's edits, instructions or a plan, a decision
   if (o.hasDraft || o.manual || o.queued || d === "merge" || d === "variant") return "changed"
   if (o.incoming && !d) return "incoming"
-  if (o.entry.proposal) return "proposal"
   if (o.entry.confidence === "not-rendered") return d ? "kept" : "not-on-canvas"
   // a confirmed consolidation plan answers the group's notes ("decide which are variants"); the live checks still count
   // Its specimen shows the buttons with placeholder labels, so its live scan is not evidence: the screens check the real ones.
@@ -279,4 +271,4 @@ export function nextStep(entry: Entry, status: Status): string {
 export const PENDING: Status[] = ["changed", "applying", "in-branch", "merged", "removal"]
 
 /** Statuses that are waiting on you. */
-export const WAITING: Status[] = ["regressed", "incoming", "proposal", "not-on-canvas", "needs-fix", "changed", "apply-failed", "merged-failing"]
+export const WAITING: Status[] = ["regressed", "incoming", "not-on-canvas", "needs-fix", "changed", "apply-failed", "merged-failing"]

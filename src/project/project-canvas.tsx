@@ -573,7 +573,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixes = useMemo(() => approvedFixes, [fixesKey])
   const isoEntry = isolated ? all.find((e) => e.id === isolated) : undefined
-  const visible = (e: Entry) => (!onlyMain || ![...PENDING, "proposal"].includes(statusFor(e))) && showsStatus(show, statusFor(e))
+  const visible = (e: Entry) => (!onlyMain || !PENDING.includes(statusFor(e))) && showsStatus(show, statusFor(e))
   const shownSections: Section[] = isoEntry ? [{ title: "", entries: [isoEntry] }] : page.sections.map((s) => ({ ...s, entries: s.entries.filter(visible) })).filter((s) => s.entries.length)
   const pageStatuses = page.sections.flatMap((s) => s.entries).map(statusFor)
   // A long page is laid out wider, so it is not a thin column that "Fit page" shrinks until nothing can be read:

@@ -8,47 +8,40 @@ import { ChevronDown, Info } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BadgeView, type Badge, type Tone } from "./badges"
 
-type Row = { b: Badge; means: string }
-const row = (tone: Tone, text: string, means: string): Row => ({ b: { tone, text, hint: means }, means })
+/** One badge: its chip, a few words, and the full meaning on hover. */
+type Row = { b: Badge; short: string }
+const row = (tone: Tone, text: string, short: string, means: string): Row => ({ b: { tone, text, hint: means }, short })
 
 const GROUPS: Array<{ title: string; rows: Row[] }> = [
   {
     title: "Where it stands",
     rows: [
-      row("purple", "Changed", "Fixed, edited or decided on the canvas. Waits in Send to repo."),
-      row("purple", "Sending", "Being written onto the branch you are sending."),
-      row("purple", "Sent", "In an open pull request. Merge it there."),
-      row("purple", "Merged", "In main; the canvas is re-checking it."),
-      row("purple", "Not sent", "The last send left it out. Actions says why."),
+      row("purple", "Changed", "not sent", "Fixed, edited or decided on the canvas. It waits in Send to repo."),
+      row("purple", "Sending", "writing", "Being written onto the branch you are sending."),
+      row("purple", "Sent", "PR open", "In an open pull request. Merge it there; the canvas notices."),
+      row("purple", "Merged", "re-checking", "In main; the canvas is rescanning it."),
+      row("purple", "Not sent", "cut off", "A send was cut off (the dev server restarted). Send it again."),
     ],
   },
   {
     title: "Decisions",
     rows: [
-      row("purple", "Merge", "To be merged into another component."),
-      row("purple", "Variant", "To be kept as a variant of another component."),
-      row("purple", "To remove", "Marked for removal; your next send removes it."),
-      row("purple", "Removed", "Main no longer has it."),
-      row("purple", "Flagged", "Sent back to its author."),
+      row("purple", "Merge", "into another", "To be merged into another component."),
+      row("purple", "Variant", "of another", "To be kept as a named variant of another component."),
+      row("purple", "To remove", "next send", "Marked for removal: your next Send to repo removes it and its uses."),
+      row("purple", "Removed", "gone", "You removed it, and main no longer has it."),
+      row("purple", "New", "from main", "Arrived with a commit on main; not reviewed yet."),
     ],
   },
   {
-    title: "New things",
+    title: "Checks",
     rows: [
-      row("purple", "New", "Arrived with a commit on main; not reviewed yet."),
-      row("purple", "Proposal", "Drawn on the canvas; no code in the repo yet."),
-      row("purple", "Dropped", "A proposal you decided not to build."),
-    ],
-  },
-  {
-    title: "What the checks found",
-    rows: [
-      row("green", "No issues", "Checked, and nothing is open."),
-      row("red", "2 a11y", "Accessibility problems on the rendered component."),
-      row("red", "Broken", "It does not render, so nothing else was checked."),
-      row("red", "5 off the theme", "Values in the code the theme does not have."),
-      row("blue", "3 lint", "Design-system rules its code breaks."),
-      row("grey", "Not checked", "Nothing could be measured yet, or it cannot render here."),
+      row("green", "No issues", "all pass", "Checked, and nothing is open."),
+      row("red", "2 a11y", "a11y fails", "Accessibility problems on the rendered component."),
+      row("red", "Broken", "won't render", "It does not render, so nothing else could be checked."),
+      row("red", "5 off the theme", "theme", "Places in the code that use values the theme does not have."),
+      row("blue", "3 lint", "code rules", "Design-system rules its code breaks."),
+      row("grey", "Not checked", "no data", "Nothing could be measured yet, or it cannot render here."),
     ],
   },
 ]
@@ -75,41 +68,39 @@ export function BadgeLegend({ right = 12 }: { right?: number }) {
   return (
     <div className="absolute bottom-3 z-10 transition-[right] duration-200" style={{ right }}>
       {open ? (
-        <section aria-label="What the badges mean" className="bg-background/95 flex max-h-[min(70vh,560px)] w-[min(316px,calc(100vw-24px))] flex-col rounded-xl border shadow-lg backdrop-blur">
-          <header className="flex items-center gap-1.5 border-b px-3 py-2">
+        <section aria-label="What the badges mean" className="bg-background/95 w-[min(300px,calc(100vw-24px))] rounded-xl border p-2.5 shadow-lg backdrop-blur">
+          <header className="mb-1.5 flex items-center gap-1.5">
             <Info className="text-muted-foreground size-3.5" />
-            <h2 className="text-[13px] font-semibold">Badges</h2>
-            <span className="text-muted-foreground text-[11.5px]">hover one on a card for more</span>
-            <button onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground hover:bg-accent hover:text-foreground ml-auto flex size-6 items-center justify-center rounded-md">
-              <ChevronDown className="size-4" />
+            <h2 className="text-[12.5px] font-semibold">Badges</h2>
+            <span className="text-muted-foreground text-[11px]">hover for more</span>
+            <button onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground hover:bg-accent hover:text-foreground ml-auto flex size-5 items-center justify-center rounded">
+              <ChevronDown className="size-3.5" />
             </button>
           </header>
-          <div className="min-h-0 space-y-2.5 overflow-y-auto px-3 py-2.5">
+          <div className="space-y-1.5">
             {GROUPS.map((g) => (
               <div key={g.title}>
-                <h3 className="text-muted-foreground mb-1 text-[11px] font-semibold tracking-wide uppercase">{g.title}</h3>
-                <ul className="space-y-1">
+                <h3 className="text-muted-foreground mb-0.5 text-[10px] font-semibold tracking-wide uppercase">{g.title}</h3>
+                <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
                   {g.rows.map((r) => (
-                    <li key={r.b.text} className="grid grid-cols-[108px_1fr] items-start gap-2">
-                      <span className="flex">
-                        <BadgeView b={r.b} className="text-[11.5px]" />
-                      </span>
-                      <span className="text-muted-foreground text-[11.5px] leading-snug">{r.means}</span>
+                    <li key={r.b.text} className="flex min-w-0 items-center gap-1" title={r.b.hint}>
+                      <BadgeView b={r.b} className="px-1.5 py-0 text-[10.5px]" />
+                      <span className="text-muted-foreground truncate text-[10.5px]">{r.short}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
             <div>
-              <h3 className="text-muted-foreground mb-1 text-[11px] font-semibold tracking-wide uppercase">Around a component</h3>
-              <ul className="space-y-1.5">
-                <li className="grid grid-cols-[108px_1fr] items-center gap-2">
-                  <span className="h-5 w-16 rounded-md outline-2 outline-offset-2 outline-amber-400 outline-dashed" aria-hidden />
-                  <span className="text-muted-foreground text-[11.5px] leading-snug">Not in main yet: changed or sent.</span>
+              <h3 className="text-muted-foreground mb-0.5 text-[10px] font-semibold tracking-wide uppercase">Outlines</h3>
+              <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+                <li className="flex items-center gap-1.5" title="Changed or sent: main does not have it yet">
+                  <span className="h-3.5 w-6 shrink-0 rounded outline-2 outline-offset-1 outline-amber-400 outline-dashed" aria-hidden />
+                  <span className="text-muted-foreground text-[10.5px]">not in main</span>
                 </li>
-                <li className="grid grid-cols-[108px_1fr] items-center gap-2">
-                  <span className="h-5 w-16 rounded-md border-2 border-fuchsia-400" aria-hidden />
-                  <span className="text-muted-foreground text-[11.5px] leading-snug">Shows your change, not the repo&apos;s code.</span>
+                <li className="flex items-center gap-1.5" title="The frame shows your change, not the repo's code">
+                  <span className="h-3.5 w-6 shrink-0 rounded border-2 border-fuchsia-400" aria-hidden />
+                  <span className="text-muted-foreground text-[10.5px]">your change</span>
                 </li>
               </ul>
             </div>

@@ -130,8 +130,8 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
         </button>
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />
-        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-red-50 hover:text-red-700")} title={removed ? "Undo: keep it" : entry.proposal ? "Drop this proposal" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
-          <Trash2 className="size-3.5" /> {entry.proposal ? (removed ? "Dropped" : "Drop") : removed ? "Marked for removal" : "Remove"}
+        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-red-50 hover:text-red-700")} title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
+          <Trash2 className="size-3.5" /> {removed ? "Marked for removal" : "Remove"}
         </button>
       </>,
     )

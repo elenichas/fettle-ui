@@ -25,7 +25,6 @@ checked). While a component is changed, red, blue and green describe the change,
 | Badge | Means |
 |---|---|
 | **New** | Arrived with a commit on main; not reviewed yet. |
-| **Proposal** | Drawn on the canvas from existing parts; no code in the repo yet. |
 | **Changed** | Changed on the canvas: a fix (Autofix, AI fix), your edits in the Edit tab, or a decision. It waits in **Send to repo**; the repo does not have it yet. |
 | **Sending** | It is being written onto the branch you are sending: as it is when it only changes the component's own code (no AI), by Claude otherwise. |
 | **Not sent** | The last send left it out (the reason is in its Actions tab). Send it again. |
@@ -33,8 +32,6 @@ checked). While a component is changed, red, blue and green describe the change,
 | **Merged** | Main has the fix; the canvas is rescanning. It turns green once main passes. |
 | **Merge** / **Variant** | You decided it should be merged into, or kept as a variant of, another component. Shows next to where its fix stands (**Changed · Variant**). |
 | **To remove** / **Removed** | You decided it should go; Removed once main no longer has it. |
-| **Dropped** | A proposal you decided not to build. |
-| **Flagged** | Sent back to its author. |
 
 ## In the Audit
 
