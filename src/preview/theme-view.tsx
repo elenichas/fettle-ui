@@ -26,13 +26,23 @@ export type ScanTheme = {
   shapes?: Array<{ component: string; where: string; corners: string; sizes: Array<{ name: string; height: number | null; text: string | null }>; variants: string[] }>
 }
 
+/**
+ * While a person looks at what breaks the theme (the Theme entry's Checks), the canvas marks the theme's parts and
+ * tokens it is about, by attribute (project-canvas.tsx): the rest fades, the tokens turn red, each with its count.
+ */
+const HIGHLIGHT = `
+[data-theme-focus] [data-theme-section]:not([data-hl-section]) { opacity: .28; transition: opacity .2s }
+[data-hl-section] > div { border-color: #fca5a5 !important }
+[data-hl] { position: relative; outline: 2px solid #dc2626; outline-offset: 3px; border-radius: 6px; background: #fef2f2 }
+[data-hl][data-hl-note]::after { content: attr(data-hl-note); position: absolute; top: -9px; right: -9px; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; font: 600 11px/16px -apple-system, system-ui, sans-serif; white-space: nowrap; z-index: 1 }
+`
 const mono = "ui-monospace, SFMono-Regular, Menlo, monospace"
 const muted = "#5b5f66"
 const line = "1px solid #e3e5e8"
 
-function Section({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
+function Section({ id, title, hint, children }: { id?: string; title: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section>
+    <section data-theme-section={id}>
       <h2 style={{ margin: "0 0 2px", fontSize: 15, fontWeight: 600 }}>{title}</h2>
       {hint && <p style={{ margin: "0 0 10px", color: muted, fontSize: 12 }}>{hint}</p>}
       <div style={{ border: line, borderRadius: 10, padding: 12 }}>{children}</div>
@@ -47,9 +57,9 @@ const Tag = ({ from }: { from: string }) => (
 const scaleHint = (s: Scale, what: string) =>
   s.from === "tailwind" ? `Tailwind's default ${what}: the app sets none of its own steps.` : s.from === "app" ? `The app's own ${what}.` : `The app sets some steps of the ${what}; the rest are Tailwind's defaults.`
 
-function Swatch({ colour, name, sub }: { colour: string; name: string; sub: React.ReactNode }) {
+function Swatch({ colour, name, sub, token }: { colour: string; name: string; sub: React.ReactNode; token?: string }) {
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
+    <div data-token={token} style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
       <span style={{ width: 26, height: 26, borderRadius: 6, background: colour, border: "1px solid #0002", flexShrink: 0 }} />
       <span style={{ minWidth: 0, fontFamily: mono, fontSize: 11, lineHeight: 1.35, overflowWrap: "anywhere" }}>
         {name}
@@ -83,6 +93,7 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
   return (
     // the canvas's own view of the theme, not the app's UI: the accessibility checks leave it out (a11y.ts)
     <div data-canvas-label style={{ padding: 20, font: "13px -apple-system, system-ui, sans-serif", color: "#1d1d1f", background: "#fff", display: "grid", gap: 22 }}>
+      <style>{HIGHLIGHT}</style>
       <header>
         <h1 style={{ margin: 0, fontSize: 18 }}>{name}</h1>
         <p style={{ margin: "2px 0 0", color: muted, fontSize: 12 }}>
@@ -91,20 +102,20 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
       </header>
 
       {palette.length > 0 && (
-        <Section title={`Palette · ${palette.length}`} hint="The colours the theme writes out. Each one the code can use as a class (bg-sea, text-ink) unless marked.">
+        <Section id="palette" title={`Palette · ${palette.length}`} hint="The colours the theme writes out. Each one the code can use as a class (bg-sea, text-ink) unless marked.">
           <div style={grid}>
             {palette.map((c) => (
-              <Swatch key={c.name} colour={c.value} name={`--${c.name}`} sub={<>{c.value}{c.class === false ? " · no class" : ""}</>} />
+              <Swatch key={c.name} token={c.name} colour={c.value} name={`--${c.name}`} sub={<>{c.value}{c.class === false ? " · no class" : ""}</>} />
             ))}
           </div>
         </Section>
       )}
 
       {roles.length > 0 && (
-        <Section title={`Colour roles · ${roles.length}`} hint="What components ask for (bg-primary, text-muted-foreground), and the palette colour each one is.">
+        <Section id="roles" title={`Colour roles · ${roles.length}`} hint="What components ask for (bg-primary, text-muted-foreground), and the palette colour each one is.">
           <div style={grid}>
             {roles.map((r) => (
-              <Swatch key={r.name} colour={r.resolved} name={`--${r.name}`} sub={<>{r.ref ? `→ ${r.ref}` : r.value}{r.ref && r.resolved !== r.value ? ` · ${r.resolved}` : ""}</>} />
+              <Swatch key={r.name} token={r.name} colour={r.resolved} name={`--${r.name}`} sub={<>{r.ref ? `→ ${r.ref}` : r.value}{r.ref && r.resolved !== r.value ? ` · ${r.resolved}` : ""}</>} />
             ))}
           </div>
         </Section>
@@ -120,10 +131,10 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
         </Section>
       ))}
 
-      <Section title="Type scale" hint={scaleHint(theme.typeScale, "type scale")}>
+      <Section id="type" title="Type scale" hint={scaleHint(theme.typeScale, "type scale")}>
         <div style={{ display: "grid", gap: 6 }}>
           {theme.typeScale.steps.map((s) => (
-            <div key={s.name} style={{ display: "grid", gridTemplateColumns: "92px 44px 1fr auto", gap: 10, alignItems: "baseline" }}>
+            <div key={s.name} data-token={s.name} style={{ display: "grid", gridTemplateColumns: "92px 44px 1fr auto", gap: 10, alignItems: "baseline" }}>
               <code style={{ fontFamily: mono, fontSize: 11 }}>{s.name}</code>
               <span style={{ fontSize: 11, color: muted, fontVariantNumeric: "tabular-nums" }}>{s.px ?? "?"}px</span>
               <span style={{ fontSize: Math.min(s.px ?? 14, 48), lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -135,10 +146,10 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
         </div>
       </Section>
 
-      <Section title="Corner radii" hint={<>{scaleHint(theme.radii, "radius scale")}{theme.radii.base ? <> Base <code style={{ fontFamily: mono }}>--radius: {theme.radii.base.value}</code>{theme.radii.base.px != null ? ` (${theme.radii.base.px}px)` : ""}.</> : null}</>}>
+      <Section id="radii" title="Corner radii" hint={<>{scaleHint(theme.radii, "radius scale")}{theme.radii.base ? <> Base <code style={{ fontFamily: mono }}>--radius: {theme.radii.base.value}</code>{theme.radii.base.px != null ? ` (${theme.radii.base.px}px)` : ""}.</> : null}</>}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 12 }}>
           {theme.radii.steps.map((s) => (
-            <div key={s.name} style={{ display: "grid", gap: 4, justifyItems: "start" }}>
+            <div key={s.name} data-token={s.name} style={{ display: "grid", gap: 4, justifyItems: "start" }}>
               <span style={{ width: 64, height: 44, background: "#eef1f6", border: "1px solid #c9ced8", borderRadius: s.px == null ? 0 : Math.min(s.px, 22) }} />
               <code style={{ fontFamily: mono, fontSize: 11 }}>{s.name}</code>
               <span style={{ fontSize: 11, color: muted }}>
@@ -150,7 +161,7 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
       </Section>
 
       {theme.fonts.length > 0 && (
-        <Section title="Fonts">
+        <Section id="fonts" title="Fonts">
           <div style={{ display: "grid", gap: 10 }}>
             {theme.fonts.map((f) => (
               <div key={f.name} style={{ display: "grid", gap: 2 }}>
@@ -165,7 +176,7 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
       )}
 
       {theme.shapes?.map((s) => (
-        <Section key={s.component} title={`Component shapes · ${s.component}`} hint={<>What the library settles that the stylesheet does not, from <code style={{ fontFamily: mono }}>{s.where}</code>. Buttons written by hand should take this shape.</>}>
+        <Section key={s.component} id="shapes" title={`Component shapes · ${s.component}`} hint={<>What the library settles that the stylesheet does not, from <code style={{ fontFamily: mono }}>{s.where}</code>. Buttons written by hand should take this shape.</>}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "end" }}>
             {s.sizes.map((z) => (
               <div key={z.name} style={{ display: "grid", gap: 4, justifyItems: "start" }}>
@@ -176,7 +187,7 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
               </div>
             ))}
           </div>
-          <p style={{ margin: "10px 0 0", fontSize: 12, color: muted }}>
+          <p data-token={s.corners} style={{ margin: "10px 0 0", fontSize: 12, color: muted }}>
             Corners <code style={{ fontFamily: mono, color: "#1d1d1f" }}>{s.corners}</code>
             {s.variants.length ? <> · variants {s.variants.join(", ")}</> : null}
           </p>

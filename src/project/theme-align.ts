@@ -12,8 +12,10 @@ export type DriftItem = {
   count: number
   /** every file it is in */
   files: string[]
-  /** a few places, file:line */
+  /** every place it is used, file:line */
   at?: string[]
+  /** the theme's values it sits between (a tie), or the nearest one when it is not close: for a person to choose */
+  near?: string[]
   to?: string
   how?: "same" | "nearest" | "close" | "library"
   why?: string
@@ -82,4 +84,34 @@ export function planThemeAlign(drift: DriftNote[], choice: (policy: string) => s
   }
   ops.push(...byFile.values())
   return { swaps, left, ops, uses: swaps.reduce((n, s) => n + s.count, 0), files: [...new Set(swaps.flatMap((s) => s.files))].sort() }
+}
+
+/** A component on the canvas that uses a value, and how many times; or a file the canvas shows no component of. */
+export type UsedIn = { components: Array<{ id: string; title: string; count: number }>; files: Array<{ file: string; count: number }> }
+
+/**
+ * Which components use a value, from its places (file:line): the canvas entry that starts nearest above each place in
+ * the same file is the one it is in. A place in a file the canvas shows nothing of is named by its file.
+ */
+export function usedIn(at: string[], entries: Array<{ id: string; title: string; where?: string }>): UsedIn {
+  const byFile = new Map<string, Array<{ id: string; title: string; line: number }>>()
+  for (const e of entries) {
+    const m = e.where?.match(/^(.*):(\d+)$/)
+    if (!m) continue
+    byFile.set(m[1], [...(byFile.get(m[1]) ?? []), { id: e.id, title: e.title, line: Number(m[2]) }])
+  }
+  const comps = new Map<string, { id: string; title: string; count: number }>()
+  const files = new Map<string, number>()
+  for (const place of at) {
+    const m = place.match(/^(.*):(\d+)$/)
+    if (!m) continue
+    const line = Number(m[2])
+    const owner = (byFile.get(m[1]) ?? []).filter((e) => e.line <= line).sort((a, b) => b.line - a.line)[0]
+    if (owner) {
+      const c = comps.get(owner.id) ?? { id: owner.id, title: owner.title, count: 0 }
+      c.count++
+      comps.set(owner.id, c)
+    } else files.set(m[1], (files.get(m[1]) ?? 0) + 1)
+  }
+  return { components: [...comps.values()].sort((a, b) => b.count - a.count), files: [...files].map(([file, count]) => ({ file, count })).sort((a, b) => b.count - a.count) }
 }

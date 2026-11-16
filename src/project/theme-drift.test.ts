@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest"
 import { driftOf, shapesOf, themeOf, toPx } from "../../scripts/theme.mjs"
 import { withThemeDrift } from "./pages"
 import { issueOf } from "./issues"
-import { planThemeAlign } from "./theme-align"
+import { planThemeAlign, usedIn } from "./theme-align"
+import { tokenOf } from "./theme-focus"
 import { swapClasses } from "../../vite.ops"
 import type { Page } from "./types"
 
@@ -170,5 +171,27 @@ describe("swapClasses", () => {
     const added = swapClasses(src, { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-none", to: "rounded-full" }], line: 3, add: true })
     expect(added.text).toContain(`<button className="h-10 bg-ink rounded-full">B</button>`)
     expect(() => swapClasses(src, { op: "swap-classes", file: "a.tsx", swaps: [{ from: "rounded-lg", to: "rounded-full" }], line: 2 })).toThrow(/main changed/)
+  })
+})
+
+describe("who breaks the theme, and which token", () => {
+  it("names the component each place is in: the nearest one above it in the same file", () => {
+    const entries = [
+      { id: "a", title: "Header", where: "x.tsx:1" },
+      { id: "b", title: "Footer", where: "x.tsx:40" },
+      { id: "c", title: "Other", where: "y.tsx:1" },
+    ]
+    expect(usedIn(["x.tsx:12", "x.tsx:45", "x.tsx:50", "z.tsx:3"], entries)).toEqual({
+      components: [
+        { id: "b", title: "Footer", count: 2 },
+        { id: "a", title: "Header", count: 1 },
+      ],
+      files: [{ file: "z.tsx", count: 1 }],
+    })
+  })
+  it("names the theme token a fix writes", () => {
+    expect(tokenOf("theme-radii", "rounded-t-3xl")).toBe("rounded-3xl")
+    expect(tokenOf("theme-colours", "text-ink-3/50")).toBe("ink-3")
+    expect(tokenOf("theme-type-sizes", "text-sm")).toBe("text-sm")
   })
 })

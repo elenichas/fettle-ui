@@ -172,10 +172,12 @@ export const classToken = (cls) => new RegExp(`(?<![\\w\\-\\[\\]#./])${esc(cls)}
  */
 export function driftOf({ theme, shapes, typeSizes = [], radii = [], classStrings = [], rawButtons = [], library = [] }) {
   const out = []
-  const filesWith = (cls) => {
+  // every place a class is used, file:line (the tally keeps only a few)
+  const placesOf = (cls) => {
     const re = classToken(cls)
-    return [...new Set(classStrings.filter((c) => (re.lastIndex = 0, re.test(c.cls))).map((c) => c.file))]
+    return [...new Set(classStrings.filter((c) => ((re.lastIndex = 0), re.test(c.cls))).map((c) => `${c.file}:${c.line}`))]
   }
+  const filesWith = (cls) => [...new Set(placesOf(cls).map(fileOf))]
   const usedByLibrary = (files) => files.some((f) => library.includes(f))
   const total = (items) => items.reduce((n, t) => n + t.count, 0)
 
@@ -191,8 +193,8 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
         ? { to: same.name, how: "same" }
         : near.step
           ? { to: near.step.name, how: "nearest" }
-          : { why: `${px}px is halfway between ${near.tie?.join(" and ")}: choose one, or add ${px}px to the theme` }
-      return { value: t.value, px, count: t.count, at: t.at, files, library: usedByLibrary(files), ...fix }
+          : { why: `${px}px is halfway between ${near.tie?.join(" and ")}: choose one, or add ${px}px to the theme`, near: near.tie }
+      return { value: t.value, px, count: t.count, at: placesOf(t.value), files, library: usedByLibrary(files), ...fix }
     })
     .sort((a, b) => b.count - a.count)
   if (type.length)
@@ -212,8 +214,8 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
       const side = (name) => r.value.replace(/-\[[^\]]+\]$/, name.slice("rounded".length))
       const same = rsteps.find((s) => s.px === px)
       const near = nearestOf(px, rsteps)
-      const fix = same ? { to: side(same.name), how: "same" } : near.step ? { to: side(near.step.name), how: "nearest" } : { why: `${px}px is halfway between ${near.tie?.join(" and ")}` }
-      return { value: r.value, px, count: r.count, at: r.at, files: filesWith(r.value), ...fix }
+      const fix = same ? { to: side(same.name), how: "same" } : near.step ? { to: side(near.step.name), how: "nearest" } : { why: `${px}px is halfway between ${near.tie?.join(" and ")}`, near: near.tie }
+      return { value: r.value, px, count: r.count, at: placesOf(r.value), files: filesWith(r.value), ...fix }
     })
     .sort((a, b) => b.count - a.count)
   if (handRadii.length)
@@ -243,8 +245,8 @@ export function driftOf({ theme, shapes, typeSizes = [], radii = [], classString
       const fix =
         near.nearest && near.distance <= CLOSE
           ? { to: `${prefix}-${near.nearest}${alpha}`, how: "close" }
-          : { why: near.nearest ? `no theme colour is close (the nearest, ${near.nearest}, is visibly different): use a role, or add it to the theme` : "a colour the scan cannot compare: choose the theme colour it should be" }
-      return { ...c, files: filesWith(c.value), ...fix }
+          : { why: near.nearest ? `no theme colour is close (the nearest, ${near.nearest}, is visibly different): use a role, or add it to the theme` : "a colour the scan cannot compare: choose the theme colour it should be", ...(near.nearest ? { near: [near.nearest] } : {}) }
+      return { ...c, at: placesOf(c.value), files: filesWith(c.value), ...fix }
     })
     .sort((a, b) => b.count - a.count)
   if (offColours.length && theme.colours.palette.length)

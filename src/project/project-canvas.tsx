@@ -27,6 +27,7 @@ import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
 import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
+import { OPEN_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus } from "./theme-focus"
 
 const MIN_Z = 0.06
 const MAX_Z = 3
@@ -442,6 +443,53 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setPageId(target.id)
     }
   }
+  // the Theme entry's Checks: zoom the Theme card to the part and tokens being looked at, and mark them; a link there
+  // to a component flies to it (theme-focus.ts)
+  const openRef = useRef(openEntry)
+  openRef.current = openEntry
+  useEffect(() => {
+    const onOpen = (e: Event) => openRef.current((e as CustomEvent<{ id: string }>).detail.id)
+    const onFocus = (e: Event) => {
+      const f = (e as CustomEvent<ThemeFocus>).detail
+      const world = worldRef.current
+      const frame = world?.querySelector<HTMLIFrameElement>('[data-fit="themes"] iframe')
+      const doc = frame?.contentDocument
+      if (!world || !frame || !doc) return
+      const els = markTheme(doc, f)
+      if (!f || !els.length) return
+      // the frame is drawn at the canvas's scale: a token's place in the world is the frame's, plus its own in the frame
+      const wr = world.getBoundingClientRect()
+      const scale = wr.width / (world.offsetWidth || 1) || 1
+      const fr = frame.getBoundingClientRect()
+      const fx = (fr.left - wr.left) / scale
+      const fy = (fr.top - wr.top) / scale
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+      for (const el of els) {
+        const r = el.getBoundingClientRect()
+        x0 = Math.min(x0, fx + r.left - 24)
+        y0 = Math.min(y0, fy + r.top - 24)
+        x1 = Math.max(x1, fx + r.right + 24)
+        y1 = Math.max(y1, fy + r.bottom + 24)
+      }
+      following.current = null
+      setViewState(() => {
+        const phone = window.innerWidth < 640
+        const left = sidebarOpen && !phone ? SIDEBAR : 0
+        const vw = window.innerWidth - left - (phone ? 0 : 420)
+        const vh = phone ? window.innerHeight * PHONE_SHEET_TOP : window.innerHeight
+        const top = canvasTop() + 20
+        const z = clampZ(Math.min((vw - 80) / (x1 - x0), (vh - top - 40) / (y1 - y0), 1.4))
+        return { z, x: left + (vw - (x1 - x0) * z) / 2 - x0 * z, y: top + Math.max(0, (vh - top - (y1 - y0) * z) / 2) - y0 * z }
+      })
+    }
+    window.addEventListener(OPEN_ENTRY, onOpen)
+    window.addEventListener(THEME_FOCUS, onFocus)
+    return () => {
+      window.removeEventListener(OPEN_ENTRY, onOpen)
+      window.removeEventListener(THEME_FOCUS, onFocus)
+    }
+  }, [sidebarOpen])
+
   /** Leave isolation and show the component among its neighbours. */
   const showAll = () => {
     const id = isolated

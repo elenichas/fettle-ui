@@ -90,7 +90,8 @@ export function issueBadges(notes: Note[], status?: Status): Badge[] {
     if (k === "render") n.render++
     else if (k === "a11y") n.fail++
     else if (k === "eye") n.eye++
-    else if (k === "theme") n.theme++
+    // what breaks the theme counts the places in the code, not its kinds
+    else if (k === "theme") n.theme += x.items?.reduce((c, i) => c + i.count, 0) || 1
     else if (k === "code" || k === "review") n.lint++
   }
   const after = (status && AFTER[status]) ?? ""
@@ -102,7 +103,7 @@ export function issueBadges(notes: Note[], status?: Status): Badge[] {
       text: `${n.fail + n.eye} a11y`,
       hint: `Accessibility, checked on the rendered component: ${[n.fail && `${n.fail} failing`, n.eye && `${n.eye} to check by eye`].filter(Boolean).join(", ")}.${after} See Checks.`,
     })
-  if (n.theme) out.push({ tone: "blue", text: `${n.theme} off the theme`, hint: "Where the app's code departs from its theme: values typed by hand, buttons shaped unlike the library's. See Checks." })
+  if (n.theme) out.push({ tone: "red", text: `${n.theme} off the theme`, hint: `${n.theme} places in the code use values the theme does not have (sizes, radii, colours typed by hand, buttons shaped unlike the library's). Checks shows which parts of the theme, and who.` })
   if (n.lint) out.push({ tone: "blue", text: `${n.lint} lint`, hint: `Design-system rules its code breaks (values off the theme, raw colours, inconsistent with its family).${n.fail + n.eye + n.render ? "" : after} See Checks.` })
   return out
 }

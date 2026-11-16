@@ -144,7 +144,8 @@ export function DetailPanel(p: Props) {
     ownerIn([...(a11y?.current?.findings ?? []), ...(a11y?.draft?.findings ?? [])], t, entry.inPlace?.component ?? entry.title)
   const disposition = (t: string) => p.dispositions.get(entry.id, t, ownerOf(t))
   const openNotes = openFindings({ entry: fixed ? { ...entry, findings: [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition })
-  const open = openNotes.length
+  // what breaks the theme counts its places in the code, as its badge does (one finding is a kind of value)
+  const open = openNotes.reduce((n, x) => n + (x.items?.reduce((c, i) => c + i.count, 0) || 1), 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
   return (
