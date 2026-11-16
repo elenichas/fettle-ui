@@ -8,7 +8,7 @@ import type { Entry, Note, Page, Section } from "./types"
 import type { Placement } from "./placements"
 import { withButtonGroups } from "./consolidate"
 import { withFound } from "./flows"
-import { fixedChecks } from "./workspace"
+import { fixedValues } from "./workspace"
 import { consistencyNotes, hasLint, lintNotes, type ScanDeviation, type ScanLint } from "./lint"
 
 /** Components that arrived from main since the scan before last, as Review entries rendered with no props. */
@@ -142,14 +142,17 @@ export function duplicateNotes(groups: Duplicate[][] | undefined, e: Pick<Entry,
  * Where the code departs from the theme (scripts/theme.mjs): alerts on the Theme entry, so its card shows the theme
  * alone and what is off it reads as findings, like any component's.
  */
-export function withThemeDrift(pages: Page[], drift: Note[] | undefined, /** theme checks fixed on the canvas (workspace.ts): not open any more */ fixed: Set<string> = new Set()): Page[] {
-  const notes = (drift ?? []).filter((n) => !n.check || !fixed.has(n.check)).map(({ level, text, check, items }) => ({ level, text, check, items }))
+export function withThemeDrift(pages: Page[], drift: Note[] | undefined, /** values fixed on the canvas, by check (workspace.ts): not open any more */ fixed: Map<string, Set<string>> = new Map()): Page[] {
+  // what is still open: each finding with the values not fixed on the canvas, and none once all of them are
+  const notes = (drift ?? [])
+    .map(({ level, text, check, items }) => ({ level, text, check, items: items?.filter((i) => !fixed.get(check ?? "")?.has(i.value)) }))
+    .filter((n) => !n.items || n.items.length)
   if (!notes.length) return pages
   return pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, entries: s.entries.map((e) => (e.id === "themes" ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e)) })) }))
 }
 
 export function componentPages(project: Project, placements: Placement[]): Page[] {
-  const pages = withThemeDrift(pagesOf(project, placements), (project.scan as unknown as { themeDrift?: Note[] }).themeDrift, fixedChecks(project.manifest.id))
+  const pages = withThemeDrift(pagesOf(project, placements), (project.scan as unknown as { themeDrift?: Note[] }).themeDrift, fixedValues(project.manifest.id))
   const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }>; duplicates?: Duplicate[][] }
   if (!hasLint(scan.lint) && !scan.consistency?.deviations.length && !scan.duplicates?.length) return pages
   const components = scan.components ?? []

@@ -5,7 +5,7 @@
  */
 import { useEffect, useSyncExternalStore } from "react"
 import type { Workspace } from "../../vite.workspace"
-import type { SwapOp } from "./theme-align"
+import type { AddTokenOp, SwapOp } from "./theme-align"
 
 export type { Workspace, WorkspaceChange } from "../../vite.workspace"
 
@@ -26,7 +26,7 @@ async function call(method: string, project: string, query = "", body?: unknown)
 export const workspaceApi = {
   load: (project: string) => call("GET", project).catch(() => EMPTY),
   /** A fix made on the canvas: its class swaps, on top of the changes before (the same check again replaces its own). */
-  change: (project: string, change: { title: string; check?: string; ops: SwapOp[] }) => call("POST", project, "", change),
+  change: (project: string, change: { title: string; check?: string; ops: Array<SwapOp | AddTokenOp> }) => call("POST", project, "", change),
   /** Undo one change, or all of them. */
   undo: (project: string, change?: string) => call("DELETE", project, change ? `&change=${encodeURIComponent(change)}` : ""),
 }
@@ -34,8 +34,18 @@ export const workspaceApi = {
 /** The workspace as last read (for code that is not a component: what the canvas shows as fixed). */
 export const workspaceOf = (project: string): Workspace => state.get(project) ?? EMPTY
 
-/** The theme checks the workspace has fixed. */
-export const fixedChecks = (project: string) => new Set(workspaceOf(project).changes.map((c) => c.check).filter((c): c is string => !!c))
+/** The values the workspace has swapped for the theme's, by theme check ("theme-colours" → bg-[#fff], …). */
+export function fixedValues(project: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>()
+  for (const c of workspaceOf(project).changes) {
+    const check = c.check?.split(":")[0]
+    if (!check) continue
+    const set = out.get(check) ?? new Set<string>()
+    for (const o of c.ops) if (o.op === "swap-classes") for (const w of o.swaps) set.add(w.from)
+    out.set(check, set)
+  }
+  return out
+}
 
 /** The workspace, kept up to date: read once, then again whenever a change is made (here or in another tab). */
 export function useWorkspace(project: string): Workspace {

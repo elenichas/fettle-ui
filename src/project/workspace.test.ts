@@ -42,3 +42,14 @@ describe("workspace", () => {
     expect(fs.existsSync(path.join(process.env.CANVAS_STATE!, "workspace/demo/c/a.tsx"))).toBe(false)
   })
 })
+
+describe("a colour added to the theme", () => {
+  it("goes on :root and in @theme, so its class exists", async () => {
+    const { addToken } = await import("../../vite.ops")
+    const css = `:root {\n  --sea: #1c57f5;\n}\n@theme inline {\n  --color-sea: var(--sea);\n}\n`
+    expect(addToken(css, "surface-red", "#ff0000")).toBe(`:root {\n  --sea: #1c57f5;\n\n  --surface-red: #ff0000;\n}\n@theme inline {\n  --color-sea: var(--sea);\n\n  --color-surface-red: var(--surface-red);\n}\n`)
+    expect(addToken(":root { --a: #000; }", "b", "oklch(0.75 0.15 150)")).toContain("@theme inline {\n  --color-b: var(--b);\n}")
+    expect(() => addToken(css, "sea", "#000")).toThrow(/already has/)
+    expect(() => addToken(css, "x", "red; } body { color: red")).toThrow()
+  })
+})

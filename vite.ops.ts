@@ -7,6 +7,8 @@
  *   props the decision names are added, and the import is added. Every other attribute (its handler, its label, its
  *   type) stays exactly as written.
  * - remove: files that nothing imports are deleted.
+ * - add-token: a colour the app uses becomes part of its theme: a variable on :root, and a colour class for Tailwind
+ *   (--color-<name> in @theme), in the app's stylesheet. Its uses are swapped to the new class (swap-classes).
  * - swap-classes: a value typed by hand becomes the theme's own class (text-[14px] → text-sm), in every place in a file,
  *   or in one element's tag (a hand-written button given the library's corners). The plan is the canvas's, by rules
  *   and the project's policies (src/project/theme-align.ts).
@@ -24,6 +26,38 @@ export type Op =
   | { op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; /** the library file the component is in */ from: string }
   | { op: "remove"; path: string }
   | { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; line?: number; add?: boolean }
+  | { op: "add-token"; file: string; name: string; value: string }
+
+/** A token name and a colour value the canvas may write into a stylesheet by itself. */
+export const TOKEN_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+export const TOKEN_COLOUR = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([\d\s.,%/+-]+\))$/
+
+/**
+ * The stylesheet with a colour added to the theme: `--<name>: <value>` at the end of the first :root block, and
+ * `--color-<name>: var(--<name>)` in the first @theme block (or a new @theme inline block), so bg-<name> exists.
+ */
+export function addToken(css: string, name: string, value: string): string {
+  if (!TOKEN_NAME.test(name) || !TOKEN_COLOUR.test(value)) throw new Error(`${name}: ${value} is not a token the canvas can add by itself.`)
+  if (new RegExp(`--${name}\\s*:`).test(css)) throw new Error(`The theme already has --${name}.`)
+  const closeOf = (start: number) => {
+    let depth = 0
+    for (let i = css.indexOf("{", start); i < css.length; i++) {
+      if (css[i] === "{") depth++
+      else if (css[i] === "}" && --depth === 0) return i
+    }
+    return -1
+  }
+  const insert = (at: number, text: string) => (css = css.slice(0, at) + text + css.slice(at))
+  const root = /(^|[}\n])\s*:root\s*\{/.exec(css)
+  const rootEnd = root ? closeOf(root.index) : -1
+  if (rootEnd < 0) css = `:root {\n  --${name}: ${value};\n}\n${css}`
+  else insert(rootEnd, `\n  --${name}: ${value};\n`)
+  const theme = /@theme[^{]*\{/.exec(css)
+  const themeEnd = theme ? closeOf(theme.index) : -1
+  if (themeEnd < 0) css += `\n@theme inline {\n  --color-${name}: var(--${name});\n}\n`
+  else insert(themeEnd, `\n  --color-${name}: var(--${name});\n`)
+  return css
+}
 
 /** A class as one token in a class list: md:text-[15px] and !text-[15px] count, text-[15px]/6 does not (as scripts/theme.mjs). */
 const classToken = (cls: string) => new RegExp(`(?<![\\w\\-\\[\\]#./])${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w\\-/\\[\\]])`, "g")
@@ -176,6 +210,13 @@ export function applyOps(ops: Op[], repoDir: string, aliasRoot?: string): string
     swapped += r.swapped
   }
   if (swaps.length) done.push(`Aligned ${swapped} use${swapped === 1 ? "" : "s"} of values typed by hand with the theme's own classes, in ${new Set(swaps.map((s) => s.file)).size} files`)
+  // colours added to the theme, in its stylesheet (their uses were swapped above)
+  for (const o of ops.filter((x): x is Extract<Op, { op: "add-token" }> => x.op === "add-token")) {
+    const abs = inside(repoDir, o.file)
+    if (!abs || !fs.existsSync(abs)) throw new Error(`${o.file} is not in the repo.`)
+    fs.writeFileSync(abs, addToken(fs.readFileSync(abs, "utf8"), o.name, o.value))
+    done.push(`Added --${o.name} (${o.value}) to the theme in ${o.file}`)
+  }
   for (const o of ops.filter((x): x is Extract<Op, { op: "remove" }> => x.op === "remove")) {
     const abs = inside(repoDir, o.path)
     if (!abs || !fs.existsSync(abs)) throw new Error(`${o.path} is not in the repo.`)

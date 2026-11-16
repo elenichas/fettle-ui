@@ -11,7 +11,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import type { Plugin, ViteDevServer } from "vite"
-import { swapClasses, type Op } from "./vite.ops.ts"
+import { addToken, swapClasses, type Op } from "./vite.ops.ts"
 
 type Project = { id: string; abs: string }
 export type WorkspaceChange = { id: string; title: string; at: string; /** what it fixes (a theme check), when it is one */ check?: string; ops: Op[]; files: string[]; swapped: number }
@@ -54,7 +54,16 @@ export function rebuild(p: Project, changes: WorkspaceChange[]): WorkspaceChange
         // the element moved since the scan: that one edit is left out, the rest stand
       }
     }
-    if (swapped) out.push({ ...c, files: [...files].sort(), swapped })
+    // a colour added to the theme: written into the app's stylesheet
+    for (const o of c.ops.filter((x): x is Extract<Op, { op: "add-token" }> => x.op === "add-token")) {
+      try {
+        text.set(o.file, addToken(read(o.file), o.name, o.value))
+        files.add(o.file)
+      } catch {
+        // already there (main has it now): nothing to add
+      }
+    }
+    if (swapped || files.size) out.push({ ...c, files: [...files].sort(), swapped })
   }
   for (const [rel, t] of text) {
     if (t === fs.readFileSync(path.join(p.abs, rel), "utf8")) continue
@@ -119,7 +128,7 @@ export function canvasWorkspace(projects: Project[]): Plugin {
               req.on("data", (c) => (b += c))
               req.on("end", () => ok(b))
             })) as { title: string; check?: string; ops: Op[] }
-            if (!Array.isArray(body.ops) || !body.ops.length || body.ops.some((o) => o.op !== "swap-classes")) return send(400, { error: "Only class swaps can be made on the canvas." })
+            if (!Array.isArray(body.ops) || !body.ops.length || body.ops.some((o) => o.op !== "swap-classes" && o.op !== "add-token")) return send(400, { error: "Only class swaps and theme colours can be made on the canvas." })
             const before = readWorkspace(p.id)
             // fixing the same thing again replaces what was done for it
             const kept = before.changes.filter((c) => !body.check || c.check !== body.check)
@@ -150,10 +159,19 @@ export function canvasWorkspace(projects: Project[]): Plugin {
     },
     // Tailwind makes classes from the files it reads on disk: the workspace's copies too, so a class only a canvas
     // fix uses (rounded-4xl) has its CSS
+    // and the colours added to the theme on the canvas are in the canvas's copy of the app's stylesheet (theme.css)
     transform(code, id) {
       const p = projects.find((x) => id.split("?")[0].endsWith(`/src/projects/${x.id}/theme.css`))
       if (!p || !fs.existsSync(dirOf(p.id))) return null
-      return { code: `${code}\n@source ${JSON.stringify(dirOf(p.id))};\n`, map: null }
+      let css = code
+      for (const o of readWorkspace(p.id).changes.flatMap((c) => c.ops))
+        if (o.op === "add-token")
+          try {
+            css = addToken(css, o.name, o.value)
+          } catch {
+            // already in the theme
+          }
+      return { code: `${css}\n@source ${JSON.stringify(dirOf(p.id))};\n`, map: null }
     },
   }
 }

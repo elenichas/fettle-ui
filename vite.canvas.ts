@@ -57,6 +57,8 @@ export type ProjectConfig = {
   aliases?: Record<string, string>
   /** JSX runtime the repo compiles with (e.g. "@emotion/react" for the css prop). */
   jsxImportSource?: string
+  /** The app's global stylesheet, repo-relative: its theme. */
+  css?: string
   publicDir?: string
   stubs?: Record<string, string>
   watch?: { branch?: string; intervalSec?: number }
@@ -1946,7 +1948,10 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             if (hasOps && body.ops!.some((o) => o.op === "remove" && o.path !== (readScan(p.id) as { unusedKit?: { dir?: string } }).unusedKit?.dir)) return send(400, { error: "Only the files the scan found unused can be removed this way." })
             // a swap may only change what the scan found off the theme, into what it found the theme calls it
             const drift = ((readScan(p.id) as { themeDrift?: Array<{ items?: Array<{ value: string; to?: string; files: string[] }> }> }).themeDrift ?? []).flatMap((n) => n.items ?? [])
-            if (hasOps && body.ops!.some((o) => o.op === "swap-classes" && o.swaps.some((w) => !drift.some((d) => d.value === w.from && d.to === w.to && d.files.includes(o.file))))) return send(400, { error: "Only what the scan found off the theme can be aligned this way. Rescan, then try again." })
+            // (to the theme's value the scan named, or one the reviewer chose: another theme colour, or one added to the theme)
+            if (hasOps && body.ops!.some((o) => o.op === "swap-classes" && o.swaps.some((w) => !drift.some((d) => d.value === w.from && d.files.includes(o.file)) || !/^[a-z]+(?:-[\w-]+)+(?:\/\d+)?$/.test(w.to)))) return send(400, { error: "Only what the scan found off the theme can be aligned this way. Rescan, then try again." })
+            // a colour may only be added to the app's own stylesheet
+            if (hasOps && body.ops!.some((o) => o.op === "add-token" && o.file !== p.css)) return send(400, { error: "A colour can only be added to the app's stylesheet." })
             if (isPage(p) && body.kind === "fix" && !(await pageDraftHash(p, body.entry))) return send(400, { error: "The fix changes nothing in the app's files yet." })
             // a page project's fix is merged as it is: Claude is only needed if the repo's checks fail and want a repair
             const simple = !isPage(p) && body.kind === "fix" && hasDraft ? directPlan(p, draft, p.abs) : null

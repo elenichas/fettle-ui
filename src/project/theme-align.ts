@@ -29,6 +29,8 @@ export type DriftItem = {
 }
 export type DriftNote = Note & { items?: DriftItem[] }
 
+/** A colour added to the app's theme (vite.ops.ts addToken). */
+export type AddTokenOp = { op: "add-token"; file: string; name: string; value: string }
 export type SwapOp = { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; /** only in the tag that starts on this line */ line?: number; /** add `to` when no `from` is there */ add?: boolean }
 
 export type Swap = { check: string; from: string; to: string; how: NonNullable<DriftItem["how"]>; count: number; files: string[]; label?: string; line?: number; add?: boolean }

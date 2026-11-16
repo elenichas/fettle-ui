@@ -86,8 +86,27 @@ function Pairs({ items }: { items: Pair[] }) {
   )
 }
 
+/** Colours added to the theme on the canvas, not in the repo yet (vite.workspace.ts): shown in the palette, marked. */
+function useAdded(): Array<{ name: string; value: string }> {
+  const [added, setAdded] = React.useState<Array<{ name: string; value: string }>>([])
+  React.useEffect(() => {
+    const project = new URLSearchParams(location.search).get("p")
+    if (!project) return
+    // the frame loads again when the workspace changes, so reading it once is enough
+    fetch(`/__canvas/workspace?project=${encodeURIComponent(project)}`)
+      .then((r) => r.json())
+      .then((w: { changes?: Array<{ ops: Array<{ op: string; name?: string; value?: string }> }> }) =>
+        setAdded((w.changes ?? []).flatMap((c) => c.ops).filter((o) => o.op === "add-token").map((o) => ({ name: o.name!, value: o.value! }))),
+      )
+      .catch(() => {})
+  }, [])
+  return added
+}
+
 export function ThemeView({ name, source, theme }: { name: string; source?: string; theme: ScanTheme }) {
-  const { palette, roles } = theme.colours
+  const added = useAdded()
+  const palette = [...theme.colours.palette, ...added.map((a) => ({ ...a, class: true, added: true }))] as Array<ScanTheme["colours"]["palette"][number] & { added?: boolean }>
+  const { roles } = theme.colours
   const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 } as const
   const looks = theme.appearances.length
     ? `${theme.appearances.length + 1} appearances: :root and ${theme.appearances.map((a) => a.selector).join(", ")}`
@@ -108,7 +127,7 @@ export function ThemeView({ name, source, theme }: { name: string; source?: stri
         <Section id="palette" title={`Palette · ${palette.length}`} hint="The colours the theme writes out. Each one the code can use as a class (bg-sea, text-ink) unless marked.">
           <div style={grid}>
             {palette.map((c) => (
-              <Swatch key={c.name} token={c.name} colour={c.value} name={`--${c.name}`} sub={<>{c.value}{c.class === false ? " · no class" : ""}</>} />
+              <Swatch key={c.name} token={c.name} colour={c.value} name={`--${c.name}`} sub={<>{c.value}{c.class === false ? " · no class" : ""}{c.added ? <span style={{ color: "#047857", fontWeight: 600 }}> · added on the canvas</span> : null}</>} />
             ))}
           </div>
         </Section>

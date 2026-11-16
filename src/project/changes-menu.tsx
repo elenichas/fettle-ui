@@ -11,7 +11,7 @@ import { repoApi } from "./draft-api"
 import type { Applied } from "./review-model"
 import { PublishButton } from "./publish-button"
 import { useWorkspace, workspaceApi } from "./workspace"
-import type { SwapOp } from "./theme-align"
+import type { AddTokenOp, SwapOp } from "./theme-align"
 
 export const OPEN_CHANGES = "canvas:open-changes"
 /** Opens the Changes menu from anywhere (a fix made on the canvas says where to send it). */
@@ -51,7 +51,7 @@ export function ChangesMenu({ project, applied, ready }: { project: Project; app
     setSending(true)
     setErr(null)
     try {
-      const ops = ws.changes.flatMap((c) => c.ops) as SwapOp[]
+      const ops = ws.changes.flatMap((c) => c.ops) as Array<SwapOp | AddTokenOp>
       await repoApi.apply({ project: id, entry: ENTRY, id: ENTRY, title: "Changes from the canvas", kind: "brief", brief: ws.changes.map((c) => c.title).join("; "), ops })
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000))
