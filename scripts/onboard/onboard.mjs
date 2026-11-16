@@ -49,7 +49,8 @@ const log = (line) => {
   save()
 }
 async function step(name, fn) {
-  const s = { name, state: "running", at: new Date().toISOString() }
+  const began = Date.now()
+  const s = { name, state: "running", at: new Date(began).toISOString() }
   status.steps.push(s)
   console.log(`▸ ${name}`)
   save()
@@ -63,6 +64,10 @@ async function step(name, fn) {
     s.detail = String(e.message ?? e).slice(0, 800)
     throw e
   } finally {
+    // timings: how long each step took, and for a check its slowest frames (where to look when onboarding is slow)
+    s.ms = Date.now() - began
+    if (/^(Check|Drive|Find)/.test(name) && status.lastCheck) s.slowest = Object.entries(status.lastCheck).filter(([, v]) => v.ms).sort((a, b) => b[1].ms - a[1].ms).slice(0, 5).map(([k, v]) => `${k} ${(v.ms / 1000).toFixed(1)}s`)
+    console.log(`  (${(s.ms / 1000).toFixed(1)}s${s.slowest?.length ? `; slowest: ${s.slowest.join(", ")}` : ""})`)
     save()
   }
 }
@@ -452,7 +457,9 @@ try {
   /* 7 ── summary ── */
   rescan()
   status.state = "done"
+  status.ms = Date.now() - Date.parse(status.startedAt)
   status.summary = summarise(dir, config, info)
+  status.summary.push(`Took ${Math.round(status.ms / 1000)}s: ${status.steps.map((s) => `${s.name} ${Math.round((s.ms ?? 0) / 1000)}s`).join(", ")}.`)
   save()
   console.log(`\n${status.summary.join("\n")}\n\nOpen ${server}/p/${config.id}`)
 } catch (e) {

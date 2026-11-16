@@ -36,7 +36,7 @@ export async function selfCheck(server, project, targets, { concurrency = 6, log
     const pages = await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, targets.length)) }, open))
     const queue = [...targets]
     // Vite may still be preparing a package when several frames ask for it at once: that one load fails. Try again.
-    const one = async (page, t, retry = true) => {
+    const one = async (page, t, retry = true, began = Date.now()) => {
       const q = new URLSearchParams({ p: project, id: t.id, theme: t.theme ?? "", ...(t.drive || t.fixed ? { fixed: "1" } : {}), ...(t.drive ? { drive: JSON.stringify(t.drive) } : {}), ...(t.focus ? { focus: t.focus } : {}) })
       const r = await page.evaluate(
         async ({ src, width, driven, fixed }) => {
@@ -94,9 +94,10 @@ export async function selfCheck(server, project, targets, { concurrency = 6, log
                   : null
       if (why && retry && /Failed to fetch dynamically imported module|error loading dynamically imported module|Execution context was destroyed/i.test(why)) {
         await new Promise((res) => setTimeout(res, 2000))
-        return one(page, t, false)
+        return one(page, t, false, began)
       }
-      out[t.key] = why ? { ok: false, why } : { ok: true }
+      // how long the frame took, retries included: onboarding lists the slowest (timings in its status)
+      out[t.key] = why ? { ok: false, why, ms: Date.now() - began } : { ok: true, ms: Date.now() - began }
       log?.(`${why ? "✗" : "✓"} ${t.key}${why ? `: ${why}` : ""}`)
     }
     // the dev server reloads open pages when a project is added: the check's own page with them. Wait for it, try again.
