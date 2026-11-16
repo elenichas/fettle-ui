@@ -73,6 +73,8 @@ function readPackages(p: P): string[] {
 
 type Built = { dir: string; files: Map<string, string> }
 const builds = new Map<string, Promise<Built | null>>()
+/** The builds that finished with a bundle on disk */
+const built = new Set<string>()
 
 /** The project's bundle (built once per set of packages and lockfile), or null when it cannot be built. */
 export function repoDeps(p: P, log: (m: string) => void = () => {}): Promise<Built | null> {
@@ -80,7 +82,9 @@ export function repoDeps(p: P, log: (m: string) => void = () => {}): Promise<Bui
   const lock = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb"].map((f) => path.join(p.abs, f)).find(fs.existsSync)
   const key = createHash("sha1").update(`${specs.join("\n")}\n${lock ? fs.statSync(lock).mtimeMs : ""}`).digest("hex").slice(0, 12)
   const id = `${p.id}/${key}`
-  if (!builds.has(id)) builds.set(id, build(p, specs, key, log).catch((e) => (log(`could not bundle ${p.id}'s packages, so it uses the shared ones: ${((e?.errors as Array<{ message: string }> | undefined)?.map((x) => x.message).join("; ") ?? String(e?.message ?? e)).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 600)}`), null)))
+  // a finished bundle whose folder was removed (cleared by hand, a fresh checkout): built again, not served as 404s
+  if (built.has(id) && !fs.existsSync(path.join(root, ".canvas-deps", p.id, key, "manifest.json"))) (builds.delete(id), built.delete(id))
+  if (!builds.has(id)) builds.set(id, build(p, specs, key, log).then((b) => (built.add(id), b)).catch((e) => (log(`could not bundle ${p.id}'s packages, so it uses the shared ones: ${((e?.errors as Array<{ message: string }> | undefined)?.map((x) => x.message).join("; ") ?? String(e?.message ?? e)).replace(/\u001b\[[0-9;]*m/g, "").slice(0, 600)}`), null)))
   return builds.get(id)!
 }
 
@@ -133,6 +137,10 @@ async function build(p: P, wanted: string[], key: string, log: (m: string) => vo
         name: "canvas-shared-react",
         resolveId(source: string) {
           if (SHARED.includes(source) || /^react(-dom)?\//.test(source)) return `\0shared:${source}`
+          // a package that calls next/font/local (geist's fonts): the canvas's stand-in, as in the dev server
+          // (vite.config.ts). Without it such a package was left to Vite's optimizer, found only once frames asked for
+          // it, and every frame of a page that uses it got an outdated copy (504) while Vite bundled it again.
+          if (source === "next/font/local") return path.join(root, "src/preview/next/font-local.ts")
           return null
         },
         load(id: string) {
