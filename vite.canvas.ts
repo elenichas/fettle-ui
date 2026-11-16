@@ -15,6 +15,7 @@ import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autof
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
 import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
+import { applyManualOps, type ManualOp } from "./src/project/manual.ts"
 import { checkExport, isVersionName, tarOf, versionName } from "./src/project/export-paths.ts"
 import zlib from "node:zlib"
 import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./vite.pagedraft.ts"
@@ -1714,13 +1715,24 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
               fs.rmSync(manualPath(p.id, body.entry), { force: true })
               return send(200, { ok: true })
             }
-            if (req.method === "PUT") {
-              const edits = (body as unknown as { edits: ManualEdit[] }).edits
-              if (!Array.isArray(edits)) return send(400, { error: "edits required" })
+            if (req.method === "PUT" || req.method === "PATCH") {
+              // PATCH: property changes, applied to what is saved now, so two people editing one component both keep
+              // theirs; a change to a property someone else changed in between still wins, and both are told
+              const b = body as unknown as { edits?: ManualEdit[]; ops?: ManualOp[]; from?: string; by?: string }
+              let edits: ManualEdit[]
+              let conflicts: ManualOp[] = []
+              if (req.method === "PATCH") {
+                const okOp = (o: ManualOp) => o && typeof o.selector === "string" && typeof o.key === "string" && typeof o.label === "string" && (o.value === null || typeof o.value === "string") && (o.was === null || typeof o.was === "string")
+                if (!Array.isArray(b.ops) || !b.ops.every(okOp)) return send(400, { error: "ops must be a list of { selector, label, key, value, was }" })
+                ;({ edits, conflicts } = applyManualOps(readManual(p.id, body.entry), b.ops))
+              } else if (Array.isArray(b.edits)) edits = b.edits
+              else return send(400, { error: "edits required" })
               fs.mkdirSync(path.dirname(manualPath(p.id, body.entry)), { recursive: true })
               if (edits.length) fs.writeFileSync(manualPath(p.id, body.entry), JSON.stringify(edits, null, 2))
               else fs.rmSync(manualPath(p.id, body.entry), { force: true })
-              return send(200, { ok: true })
+              const by = typeof b.by === "string" ? b.by.slice(0, 40) : undefined
+              live(server).ws.send({ type: "custom", event: "canvas:manual", data: { project: p.id, entry: body.entry, from: b.from, by, ops: b.ops ?? [], conflicts } })
+              return send(200, { ok: true, edits, conflicts })
             }
           }
           if (url.pathname === "/autofix-code" && req.method === "POST") {

@@ -4,6 +4,8 @@
   "description": "Animated extensions for shadcn/ui, on an infinite canvas. Installable with the shadcn CLI.",
   "scripts": {
     "dev": "vite",
+    "dev:share": "vite --host",
+    "share:tunnel": "node scripts/share-tunnel.mjs",
     "build": "npm run registry && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",

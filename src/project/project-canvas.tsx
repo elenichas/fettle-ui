@@ -22,7 +22,9 @@ import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
-import { applyEdit, manualApi, type ManualEdit, type Picked } from "./manual"
+import { applyEdit, applyManualOps, describeOps, manualApi, manualOps, type ManualEdit, type ManualOp, type Picked } from "./manual"
+import { myName, presenceSession } from "@/canvas/presence"
+import { notify } from "@/canvas/notice"
 import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
@@ -170,7 +172,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       if (d.project !== manifest.id) return
       void refreshApplied()
       void refreshDrafts()
-      setManualState((m) => ({ ...m, [d.entry]: [] }))
+      takeManual(d.entry, [])
     }
     hot?.on("canvas:applied", on)
     hot?.on("canvas:status", on)
@@ -183,18 +185,64 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }, [refreshApplied, refreshDrafts, manifest.id])
   // Manual edits per draft key (drafts/<key>.manual.json), the inspect toggle, and the element picked in a fix frame.
   const [manual, setManualState] = useState<Record<string, ManualEdit[]>>({})
+  // Several people can edit one component: what the server last confirmed (per draft key) and what this tab has
+  // now. A save sends the property changes between the two (manualOps), and the server merges them with everyone's.
+  const confirmedManual = useRef<Record<string, ManualEdit[]>>({})
+  const latestManual = useRef<Record<string, ManualEdit[]>>({})
+  /** The server's edits for a key, with this tab's changes it has not saved yet put back on top. */
+  const takeManual = useCallback((key: string, server: ManualEdit[]) => {
+    const pending = manualOps(confirmedManual.current[key] ?? [], latestManual.current[key] ?? [])
+    confirmedManual.current[key] = server
+    const next = pending.length ? applyManualOps(server, pending).edits : server
+    latestManual.current[key] = next
+    setManualState((m) => ({ ...m, [key]: next }))
+  }, [])
   useEffect(() => {
     manualApi.list(manifest.id).then(async (keys) => {
       const all = await Promise.all(keys.map(async (k) => [k, await manualApi.get(manifest.id, k)] as const))
-      setManualState(Object.fromEntries(all))
+      for (const [k, edits] of all) takeManual(k, edits)
     })
-  }, [manifest.id])
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const setManual = (key: string, edits: ManualEdit[]) => {
-    setManualState((m) => ({ ...m, [key]: edits }))
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => manualApi.put(manifest.id, key, edits), 250)
+  }, [manifest.id, takeManual])
+  const titleOf = (key: string) => all.find((e) => draftKey(e.id) === key)?.title ?? "a component"
+  const manualTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const saveManual = async (key: string) => {
+    const next = latestManual.current[key] ?? []
+    const ops = manualOps(confirmedManual.current[key] ?? [], next)
+    if (!ops.length) return
+    try {
+      const r = await manualApi.patch(manifest.id, key, { ops, from: presenceSession, by: myName() })
+      confirmedManual.current[key] = r.edits
+      // nothing newer here: show the server's edits, which include everyone's
+      if (latestManual.current[key] === next) takeManual(key, r.edits)
+      if (r.conflicts.length) notify(`Your change replaced one someone else had just made on ${titleOf(key)}: ${describeOps(r.conflicts)}.`)
+    } catch (e) {
+      notify(`Your edit to ${titleOf(key)} is not saved: ${(e as Error).message}. It stays on screen; edit again to retry.`, "error")
+    }
   }
+  const setManual = (key: string, edits: ManualEdit[]) => {
+    latestManual.current[key] = edits
+    setManualState((m) => ({ ...m, [key]: edits }))
+    // one timer per component: editing another one straight after must not drop this one's save
+    clearTimeout(manualTimers.current[key])
+    manualTimers.current[key] = setTimeout(() => void saveManual(key), 250)
+  }
+  // someone else's edits: merged in live; said when it is the component you have open
+  const selectedKey = selected ? draftKey(selected) : null
+  const selectedKeyRef = useRef(selectedKey)
+  selectedKeyRef.current = selectedKey
+  useEffect(() => {
+    const hot = import.meta.hot
+    const on = (d: { project: string; entry: string; from?: string; by?: string; ops: ManualOp[] }) => {
+      if (d.project !== manifest.id || d.from === presenceSession) return
+      void manualApi.get(manifest.id, d.entry).then((edits) => {
+        takeManual(d.entry, edits)
+        if (selectedKeyRef.current === d.entry && d.ops.length) notify(`${d.by ?? "Someone"} changed ${titleOf(d.entry)}: ${describeOps(d.ops)}.`)
+      })
+    }
+    hot?.on("canvas:manual", on)
+    return () => hot?.off("canvas:manual", on)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manifest.id, takeManual])
   // Which components are being fixed right now (the sparkly cloud), and whether to show the original instead of the fix.
   const [fixing, setFixingState] = useState<Record<string, "autofix" | "ai" | null>>({})
   const panelOwns = useRef(new Set<string>())
@@ -235,10 +283,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   useEffect(() => {
     const hot = import.meta.hot
     const on = (d: { project: string; entry: string; job: { state: string } }) =>
-      d.project === manifest.id && d.job.state === "done" && manualApi.get(manifest.id, d.entry).then((edits) => setManualState((m) => ({ ...m, [d.entry]: edits })))
+      d.project === manifest.id && d.job.state === "done" && manualApi.get(manifest.id, d.entry).then((edits) => takeManual(d.entry, edits))
     hot?.on("canvas:autofix", on)
     return () => hot?.off("canvas:autofix", on)
-  }, [manifest.id])
+  }, [manifest.id, takeManual])
   /** The fix row shows when there is a draft, manual edits, or you are about to make some. */
   const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && tool === "edit")
 
