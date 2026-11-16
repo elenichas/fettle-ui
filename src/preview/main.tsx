@@ -7,7 +7,8 @@ import { createRoot } from "react-dom/client"
 import { draftKey, loadProject, type PreviewModule, type Project } from "@/projects/core"
 import { loadDraft } from "@/projects/drafts"
 import { hex, inspect, scan, setMinText } from "@/lib/a11y"
-import { manualApi, manualCss, type ManualEdit } from "@/project/manual"
+import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/manual"
+import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/types"
 import { ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
 import { drive } from "./drive"
@@ -327,7 +328,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
   }
 }
 
-/* ─── manual fix: your style edits, and picking elements to edit ─── */
+/* ─── the Editor's edits, and the Measure and Edit tools ─── */
 
 const isFix = params.get("draft") === "1"
 /** The draft this frame is fixing. A component shown in place names its own: the frame's id is the screen's. */
@@ -337,18 +338,55 @@ const fixKeys = [...new Set([...(params.get("fixes") ?? "").split(",").filter(Bo
 const manualStyle = document.createElement("style")
 const inspectStyle = document.createElement("style")
 inspectStyle.textContent =
-  "[data-canvas-hover]{outline:2px dashed #d946ef !important;outline-offset:2px;cursor:crosshair !important}" +
-  "[data-canvas-picked]{outline:2px solid #d946ef !important;outline-offset:2px}" +
   "[data-canvas-focus]{outline:3px solid #0d99ff !important;outline-offset:3px;border-radius:4px}" +
   "[data-canvas-locate]{outline:2px solid #0d99ff !important;outline-offset:2px;cursor:pointer !important}" +
   "#canvas-locate-tag{position:fixed;z-index:2147483647;pointer-events:none;background:#0d99ff;color:#fff;font:600 11px/1 ui-sans-serif,system-ui,sans-serif;padding:4px 6px;border-radius:4px;white-space:nowrap}"
 document.head.append(manualStyle, inspectStyle)
 
-function applyManual(edits: ManualEdit[]) {
-  manualStyle.textContent = manualCss(edits)
-  audit(400)
-  requestAnimationFrame(reportPicked)
+/**
+ * Text edits change the words in place. The original words are kept, so removing the edit puts them back; and when
+ * the app renders the element again (it owns that text), the edit is put back on top.
+ */
+let edits: ManualEdit[] = []
+const originalText = new Map<string, string>()
+let writingText = false
+function applyText() {
+  writingText = true
+  const wanted = new Map(edits.filter((e) => e.text !== undefined).map((e) => [e.selector, e.text!]))
+  for (const [selector, before] of originalText) {
+    if (wanted.has(selector)) continue
+    const el = document.querySelector(selector)
+    if (el && textOnly(el) && el.textContent !== before) el.textContent = before
+    originalText.delete(selector)
+  }
+  for (const [selector, text] of wanted) {
+    const el = document.querySelector(selector)
+    if (!el || (el as HTMLElement).isContentEditable || (!textOnly(el) && el.childElementCount)) continue
+    if (!originalText.has(selector)) originalText.set(selector, el.textContent ?? "")
+    if (el.textContent === text) continue
+    // the text node React made stays (it updates it later), only its words change
+    const nodes = [...el.childNodes].filter((n) => n.nodeType === 3)
+    if (nodes.length) {
+      nodes[0].textContent = text
+      for (const n of nodes.slice(1)) n.textContent = ""
+    } else el.textContent = text
+  }
+  writingText = false
 }
+new MutationObserver(() => !writingText && edits.some((e) => e.text !== undefined) && applyText()).observe(document.documentElement, { subtree: true, characterData: true, childList: true })
+
+function applyManual(next: ManualEdit[]) {
+  edits = next
+  manualStyle.textContent = manualCss(edits)
+  applyText()
+  audit(400)
+  tools.refresh()
+  requestAnimationFrame(reportPicked)
+  // the component's own transitions (a colour fading in) end later: report what it settles on
+  clearTimeout(pickedTimer)
+  pickedTimer = setTimeout(reportPicked, 450)
+}
+let pickedTimer: ReturnType<typeof setTimeout> | undefined
 if (isFix && project) manualApi.get(project.manifest.id, fixKey).then(applyManual)
 
 /** A selector from the preview root, by position: stable while the component's structure stays the same. */
@@ -365,52 +403,58 @@ function labelOf(el: Element) {
   return `<${el.tagName.toLowerCase()}>${text ? ` “${text.length > 36 ? text.slice(0, 35) + "…" : text}”` : ""}`
 }
 
-let inspecting = false
-let hovered: Element | null = null
-let picked: Element | null = null
+/** Opening Edit selects the component itself (its outermost element), so the panel has something to show at once. */
+async function selectRoot(name?: string) {
+  for (let i = 0; i < 25 && tools.tool === "edit" && !tools.selected; i++) {
+    const own = (focusName ? rootsOf(focusName)[0] : undefined) ?? (name ? rootsOf(name)[0] : undefined)
+    // the specimen's outermost element, once the component has had a moment to appear under its own name
+    const el = own ?? (i >= 10 ? document.getElementById("root")?.firstElementChild : undefined)
+    if (el && el.getBoundingClientRect().width > 0) return tools.select(el)
+    await new Promise((r) => setTimeout(r, 200))
+  }
+}
+
+/** A layer's name, as a design tool shows it: the component it is the outside of, else its tag. */
+function layerName(el: Element) {
+  const own = trail(el)[0]?.name
+  const parent = el.parentElement && el.parentElement.id !== "root" ? trail(el.parentElement)[0]?.name : undefined
+  return own && own !== parent ? own : el.tagName.toLowerCase()
+}
+
 function reportPicked() {
+  const picked = tools.selected
   if (!picked || !picked.isConnected) return
   const cs = getComputedStyle(picked)
   const report = inspect(picked)
-  const props = ["color", "background-color", "opacity", "border-top-width", "border-top-color", "border-radius", "font-size", "translate", "scale", "rotate"]
+  const own = edits.find((e) => e.selector === selectorOf(picked))
   post({
     type: "picked",
     selector: selectorOf(picked),
-    label: labelOf(picked),
-    computed: Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)])),
+    label: own?.label ?? labelOf(picked),
+    tag: picked.tagName.toLowerCase(),
+    computed: Object.fromEntries(PICKED_PROPS.map((p) => [p, cs.getPropertyValue(p)])),
+    text: textOnly(picked) ? (picked.textContent ?? "") : undefined,
+    name: layerName(picked),
+    path: (() => {
+      const out: Array<{ selector: string; name: string }> = []
+      for (let n = picked.parentElement; n && n.id !== "root" && n !== document.body && out.length < 6; n = n.parentElement) out.unshift({ selector: selectorOf(n), name: layerName(n) })
+      return out
+    })(),
     contrast:
       report.ratio && report.fg && report.bg
         ? { ratio: report.ratio, fg: hex(report.fg), bg: hex(report.bg), large: parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700) }
         : undefined,
   })
 }
-document.addEventListener("mouseover", (e) => {
-  if (!inspecting) return
-  hovered?.removeAttribute("data-canvas-hover")
-  hovered = e.target as Element
-  hovered.setAttribute("data-canvas-hover", "")
+
+const tools = createTools({
+  roots: () => (focusName ? rootsOf(focusName) : [document.getElementById("root") ?? document.body]),
+  canEdit: isFix,
+  selectorOf,
+  onSelect: () => reportPicked(),
+  onEdit: (el, styles) => post({ type: "edit", selector: selectorOf(el), label: labelOf(el), styles }),
+  onText: (el, text, before) => post({ type: "edit", selector: selectorOf(el), label: `<${el.tagName.toLowerCase()}> “${before.trim().slice(0, 36)}”`, text }),
 })
-document.addEventListener(
-  "click",
-  (e) => {
-    if (!inspecting) return
-    e.preventDefault()
-    e.stopPropagation()
-    picked?.removeAttribute("data-canvas-picked")
-    picked = e.target as Element
-    picked.setAttribute("data-canvas-picked", "")
-    reportPicked()
-  },
-  true,
-)
-function setInspect(on: boolean) {
-  inspecting = on
-  if (!on) {
-    hovered?.removeAttribute("data-canvas-hover")
-    picked?.removeAttribute("data-canvas-picked")
-    hovered = picked = null
-  }
-}
 
 /* ─── locate: in a flow screen, pointing at something shows which component it is ─── */
 
@@ -454,7 +498,10 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   if (e.origin !== location.origin || e.source !== parent) return
   if (e.data?.type === "theme") applyTheme(e.data.vars, e.data.attrs)
   else if (e.data?.type === "manual" && isFix) applyManual(e.data.edits)
-  else if (e.data?.type === "inspect") setInspect(e.data.on)
+  else if (e.data?.type === "tool") {
+    tools.set(e.data.tool, e.data.zoom)
+    if (e.data.tool === "edit" && !tools.selected) void selectRoot(e.data.root)
+  }
   else if (e.data?.type === "locate") {
     locating = e.data.on
     if (!locating) showLocated(null)
@@ -462,11 +509,7 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   else if (e.data?.type === "pick") {
     // the panel picked an element by selector (e.g. from the list of edited elements)
     const el = document.querySelector(e.data.selector)
-    if (!el) return
-    picked?.removeAttribute("data-canvas-picked")
-    picked = el
-    if (inspecting) el.setAttribute("data-canvas-picked", "")
-    reportPicked()
+    if (el) tools.select(el)
   }
 })
 

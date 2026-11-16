@@ -23,7 +23,7 @@ checked). While a fix is drafted, red, blue and green describe the fix, not the 
 |---|---|
 | **New** | Arrived with a commit on main; not reviewed yet. |
 | **Proposal** | Drawn on the canvas from existing parts; no code in the repo yet. |
-| **Draft** | A fix is drafted on the canvas (Autofix, AI fix or manual edits) and not approved. The repo is unchanged. |
+| **Draft** | A fix is drafted on the canvas (Autofix, AI fix or your edits in the Edit tab) and not approved. The repo is unchanged. |
 | **Approved** | You approved the fix; the repo does not have it yet. Apply it (Actions, step 2). |
 | **Applying** | The fix is being written on a branch of the repo: as it is when it only changes the component's own code (no AI), by Claude otherwise. |
 | **Apply failed** | The last attempt to change the repo did not finish. |

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { readStored, useStored } from "./store"
 import { policyBrief, type PolicyChoices } from "./policies"
-import { manualApi, type ManualEdit } from "./manual"
+import { describeEdit, manualApi, type ManualEdit } from "./manual"
 import { draftKey, type Project } from "@/projects"
 import { DECISIONS, type Decision, type Entry } from "./types"
 import { draftApi, type DraftFile } from "./draft-api"
@@ -186,7 +186,7 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
     if (d.proposal) lines.push("This is a proposal drawn on the canvas, not code that exists yet.")
     if (d.note) lines.push(`Note: ${d.note}`)
     for (const f of d.findings) lines.push(`- ${f}`)
-    for (const m of d.manualEdits) lines.push(`- Reviewer's manual edit on ${m.label}: ${Object.entries(m.styles).map(([k, v]) => `${k} ${v}`).join("; ")}`)
+    for (const m of d.manualEdits) lines.push(`- Reviewer's manual edit on ${m.label}: ${describeEdit(m)}`)
     for (const [k, v] of Object.entries(d.settled)) lines.push(`- Settled (${v.state}${v.note ? `: ${v.note}` : ""}): ${k}`)
     if (d.draft) {
       lines.push("", `The approved version, drafted on the canvas (${d.draft.file}). Make the repo component match it, then update every place it is used:`, "", "```tsx", d.draft.code.trim(), "```")

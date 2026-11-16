@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils"
 import { PENDING, openFindings, type Status } from "./review-model"
 import { KINDS, kindOf, KIND_ORDER } from "./finding-kinds"
 import { Badges } from "./badges"
-import type { ManualEdit, Picked } from "./manual"
+import type { EditChange, ManualEdit, Picked } from "./manual"
+import type { Tool } from "@/preview/measure"
 import type { Plan } from "./consolidate"
 
 /** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
@@ -69,8 +70,13 @@ type Props = {
   fixing?: "autofix" | "ai" | null
   status: Status
   manual?: ManualEdit[]
-  inspect?: boolean
+  /** Measure or Edit, on this component (off on the others). */
+  tool?: Tool
   onPicked?: (p: Picked) => void
+  /** A change made with the pointer in the Editor. */
+  onEdit?: (c: EditChange) => void
+  /** Select an element in the edit layer by selector (the Editor panel's "Select parent", its list of edits). */
+  pick?: { selector: string; n: number }
   /** For a group of hand-written buttons: the reviewer's plan, shown as the "after" column. */
   plan?: Plan
   /** Draft keys of fixes approved on the canvas: screens of the real app render with them swapped in. */
@@ -155,7 +161,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, inspect, onPicked, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -278,8 +284,11 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
                       fixes={entry.inApp ? fixes : undefined}
                       plan={plan}
                       manual={v === "draft" ? manual : undefined}
-                      inspect={v === "draft" && inspect}
+                      tool={v === "draft" ? tool : tool === "measure" ? "measure" : "off"}
+                      zoom={zoom}
                       onPicked={v === "draft" ? onPicked : undefined}
+                      onEdit={v === "draft" ? onEdit : undefined}
+                      pick={v === "draft" ? pick : undefined}
                       vp={f.vp}
                       w={f.w}
                       h={f.h}
@@ -312,7 +321,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, inspect, onPicked, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; inspect?: boolean; onPicked?: (p: Picked) => void; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -389,6 +398,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   report.current = onA11y
   const picked = useRef(onPicked)
   picked.current = onPicked
+  const edited = useRef(onEdit)
+  edited.current = onEdit
   const layoutRef = useRef(onLayout)
   layoutRef.current = onLayout
   const swappedRef = useRef(onSwapped)
@@ -415,6 +426,9 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       else if (e.data.type === "picked") {
         const { type: _t, ...p } = e.data
         picked.current?.(p as Picked)
+      } else if (e.data.type === "edit") {
+        const { type: _t, ...c } = e.data
+        edited.current?.(c as EditChange)
       }
     }
     window.addEventListener("message", onMsg)
@@ -430,15 +444,22 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
     ref.current?.contentWindow?.postMessage({ type: "theme", vars: theme.vars, attrs: theme.attrs }, location.origin)
   }, [theme])
 
-  // Fix frames: send your manual edits and the inspect toggle (and again whenever the frame reloads).
-  const sendFix = () => {
+  // The edit layer gets your edits; every frame gets the tool in use (and again whenever the frame reloads).
+  const sentEdits = useRef("")
+  const sendFix = (again = false) => {
     const win = ref.current?.contentWindow
-    if (!win || !draft) return
-    if (manual) win.postMessage({ type: "manual", edits: manual }, location.origin)
-    win.postMessage({ type: "inspect", on: !!inspect }, location.origin)
+    if (!win) return
+    // only edits that changed: applying them restarts the frame's checks, and an unchanged list must not
+    const edits = JSON.stringify(manual ?? [])
+    if (draft && manual && (again || edits !== sentEdits.current)) win.postMessage({ type: "manual", edits: manual }, location.origin)
+    sentEdits.current = edits
+    win.postMessage({ type: "tool", tool, zoom, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(sendFix, [manual, inspect])
+  useEffect(() => sendFix(), [manual, tool, Math.round(zoom * 20)])
+  useEffect(() => {
+    if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector }, location.origin)
+  }, [pick])
   const sendPlan = () => plan && ref.current?.contentWindow?.postMessage({ type: "consolidate", plan }, location.origin)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void sendPlan(), [plan])
@@ -463,7 +484,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
           src={src}
           title={`${entry.title}${vp ? ` at ${vp.label}` : ""}`}
           className="block size-full border-0"
-          onLoad={() => (sendTheme(), setTimeout(() => (sendFix(), sendPlan()), 300))}
+          onLoad={() => (sendTheme(), setTimeout(() => (sendFix(true), sendPlan()), 300))}
           // only the selected component's preview takes the pointer and is in the Tab order: otherwise Tab would walk
           // every control of every component on the page before reaching the next name
           tabIndex={selected ? 0 : -1}

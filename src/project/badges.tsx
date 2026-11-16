@@ -44,7 +44,7 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
     case "fix-drafted":
       return purple("Draft", "A fix is drafted on the canvas and not approved. The repo is unchanged.")
     case "sketch":
-      return purple("Draft", "Manual edits, only a preview until they are written into the fix's code.")
+      return purple("Draft", "Visual edits made in the Edit tab: they go out with the decisions, not into the code.")
     case "approved":
       return purple("Approved", "You approved the fix. The repo does not have it yet: apply it (Actions, step 2).")
     case "needs-code":

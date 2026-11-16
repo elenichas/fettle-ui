@@ -4,13 +4,14 @@
  * or keep them all as variants of the first.
  */
 import { useState } from "react"
-import { Check, Copy, GitBranch, GitMerge, Layers, Trash2, Undo2, Wrench } from "lucide-react"
+import { Check, Copy, GitBranch, GitMerge, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page } from "./types"
 import { placeable, suggestPlacement, targets, type Placements } from "./placements"
 import type { Decisions } from "./decisions"
 import type { FixType } from "./review-model"
+import type { PanelTab } from "./detail-panel"
 
 type Props = {
   project: Project
@@ -20,13 +21,13 @@ type Props = {
   decisions: Decisions
   hasFix: boolean
   setSelected: (id: string | null) => void
-  setPanelTab: (t: "checks" | "actions") => void
+  setPanelTab: (t: PanelTab) => void
   setTab: (t: FixType | null) => void
   placements: Placements
   pages: Page[]
   /** The component is on the Review page: approving it also places it in the library. */
   inReview: boolean
-  /** Manual edits that are not in the fix's code yet: there is nothing approvable until they are. */
+  /** Visual edits (the Edit tab): approved, they go out with the decisions; Apply in repo does not take them. */
   sketch: boolean
   /** The draft's current version: approving records it, and an approval of an older version no longer counts. */
   version?: string
@@ -80,7 +81,6 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
     return bar(
       <>
         <button
-          disabled={sketch && !approved}
           onClick={() => {
             if (approved) {
               decisions.set(entry.id, null)
@@ -91,7 +91,7 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
             else decisions.set(entry.id, approveAs, undefined, undefined, version)
           }}
           className={cn(pill, "disabled:opacity-40", approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
-          title={sketch && !approved ? "Write your manual edits into the code first (Actions › Manual edit): only code can be approved and applied." : approved && placement ? "Undo: un-approve and move it back to Review" : undefined}
+          title={sketch && !approved ? "Approve the visual edits: they go out with the decisions (export, agent brief)" : approved && placement ? "Undo: un-approve and move it back to Review" : undefined}
         >
           <Check className="size-3.5" /> {approved ? (hasFix ? "Fix approved" : "Approved") : hasFix ? "Approve fix" : "Approve"}
         </button>
@@ -130,6 +130,9 @@ export function CanvasActions({ entry, selection, entries, decisions, hasFix, se
         )}
         <button onClick={() => setPanelTab("actions")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Fix it (Shift-click another component to compare the two)">
           <Wrench className="size-3.5" /> Fix
+        </button>
+        <button onClick={() => setPanelTab("edit")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Change it yourself, and measure its spacing: the Edit tab">
+          <PenTool className="size-3.5" /> Edit
         </button>
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />

@@ -1,9 +1,9 @@
 /**
- * The Actions tab: three ways to fix (Manual edit, Autofix, AI fix), the versions you can step between
+ * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between
  * (undo / redo), and applying an approved fix to the repo. Decisions themselves are made on the canvas.
  */
 import { useEffect, useState } from "react"
-import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, MousePointerClick, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
+import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
 import { DECISIONS } from "./types"
@@ -13,7 +13,7 @@ import { openFixGuide } from "./policies-panel"
 import { PublishButton } from "./publish-button"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
-import { AiTab, Btn, ManualTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
+import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -31,10 +31,11 @@ type Props = FixProps & {
   onAppliedChanged: () => void
   showOriginal: boolean
   setShowOriginal: (on: boolean) => void
+  /** Show the Edit tab, to change it yourself. */
+  openEditor: () => void
 }
 
 const TOOLS: Array<{ id: FixType; label: string; sub: string; icon: typeof Wand2 }> = [
-  { id: "manual", label: "Manual edit", sub: "Change colours, sizes and spacing yourself", icon: MousePointerClick },
   { id: "autofix", label: "Autofix", sub: "Rules for hard-coded values, sizes, labels and alt text. Instant, no AI", icon: Wand2 },
   { id: "ai", label: "AI fix", sub: "Claude, for redesigns and anything that needs judgment", icon: Sparkles },
 ]
@@ -58,7 +59,7 @@ export function ActionsTab(p: Props) {
       <Step n={1} title="Fix it" state={s1} status={hasFix ? "A fix is drafted" : fixable ? "Pick a way to fix it" : "Not on the canvas"}>
         {fixable ? (
           <>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {TOOLS.map((t) => {
                 const busy = (t.id === "autofix" && autofixBusy) || (t.id === "ai" && fixer.busy)
                 const on = tool === t.id
@@ -71,8 +72,6 @@ export function ActionsTab(p: Props) {
                     onClick={() => {
                       setTool(t.id)
                       if (t.id === "autofix") p.runAutofix()
-                      if (t.id === "manual") p.setInspect(true)
-                      else p.setInspect(false)
                     }}
                     className={cn(
                       "relative flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50",
@@ -98,9 +97,15 @@ export function ActionsTab(p: Props) {
                 </p>
               )
             )}
-            {tool && (
+            <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1 text-xs leading-snug">
+              Rather change it yourself?
+              <button onClick={p.openEditor} className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-2">
+                <PenTool className="size-3" /> Use the Edit tab
+              </button>
+              <span>: size, text, colours, borders, checked as you go.</span>
+            </p>
+            {tool && tool !== "manual" && (
               <div className="mt-3">
-                {tool === "manual" && <ManualTab {...p} fixer={fixer} />}
                 {tool === "autofix" && <AutofixResult {...p} />}
                 {tool === "ai" && <AiTab {...p} />}
               </div>
@@ -188,7 +193,7 @@ function AutofixResult(p: Props) {
           {r.left.length} raw palette colour{r.left.length > 1 ? "s were" : " was"} left as {r.left.length > 1 ? "they are" : "it is"} ({r.left.slice(0, 4).join(", ")}{r.left.length > 4 ? "…" : ""}): the theme has no token for {r.left.length > 1 ? "these hues" : "this hue"}, and the nearest one could mean something else. Add a token for it to the theme, or use AI fix.
         </p>
       )}
-      {!!left?.issues && <p className="mt-2 text-amber-700">Rules cannot fix the rest. Use Manual edit or AI fix.</p>}
+      {!!left?.issues && <p className="mt-2 text-amber-700">Rules cannot fix the rest. Use AI fix, or change it yourself in the Edit tab.</p>}
       <div className="mt-2 flex items-start gap-2">
         <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
         <button
@@ -267,7 +272,7 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
   // a screen that is one of the app's own pages has a source (its page file) though its entry names none: its fix is a
   // fix to that page, not something new for the library
   const noSource = !entry.where && !/^screen-/.test(entry.id)
-  if (manual.length) return { blocked: "Your manual edits are not in the fix's code yet. Write them into the code (Manual edit), then apply." }
+  if (manual.length) return { blocked: "This component has visual edits (Edit tab). Apply in repo does not take them: they go out with the decisions. Discard them in the Edit tab to apply the drafted code." }
   if (d === "deprecate" && entry.proposal) return { blocked: "A dropped proposal was never in the repo: there is nothing to apply." }
   if (d === "deprecate")
     return { kind: "brief", label: "Remove it in the repo", removes: true, brief: `Remove ${entry.title}${entry.where ? ` (${entry.where})` : ""} and every use of it. Where it is used, replace it with what the reviewer says, or remove the use when the screen works without it.${decision?.note ? `\nReviewer: ${decision.note}` : ""}` }

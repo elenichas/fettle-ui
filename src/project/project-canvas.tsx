@@ -11,7 +11,7 @@ import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from ".
 import { componentPages, newFromMain } from "./pages"
 import { ProjectFrame, withOtherWidths, type FrameA11y } from "./project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "./project-toolbar"
-import { DetailPanel } from "./detail-panel"
+import { DetailPanel, type PanelTab } from "./detail-panel"
 import { ownerIn, useDecisions, useDispositions } from "./decisions"
 import { Sidebar } from "./sidebar"
 import { UpdateBanner } from "./update-banner"
@@ -22,13 +22,17 @@ import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
-import { manualApi, type ManualEdit, type Picked } from "./manual"
+import { applyEdit, manualApi, type ManualEdit, type Picked } from "./manual"
+import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
 import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
 import { useWorkspace } from "./workspace"
 import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type ToPlace } from "./theme-focus"
+
+/** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
+const NO_EDITS: ManualEdit[] = []
 
 const MIN_Z = 0.06
 const MAX_Z = 3
@@ -124,7 +128,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     const dy = r.top < top ? top - r.top : r.top > window.innerHeight - 160 ? window.innerHeight - 320 - r.top : 0
     if (dx || dy) setViewState((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
   }
-  const [panelTab, setPanelTab] = useState<"checks" | "actions">(focusTab ?? "checks")
+  const [panelTab, setPanelTab] = useState<PanelTab>(focusTab ?? "checks")
   const [a11y, setA11y] = useState<Record<string, FrameA11y>>({})
   const [seen, setSeen] = useState<{ firstSeen: Record<string, Record<string, string>>; logs: Record<string, string[]> }>({ firstSeen: {}, logs: {} })
   const [responsive, setResponsive] = useState<Record<string, ResponsiveResult | null>>({})
@@ -215,14 +219,18 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   useEffect(() => setShowOriginal(false), [selected])
   // the selected component is in the address, so a link (or a reload) opens it again
   useEffect(() => setUrlParams({ e: selected }), [selected])
-  const [inspect, setInspect] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
+  /** Select an element of the edit layer from the Editor panel; n makes the same selector a new request. */
+  const [pick, setPick] = useState<{ selector: string; n: number } | undefined>(undefined)
   const [fixTab, setFixTab] = useState<FixType | null>(null)
   useEffect(() => {
-    setInspect(false)
     setPicked(null)
+    setPick(undefined)
     setFixTab(null)
   }, [selected])
+  // The Edit tab turns the selected component into its edit layer, where you measure and change it.
+  const tool: Tool = selected && panelTab === "edit" ? "edit" : "off"
+  useEffect(() => setPicked(null), [tool])
   // An AI fix writes the manual edits into the code and clears them; re-read when it finishes.
   useEffect(() => {
     const hot = import.meta.hot
@@ -232,7 +240,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     return () => hot?.off("canvas:autofix", on)
   }, [manifest.id])
   /** The fix row shows when there is a draft, manual edits, or you are about to make some. */
-  const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && fixTab === "manual" && inspect)
+  const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && tool === "edit")
 
   const incoming = useMemo(() => new Set((newFromMain(project)?.entries.map((e) => e.id) ?? []).filter((id) => !placements.get(id))), [project, placements])
   const libraryFiles = project.config.library ?? []
@@ -599,9 +607,11 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     showOriginal={selected === e.id && showOriginal}
                     fixing={fixing[e.id] ?? null}
                     status={statusFor(e)}
-                    manual={manual[draftKey(e.id)] ?? []}
-                    inspect={selected === e.id && inspect}
+                    manual={manual[draftKey(e.id)] ?? NO_EDITS}
+                    tool={selected === e.id ? tool : "off"}
                     onPicked={setPicked}
+                    onEdit={(c) => setManual(draftKey(e.id), applyEdit(manual[draftKey(e.id)] ?? NO_EDITS, c))}
+                    pick={selected === e.id ? pick : undefined}
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
                     onSelect={(ev) => select(e.id, ev.shiftKey || ev.metaKey)}
@@ -658,6 +668,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         applied={Object.values(applied)}
         ready={all.filter((e) => !isGroup(e.id) && ["approved", "removal"].includes(statusFor(e))).map((e) => ({ title: e.title, apply: applyFor(e) })).filter((x): x is { title: string; apply: () => Promise<void> } => !!x.apply)}
       />
+
+      {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
       {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
@@ -722,11 +734,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             hasDraft={hasFix(selectedEntry.id)}
             hasCode={drafts.has(draftKey(selectedEntry.id))}
             status={statusFor(selectedEntry)}
-            manual={manual[draftKey(selectedEntry.id)] ?? []}
+            manual={manual[draftKey(selectedEntry.id)] ?? NO_EDITS}
             setManual={(edits) => setManual(draftKey(selectedEntry.id), edits)}
-            inspect={inspect}
-            setInspect={setInspect}
             picked={picked}
+            pick={(selector) => setPick((p) => ({ selector, n: (p?.n ?? 0) + 1 }))}
             tab={fixTab}
             setTab={setFixTab}
             setFixing={(kind) => setFixing(selectedEntry.id, kind, true)}
@@ -751,6 +762,21 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           />
         )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+/** While the Edit tab is open: what the pointer does in the component, and the way back. */
+function ToolHint({ onExit, sidebar }: { onExit: () => void; sidebar: boolean }) {
+  return (
+    <div className="pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden" style={{ left: sidebar ? 284 : 12, right: 452 }}>
+      <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-fuchsia-200 bg-fuchsia-50 py-1 pr-1 pl-3 text-[12.5px] text-fuchsia-900 shadow-md dark:bg-fuchsia-950 dark:text-fuchsia-100">
+        <span className="font-semibold">Edit</span>
+        <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>
+        <button onClick={onExit} className="bg-background text-foreground hover:bg-accent shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-medium">
+          Done
+        </button>
+      </div>
     </div>
   )
 }

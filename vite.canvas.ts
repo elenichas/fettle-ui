@@ -690,7 +690,9 @@ function findClaude(): string | null {
 export type AutofixJob = { state: "running" | "done" | "error"; startedAt: string; endedAt?: string; summary?: string; error?: string }
 
 /** A manual style edit made on the canvas (see src/project/manual.ts). */
-export type ManualEdit = { selector: string; label: string; styles: Record<string, string> }
+export type ManualEdit = { selector: string; label: string; styles: Record<string, string>; text?: string }
+/** What one edit changes, for a prompt: its styles, and its new words. */
+const editLine = (m: ManualEdit) => `- ${m.label}: ${[...Object.entries(m.styles).map(([k, v]) => `${k} ${v}`), ...(m.text !== undefined ? [`text changed to “${m.text}”`] : [])].join("; ")}`
 
 /** AI fix: findings + the reviewer's instruction + their manual edits → a rewritten draft. */
 function autofixPrompt(p: LoadedProject, o: { entry: string; title: string; where?: string; findings: string[]; draft: string; hasDraft: boolean; instruction?: string; options?: boolean; manual: ManualEdit[]; attempt: number; proposal?: string }) {
@@ -712,7 +714,7 @@ function autofixPrompt(p: LoadedProject, o: { entry: string; title: string; wher
       ? [
           "",
           "The reviewer already adjusted these elements by hand on the canvas. Keep their choices and write them into the code properly (token classes where a value is a token):",
-          ...o.manual.map((m) => `- ${m.label}: ${Object.entries(m.styles).map(([k, v]) => `${k} ${v}`).join("; ")}`),
+          ...o.manual.map(editLine),
         ]
       : []),
     ...(o.options
@@ -788,7 +790,7 @@ function pagePrompt(p: LoadedProject, o: { title: string; where?: string; findin
     ...(o.instruction ? ["What the reviewer wants (this comes first):", o.instruction, ""] : []),
     o.attempt > 1 ? `Attempt ${o.attempt}: the canvas re-checked your previous draft and these problems are STILL failing. Fix them without undoing the rest:` : "Problems the canvas found:",
     ...o.findings.map((f) => `- ${f}`),
-    ...(o.manual.length ? ["", "The reviewer adjusted these elements by hand on the canvas. Keep their choices and write them into the CSS (variables where a value is a theme colour):", ...o.manual.map((m) => `- ${m.label}: ${Object.entries(m.styles).map(([k, v]) => `${k} ${v}`).join("; ")}`)] : []),
+    ...(o.manual.length ? ["", "The reviewer adjusted these elements by hand on the canvas. Keep their choices and write them into the CSS (variables where a value is a theme colour):", ...o.manual.map(editLine)] : []),
     "",
     ...policyBrief(readPolicies(p.id, theme?.id), "css"),
     "",
@@ -1432,7 +1434,8 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const jobKey = `${p.id}/${body.entry}`
             if (jobs[jobKey]?.state === "running") return send(409, { error: "already running" })
             const draft = draftPath(p.id, body.entry)
-            const manual = readManual(p.id, body.entry)
+            // the Edit tab's changes are visual: an AI fix neither takes them into the code nor removes them
+            const manual: ManualEdit[] = []
             const o = { entry: body.entry, title: body.title ?? body.entry, where: body.where, findings: body.findings ?? [], draft, hasDraft: fs.existsSync(draft), instruction: body.instruction, options: !!body.options, manual, attempt: body.attempt ?? 1, proposal: body.proposal }
             const prompt = isPage(p) ? pagePrompt(p, o) : autofixPrompt(p, o)
             fs.mkdirSync(path.dirname(draft), { recursive: true })
@@ -1980,7 +1983,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const draft = draftPath(p.id, body.entry)
             const hasDraft = fs.existsSync(draft)
             if ((body.kind === "fix" || body.kind === "new") && !hasDraft) return send(400, { error: "There is no fix to apply: draft one on the canvas first (Autofix or AI fix)." })
-            if (readManual(p.id, body.entry).length) return send(400, { error: "Your manual edits are not in the fix's code yet. Write them into the code first (Actions › Manual edit), so the repo gets what you approved." })
+            if (readManual(p.id, body.entry).length) return send(400, { error: "This component has visual edits (Edit tab), which Apply in repo does not take: they go out with the decisions. Discard them in the Edit tab to apply the drafted code." })
             const hasOps = Array.isArray(body.ops) && body.ops.length > 0
             if (body.kind === "brief" && !body.brief?.trim() && !hasOps) return send(400, { error: "Nothing to apply: the decision has no instructions." })
             // a removal may only take what the scan found unused

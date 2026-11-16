@@ -1,9 +1,9 @@
 /**
- * The fix tools used by the Actions tab: Manual (style edits on picked elements), the Autofix report,
- * and AI fix (Claude, re-checked by the canvas). All of them change the component on the canvas, never the repo.
+ * The fix tools used by the Actions tab: the Autofix report and AI fix (Claude, re-checked by the canvas). Both change
+ * the component on the canvas, never the repo. Changing it yourself is the Editor (editor-panel.tsx), a tool of its own.
  */
 import { useEffect, useRef, useState } from "react"
-import { ChevronDown, LoaderCircle, MousePointerClick, RotateCcw, Sparkles, Trash2, Wand2 } from "lucide-react"
+import { ChevronDown, LoaderCircle, Sparkles, Wand2 } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Decision, Entry } from "./types"
@@ -11,7 +11,7 @@ import type { FrameA11y } from "./project-frame"
 import type { DecisionRecord } from "./decisions"
 import { autofix, type AutofixJob } from "./draft-api"
 import { needsRedesign, openFindings, type FixType, type Status } from "./review-model"
-import { setStyle, type ManualEdit, type Picked } from "./manual"
+import type { ManualEdit } from "./manual"
 
 export const MAX_ATTEMPTS = 3
 
@@ -26,9 +26,6 @@ export type FixProps = {
   onDraftsChanged: () => void
   manual: ManualEdit[]
   setManual: (edits: ManualEdit[]) => void
-  inspect: boolean
-  setInspect: (on: boolean) => void
-  picked: Picked | null
   tab: FixType | null
   setTab: (t: FixType | null) => void
 }
@@ -53,7 +50,7 @@ export type AiFixer = ReturnType<typeof useAiFixer>
  * Claude writes the draft; then the canvas judges it: once the fix frame has been re-scanned at every width,
  * anything still failing goes back to Claude, up to MAX_ATTEMPTS. Claude's own word is never the check.
  */
-export function useAiFixer(p: FixProps) {
+export function useAiFixer(p: Pick<FixProps, "project" | "entry" | "a11y" | "hasDraft" | "onDraftsChanged">) {
   const { project, entry, a11y, onDraftsChanged } = p
   const key = draftKey(entry.id)
   const [cli, setCli] = useState<boolean | null>(null)
@@ -155,145 +152,6 @@ export function openNow(p: Pick<FixProps, "entry" | "a11y" | "hasDraft">) {
 }
 
 /* ───────────────────────── step 2 ───────────────────────── */
-
-/* ── manual ── */
-
-type TokenSwatch = { name: string; value: string; css: string }
-
-function useSwatches(project: Project) {
-  const cfg = (project.config as { autofix?: { text: string[]; surface: string[]; border: string[]; typeScale: number[]; radius: number[] } }).autofix
-  const tokens = new Map(project.scan.tokens.map((t) => [t.name, t.value]))
-  tokens.set("white", "#ffffff")
-  const list = (names: string[] = []): TokenSwatch[] => names.filter((n) => tokens.has(n)).map((n) => ({ name: n, value: tokens.get(n)!, css: n === "white" ? "white" : `var(--${n})` }))
-  return { text: list(cfg?.text), surface: list(cfg?.surface), border: list(cfg?.border), type: cfg?.typeScale ?? [12, 14, 15, 17, 22, 26, 38], radius: cfg?.radius ?? [8, 12, 16, 24] }
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <div className="flex flex-wrap items-center gap-1">{children}</div>
-    </div>
-  )
-}
-
-function Swatches({ list, value, onPick, allowNone }: { list: TokenSwatch[]; value?: string; onPick: (css: string | null) => void; allowNone?: boolean }) {
-  const isHex = value && /^#/.test(value)
-  return (
-    <>
-      {allowNone && (
-        <button title="none" aria-label="None" onClick={() => onPick("transparent")} className={cn("size-6 rounded-md border bg-[linear-gradient(45deg,transparent_45%,#ef4444_45%,#ef4444_55%,transparent_55%)]", value === "transparent" && "ring-foreground ring-2 ring-offset-1")} />
-      )}
-      {list.map((t) => (
-        <button key={t.name} title={t.name} aria-label={t.name} onClick={() => onPick(t.css)} className={cn("size-6 rounded-md border", value === t.css && "ring-foreground ring-2 ring-offset-1")} style={{ background: t.value }} />
-      ))}
-      <label title="Custom colour" className={cn("relative size-6 cursor-pointer overflow-hidden rounded-md border bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]", isHex && "ring-foreground ring-2 ring-offset-1")}>
-        <input type="color" aria-label="Custom colour" className="absolute inset-0 cursor-pointer opacity-0" value={isHex ? value : "#000000"} onChange={(e) => onPick(e.target.value)} />
-      </label>
-    </>
-  )
-}
-
-export function ManualTab(p: FixProps & { fixer?: AiFixer }) {
-  const { project, picked, manual, setManual, inspect, setInspect, fixer } = p
-  const sw = useSwatches(project)
-  const current = picked ? (manual.find((m) => m.selector === picked.selector)?.styles ?? {}) : {}
-  const set = (prop: string, value: string | null) => picked && setManual(setStyle(manual, picked, prop, value))
-  const num = (prop: string, unit: string, fallback: number) => parseFloat((current[prop] ?? "").replace(unit, "")) || fallback
-  const chip = (on: boolean) => cn("h-6 rounded-md border px-1.5 text-[12px] tabular-nums", on ? "bg-foreground text-background" : "hover:bg-accent")
-  const c = picked?.contrast
-  const aa = c ? (c.large ? 3 : 4.5) : 0
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Btn primary={!inspect} onClick={() => setInspect(!inspect)} className={inspect ? "border-fuchsia-500 bg-fuchsia-50 text-fuchsia-800" : ""}>
-          <MousePointerClick className="size-3.5" /> {inspect ? "Picking: click an element in the fix frame" : "Pick an element"}
-        </Btn>
-      </div>
-      {!picked ? (
-        <p className="text-muted-foreground text-xs">Pick an element in the fix row (the pink-bordered frame). Your changes show there right away and are re-checked.</p>
-      ) : (
-        <div className="space-y-2 rounded-lg border p-3">
-          <div className="flex items-center gap-2">
-            <span className="truncate font-mono text-[12px]">{picked.label}</span>
-            {c && (
-              <span className={cn("ml-auto shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums", c.ratio >= aa ? "bg-emerald-500/15 text-emerald-700" : "bg-red-500/15 text-red-600")} title={`Text ${c.fg} on ${c.bg}`}>
-                {c.ratio.toFixed(2)}:1 {c.ratio >= aa ? "AA" : "fails AA"}
-              </span>
-            )}
-          </div>
-          <Row label="Text colour">
-            <Swatches list={sw.text} value={current.color} onPick={(v) => set("color", v)} />
-          </Row>
-          <Row label="Background">
-            <Swatches list={sw.surface} value={current["background"]} onPick={(v) => set("background", v)} allowNone />
-          </Row>
-          <Row label="Opacity">
-            <input type="range" min={10} max={100} value={Math.round(num("opacity", "", 1) * 100)} onChange={(e) => set("opacity", String(Number(e.target.value) / 100))} className="w-32 accent-fuchsia-600" aria-label="Opacity" />
-            <span className="w-9 text-right text-[12px] tabular-nums">{Math.round(num("opacity", "", 1) * 100)}%</span>
-          </Row>
-          <Row label="Border">
-            {["none", "1px", "2px"].map((w) => (
-              <button key={w} className={chip((current["border-width"] ?? "") === (w === "none" ? "0px" : w))} onClick={() => (w === "none" ? (setManual(setStyle(setStyle(manual, picked, "border-width", "0px"), picked, "border-style", "none"))) : setManual(setStyle(setStyle(manual, picked, "border-width", w), picked, "border-style", "solid")))}>
-                {w}
-              </button>
-            ))}
-            <Swatches list={sw.border} value={current["border-color"]} onPick={(v) => set("border-color", v)} />
-          </Row>
-          <Row label="Corners">
-            {[0, ...sw.radius, 999].map((r) => (
-              <button key={r} className={chip(current["border-radius"] === `${r}px`)} onClick={() => set("border-radius", `${r}px`)}>
-                {r === 999 ? "full" : r}
-              </button>
-            ))}
-          </Row>
-          <Row label="Text size">
-            {sw.type.map((s) => (
-              <button key={s} className={chip(current["font-size"] === `${s}px`)} onClick={() => set("font-size", `${s}px`)}>
-                {s}
-              </button>
-            ))}
-          </Row>
-          <div className="flex justify-end">
-            <Btn danger onClick={() => setManual(manual.filter((m) => m.selector !== picked.selector))}>
-              <RotateCcw className="size-3.5" /> Reset this element
-            </Btn>
-          </div>
-        </div>
-      )}
-      {!!manual.length && (
-        <div className="text-xs">
-          <div className="mb-2 rounded-lg border border-fuchsia-300 bg-fuchsia-50/60 p-2.5">
-            <p className="text-[12.5px] font-medium text-fuchsia-900">
-              {manual.length} edited element{manual.length > 1 ? "s" : ""}, only on the canvas so far
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Manual edits are a preview layer. To approve and apply them, write them into the fix&apos;s code: Claude turns them into token classes and changes nothing else.</p>
-            {fixer && (
-              <Btn primary disabled={fixer.busy || fixer.cli === false} onClick={() => fixer.run("Write the reviewer's manual edits into the code with the app's token classes. Change nothing else.")} className="mt-2 bg-fuchsia-600 text-white hover:bg-fuchsia-700">
-                {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {fixer.busy ? "Writing them into the code…" : "Write edits into the code"}
-              </Btn>
-            )}
-          </div>
-          <ul className="space-y-1">
-            {manual.map((m) => (
-              <li key={m.selector} className="flex items-start gap-2">
-                <span className="min-w-0 flex-1">
-                  <span className="font-mono">{m.label}</span>
-                  <span className="text-muted-foreground block truncate">{Object.entries(m.styles).map(([k, v]) => `${k}: ${v}`).join("; ")}</span>
-                </span>
-                <button aria-label={`Remove edits on ${m.label}`} onClick={() => setManual(manual.filter((x) => x.selector !== m.selector))} className="text-muted-foreground hover:text-destructive">
-                  <Trash2 className="size-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {fixer && <FixerLog fixer={fixer} />}
-    </div>
-  )
-}
 
 /* ── autofix ── */
 

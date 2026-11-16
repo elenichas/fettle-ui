@@ -10,7 +10,7 @@ import type { DecisionRecord } from "./decisions"
 
 /**
  * The three ways to fix a component:
- * - manual: you change its look on the canvas (colour, opacity, border, radius, size, position)
+ * - manual: you change it yourself in the Editor (size, position, text, fill, border, corners, opacity)
  * - autofix: standard code rules, no AI (tokens, type scale, contrast-safe colours, buttons, labels, alt text)
  * - ai: Claude, for anything that needs judgment (missing states, merging duplicates, redesigns)
  */
@@ -115,9 +115,9 @@ export function recommendedFix(entry: Entry, a11y?: FrameA11y): FixType | null {
 
 export const FIX_INFO: Record<FixType, { label: string; short: string; how: string }> = {
   manual: {
-    label: "Manual fix",
-    short: "Manual",
-    how: "Pick an element in the fix frame and change it yourself: colour, background, opacity, border, corners, text size. Contrast updates as you go.",
+    label: "Edit",
+    short: "Edit",
+    how: "Change it yourself in the Edit tab: select an element, then its size, position, text, fill, border, corners and opacity. The edits are checked as you go.",
   },
   autofix: {
     label: "Autofix",
@@ -127,7 +127,7 @@ export const FIX_INFO: Record<FixType, { label: string; short: string; how: stri
   ai: {
     label: "AI fix",
     short: "AI fix",
-    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want; your manual edits are kept. The canvas re-checks and sends failures back, up to 3 attempts.",
+    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want. Your Edit-tab changes stay a visual layer; they are not written into the code. The canvas re-checks and sends failures back, up to 3 attempts.",
   },
 }
 
@@ -194,7 +194,7 @@ export const STATUS: Record<Status, StatusInfo> = {
   ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: "bg-emerald-500/15 text-emerald-700" },
   "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: "bg-emerald-500/15 text-emerald-700" },
   "fix-drafted": { label: "Fix drafted · not approved", hint: "A fix exists on the canvas (new, or changed since you approved it). The repo is unchanged.", next: "Compare it with the original and approve it (Actions, step 2).", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  sketch: { label: "Manual edits · not in code", hint: "Your manual edits are only a preview layer. Nothing can be applied until they are written into the fix's code.", next: "Actions › Manual edit › Write edits into the code.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
+  sketch: { label: "Visual edits", hint: "Changes made in the Edit tab: a visual layer, checked like any version. They go out with the decisions (export, agent brief); Apply in repo does not take them.", next: "Approve them and export the decisions (Decisions menu), or discard them in the Edit tab.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
   approved: { label: "Approved · not in repo", hint: "You approved the fix. The repo does not have it yet.", next: "Actions › Apply in repo: Claude makes a branch with the change.", className: "bg-violet-500/15 text-violet-700" },
   "needs-code": { label: "Approved · needs code", hint: "Approved, but there is no code for the repo yet.", next: "Actions › AI fix drafts the code. Then Apply in repo.", className: "bg-violet-500/15 text-violet-700" },
   applying: { label: "Applying in repo…", hint: "Claude is editing a branch of the repo in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: "bg-amber-500/15 text-amber-700" },

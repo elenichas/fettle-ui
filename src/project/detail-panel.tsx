@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { ownerIn } from "./decisions"
 import { tabKeys } from "./tab-keys"
 import { motion } from "motion/react"
-import { FileCode2, ListChecks, Wrench, X } from "lucide-react"
+import { FileCode2, ListChecks, PenTool, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Decision, Entry } from "./types"
@@ -12,11 +12,15 @@ import { autofixCodeApi } from "./draft-api"
 import { useAiFixer, type AutofixReport } from "./fix-step"
 import { autofixBlocked, openFindings, type Applied, type FixType, type Status } from "./review-model"
 import type { ManualEdit, Picked } from "./manual"
+import { EditorTab } from "./editor-panel"
 import { ChecksTab, type AutofixPreview } from "./panel-checks"
 import { Badges } from "./badges"
 import { ActionsTab } from "./panel-actions"
 import type { ResponsiveResult } from "./responsive"
 import type { RoutingInfo } from "./panel-checks"
+
+/** The panel's tabs: what the canvas found, the fixes, and changing it yourself. */
+export type PanelTab = "checks" | "actions" | "edit"
 
 type Props = {
   project: Project
@@ -33,9 +37,9 @@ type Props = {
   onClose: () => void
   manual: ManualEdit[]
   setManual: (edits: ManualEdit[]) => void
-  inspect: boolean
-  setInspect: (on: boolean) => void
+  /** The element selected in the Edit tab, and selecting one by selector (its parent, an edited one). */
   picked: Picked | null
+  pick: (selector: string) => void
   tab: FixType | null
   setTab: (t: FixType | null) => void
   /** Turns the sparkly cloud on the frame on or off. */
@@ -43,8 +47,8 @@ type Props = {
   showOriginal: boolean
   setShowOriginal: (on: boolean) => void
   /** Which tab of the panel is open; kept by the canvas so it survives selecting another component. */
-  panelTab: "checks" | "actions"
-  setPanelTab: (t: "checks" | "actions") => void
+  panelTab: PanelTab
+  setPanelTab: (t: PanelTab) => void
   responsive: ResponsiveResult | null
   allWidths: boolean
   showAllWidths: () => void
@@ -82,7 +86,7 @@ export function DetailPanel(p: Props) {
     void fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), action: "undo" }) }).then(() => {
       p.onDraftsChanged()
       setAutofixReport(null)
-      setAutofixError(`Autofix made it worse (${g.before} → ${r.issues} failing checks), so it was undone. Use Manual edit or AI fix for this one.`)
+      setAutofixError(`Autofix made it worse (${g.before} → ${r.issues} failing checks), so it was undone. Use AI fix, or change it yourself in the Edit tab.`)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a11y?.draft?.at])
@@ -182,6 +186,7 @@ export function DetailPanel(p: Props) {
             [
               { id: "checks", label: "Checks", icon: ListChecks, badge: open },
               { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
+              { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
             ] as const
           ).map((t) => (
             <button
@@ -193,14 +198,16 @@ export function DetailPanel(p: Props) {
               className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-[13px] font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
             >
               <t.icon className="size-3.5" /> {t.label}
-              {!!t.badge && <span className="rounded-full bg-red-500 px-1.5 text-[12px] font-semibold text-white tabular-nums">{t.badge}</span>}
+              {!!t.badge && <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", t.id === "edit" ? "bg-fuchsia-500/15 text-fuchsia-700" : "bg-red-500 text-white")} title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>{t.badge}</span>}
             </button>
           ))}
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4">
-        {panelTab === "checks" ? (
+      <div className={cn("flex-1 overflow-y-auto", panelTab !== "edit" && "p-4")}>
+        {panelTab === "edit" ? (
+          <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} />
+        ) : panelTab === "checks" ? (
           <ChecksTab
             project={project}
             entry={entry}
@@ -218,7 +225,7 @@ export function DetailPanel(p: Props) {
             logs={p.logs}
             onSuggest={(t) => {
               // Autofix is instant, rule-based and can be undone: pressing it here runs it, and Actions shows what it
-              // changed, with Compare and approve next. AI fix (it costs a Claude call) and Manual edit open their tool
+              // changed, with Compare and approve next. AI fix (it costs a Claude call) opens its tool
               // there, ready to start.
               p.setTab(t)
               if (t === "autofix") void runAutofix()
@@ -226,7 +233,7 @@ export function DetailPanel(p: Props) {
             }}
           />
         ) : (
-          <ActionsTab {...p} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
       <footer className="text-muted-foreground border-t px-4 py-2 text-[12px]">

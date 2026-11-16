@@ -5,11 +5,32 @@ One path for every component, whichever canvas you start from.
 | Step | Where | What happens |
 |---|---|---|
 | 1. Find | **Audit**, or **Components** with *Show: Needs a fix* | The Audit groups the same problem across components. *Show* (Components toolbar) lists the components at one stage. |
-| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. **Manual edit** is for small visual changes. The result is a **Draft**: the repo is unchanged. |
+| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The result is a **Draft**: the repo is unchanged. |
 | 3. Compare | Actions, step 2 | Tick *Compare with the original*. Checks re-run on the fix. |
 | 4. Apply | Actions, step 2 | Makes a local branch `canvas/<component>`. Applying is approving. |
 | 5. Push | Actions, step 2, or **Branches** | *Push branch* asks first and names the remote. With the GitHub CLI on a GitHub remote it opens the pull request too. *Combine* (Branches) puts every unmerged branch into one. |
 | 6. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
+
+## The component's panel: Checks, Actions, Edit
+
+Click a component and its panel opens with three tabs:
+
+- **Checks**: what the canvas found.
+- **Actions**: the fixes (Autofix, AI fix), comparing, and applying to the repo.
+- **Edit**: change it visually, and measure it. Opening the tab selects the component itself; its frame shows the
+  edit layer (a pink border). The tab is laid out like a design tool's design panel: the layer path (select any
+  element holding the selection), *Position and size* (X, Y, W, H, rotation, scale, corner radius), *Auto layout*
+  (direction, gap, padding, alignment), *Layer* (opacity), *Text* (words, weight, size, line height, letter spacing,
+  alignment, colour), *Fill* and *Stroke*. Number fields take typing, the arrow keys, or a drag on their label. Each
+  colour says whether it is one of the theme's colours (by name) or a custom one. ⌘Z undoes.
+  On the component: point at anything for its blueprint (size, padding, gaps, radius); drag on empty space to measure
+  an area; click to select; drag the selection to move it, its corners to resize it; double-click text to change it;
+  Alt shows distances. The edit layer is checked like any version of the component, so an edit that breaks something
+  shows at once: red text on a red button fails contrast, on the canvas badge and in the tab (*Your edits broke*).
+
+Edits are visual only: nothing in the Edit tab changes the code, and an AI fix does not take them either. They are
+kept with the project (`drafts/<component>.manual.json`); approve them, and they go out with the decisions (the
+export and the agent brief) for a developer or an agent to make. Apply in repo does not take them.
 
 ## When applying needs AI, and when it does not
 

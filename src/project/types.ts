@@ -69,7 +69,8 @@ export const DECISIONS: Array<{ id: Decision; label: string; hint: string }> = [
 export type ToPreview =
   | { type: "theme"; vars: Record<string, string>; attrs?: Record<string, string> }
   | { type: "manual"; edits: import("./manual").ManualEdit[] }
-  | { type: "inspect"; on: boolean }
+  /** The Measure tool or the Editor, on or off, and the canvas zoom (labels keep a readable size). */
+  | { type: "tool"; tool: import("../preview/measure").Tool; zoom: number; /** The component, selected when Edit opens. */ root?: string }
   | { type: "pick"; selector: string }
   | { type: "locate"; on: boolean }
   | { type: "consolidate"; plan: import("./consolidate").Plan }
@@ -95,6 +96,8 @@ export type FromPreview =
   | { type: "located"; chain: Located[]; label: string; open: boolean }
   | { type: "error"; message: string }
   | ({ type: "picked" } & import("./manual").Picked)
+  /** A change made with the pointer in the Editor (resize, move, text typed in place). */
+  | ({ type: "edit" } & import("./manual").EditChange)
   | { type: "layout"; metrics: LayoutMetrics }
   /** The preview finished rendering and checking; blank: nothing on it can be seen (no text, image, fill or border). */
   | { type: "painted"; blank: boolean }
