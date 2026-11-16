@@ -1,3 +1,4 @@
+import fs from "node:fs"
 import path from "node:path"
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
@@ -10,12 +11,37 @@ const projects = loadProjects()
 export default defineConfig({
   // the canvas has routes (/p/<project>/<canvas>/<page>): assets come from the root, whatever the path
   base: "/",
-  plugins: [externalRepos(projects), repoJsx(projects), canvasSwap(projects), canvasApi(projects), react(), tailwindcss()],
+  plugins: [
+    externalRepos(projects),
+    repoJsx(projects),
+    canvasSwap(projects),
+    canvasApi(projects),
+    react(),
+    tailwindcss(),
+    {
+      // A project's JSON (scan.json is megabytes) as one JSON.parse("…"), without a source map: Vite made it named
+      // exports with a source map of the whole file, so a 2 MB scan.json went to every frame as 8 MB, and the map was
+      // built on the dev server's one thread. (Its json settings do not reach the native plugin in Vite 8.) Everything
+      // reads these as default imports.
+      name: "project-json",
+      enforce: "pre",
+      load(id) {
+        const file = id.split("?")[0]
+        if (!file.endsWith(".json") || !file.startsWith(path.join(import.meta.dirname, "src/projects") + path.sep) || !fs.existsSync(file)) return null
+        return { code: `export default JSON.parse(${JSON.stringify(fs.readFileSync(file, "utf8"))})\n`, map: { mappings: "" }, moduleType: "js" }
+      },
+    },
+  ],
   resolve: {
     // A scanned repo has its own node_modules; one React for everything, or hooks fail in its components
     dedupe: ["react", "react-dom"],
     // "@/" is resolved by externalRepos() so it can mean a different root inside a scanned repo
-    alias: projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
+    alias: [
+      // a package that calls next/font/local (geist's fonts): pre-bundled, so the per-file rewrite in vite.canvas.ts
+      // never sees it, and Next's real module does not bundle (it stopped the dev server)
+      { find: /^next\/font\/local$/, replacement: path.resolve(import.meta.dirname, "src/preview/next/font-local.ts") },
+      ...projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
+    ],
   },
   optimizeDeps: {
     // what the canvas itself runs on, bundled up front: finding one of these later reloads every open canvas and frame

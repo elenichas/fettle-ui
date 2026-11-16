@@ -1,7 +1,10 @@
 /**
  * A Next.js app's pages, read from its app/ folder (no AI): each page.tsx is a route, with the section layouts around
- * it (the root layout is the document, left out). A page that is an async server component loads its data on the
- * server: listed, with why it is not shown in a preview. Parallel (@slot) and intercepting ((.)) routes are skipped.
+ * it, and the root layout as the document around them (its <html> and <head> are the frame's, see
+ * src/preview/next/app.tsx; its providers matter: without them most pages of a dashboard did not render). An async server component (page or layout) is shown too: the preview
+ * awaits it (src/preview/next/app.tsx), and one that really needs the server says so when it fails. Before, any async
+ * one was left out, which in a dashboard whose section layout reads a cookie was every page. Parallel (@slot) and
+ * intercepting ((.)) routes are skipped.
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -9,8 +12,6 @@ import path from "node:path"
 const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "")
 const PAGE = /^page\.(tsx|jsx|ts|js)$/
 const LAYOUT = /^layout\.(tsx|jsx|ts|js)$/
-const asyncDefault = (text) => /export\s+default\s+async\s+function|export\s+default\s+async\s*\(/.test(text)
-const nameOf = (text) => text.match(/export\s+default\s+(?:async\s+)?function\s+(\w+)/)?.[1] ?? "This page"
 
 /** [{ path, page, layouts, server? }] with files relative to the repo; the app folder is app/ or src/app/ (in appDir). */
 export function nextRoutes(repo, config) {
@@ -26,10 +27,8 @@ export function nextRoutes(repo, config) {
     if (page) {
       const file = path.join(dir, page)
       const text = read(file)
-      const route = { path: `/${segs.join("/")}`, page: path.relative(repo, file), layouts: here }
-      if (asyncDefault(text)) route.server = `${nameOf(text)} loads its data on the server (an async server component), so it is shown only in the running app.`
-      // a section layout that is itself async cannot render here either
-      else if (here.some((l) => asyncDefault(read(path.join(repo, l))))) route.server = "Its layout loads data on the server, so it is shown only in the running app."
+      const root = fs.readdirSync(appRoot).find((n) => LAYOUT.test(n))
+      const route = { path: `/${segs.join("/")}`, page: path.relative(repo, file), layouts: here, ...(root ? { document: path.relative(repo, path.join(appRoot, root)) } : {}) }
       routes.push(route)
     }
     for (const n of names) {
@@ -45,7 +44,7 @@ export function nextRoutes(repo, config) {
 /** routes.tsx for the project: imports the canvas can load lazily, one per page and layout. */
 export function routesModule(config, routes) {
   const imp = (f) => `() => import(${JSON.stringify(`@repo/${config.id}/${f.replace(/\.(t|j)sx?$/, "")}`)})`
-  const rows = routes.map((r) => `  { path: ${JSON.stringify(r.path)}, ${r.server ? `server: ${JSON.stringify(r.server)}` : `page: ${imp(r.page)}, layouts: [${r.layouts.map(imp).join(", ")}]`} },`)
+  const rows = routes.map((r) => `  { path: ${JSON.stringify(r.path)}, ${r.server ? `server: ${JSON.stringify(r.server)}` : `page: ${imp(r.page)}, layouts: [${r.layouts.map(imp).join(", ")}]${r.document ? `, document: ${imp(r.document)}` : ""}`} },`)
   return `/** The app's pages, read from its app/ folder by onboarding (no AI): each is a screen on the canvas. */
 import type { Route } from "@/preview/next/app"
 

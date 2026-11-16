@@ -70,14 +70,14 @@ const markNoCheck = (file) => {
   if (!code.startsWith("// @ts-nocheck")) fs.writeFileSync(file, NO_CHECK + code)
 }
 
-export function writeSpecimens({ root, repo, config, entries, failed }) {
-  const file = path.join(root, "src/projects", config.id, "specimens.tsx")
+export function writeSpecimens({ root, repo, config, entries, failed, file = path.join(root, "src/projects", config.id, "specimens.tsx"), screen = true, part }) {
   const prompt = [
     `You are setting up a design canvas for the React app at ${config.appDir ? path.join(repo, config.appDir) : repo}${config.appDir ? ` (one app of the monorepo at ${repo}; paths below are from the repo root)` : ""}. Read its code as much as you need.`,
     `Write ${file}: sample content so each of its library components can be shown on the canvas, the way the app really uses it.`,
     "",
     "Components (entry id → component, file):",
     ...entries.map((e) => `- "${e.id}" → ${e.title} (${e.file}:${e.line})`),
+    ...(part ? [`(Part ${part.n} of ${part.of}: other parts are written at the same time by others; write only these.)`] : []),
     `- "screen-app" → the app's first screen, rendered whole (find its root: ${config.framework === "next" ? "the component app/page.tsx renders, client side" : "the App component main.tsx renders"})`,
     "",
     "The file must:",
@@ -95,7 +95,10 @@ export function writeSpecimens({ root, repo, config, entries, failed }) {
     ...failures(failed),
     "",
     "Write only that file. Reply with one sentence.",
-  ].join("\n")
+  ]
+    // a part without the first screen: none of the lines about it
+    .filter((l) => screen || !l.includes("screen-app"))
+    .join("\n")
   return claude(root, prompt, file, repo).then((r) => (markNoCheck(file), r))
 }
 
@@ -122,7 +125,7 @@ export function writeComponents({ root, repo, config, candidates, failed }) {
 }
 
 /** Every project: flows.ts, the user's main journeys, reached by pressing controls from the first screen. */
-export function writeFlows({ root, repo, config, base, components, navigation, failed }) {
+export function writeFlows({ root, repo, config, base, components, navigation, failed, screenFile = path.join(root, "src/projects", config.id, "specimens.tsx") }) {
   const file = path.join(root, "src/projects", config.id, "flows.ts")
   const prompt = [
     `You are setting up a design canvas for the app at ${repo}. Write ${file}: the app's main user flows (2 to 5), each a list of screens reached by pressing controls, starting from its first screen.`,
@@ -132,7 +135,7 @@ export function writeFlows({ root, repo, config, base, components, navigation, f
     "export const flows: Flow[] = [{ id, title, goal, screens: [{ id, title, base, drive, component?, action?, via?, note? }], exits?: [{ from, label, to }] }]",
     `- base: always "${base}" (the first screen). drive: every control pressed from the first screen to this one, in order (the full list for each screen, not only the new step).`,
     ...(base === "screen-app"
-      ? [`- the first screen is what "screen-app" in ${path.join(root, "src/projects", config.id, "specimens.tsx")} renders: read it first (its router's starting route, and what that route shows). Every drive starts there, with nothing pressed: if that is a landing page, the flows begin by pressing through it into the product.`]
+      ? [`- the first screen is what "screen-app" in ${screenFile} renders: read it first (its router's starting route, and what that route shows). Every drive starts there, with nothing pressed: if that is a landing page, the flows begin by pressing through it into the product.`]
       : []),
     '- a step is a control\'s visible name or aria-label ("Plan a stay"); "tab:Name" for navigation tabs; "see:Name" to wait for a control without pressing it; "maybe:Name" for a control that only exists at some widths (a phone\'s menu); "drag:<css selector>:x1,y1>x2,y2" (percent of the element) to drag.',
     `- component: the component that is this screen, from: ${components.slice(0, 60).join(", ")}.`,
