@@ -251,12 +251,14 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
     <li className={cn(open && "bg-red-50/60")}>
       <button onClick={onPick} aria-expanded={open} className="hover:bg-accent/40 flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px]">
         {done && <Check className="size-3.5 shrink-0 text-emerald-600" aria-label="Fixed on the canvas" />}
+        {check === "theme-colours" && <Swatch colour={colourIn(it.value)} />}
         <code className={cn(code, "min-w-0 truncate", done && "text-muted-foreground line-through")}>{it.label ? `“${it.label}”` : it.value}</code>
         <span className="text-muted-foreground shrink-0 tabular-nums">×{it.count}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {done && !it.to && swappedTo ? (
             <>
               <span className="text-muted-foreground">→</span>
+              {check === "theme-colours" && <Swatch colour={themeColour(project, swappedTo)} />}
               <code className={cn(code, "rounded bg-emerald-500/10 px-1 text-emerald-800")}>{swappedTo}</code>
             </>
           ) : it.to ? (
@@ -264,6 +266,7 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
               <span className="text-muted-foreground" title={it.halfway ? `Halfway between ${it.halfway.join(" and ")}: the larger` : undefined}>
                 {it.halfway ? "↑" : "→"}
               </span>
+              {check === "theme-colours" && <Swatch colour={themeColour(project, it.to)} />}
               <code className={cn(code, "rounded bg-emerald-500/10 px-1 text-emerald-800")}>{it.to}</code>
             </>
           ) : (
@@ -434,4 +437,18 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
       {err && <p className="text-[12px] text-red-700">{err}</p>}
     </div>
   )
+}
+
+/** A small box of a colour, so it can be seen before deciding (nothing when the colour is not known). */
+function Swatch({ colour }: { colour: string | null | undefined }) {
+  if (!colour) return null
+  return <span className="size-4 shrink-0 rounded border border-black/15" style={{ background: colour }} title={colour} aria-hidden="true" />
+}
+
+/** The colour a theme class paints (text-ink-3 → the palette's ink-3), including colours added on the canvas. */
+function themeColour(project: Project, cls: string): string | null {
+  const name = tokenOf("theme-colours", cls)
+  const palette = (project.scan as unknown as { theme?: { colours: { palette: Array<{ name: string; value: string }> } } }).theme?.colours.palette ?? []
+  const added = workspaceOf(project.manifest.id).changes.flatMap((c) => c.ops).flatMap((o) => (o.op === "add-token" ? [{ name: o.name, value: o.value }] : []))
+  return [...palette, ...added].find((p) => p.name === name)?.value ?? null
 }
