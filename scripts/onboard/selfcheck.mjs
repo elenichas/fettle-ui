@@ -22,7 +22,7 @@ function browserPath() {
 /**
  * targets: [{ key, id, drive?, focus?, width?, fixed? }] → { [key]: { ok, why? } }
  */
-export async function selfCheck(server, project, targets, { concurrency = 6, log } = {}) {
+export async function selfCheck(server, project, targets, { concurrency = 8, log } = {}) {
   const { chromium } = await import("playwright-core")
   const browser = await chromium.launch({ headless: true, ...browserPath() })
   const out = {}
@@ -52,8 +52,10 @@ export async function selfCheck(server, project, targets, { concurrency = 6, log
           // even when it had rendered in a fraction of that: most of onboarding's check time.
           const started = Date.now()
           const until = started + (driven ? 30000 : 12000)
-          const grace = driven ? 1200 : fixed ? 3000 : 1500
+          // a screen waits past a splash (3s from the start); a component, a moment after its first result
+          const grace = driven ? 1200 : fixed ? 3000 : 400
           let drivenAt = 0
+          let a11yAt = 0
           while (Date.now() < until) {
             await new Promise((res) => setTimeout(res, 150))
             if (msgs.some((m) => m.type === "error")) break
@@ -61,7 +63,8 @@ export async function selfCheck(server, project, targets, { concurrency = 6, log
             // a driven screen is done once its steps are (a check can come in while they still run)
             if (driven && !drivenAt && msgs.some((m) => m.type === "driven")) drivenAt = Date.now()
             if (!msgs.some((m) => m.type === "a11y")) continue
-            if (driven ? drivenAt && Date.now() - drivenAt >= grace : Date.now() - started >= grace) break
+            a11yAt ||= Date.now()
+            if (driven ? drivenAt && Date.now() - drivenAt >= grace : fixed ? Date.now() - started >= grace : Date.now() - a11yAt >= grace) break
           }
           const doc = f.contentDocument
           // something you can see: text, or a graphic (an icon, a photo, a drawing), with a real size

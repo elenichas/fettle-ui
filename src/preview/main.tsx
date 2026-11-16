@@ -581,8 +581,9 @@ async function main() {
     return
   }
   setTimeout(reportSwaps, 3300)
-  // Screens open after the app's 1.9s splash, so scan again once they have settled.
-  audit(900)
+  // Screens open after the app's 1.9s splash, so scan again once they have settled. A component on its own has no
+  // splash: its first result comes sooner (onboarding's check waits for it on every component).
+  audit(params.get("fixed") === "1" ? 900 : 300)
   setTimeout(() => audit(0), 3200)
   // and once more when slower screens (splash, entrance animations) have surely settled
   setTimeout(() => audit(0), 6000)

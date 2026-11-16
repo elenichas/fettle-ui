@@ -175,7 +175,7 @@ export function repoJsx(projects: LoadedProject[]): Plugin {
     transform(code, id) {
       const file = id.split("?")[0]
       // the repo's files, and the drafts of its components (they are its code, written on the canvas)
-      const draft = file.match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens|router-app)\.tsx$)/)?.[1]
+      const draft = file.match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens(?:-\d+)?|router-app)\.tsx$)/)?.[1]
       const p = projects.find((x) => file.startsWith(x.abs + path.sep) || x.id === draft)
       if (!p?.jsxImportSource || !/\.(tsx|jsx)$/.test(file) || file.includes("node_modules") || code.includes("@jsxImportSource")) return null
       return { code: `/** @jsxImportSource ${p.jsxImportSource} */ ${code}`, map: null }
@@ -233,7 +233,7 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
   const owner = (file?: string) => (file ? projects.find((p) => inRepo(file, p.abs)) : undefined)
   /** A draft of a project's component imports what that component imports: the repo's packages too. */
   const draftOf = (file?: string) => {
-    const m = file?.split("?")[0].match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens|router-app)\.tsx$)/)
+    const m = file?.split("?")[0].match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens(?:-\d+)?|router-app)\.tsx$)/)
     return m ? projects.find((p) => p.id === m[1]) : undefined
   }
   /** Next.js modules that need its runtime, and their stand-ins for previews (src/preview/next). */
@@ -328,6 +328,20 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       for (const p of projects) server.watcher.add(path.join(p.abs, "components"))
       server.middlewares.use((req, res, next) => {
         const url = decodeURIComponent((req.url ?? "").split("?")[0])
+        // A project's own package bundle (vite.repodeps.ts): finished ES modules that import only each other (by
+        // relative path) and take React from the frame, in a folder named by the hash of the packages and lockfile, so
+        // a file there never changes. Served as they are, cached like Vite's own pre-bundled packages. Through Vite's
+        // pipeline, every request built a source map of the whole file on the dev server's one thread (5 MB for
+        // simple-icons) and was not cached: with a big kit, that was most of the time a check or a canvas of frames took.
+        if (url.startsWith("/.canvas-deps/")) {
+          const file = path.join(root, url)
+          if (file.startsWith(path.join(root, ".canvas-deps") + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+            res.setHeader("Content-Type", file.endsWith(".css") ? "text/css" : file.endsWith(".json") ? "application/json" : "text/javascript")
+            res.setHeader("Cache-Control", "max-age=31536000, immutable")
+            fs.createReadStream(file).pipe(res)
+            return
+          }
+        }
         for (const p of projects) {
           const pub = path.join(p.abs, p.publicDir ?? "public")
           const file = path.join(pub, url)

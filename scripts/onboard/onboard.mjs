@@ -233,7 +233,7 @@ try {
   const scanNow = () => JSON.parse(read(path.join(dir, "scan.json")))
   const flowsInput = () => {
     const scan = scanNow()
-    return { root, repo, config, base: info.react ? "screen-app" : "page", components: info.react ? [...new Set(scan.components.map((c) => c.name))] : config.components.map((c) => c.name), navigation: scan.navigation ?? [] }
+    return { root, repo, config, screenFile: path.join(dir, fs.existsSync(path.join(dir, "specimens-1.tsx")) ? "specimens-1.tsx" : "specimens.tsx"), base: info.react ? "screen-app" : "page", components: info.react ? [...new Set(scan.components.map((c) => c.name))] : config.components.map((c) => c.name), navigation: scan.navigation ?? [] }
   }
   let earlyFlows
   const settle = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -249,13 +249,39 @@ try {
         return `${Object.keys(r).length - bad} of ${Object.keys(r).length} render${bad ? `; ${bad} do not` : ""}`
       }).then(() => status.lastCheck)
     const specimensFile = path.join(dir, "specimens.tsx")
+    // Sample content is written in parts, by AI calls at once (one call for a big kit took minutes): whole library
+    // files per part, balanced by count, the first screen (heavier) in the first. A small app keeps one file.
+    const groups = specimenGroups(setup.entries)
+    const parts = groups.length > 1 ? groups.map((_, i) => path.join(dir, `specimens-${i + 1}.tsx`)) : [specimensFile]
+    const allText = () => parts.map(read).join("\n")
     const markSpecimens = (by) => {
-      const text = read(specimensFile)
+      const text = allText()
       for (const e of setup.entries) {
         e.specimen = new RegExp(`["']?${e.id}["']?\\s*:`).test(text)
         e.sample = e.specimen ? by : undefined
       }
       write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
+    }
+    /** The parts' AI calls at once; the flows start as soon as the part with the first screen is written. */
+    const writeParts = async (failedByPart) => {
+      const runs = groups.map((entries, i) => {
+        if (failedByPart && !Object.keys(failedByPart[i]).length) return Promise.resolve("nothing to repair")
+        return writeSpecimens({ root, repo, config, entries, failed: failedByPart?.[i], file: parts[i], screen: i === 0, ...(groups.length > 1 ? { part: { n: i + 1, of: groups.length } } : {}) }).then((r) => {
+          // (settled into a value, so a failure waits to be reported by its own step instead of ending the process)
+          if (i === 0 && !failedByPart) earlyFlows = writeFlows(flowsInput()).then((x) => ({ r: x }), (e) => ({ e }))
+          return r
+        })
+      })
+      const done = await Promise.allSettled(runs)
+      if (groups.length > 1) {
+        // the index: each part loads on its own, so one that does not compile leaves the others' samples
+        write(specimensFile, specimensIndex(parts.length))
+        for (const f of fs.readdirSync(dir).filter((f) => /^specimens-\d+\.tsx$/.test(f) && !parts.includes(path.join(dir, f)))) fs.rmSync(path.join(dir, f))
+      }
+      const bad = done.filter((d) => d.status === "rejected")
+      if (bad.length === done.length) throw bad[0].reason
+      if (bad.length) log(`${bad.length} of ${done.length} sample-content parts failed: ${String(bad[0].reason?.message ?? bad[0].reason).slice(0, 200)}`)
+      return groups.length > 1 ? `${groups.length} parts at once (${groups.map((g) => g.length).join(", ")} components)${bad.length ? `; ${bad.length} failed` : ""}` : done[0].value
     }
     // With the AI step, the samples written from the code are replaced before anyone sees them: checking them first
     // only cost time (its result was never used). Without it, they are what the canvas shows, and are checked.
@@ -264,10 +290,11 @@ try {
       for (let round = 1; round <= 2; round++) {
         const failed = round === 1 ? undefined : Object.fromEntries(Object.entries(result).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
         if (round === 2 && !Object.keys(failed).length) break
-        const previous = read(specimensFile)
-        await step(round === 1 ? "Write sample content (AI)" : "Repair what did not render (AI)", async () => writeSpecimens({ root, repo, config, entries: setup.entries, failed }))
-        // (settled into a value, so a failure waits to be reported by its own step instead of ending the process)
-        if (round === 1) earlyFlows = writeFlows(flowsInput()).then((r) => ({ r }), (e) => ({ e }))
+        // each failure goes to the part that has its sample; a screen's, to the part with the first screen
+        const home = (key) => Math.max(0, groups.findIndex((g) => g.some((e) => e.id === key)))
+        const failedByPart = failed && groups.map((_, i) => Object.fromEntries(Object.entries(failed).filter(([k]) => home(k) === i)))
+        const previous = parts.map(read)
+        await step(round === 1 ? "Write sample content (AI)" : "Repair what did not render (AI)", () => writeParts(failedByPart))
         markSpecimens("ai")
         // the samples are the AI's now: say so instead of the code's
         status.notes = status.notes.filter((n) => !n.startsWith("Sample content from the code"))
@@ -276,7 +303,7 @@ try {
         const next = await checkAll()
         // a repair is kept only if it helped: one that breaks more than it fixes goes back to the version before it
         if (round === 2 && fails(next) > fails(result)) {
-          write(specimensFile, previous)
+          parts.forEach((f, i) => write(f, previous[i]))
           markSpecimens("ai")
           status.lastCheck = result
           log(`The repair left ${fails(next)} not rendering instead of ${fails(result)}: kept the version before it`)
@@ -500,3 +527,36 @@ function summarise(dir, config, info) {
   return lines
 }
 
+/**
+ * Library entries in parts for sample content written at once: about 16 components a part, at most 4, a file's
+ * components together (they share imports and examples), balanced by count; the first part also has the first screen,
+ * which counts as 8.
+ */
+function specimenGroups(entries) {
+  const n = Math.min(4, Math.max(1, Math.ceil(entries.length / 16)))
+  if (n === 1) return [entries]
+  const files = new Map()
+  for (const e of entries) files.set(e.file, [...(files.get(e.file) ?? []), e])
+  const byFile = [...files.values()].sort((a, b) => b.length - a.length)
+  const groups = Array.from({ length: n }, () => [])
+  const weight = groups.map((_, i) => (i === 0 ? 8 : 0))
+  for (const f of byFile) {
+    const i = weight.indexOf(Math.min(...weight))
+    groups[i].push(...f)
+    weight[i] += f.length
+  }
+  return groups.filter((g, i) => i === 0 || g.length)
+}
+
+/** specimens.tsx when the samples are in parts: each part loads on its own, so a broken one costs only its samples. */
+function specimensIndex(n) {
+  const imports = Array.from({ length: n }, (_, i) => `import("./specimens-${i + 1}")`).join(", ")
+  return `// @ts-nocheck: the parts are written by AI (see each)
+/** Sample content, written by onboarding's AI step in ${n} parts at once (specimens-1.tsx … specimens-${n}.tsx). */
+import type * as React from "react"
+
+const loaded = await Promise.allSettled([${imports}])
+for (const [i, r] of loaded.entries()) if (r.status === "rejected") console.error(\`[canvas] specimens-\${i + 1}.tsx could not be loaded; its components render with no props.\`, r.reason)
+export const specimens: Record<string, () => React.ReactNode> = Object.assign({}, ...loaded.map((r) => (r.status === "fulfilled" ? r.value.specimens : {})))
+`
+}
