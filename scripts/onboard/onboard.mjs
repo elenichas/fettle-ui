@@ -236,6 +236,24 @@ try {
     return { root, repo, config, screenFile: path.join(dir, fs.existsSync(path.join(dir, "specimens-1.tsx")) ? "specimens-1.tsx" : "specimens.tsx"), base: info.react ? "screen-app" : "page", components: info.react ? [...new Set(scan.components.map((c) => c.name))] : config.components.map((c) => c.name), navigation: scan.navigation ?? [] }
   }
   let earlyFlows
+  /** What the check of the components and screens found: a flow screen with no presses is one of those screens. */
+  let screenChecks = {}
+  /**
+   * Drive every screen of the flows. A screen reached with no presses is the screen itself, which the check before
+   * opened at desktop width: that result stands, and only the phone width is driven (each was a whole copy of the app,
+   * opened a second time).
+   */
+  const driveFlows = async (flows) => {
+    const known = {}
+    const targets = []
+    for (const f of flows)
+      for (const s of f.screens) {
+        const t = { key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme }
+        if (!s.drive.length && screenChecks[s.base]?.ok) (known[t.key] = { ok: true }), targets.push({ ...t, key: `${t.key} (phone)`, width: 390, once: true })
+        else targets.push(t)
+      }
+    return { ...known, ...(await check(targets)) }
+  }
   const settle = (ms) => new Promise((r) => setTimeout(r, ms))
   const fails = (r) => Object.values(r ?? {}).filter((x) => !x.ok).length
 
@@ -311,6 +329,7 @@ try {
         } else result = next
       }
     }
+    screenChecks = result ?? {}
     setup.failed = Object.fromEntries(Object.entries(result ?? {}).filter(([, v]) => !v.ok).map(([k, v]) => [k, v.why]))
     write(path.join(dir, "setup.json"), JSON.stringify(setup, null, 2) + "\n")
   } else if (!ai) {
@@ -421,8 +440,7 @@ try {
       await settle(1000)
       const flows = await loadFlows(dir)
       const r = await step("Drive every flow screen", async () => {
-        const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
-        status.lastCheck = await check(targets)
+        status.lastCheck = await driveFlows(flows)
         const bad = Object.values(status.lastCheck).filter((x) => !x.ok).length
         const n = Object.keys(status.lastCheck).length
         return `${n - bad} of ${n} screens reached (desktop and phone)${bad ? `; ${bad} not` : ""}`
@@ -460,8 +478,7 @@ try {
         write(path.join(dir, "flows.ts"), flowsModule(flows))
         await settle(1000)
         const r = await step(round === 1 ? "Drive the flows between pages (from the code)" : "Drive them again, around links that could not be pressed", async () => {
-          const targets = flows.flatMap((f) => f.screens.map((s) => ({ key: `${f.id}/${s.id}`, id: s.base, drive: s.drive, width: 1280, theme })))
-          status.lastCheck = await check(targets)
+          status.lastCheck = await driveFlows(flows)
           const bad = Object.values(status.lastCheck).filter((x) => !x.ok).length
           const n = Object.keys(status.lastCheck).length
           return `${n - bad} of ${n} screens reached (desktop and phone)${bad ? `; ${bad} not` : ""}`

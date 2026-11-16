@@ -5,7 +5,7 @@ import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
 import { componentPages, newFromMain } from "./pages"
@@ -77,8 +77,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const { manifest } = project
   const key = `motioncn:project:${manifest.id}`
   const worldRef = useRef<HTMLDivElement>(null)
-  const [view, setViewState] = useState<View>({ x: 80, y: 120, z: 0.5 })
-  const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
+  // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
+  const view = useViewStore({ x: 80, y: 120, z: 0.5 })
+  const setView = view.set
+  const setViewState = view.set
 
   const placements = usePlacements(manifest.id)
   // what was fixed on the canvas is not open any more (workspace.ts)
@@ -564,7 +566,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 
   return (
     <div className="relative h-full w-full">
-      <Canvas view={view} setView={setView} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
+      <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="flex flex-col gap-28 p-10" style={{ width: "max-content" }}>
           {!isoEntry && (
             <header data-fit="__header" className="max-w-6xl">
@@ -597,7 +599,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     entry={e}
                     widths={widths}
                     theme={theme}
-                    zoom={view.z}
+                    view={view}
                     selected={selection.includes(e.id)}
                     showA11y={showA11y}
                     saved={a11y[e.id]?.current}
@@ -651,9 +653,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         show={show}
         setShow={(s) => (setShow(s), setTimeout(() => fit(), 120))}
         showCounts={showCounts(pageStatuses)}
-        zoom={view.z}
-        zoomIn={() => setView((v) => zoomAt(v, 1.2, window.innerWidth / 2, window.innerHeight / 2))}
-        zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, window.innerWidth / 2, window.innerHeight / 2))}
+        view={view}
         fit={() => fit()}
         decisions={decisions}
         entries={all}
