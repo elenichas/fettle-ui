@@ -78,11 +78,11 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const drafted = outcomes.filter((o) => o.result === "drafted").length
   const Icon = by === "autofix" ? Wand2 : Sparkles
   return (
-    <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-[12.5px]">
+    <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-xs">
       {(todo.length > 0 || running) && <button
         onClick={(e) => (e.stopPropagation(), void start(route === "autofix" ? "autofix" : "ai"))}
         disabled={running || !todo.length}
-        className="flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 font-medium hover:bg-zinc-50 disabled:opacity-50"
+        className="flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 font-medium hover:bg-muted/50 disabled:opacity-50"
         title={route === "autofix" ? "The rules fix each one the same way, following the project's policies. Each one waits in Send to repo, where you can discard it." : "Claude drafts a fix for each one, two at a time, following the project's policies. Each one waits in Send to repo, where you can discard it."}
       >
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Icon className="size-3.5" />}
@@ -91,7 +91,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
       {left.length > 0 && (
         <button
           onClick={(e) => (e.stopPropagation(), (aiList.current = left), void start("ai"))}
-          className="flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 font-medium hover:bg-zinc-50"
+          className="flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 font-medium hover:bg-muted/50"
           title="Claude drafts a fix for each component the rules could not change, two at a time. Each one waits in Send to repo, where you can discard it."
         >
           <Sparkles className="size-3.5" /> AI fix the {left.length} left
@@ -100,7 +100,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
       {!todo.length && !outcomes.length && issues.length > 1 && <span className="text-muted-foreground">Every component here has a fix under way.</span>}
 
       {!running && outcomes.length > 0 && (
-        <span className="text-muted-foreground basis-full text-right text-[12px] leading-snug">
+        <span className="text-muted-foreground basis-full text-right text-xs leading-snug">
           {drafted} fix{drafted === 1 ? "" : "es"} drafted for this problem
           {outcomes.some((o) => o.result === "other") && (
             <span title={outcomes.filter((o) => o.result === "other").map((o) => o.title).join(", ")}>
@@ -109,7 +109,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
           )}
           {outcomes.some((o) => o.result === "nothing") && `, ${outcomes.filter((o) => o.result === "nothing").length} with nothing the ${by === "autofix" ? "rules" : "AI"} could change`}
           {outcomes.some((o) => o.result === "failed") && (
-            <span className="text-red-700" title={outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("\n")}>
+            <span className="text-danger" title={outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("\n")}>
               , {outcomes.filter((o) => o.result === "failed").length} could not be fixed by the rules ({outcomes.filter((o) => o.result === "failed").map((o) => `${o.title}: ${o.why ?? "unknown"}`).join("; ")})
             </span>
           )}

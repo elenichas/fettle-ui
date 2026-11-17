@@ -28,7 +28,7 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
   }
   const label = (id: FamilyChoiceId) => FAMILY_CHOICES.find((c) => c.id === id)!
   return (
-    <div className="bg-muted/40 rounded-lg border p-2.5 text-[12.5px]" data-family={key}>
+    <div className="bg-muted/40 rounded-lg border p-2.5 text-xs" data-family={key}>
       <p>
         <span className="font-semibold">{d ? `${d.label}, ${d.prop}` : "This family"}</span>
         {d && (
@@ -40,10 +40,10 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
       </p>
       {chosen ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-violet-500/15 px-1.5 text-[12px] font-semibold text-violet-800">Decided: {label(chosen.choice).label}</span>
-          {chosen.variant && <span className="font-mono text-[12px]">{chosen.variant}</span>}
+          <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">Decided: {label(chosen.choice).label}</span>
+          {chosen.variant && <span className="font-mono text-xs">{chosen.variant}</span>}
           {chosen.note && <span className="text-muted-foreground">“{chosen.note}”</span>}
-          <button onClick={() => audit.setFamily(key, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border bg-white px-2 text-[12px] font-medium" title="Undo the decision: the family follows the project's consistency policy again.">
+          <button onClick={() => audit.setFamily(key, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border bg-card px-2 text-xs font-medium" title="Undo the decision: the family follows the project's consistency policy again.">
             <RotateCcw className="size-3.5" /> Change
           </button>
           <span className="text-muted-foreground basis-full">For every member of the family. {label(chosen.choice).hint}</span>
@@ -57,12 +57,12 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
             placeholder={mode === "keep" ? "Why they differ (shown to everyone)" : "The variant's name, like bordered"}
             aria-label={mode === "keep" ? "Why the difference is kept" : "The variant's name"}
             required
-            className="bg-background h-8 min-w-56 flex-1 rounded-md border px-2 text-[13px]"
+            className="bg-background h-8 min-w-56 flex-1 rounded-md border px-2 text-ui"
           />
-          <button type="submit" disabled={!text.trim()} className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-[13px] font-medium disabled:opacity-50">
+          <button type="submit" disabled={!text.trim()} className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-ui font-medium disabled:opacity-50">
             {mode === "keep" ? "Keep for the family" : "Make it a variant"}
           </button>
-          <button type="button" onClick={() => setMode(null)} className="text-muted-foreground hover:text-foreground h-8 px-2 text-[13px]">
+          <button type="button" onClick={() => setMode(null)} className="text-muted-foreground hover:text-foreground h-8 px-2 text-ui">
             Cancel
           </button>
         </form>
@@ -74,7 +74,7 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
               key={c.id}
               onClick={() => (c.id === "align" ? decide("align") : (setMode(c.id), setText("")))}
               title={c.hint}
-              className={cn("hover:bg-accent h-7 rounded-md border bg-white px-2 text-[12px] font-medium")}
+              className={cn("hover:bg-accent h-7 rounded-md border bg-card px-2 text-xs font-medium")}
             >
               {c.label}
               {c.id !== "align" && "…"}

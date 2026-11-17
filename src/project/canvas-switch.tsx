@@ -52,8 +52,8 @@ export function BusyMark({ c }: { c: CanvasTab }) {
   return (
     <>
       <span className="relative ml-0.5 flex size-1.5" aria-hidden="true">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-sky-500 opacity-60" />
-        <span className="relative inline-flex size-1.5 rounded-full bg-sky-500" />
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-info opacity-60" />
+        <span className="relative inline-flex size-1.5 rounded-full bg-info" />
       </span>
       <span className="sr-only"> (still updating: {c.busy.join("; ")})</span>
     </>

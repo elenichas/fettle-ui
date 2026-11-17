@@ -58,7 +58,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="What the canvas fixes, and how this project fixes it">
         <BookOpenCheck className="size-4" /> <span className="max-2xl:sr-only">Fix guide</span>
-        {!!changed && <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{changed} set</span>}
+        {!!changed && <span className="bg-muted rounded px-1 text-xs tabular-nums">{changed} set</span>}
       </button>
       {open && (
         // the project's rulebook is a panel down the side of the window, not a small menu: fifteen policies need the room
@@ -74,10 +74,10 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                 return (
                   <div key={route}>
                     <p className="mb-1 flex items-center gap-1.5">
-                      <span className={cn("rounded-full px-1.5 text-[12px] font-semibold", ROUTE[route].className)}>{ROUTE[route].label}</span>
-                      <span className="text-muted-foreground text-[12px]">{list.length}</span>
+                      <span className={cn("rounded-full px-1.5 text-xs font-semibold", ROUTE[route].className)}>{ROUTE[route].label}</span>
+                      <span className="text-muted-foreground text-xs">{list.length}</span>
                     </p>
-                    <ul className="text-[12px] leading-relaxed" title={ROUTE[route].hint}>
+                    <ul className="text-xs leading-relaxed" title={ROUTE[route].hint}>
                       {list.map((i, n) => (
                         <li key={i.id} className="inline">
                           {i.title}
@@ -96,36 +96,36 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               Many problems have more than one valid fix. Each policy says which one this project uses. <Wand2 className="inline size-3" /> Autofix applies it with its rules; <Sparkles className="inline size-3" /> AI fix and Send to repo follow every policy. Saved in the project, so everyone fixes the same way.
             </p>
             {themes.length > 1 && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" role="radiogroup" aria-label="Which theme's policies">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" role="radiogroup" aria-label="Which theme's policies">
                 <span className="text-muted-foreground">For</span>
                 {[{ id: "", name: "the whole app" }, ...themes.slice(1).map((t) => ({ id: t.id, name: `${t.name} theme` }))].map((t) => (
                   <button key={t.id || "all"} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={cn("rounded-full border px-2 py-0.5", theme === t.id ? "bg-foreground text-background" : "hover:bg-accent")}>
                     {t.name}
                   </button>
                 ))}
-                {theme && <span className="text-muted-foreground w-full text-[12px]">Choices made here apply only to components of this theme; the rest follow the whole app.</span>}
+                {theme && <span className="text-muted-foreground w-full text-xs">Choices made here apply only to components of this theme; the rest follow the whole app.</span>}
               </div>
             )}
           </div>
           <div className="flex-1 space-y-5 overflow-y-auto p-3">
             {areas.map((area) => (
               <section key={area}>
-                <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{area}</h3>
+                <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{area}</h3>
                 <ul className="space-y-3">
                   {POLICIES.filter((p) => p.area === area).map((p) => {
                     const now = chosen(shown, p.id)
                     const own = theme && choices[`${p.id}@${theme}`] !== undefined
                     return (
-                      <li key={p.id} data-policy={p.id} className={cn("rounded-lg border p-2.5", focus.includes(p.id) && "border-sky-500 ring-2 ring-sky-500/30")}>
+                      <li key={p.id} data-policy={p.id} className={cn("rounded-lg border p-2.5", focus.includes(p.id) && "border-info ring-2 ring-info/30")}>
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
-                            <p className="text-[13px] font-semibold">
+                            <p className="text-ui font-semibold">
                               {p.title}
-                              {own && <span className="ml-1.5 rounded bg-amber-500/15 px-1 text-[12px] font-semibold text-amber-800">this theme&apos;s own</span>}
+                              {own && <span className="ml-1.5 rounded bg-warning/12 px-1 text-xs font-semibold text-warning">this theme&apos;s own</span>}
                             </p>
-                            <p className="text-muted-foreground text-[12px] leading-snug">{p.problem}</p>
+                            <p className="text-muted-foreground text-xs leading-snug">{p.problem}</p>
                           </div>
-                          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[12px] font-semibold", p.autofix ? "bg-sky-500/10 text-sky-700" : "bg-fuchsia-500/10 text-fuchsia-700")}>
+                          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-semibold", p.autofix ? "bg-info/10 text-info" : "bg-primary/10 text-primary")}>
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}
                           </span>
                         </div>
@@ -133,13 +133,13 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                           <legend className="sr-only">{p.title}</legend>
                           {p.options.map((o) => (
                             <label key={o.id} className={cn("flex cursor-pointer gap-2 rounded-md p-1.5", now === o.id ? "bg-accent" : "hover:bg-accent/60")}>
-                              <input type="radio" name={`${p.id}@${theme}`} checked={now === o.id} onChange={() => choose(p.id, o.id)} className="mt-0.5 accent-zinc-900" />
+                              <input type="radio" name={`${p.id}@${theme}`} checked={now === o.id} onChange={() => choose(p.id, o.id)} className="mt-0.5 accent-primary" />
                               <span className="min-w-0 [overflow-wrap:anywhere]">
-                                <span className="block text-[12.5px] font-medium">
+                                <span className="block text-xs font-medium">
                                   {o.label}
                                   {o.id === p.default && <span className="text-muted-foreground font-normal"> · default</span>}
                                 </span>
-                                <span className="text-muted-foreground block text-[12px] leading-snug">{(styling === "css" && o.css) || o.rule}</span>
+                                <span className="text-muted-foreground block text-xs leading-snug">{(styling === "css" && o.css) || o.rule}</span>
                               </span>
                             </label>
                           ))}

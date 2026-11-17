@@ -110,26 +110,26 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             <p className="text-muted-foreground text-sm">
               {manifest.name}
               {/* what this report is of: the code it read, and when the checks last measured it */}
-              <span className="ml-2 text-[12px]" title={`Scanned ${new Date(project.scan.scannedAt).toLocaleString()}`}>
+              <span className="ml-2 text-xs" title={`Scanned ${new Date(project.scan.scannedAt).toLocaleString()}`}>
                 · code at <code className="font-mono">{String(project.scan.commit).slice(0, 7)}</code>, scanned {new Date(project.scan.scannedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                 {audit.live.lastAt ? ` · last checked ${new Date(audit.live.lastAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
               </span>
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">Audit</h1>
             {/* which detectors this report is made of: one that did not run is said here, not left to be guessed */}
-            <p className={cn("mt-1 text-[12.5px]", lintState.state === "missing" || lintState.state === "failed" ? "font-medium text-amber-700" : "text-muted-foreground")}>
+            <p className={cn("mt-1 text-xs", lintState.state === "missing" || lintState.state === "failed" ? "font-medium text-warning" : "text-muted-foreground")}>
               Detectors: live accessibility checks ({audit.live.checked} of {audit.live.total} components) · code scan · {lintState.text}
             </p>
           </header>
           <HealthList problems={healthOf(project, repo.status[manifest.id])} />
 
           {/* on a phone the filters wrap to several rows: they scroll away there instead of covering the list */}
-          <div className="bg-background sticky top-0 z-[1] mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm max-sm:static">
+          <div className="bg-background sticky top-0 z-1 mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm max-sm:static">
             <div role="group" aria-label="Status" className="bg-muted flex items-center rounded-lg p-0.5">
               {STATUSES.map(([id, label]) => (
-                <button key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-[13px] font-medium", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                <button key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} className={cn("flex h-7 items-center gap-1 rounded-md px-2 text-ui font-medium", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                   {label}
-                  <span className="text-[12px] tabular-nums opacity-70">{id === "all" ? Object.values(byStatus).reduce((a, b) => a + (b ?? 0), 0) : (byStatus[id] ?? 0)}</span>
+                  <span className="text-xs tabular-nums opacity-70">{id === "all" ? Object.values(byStatus).reduce((a, b) => a + (b ?? 0), 0) : (byStatus[id] ?? 0)}</span>
                 </button>
               ))}
             </div>
@@ -142,7 +142,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                     key={p}
                     aria-pressed={on}
                     onClick={() => set({ priority: on ? filter.priority!.filter((x) => x !== p) : [...(filter.priority ?? []), p] })}
-                    className={cn("flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-semibold tabular-nums", on ? PRIORITY_STYLE[p] + " border-transparent" : "text-muted-foreground hover:bg-accent")}
+                    className={cn("flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-semibold tabular-nums", on ? PRIORITY_STYLE[p] + " border-transparent" : "text-muted-foreground hover:bg-accent")}
                     title={PRIORITY_HINT[p]}
                   >
                     {p} <span className="font-normal opacity-80">{byPriority[p] ?? 0}</span>
@@ -151,17 +151,17 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               })}
             </div>
             <span className="bg-border h-6 w-px" />
-            <select aria-label="Impact" value={filter.impact} onChange={(e) => set({ impact: e.target.value as Impact | "" })} className="hover:bg-accent h-7 rounded-md bg-transparent px-1 text-[13px] font-medium outline-none">
+            <select aria-label="Impact" value={filter.impact} onChange={(e) => set({ impact: e.target.value as Impact | "" })} className="hover:bg-accent h-7 rounded-md bg-transparent px-1 text-ui font-medium outline-none">
               <option value="">Any impact</option>
               {impacts.map((i) => <option key={i} value={i}>{IMPACT_LABEL[i]}</option>)}
             </select>
-            <select aria-label="Kind" value={filter.kind} onChange={(e) => set({ kind: e.target.value as FindingKind | "" })} className="hover:bg-accent h-7 rounded-md bg-transparent px-1 text-[13px] font-medium outline-none">
+            <select aria-label="Kind" value={filter.kind} onChange={(e) => set({ kind: e.target.value as FindingKind | "" })} className="hover:bg-accent h-7 rounded-md bg-transparent px-1 text-ui font-medium outline-none">
               <option value="">Any kind</option>
               {kinds.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
             </select>
             <label className="ml-auto flex h-7 items-center gap-1.5 rounded-md border px-2">
               <Search className="text-muted-foreground size-3.5" />
-              <input value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 bg-transparent text-[13px] outline-none" />
+              <input value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 bg-transparent text-ui outline-none" />
             </label>
           </div>
 
@@ -169,7 +169,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
 
           {!shown.length && (
             <div className="bg-background text-muted-foreground flex items-center gap-2 rounded-xl border p-6 text-sm">
-              <CircleCheck className="size-4 text-emerald-600" />
+              <CircleCheck className="size-4 text-success" />
               {all.length
                 ? !open.length && filter.status === "open" && !filter.q && !filter.kind && !filter.impact && !filter.priority?.length
                   ? (
@@ -190,13 +190,13 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           )}
 
           {!!groups.length && (
-            <div className="mb-2 flex items-center gap-2 text-[13px]">
+            <div className="mb-2 flex items-center gap-2 text-ui">
               <span className="text-muted-foreground">
                 {groups.length} kind{groups.length === 1 ? "" : "s"} of problem · {groups.reduce((n, g) => n + g.places, 0)} places
               </span>
               <label className="ml-auto flex items-center gap-1.5">
                 <span className="text-muted-foreground">Sort by</span>
-                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as "places" | "priority")} className="hover:bg-accent h-7 rounded-md border bg-transparent px-1.5 text-[13px] font-medium outline-none">
+                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as "places" | "priority")} className="hover:bg-accent h-7 rounded-md border bg-transparent px-1.5 text-ui font-medium outline-none">
                   <option value="places">Most places</option>
                   <option value="priority">Priority</option>
                 </select>
@@ -220,7 +220,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
  */
 function UnmatchedDecisions({ audit }: { audit: Audit }) {
   return (
-    <section aria-labelledby="unmatched-decisions" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+    <section aria-labelledby="unmatched-decisions" className="mb-4 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
       <h2 id="unmatched-decisions" className="font-medium">
         {audit.unmatchedTriage.length === 1 ? "An earlier decision needs" : `${audit.unmatchedTriage.length} earlier decisions need`} reattaching
       </h2>
@@ -229,7 +229,7 @@ function UnmatchedDecisions({ audit }: { audit: Audit }) {
       </p>
       <ul className="mt-2 space-y-2">
         {audit.unmatchedTriage.map(({ key, triage, candidates }) => (
-          <li key={key} className="rounded-lg border border-amber-200 bg-white p-2 text-xs">
+          <li key={key} className="rounded-lg border border-warning/25 bg-card p-2 text-xs">
             <p>
               <span className="font-medium">{triage.state === "filed" ? "Filed" : "Intentional"}</span>
               {triage.state === "filed" && triage.url ? (
@@ -262,7 +262,7 @@ function UnmatchedDecisions({ audit }: { audit: Audit }) {
 export function PriorityChip({ p }: { p?: { level: Priority; count: number } }) {
   if (!p) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums", PRIORITY_STYLE[p.level])} title={`${p.count} open issue${p.count > 1 ? "s" : ""} on this screen; the highest is ${p.level}. See the Audit canvas.`}>
+    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", PRIORITY_STYLE[p.level])} title={`${p.count} open issue${p.count > 1 ? "s" : ""} on this screen; the highest is ${p.level}. See the Audit canvas.`}>
       {p.level} · {p.count} open
     </span>
   )
@@ -311,14 +311,14 @@ function HowFixed({ project, policies, type }: { project: Project; policies: str
   if (!how) return null
   const titles = policies.map((id) => POLICIES.find((x) => x.id === id)?.title).filter(Boolean)
   return (
-    <p className="text-muted-foreground -mt-1 flex items-start gap-2 px-9 pb-2.5 text-[13px] leading-snug">
+    <p className="text-muted-foreground -mt-1 flex items-start gap-2 px-9 pb-2.5 text-ui leading-snug">
       <Wand2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="text-foreground font-medium">Autofix: </span>
         {how}
       </span>
       {!!policies.length && (
-        <button onClick={() => openFixGuide(policies)} className="hover:text-foreground shrink-0 text-[12px] font-medium underline underline-offset-2" title={`Choose how it is fixed: ${titles.join(", ")} (Fix guide)`}>
+        <button onClick={() => openFixGuide(policies)} className="hover:text-foreground shrink-0 text-xs font-medium underline underline-offset-2" title={`Choose how it is fixed: ${titles.join(", ")} (Fix guide)`}>
           Change
         </button>
       )}
@@ -343,14 +343,14 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
       <div className="flex items-start gap-2 px-3 py-2.5">
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-start gap-2 text-left">
           <ChevronRight className={cn("text-muted-foreground mt-1 size-4 shrink-0 transition-transform", open && "rotate-90")} />
-          <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-[12px] font-semibold", PRIORITY_STYLE[g.priority])}>{g.priority}</span>
+          <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-xs font-semibold", PRIORITY_STYLE[g.priority])}>{g.priority}</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">{g.title}</span>
-            <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+            <span className="block text-md font-semibold">{g.title}</span>
+            <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <span>
                 <b className="text-foreground tabular-nums">{g.places}</b> place{g.places === 1 ? "" : "s"} in <b className="text-foreground tabular-nums">{g.components}</b> component{g.components === 1 ? "" : "s"}
               </span>
-              {!g.consolidation && <span className={cn("rounded-full px-1.5 text-[12px] font-medium", R.className)} title={R.hint}>{R.label}</span>}
+              {!g.consolidation && <span className={cn("rounded-full px-1.5 text-xs font-medium", R.className)} title={R.hint}>{R.label}</span>}
               {underway > 0 && <BadgeView b={{ tone: "purple", text: `${underway} in progress`, hint: "Components changed on the canvas, sent, or being re-checked after a merge." }} />}
             </span>
           </span>
@@ -358,7 +358,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
         {!g.consolidation && (
           <div className="flex max-w-[45%] shrink-0 flex-wrap items-center justify-end gap-1.5">
             {settleable.length > 0 && (
-              <button onClick={settleAll} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-[12px] font-medium" title="Mark it fine as it is everywhere it occurs, with one reason. The components' Checks show it settled too.">
+              <button onClick={settleAll} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-xs font-medium" title="Mark it fine as it is everywhere it occurs, with one reason. The components' Checks show it settled too.">
                 {settleable.length > 1 ? "Settle all" : "Settle"}
               </button>
             )}
@@ -366,7 +366,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
           </div>
         )}
       </div>
-      {g.consolidation && <p className="text-muted-foreground -mt-1 px-9 pb-2.5 text-[13px]">{g.consolidation.goal}</p>}
+      {g.consolidation && <p className="text-muted-foreground -mt-1 px-9 pb-2.5 text-ui">{g.consolidation.goal}</p>}
       {route === "autofix" && !g.consolidation && <HowFixed project={ctx.project} policies={g.issues[0].fix.policies ?? []} type={g.issues[0].fix.type} />}
       {g.id.startsWith("check.consistency-") && <div className="px-9 pb-2.5"><FamilyDecision project={ctx.project} audit={ctx.audit} check={g.id.slice("check.".length)} /></div>}
       {open && (
@@ -391,10 +391,10 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
   return (
     <li data-issue={x.id} className={cn("scroll-mt-40 max-sm:scroll-mt-4", expanded && "bg-accent/30")}>
       <div className="flex items-start gap-3 px-3 py-2.5">
-        <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-[12px] font-semibold tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</span>
+        <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-xs font-semibold tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</span>
         <button onClick={() => setOpenId(expanded ? null : x.id)} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
-          <span className="block text-[14px] font-medium">{x.title}</span>
-          <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+          <span className="block text-sm font-medium">{x.title}</span>
+          <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <span className="text-foreground font-medium tabular-nums">{placesOf(x)} place{placesOf(x) === 1 ? "" : "s"}</span>
             <span>{IMPACT_LABEL[x.impact]}</span>
             {x.screens.length > 0 && <span>on {x.screens.length} screen{x.screens.length > 1 ? "s" : ""}</span>}
@@ -405,11 +405,11 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
         </button>
         <div className="flex shrink-0 items-center gap-1">
           {/* "Open" beside an Open filter read like a status: these say where they go, and whose */}
-          <button onClick={() => openEntry(x.entry)} aria-label={`View ${x.component} on the Components canvas`} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`View ${x.entryTitle} on the Components canvas`}>
+          <button onClick={() => openEntry(x.entry)} aria-label={`View ${x.component} on the Components canvas`} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium" title={`View ${x.entryTitle} on the Components canvas`}>
             View <ArrowUpRight className="size-3.5" />
           </button>
           {onMap && (
-            <button onClick={() => openOnMap(x.screens[0].key)} aria-label={`Show ${x.screens[0].title} on the Map`} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`Show ${x.screens[0].title} on the Map`}>
+            <button onClick={() => openOnMap(x.screens[0].key)} aria-label={`Show ${x.screens[0].title} on the Map`} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium" title={`Show ${x.screens[0].title} on the Map`}>
               <Network className="size-3.5" /> Map
             </button>
           )}
@@ -423,16 +423,16 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
 function TriageChip({ issue: x }: { issue: AuditIssue }) {
   if (!x.triage) return null
   return x.triage.state === "filed" ? (
-    <span className="rounded-full bg-sky-500/15 px-1.5 text-[12px] font-semibold text-sky-800">Filed</span>
+    <span className="rounded-full bg-info/10 px-1.5 text-xs font-semibold text-info">Filed</span>
   ) : (
-    <span className="rounded-full bg-zinc-500/15 px-1.5 text-[12px] font-semibold text-zinc-700" title={x.triage.note}>Intentional</span>
+    <span className="rounded-full bg-muted-foreground/15 px-1.5 text-xs font-semibold text-foreground" title={x.triage.note}>Intentional</span>
   )
 }
 
 function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue: AuditIssue; audit: Audit; project: Project; openEntry: (id: string) => void; openOnMap?: () => void }) {
   const [mode, setMode] = useState<null | "intentional" | "filed">(null)
   const [text, setText] = useState("")
-  const h = "mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+  const h = "mb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const save = () => {
     if (mode === "filed") audit.setTriage(x, { state: "filed", url: text.trim() })
     else if (mode === "intentional") audit.setTriage(x, { state: "intentional", note: text.trim() })
@@ -442,10 +442,10 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
   const own = x.ownership
   const evidence = x.evidence.filter((e) => e !== x.summary)
   return (
-    <div className="grid gap-x-8 gap-y-4 px-3 pt-1 pb-4 pl-12 text-[13px] md:grid-cols-2">
+    <div className="grid gap-x-8 gap-y-4 px-3 pt-1 pb-4 pl-12 text-ui md:grid-cols-2">
       <section className="md:col-span-2">
         <p>{x.summary}</p>
-        <ul className="text-muted-foreground mt-1.5 list-disc space-y-0.5 pl-5 text-[12.5px]">
+        <ul className="text-muted-foreground mt-1.5 list-disc space-y-0.5 pl-5 text-xs">
           {evidence.slice(0, 8).map((e) => <li key={e}>{e}</li>)}
           {evidence.length > 8 && <li>and {evidence.length - 8} more</li>}
         </ul>
@@ -453,31 +453,31 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
       <section>
         <h3 className={h}>Where</h3>
         {x.where && (
-          <p className="flex items-center gap-1.5 font-mono text-[12px]">
+          <p className="flex items-center gap-1.5 font-mono text-xs">
             <FileCode2 className="text-muted-foreground size-3.5 shrink-0" /> {x.where}
           </p>
         )}
         {own?.scope && (
-          <p className="text-muted-foreground mt-1 text-[12.5px]">
+          <p className="text-muted-foreground mt-1 text-xs">
             {own.scope === "usage" && own.via ? `Fix it where it is used: ${own.via.name} (${own.via.file}:${own.via.line}).` : own.owner ? `Fix it in ${own.owner.name} (${own.owner.file}:${own.owner.line}); every use gets it.` : null}
           </p>
         )}
-        <p className="text-muted-foreground mt-1 text-[12.5px]">{x.priority.rationale}.</p>
+        <p className="text-muted-foreground mt-1 text-xs">{x.priority.rationale}.</p>
       </section>
       <section>
         <h3 className={h}>See it</h3>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => openEntry(x.entry)} className="hover:bg-accent flex h-8 items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium">
+          <button onClick={() => openEntry(x.entry)} className="hover:bg-accent flex h-8 items-center gap-1 rounded-md border px-2.5 text-ui font-medium">
             Open on the canvas <ArrowUpRight className="size-3.5" />
           </button>
           {openOnMap && (
-            <button onClick={openOnMap} className="hover:bg-accent flex h-8 items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium">
+            <button onClick={openOnMap} className="hover:bg-accent flex h-8 items-center gap-1 rounded-md border px-2.5 text-ui font-medium">
               <Network className="size-3.5" /> {x.screens[0].title} on the Map
             </button>
           )}
         </div>
         {/* the same steps the export gives an agent, for someone without the canvas */}
-        <details className="text-muted-foreground mt-2 text-[12.5px]">
+        <details className="text-muted-foreground mt-2 text-xs">
           <summary className="hover:text-foreground cursor-pointer">Steps for someone without the canvas</summary>
           <ol className="mt-1 list-decimal space-y-0.5 pl-5">
             {x.reproduce.map((s, i) => <li key={i}>{s}</li>)}
@@ -486,22 +486,22 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
       </section>
       <section>
         <h3 className={h}>How to fix</h3>
-        <p className="text-[12.5px]">{x.fix.hypothesis}</p>
+        <p className="text-xs">{x.fix.hypothesis}</p>
         {x.check.startsWith("consistency-") && <div className="mt-2"><FamilyDecision project={project} audit={audit} check={x.check} /></div>}
         {x.status === "open" && <PatternActions project={project} issues={[x]} />}
       </section>
       <section>
         <h3 className={h}>Done when</h3>
-        <ul className="list-disc space-y-0.5 pl-5 text-[12.5px]">
+        <ul className="list-disc space-y-0.5 pl-5 text-xs">
           {x.acceptance.map((a) => <li key={a}>{a}</li>)}
         </ul>
       </section>
       <section className="md:col-span-2">
         {x.triage ? (
-          <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <TriageChip issue={x} />
             {x.triage.state === "filed" && x.triage.url && (
-              <a href={x.triage.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-sky-700 hover:underline">
+              <a href={x.triage.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-info hover:underline">
                 {x.triage.url} <ExternalLink className="size-3" />
               </a>
             )}
@@ -509,7 +509,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
             {x.triage.by === "family" ? (
               <span className="text-muted-foreground">Kept for its whole family: change it under How to fix.</span>
             ) : (
-              <button onClick={() => audit.setTriage(x, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border px-2 text-[12px] font-medium">
+              <button onClick={() => audit.setTriage(x, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium">
                 <RotateCcw className="size-3.5" /> Reopen
               </button>
             )}
@@ -524,24 +524,24 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
               aria-label={mode === "filed" ? "Link to the ticket" : "Why it is intended"}
               type={mode === "filed" ? "url" : "text"}
               required
-              className="bg-background h-8 min-w-64 flex-1 rounded-md border px-2 text-[13px]"
+              className="bg-background h-8 min-w-64 flex-1 rounded-md border px-2 text-ui"
             />
-            <button type="submit" disabled={!text.trim()} title={!text.trim() ? (mode === "filed" ? "Paste the ticket's link" : "Say why, so the next person knows it was a choice") : undefined} className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-[13px] font-medium disabled:opacity-50">
+            <button type="submit" disabled={!text.trim()} title={!text.trim() ? (mode === "filed" ? "Paste the ticket's link" : "Say why, so the next person knows it was a choice") : undefined} className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-ui font-medium disabled:opacity-50">
               {mode === "filed" ? "Mark filed" : "Mark intentional"}
             </button>
-            <button type="button" onClick={() => setMode(null)} className="text-muted-foreground hover:text-foreground h-8 px-2 text-[13px]">
+            <button type="button" onClick={() => setMode(null)} className="text-muted-foreground hover:text-foreground h-8 px-2 text-ui">
               Cancel
             </button>
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => setMode("intentional")} className="hover:bg-accent h-8 rounded-md border px-3 text-[13px] font-medium" title="It is meant to be this way. It is settled on the canvas too (Accepted, with your reason): it leaves the open list and To do, and the export says so.">
+            <button onClick={() => setMode("intentional")} className="hover:bg-accent h-8 rounded-md border px-3 text-ui font-medium" title="It is meant to be this way. It is settled on the canvas too (Accepted, with your reason): it leaves the open list and To do, and the export says so.">
               Intentional…
             </button>
-            <button onClick={() => setMode("filed")} className="hover:bg-accent h-8 rounded-md border px-3 text-[13px] font-medium" title="A ticket exists for it. Paste the link.">
+            <button onClick={() => setMode("filed")} className="hover:bg-accent h-8 rounded-md border px-3 text-ui font-medium" title="A ticket exists for it. Paste the link.">
               Filed…
             </button>
-            <span className="text-muted-foreground font-mono text-[12px]">{x.id}</span>
+            <span className="text-muted-foreground font-mono text-xs">{x.id}</span>
           </div>
         )}
       </section>

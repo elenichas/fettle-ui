@@ -170,13 +170,13 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", count ? "bg-foreground text-background hover:bg-foreground/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} <span className="max-xl:sr-only">Send to repo</span>
-        {count > 0 && <span className="bg-background/20 rounded px-1 text-[12px] tabular-nums">{count}</span>}
+        {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[calc(100vh-var(--canvas-top,64px)-16px)] w-[min(30rem,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-below-toolbar w-[min(30rem,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
           <header className="border-b px-3.5 py-3">
-            <p className="text-[14px] font-semibold">Send to repo</p>
-            <p className="text-muted-foreground text-[12px]">
+            <p className="text-sm font-semibold">Send to repo</p>
+            <p className="text-muted-foreground text-xs">
               {remote ? `${remote} · from ${info?.watch ?? "main"}` : project.config.repo.replace(/^.*\//, "")}. What you changed on the canvas waits here; the repo is not touched until you send.
             </p>
           </header>
@@ -185,7 +185,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
             {!running && (
               <>
                 {!rows.length ? (
-                  <p className="text-muted-foreground text-[12.5px] leading-snug">Nothing waiting. Fix a component, change it in the Edit tab, align the theme or make a decision: it collects here until you send.</p>
+                  <p className="text-muted-foreground text-xs leading-snug">Nothing waiting. Fix a component, change it in the Edit tab, align the theme or make a decision: it collects here until you send.</p>
                 ) : (
                   GROUPS.map((g) => {
                     const list = rows.filter((r) => r.group === g.id)
@@ -195,7 +195,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                           {list.map((r) => (
                             <li key={r.key} className="flex items-start gap-2.5 px-2.5 py-2">
                               <input type="checkbox" checked={isOn(r)} disabled={!usable(r)} onChange={(e) => setPicked((p) => ({ ...p, [r.key]: e.target.checked }))} className="accent-foreground mt-0.5" aria-label={`Send ${r.title}`} />
-                              <span className="min-w-0 flex-1 text-[12.5px]">
+                              <span className="min-w-0 flex-1 text-xs">
                                 <span className="flex items-center gap-1.5">
                                   {r.group === "theme" || r.group === "merges" ? (
                                     <span className="truncate font-medium">{r.title}</span>
@@ -204,7 +204,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                       {r.title}
                                     </button>
                                   )}
-                                  {r.key in ai && (ai[r.key] ? <span className="shrink-0 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">AI</span> : <span className="shrink-0 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>)}
+                                  {r.key in ai && (ai[r.key] ? <span className="shrink-0 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">AI</span> : <span className="shrink-0 rounded bg-success/10 px-1 text-2xs font-semibold text-success">No AI</span>)}
                                 </span>
                                 {r.group === "theme" ? (
                                   <ul className="mt-0.5 space-y-0.5">
@@ -213,7 +213,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                         <span className="min-w-0 flex-1 truncate">
                                           {c.title} · {c.swapped} place{c.swapped === 1 ? "" : "s"}
                                         </span>
-                                        <button onClick={() => void workspaceApi.undo(id, c.id)} className="hover:bg-accent hover:text-foreground flex h-6 shrink-0 items-center gap-1 rounded px-1 text-[11.5px]" title="Undo this change on the canvas">
+                                        <button onClick={() => void workspaceApi.undo(id, c.id)} className="hover:bg-accent hover:text-foreground flex h-6 shrink-0 items-center gap-1 rounded px-1 text-xs" title="Undo this change on the canvas">
                                           <Undo2 className="size-3" /> Undo
                                         </button>
                                       </li>
@@ -222,11 +222,11 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                 ) : (
                                   <span className="text-muted-foreground line-clamp-2 leading-snug">{r.what}</span>
                                 )}
-                                {!!r.failing && <span className="block text-amber-700">Still fails {r.failing} check{r.failing === 1 ? "" : "s"}: open it to look, or tick it to send it anyway.</span>}
-                                {!usable(r) && <span className="block text-amber-700">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
+                                {!!r.failing && <span className="block text-warning">Still fails {r.failing} check{r.failing === 1 ? "" : "s"}: open it to look, or tick it to send it anyway.</span>}
+                                {!usable(r) && <span className="block text-warning">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
                               </span>
                               {r.group !== "theme" && (
-                                <button onClick={() => void discard([r])} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px]" title="Discard this change: it goes back to what the repo has">
+                                <button onClick={() => void discard([r])} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs" title="Discard this change: it goes back to what the repo has">
                                   <Trash2 className="size-3.5" /> Discard
                                 </button>
                               )}
@@ -236,12 +236,12 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                     )
                     return (
                       <section key={g.id}>
-                        <h3 className="text-muted-foreground mb-1 flex items-center text-[11.5px] font-semibold tracking-wide uppercase">
+                        <h3 className="text-muted-foreground mb-1 flex items-center text-xs font-semibold tracking-wide uppercase">
                           <span>
                             {g.label} <span className="font-normal">{list.length}</span>
                           </span>
                           {list.length > 1 && (
-                            <button onClick={() => void discard(list)} className="hover:text-foreground ml-auto text-[11.5px] font-medium normal-case tracking-normal">
+                            <button onClick={() => void discard(list)} className="hover:text-foreground ml-auto text-xs font-medium normal-case tracking-normal">
                               Discard all
                             </button>
                           )}
@@ -254,23 +254,23 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                 {!!rows.length && (
                   <div className="space-y-2 rounded-lg border p-2.5">
                     <label className="block">
-                      <span className="mb-1 block text-[12px] font-medium">Branch name</span>
+                      <span className="mb-1 block text-xs font-medium">Branch name</span>
                       <input
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
                         placeholder={`canvas/${today()}`}
                         spellCheck={false}
-                        className="focus-visible:ring-ring h-8 w-full rounded-md border bg-transparent px-2 font-mono text-[12.5px] outline-none focus-visible:ring-2"
+                        className="focus-visible:ring-ring h-8 w-full rounded-md border bg-transparent px-2 font-mono text-xs outline-none focus-visible:ring-2"
                       />
                     </label>
-                    <button onClick={send} disabled={busy || !chosen.length} className="bg-primary text-primary-foreground flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50">
+                    <button onClick={send} disabled={busy || !chosen.length} className="bg-primary text-primary-foreground flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-ui font-medium disabled:opacity-50">
                       {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitPullRequest className="size-3.5" />} Open branch and send {chosen.length} change{chosen.length === 1 ? "" : "s"}
                     </button>
-                    <p className="text-muted-foreground text-[11.5px] leading-snug">
+                    <p className="text-muted-foreground text-xs leading-snug">
                       Makes the branch from {info?.watch ?? "main"} in a worktree of its own (your clone is not touched), one commit per change, runs the repo&apos;s checks, then {info?.remote ? `pushes it to ${remote}${info.gh ? " and opens one pull request" : "; you open the pull request"}` : "keeps it local: the repo has no remote"}.
                       {chosen.some((r) => ai[r.key]) ? " Changes marked AI are written by Claude Code on this machine (listed under AI activity)." : ""}
                     </p>
-                    {err && <p className="text-[12px] text-red-700">{err}</p>}
+                    {err && <p className="text-xs text-danger">{err}</p>}
                   </div>
                 )}
               </>
@@ -287,12 +287,12 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
 function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void }) {
   const done = rec.items.filter((i) => i.state === "done").length
   return (
-    <div className={cn("rounded-lg border p-2.5 text-[12.5px]", rec.state === "error" ? "border-red-200 bg-red-50/60" : rec.state === "done" ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50")}>
+    <div className={cn("rounded-lg border p-2.5 text-xs", rec.state === "error" ? "border-danger/25 bg-danger/5" : rec.state === "done" ? "border-success/25 bg-success/5" : "border-warning/25 bg-warning/5")}>
       <p className="flex items-center gap-1.5 font-medium">
-        {rec.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : rec.state === "done" ? <Check className="size-3.5 text-emerald-700" /> : <TriangleAlert className="size-3.5 text-red-700" />}
-        <span className="truncate font-mono text-[12px]">{rec.branch}</span>
+        {rec.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : rec.state === "done" ? <Check className="size-3.5 text-success" /> : <TriangleAlert className="size-3.5 text-danger" />}
+        <span className="truncate font-mono text-xs">{rec.branch}</span>
         {onClose && (
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground ml-auto text-[12px]">
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground ml-auto text-xs">
             Close
           </button>
         )}
@@ -301,22 +301,22 @@ function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void })
       <ul className="mt-1.5 space-y-0.5">
         {rec.items.map((i) => (
           <li key={i.entry} className="flex gap-1.5">
-            {i.state === "done" ? <Check className="mt-0.5 size-3 shrink-0 text-emerald-700" /> : i.state === "writing" ? <LoaderCircle className="mt-0.5 size-3 shrink-0 animate-spin" /> : i.state === "skipped" ? <CircleSlash className="mt-0.5 size-3 shrink-0 text-red-700" /> : <span className="bg-muted-foreground/40 mt-1.5 size-1.5 shrink-0 rounded-full" />}
+            {i.state === "done" ? <Check className="mt-0.5 size-3 shrink-0 text-success" /> : i.state === "writing" ? <LoaderCircle className="mt-0.5 size-3 shrink-0 animate-spin" /> : i.state === "skipped" ? <CircleSlash className="mt-0.5 size-3 shrink-0 text-danger" /> : <span className="bg-muted-foreground/40 mt-1.5 size-1.5 shrink-0 rounded-full" />}
             <span className="min-w-0">
               {i.title}
               {i.state === "done" && i.ai && <span className="text-muted-foreground"> · by Claude</span>}
-              {i.error && <span className={cn("block", i.state === "skipped" ? "text-red-700" : "text-amber-700")}>{i.state === "skipped" ? "Left out: " : ""}{i.error}</span>}
+              {i.error && <span className={cn("block", i.state === "skipped" ? "text-danger" : "text-warning")}>{i.state === "skipped" ? "Left out: " : ""}{i.error}</span>}
             </span>
           </li>
         ))}
       </ul>
       {rec.checks && (
-        <p className={cn("mt-1.5 font-medium", rec.checks.ok ? "text-emerald-700" : "text-red-700")}>
+        <p className={cn("mt-1.5 font-medium", rec.checks.ok ? "text-success" : "text-danger")}>
           {rec.checks.ok ? `Repo checks pass${rec.checks.ran.length ? `: ${rec.checks.ran.join(", ")}` : ""}` : "Repo checks fail on this branch: look before merging"}
           {rec.repaired ? " (after Claude fixed what they reported)" : ""}
         </p>
       )}
-      {rec.checks?.output && !rec.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-[11.5px] whitespace-pre-wrap">{rec.checks.output}</pre>}
+      {rec.checks?.output && !rec.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-xs whitespace-pre-wrap">{rec.checks.output}</pre>}
       {rec.state === "done" && (
         <p className="mt-1.5">
           {rec.pushed?.pr ? (
@@ -329,7 +329,7 @@ function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void })
           {` ${done} of ${rec.items.length} change${rec.items.length === 1 ? "" : "s"} in it. Merge it there: the canvas sees the merge by itself.`}
         </p>
       )}
-      {rec.error && <p className="mt-1.5 text-red-700">{rec.error}</p>}
+      {rec.error && <p className="mt-1.5 text-danger">{rec.error}</p>}
     </div>
   )
 }
@@ -340,16 +340,16 @@ function History({ sends }: { sends: SendRecord[] }) {
   if (!sends.length) return null
   return (
     <section>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-[12px] font-medium">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs font-medium">
         <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} /> Sent before ({sends.length})
       </button>
       {open && (
         <ul className="mt-1.5 divide-y rounded-lg border">
           {sends.map((s) => (
-            <li key={s.id} className="px-2.5 py-2 text-[12px]">
+            <li key={s.id} className="px-2.5 py-2 text-xs">
               <p className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate font-mono">{s.branch}</span>
-                <span className={cn("shrink-0 rounded-full px-1.5 text-[11.5px] font-semibold", s.state === "error" ? "bg-red-500/15 text-red-700" : s.merged ? "bg-emerald-500/15 text-emerald-700" : s.closed ? "bg-zinc-500/15 text-zinc-700" : "bg-amber-500/15 text-amber-800")}>
+                <span className={cn("shrink-0 rounded-full px-1.5 text-xs font-semibold", s.state === "error" ? "bg-danger/10 text-danger" : s.merged ? "bg-success/10 text-success" : s.closed ? "bg-muted text-muted-foreground" : "bg-warning/12 text-warning")}>
                   {s.state === "error" ? "Failed" : s.merged ? "Merged" : s.closed ? "Closed" : "Open"}
                 </span>
               </p>
@@ -364,7 +364,7 @@ function History({ sends }: { sends: SendRecord[] }) {
                   </>
                 )}
               </p>
-              {s.error && <p className="mt-0.5 text-red-700">{s.error}</p>}
+              {s.error && <p className="mt-0.5 text-danger">{s.error}</p>}
             </li>
           ))}
         </ul>

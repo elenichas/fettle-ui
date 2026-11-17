@@ -32,7 +32,7 @@ type Props = {
   failing?: number
 }
 
-const pill = "flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium transition-colors"
+const pill = "flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
 
 export function CanvasActions({ entry, selection, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
   const d = decisions.get(entry.id)
@@ -57,15 +57,15 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
     if (placing !== null)
       return bar(
         <>
-          <span className="px-1.5 text-[12px] font-semibold">Add to</span>
-          <select value={placing} onChange={(e) => setPlacing(e.target.value)} className="h-7 rounded-full border bg-transparent px-2 text-[12px]" aria-label="Where it goes in the library">
+          <span className="px-1.5 text-xs font-semibold">Add to</span>
+          <select value={placing} onChange={(e) => setPlacing(e.target.value)} className="h-7 rounded-full border bg-transparent px-2 text-xs" aria-label="Where it goes in the library">
             {options.map((o) => (
               <option key={value(o)} value={value(o)}>
                 {o.pageTitle} › {o.section}
               </option>
             ))}
           </select>
-          <button onClick={confirmPlace} className={cn(pill, "bg-emerald-600 text-white")}>
+          <button onClick={confirmPlace} className={cn(pill, "bg-success text-on-status")}>
             <Check className="size-3.5" /> Approve and add
           </button>
           <button onClick={() => setPlacing(null)} className={cn(pill, "text-muted-foreground hover:bg-accent")}>
@@ -87,7 +87,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
               else decisions.set(entry.id, approveAs, undefined, undefined, version)
             }}
-            className={cn(pill, "disabled:opacity-40", approved ? "bg-emerald-600 text-white" : "hover:bg-emerald-50 hover:text-emerald-800")}
+            className={cn(pill, "disabled:opacity-40", approved ? "bg-success text-on-status" : "hover:bg-success/5 hover:text-success")}
             title={approved && placement ? "Undo: un-approve and move it back to Review" : approved ? "Approved into the library. Press to undo." : "Approve it into the library"}
           >
             <Check className="size-3.5" /> {approved ? "Approved" : "Approve"}
@@ -105,7 +105,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               const [page, section] = e.target.value.split("::")
               placements.place({ ...placement, page, section })
             }}
-            className="text-muted-foreground h-7 max-w-44 rounded-full border bg-transparent px-2 text-[12px]"
+            className="text-muted-foreground h-7 max-w-44 rounded-full border bg-transparent px-2 text-xs"
             aria-label="Move to"
             title="Move to another page or section"
           >
@@ -129,7 +129,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
         </button>
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />
-        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-red-50 hover:text-red-700")} title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
+        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-danger text-on-status" : "text-muted-foreground hover:bg-danger/5 hover:text-danger")} title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
           <Trash2 className="size-3.5" /> {removed ? "Marked for removal" : "Remove"}
         </button>
       </>,

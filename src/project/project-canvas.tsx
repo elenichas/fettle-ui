@@ -692,13 +692,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         <div className="flex flex-col gap-28 p-10" style={{ width: "max-content" }}>
           {!isoEntry && (
             <header data-fit="__header" className="max-w-6xl">
-              <div className="text-zinc-600 dark:text-zinc-300 text-3xl font-medium">{manifest.name}</div>
+              <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
               <h1 className="mt-2 text-8xl font-semibold tracking-tight">{page.title}</h1>
-              <p className="text-zinc-600 dark:text-zinc-300 mt-5 text-4xl">{page.blurb}</p>
+              <p className="text-muted-foreground mt-5 text-4xl">{page.blurb}</p>
             </header>
           )}
           {!isoEntry && !shownSections.length && (
-            <p className="text-zinc-600 dark:text-zinc-300 max-w-5xl text-4xl">
+            <p className="text-muted-foreground max-w-5xl text-4xl">
               Nothing on this page is “{SHOWS.find((s) => s.id === show)?.label}”{onlyMain ? " (showing only what is in main)" : ""}.{" "}
               <button onClick={() => setShow("all")} className="underline underline-offset-4">Show all</button>
             </p>
@@ -710,7 +710,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               {!isoEntry && (
                 <div className="mb-60">
                   <h2 className="text-6xl font-semibold tracking-tight">{s.title}</h2>
-                  {s.blurb && <p className="text-zinc-600 dark:text-zinc-300 mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
+                  {s.blurb && <p className="text-muted-foreground mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
                 </div>
               )}
               <div className="flex flex-wrap items-start gap-x-16 gap-y-56" style={{ maxWidth: worldWidth }}>
@@ -817,7 +817,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               return (
                 <span key={id} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight className="text-muted-foreground size-4" />}
-                  <button disabled={last} onClick={() => openEntry(id)} className={cn("h-8 rounded-md px-2 font-medium", last ? "bg-[#0d99ff]/10 text-[#0d99ff]" : "hover:bg-accent")}>
+                  <button disabled={last} onClick={() => openEntry(id)} className={cn("h-8 rounded-md px-2 font-medium", last ? "bg-selection/10 text-selection" : "hover:bg-accent")}>
                     {e?.title ?? id}
                   </button>
                 </span>
@@ -825,7 +825,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             })}
             <span className="bg-border mx-1 h-5 w-px" />
             {focusFrom && drafts.has(draftKey(isolate[0])) && (
-              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 font-medium text-white" title="The screen renders with the fix">
+              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-success px-2.5 font-medium text-on-status" title="The screen renders with the fix">
                 See it on the screen <ArrowUpRight className="size-4" />
               </button>
             )}
@@ -901,10 +901,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 function ToolHint({ onExit, sidebar }: { onExit: () => void; sidebar: boolean }) {
   return (
     <div className="pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden" style={{ left: sidebar ? 284 : 12, right: 452 }}>
-      <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-fuchsia-200 bg-fuchsia-50 py-1 pr-1 pl-3 text-[12.5px] text-fuchsia-900 shadow-md dark:bg-fuchsia-950 dark:text-fuchsia-100">
+      <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
         <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>
-        <button onClick={onExit} className="bg-background text-foreground hover:bg-accent shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-medium">
+        <button onClick={onExit} className="bg-background text-foreground hover:bg-accent shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium">
           Done
         </button>
       </div>

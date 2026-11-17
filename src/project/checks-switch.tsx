@@ -38,8 +38,8 @@ export function ChecksSwitch({ on, set }: { on: boolean; set: (on: boolean) => v
     >
       <Accessibility className="size-4" aria-hidden="true" />
       Checks
-      <span className={cn("relative h-4 w-7 rounded-full transition-colors", on ? "bg-foreground" : "bg-zinc-300")} aria-hidden="true">
-        <span className={cn("absolute top-0.5 size-3 rounded-full bg-white shadow transition-[left]", on ? "left-3.5" : "left-0.5")} />
+      <span className={cn("relative h-4 w-7 rounded-full transition-colors", on ? "bg-foreground" : "bg-muted-foreground/40")} aria-hidden="true">
+        <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow transition-[left]", on ? "left-3.5" : "left-0.5")} />
       </span>
     </button>
   )

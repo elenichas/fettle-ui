@@ -206,10 +206,10 @@ export function DetailPanel(p: Props) {
               aria-selected={panelTab === t.id}
               tabIndex={panelTab === t.id ? 0 : -1}
               onClick={() => setPanelTab(t.id)}
-              className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-[13px] font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
+              className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-ui font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
             >
               <t.icon className="size-3.5" /> {t.label}
-              {!!t.badge && <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", t.id === "edit" ? "bg-fuchsia-500/15 text-fuchsia-700" : "bg-red-500 text-white")} title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>{t.badge}</span>}
+              {!!t.badge && <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", t.id === "edit" ? "bg-primary/10 text-primary" : "bg-danger text-on-status")} title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>{t.badge}</span>}
             </button>
           ))}
         </div>
@@ -223,11 +223,11 @@ export function DetailPanel(p: Props) {
         ) : panelTab === "checks" ? (
           <>
           {pair && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 p-2.5 text-[12.5px]">
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
               <span className="min-w-0 flex-1">
                 {p.merges[pair.id] ? <>Merged: <b>{mergeLabel(p.merges[pair.id])}</b>, waiting in Send to repo.</> : <>{pair.a.name} and {pair.b.name} are duplicates: the same props, written twice.</>}
               </span>
-              <button onClick={() => openMerge(pair.id)} className="hover:bg-accent flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 text-[12px] font-medium">
+              <button onClick={() => openMerge(pair.id)} className="hover:bg-accent flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 text-xs font-medium">
                 <Layers className="size-3.5" /> {p.merges[pair.id] ? "See the merge" : "Merge duplicates…"}
               </button>
             </div>
@@ -261,7 +261,7 @@ export function DetailPanel(p: Props) {
           <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
-      <footer className="text-muted-foreground border-t px-4 py-2 text-[12px]">
+      <footer className="text-muted-foreground border-t px-4 py-2 text-xs">
         Scanned {new Date(project.scan.scannedAt).toLocaleString()} at {project.scan.commit}
       </footer>
     </motion.aside>

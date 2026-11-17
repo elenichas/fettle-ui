@@ -24,7 +24,7 @@ export function SetupMenu({ project }: { project: Project }) {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="What onboarding set up: keep, leave out or rename">
         <ClipboardCheck className="size-4" /> Setup
-        {todo && <span className="rounded bg-amber-500/20 px-1 text-[12px] font-semibold text-amber-800">review</span>}
+        {todo && <span className="rounded bg-warning/20 px-1 text-xs font-semibold text-warning">review</span>}
       </button>
       {open && <SetupPanel project={project} onDone={() => setOpen(false)} />}
     </div>
@@ -70,10 +70,10 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
           </details>
         )}
         <section>
-          <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Components · {shown} of {total} kept</h3>
+          <h3 className="mb-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Components · {shown} of {total} kept</h3>
           {all.sections.map((s) => (
             <div key={`${s.page}/${s.title}`} className="mb-3">
-              <p className="text-muted-foreground mb-1 text-[12px]">
+              <p className="text-muted-foreground mb-1 text-xs">
                 {s.page} › {s.title}
               </p>
               <ul className="space-y-1">
@@ -81,10 +81,10 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
                   const off = r.hidden?.includes(e.id)
                   return (
                     <li key={e.id} className={cn("flex items-center gap-2 rounded-md px-1.5 py-1", off && "opacity-50")}>
-                      <input type="checkbox" checked={!off} onChange={() => toggle("hidden", e.id)} aria-label={`Keep ${e.title}`} className="accent-zinc-900" />
-                      <input value={r.labels?.[e.id] || e.title} onChange={(ev) => name("labels", e.id, ev.target.value, e.title)} aria-label={`Name of ${e.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px]" />
-                      {setup.failed?.[e.id] && <span className="shrink-0 rounded bg-red-500/10 px-1 text-[12px] font-semibold text-red-700" title={setup.failed[e.id]}>does not render</span>}
-                      {e.where && <span className="text-muted-foreground max-w-[10rem] min-w-0 truncate font-mono text-[12px]" title={e.where}>{e.where}</span>}
+                      <input type="checkbox" checked={!off} onChange={() => toggle("hidden", e.id)} aria-label={`Keep ${e.title}`} className="accent-primary" />
+                      <input value={r.labels?.[e.id] || e.title} onChange={(ev) => name("labels", e.id, ev.target.value, e.title)} aria-label={`Name of ${e.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-ui" />
+                      {setup.failed?.[e.id] && <span className="shrink-0 rounded bg-danger/10 px-1 text-xs font-semibold text-danger" title={setup.failed[e.id]}>does not render</span>}
+                      {e.where && <span className="text-muted-foreground max-w-[10rem] min-w-0 truncate font-mono text-xs" title={e.where}>{e.where}</span>}
                     </li>
                   )
                 })}
@@ -94,15 +94,15 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
         </section>
         {!!all.flows.length && (
           <section>
-            <h3 className="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">User flows · {all.flows.filter((f) => !r.hiddenFlows?.includes(f.id)).length} of {all.flows.length} kept</h3>
+            <h3 className="mb-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">User flows · {all.flows.filter((f) => !r.hiddenFlows?.includes(f.id)).length} of {all.flows.length} kept</h3>
             <ul className="space-y-1">
               {all.flows.map((f) => {
                 const off = r.hiddenFlows?.includes(f.id)
                 return (
                   <li key={f.id} className={cn("flex items-center gap-2 rounded-md px-1.5 py-1", off && "opacity-50")}>
-                    <input type="checkbox" checked={!off} onChange={() => toggle("hiddenFlows", f.id)} aria-label={`Keep ${f.title}`} className="accent-zinc-900" />
-                    <input value={r.flowTitles?.[f.id] || f.title} onChange={(ev) => name("flowTitles", f.id, ev.target.value, f.title)} aria-label={`Name of ${f.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px]" />
-                    <span className="text-muted-foreground shrink-0 text-[12px]">{f.screens} screens</span>
+                    <input type="checkbox" checked={!off} onChange={() => toggle("hiddenFlows", f.id)} aria-label={`Keep ${f.title}`} className="accent-primary" />
+                    <input value={r.flowTitles?.[f.id] || f.title} onChange={(ev) => name("flowTitles", f.id, ev.target.value, f.title)} aria-label={`Name of ${f.title}`} className="hover:border-border focus:border-border min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-ui" />
+                    <span className="text-muted-foreground shrink-0 text-xs">{f.screens} screens</span>
                   </li>
                 )
               })}
@@ -111,8 +111,8 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t p-3">
-        {err && <span className="w-full text-xs text-red-700">{err}</span>}
-        <span className="text-muted-foreground mr-auto min-w-0 basis-48 text-[12px]">Saved in the project, for everyone. The repo is not changed.</span>
+        {err && <span className="w-full text-xs text-danger">{err}</span>}
+        <span className="text-muted-foreground mr-auto min-w-0 basis-48 text-xs">Saved in the project, for everyone. The repo is not changed.</span>
         <button onClick={() => void save(false)} disabled={saving} className="hover:bg-accent rounded-md border px-2.5 py-1 text-xs font-medium">Save</button>
         <button onClick={() => void save(true)} disabled={saving} className="bg-foreground text-background flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium">
           {saving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Save, setup reviewed

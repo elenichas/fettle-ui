@@ -160,7 +160,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
   const root = rootRef.current
   const rootRect = root?.getBoundingClientRect()
   return (
-    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 z-5 overflow-hidden" aria-hidden="true">
       {/* what each person has selected: a ring in their colour, with their name */}
       {root &&
         rootRect &&
@@ -172,7 +172,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
             const r = el.getBoundingClientRect()
             return (
               <div key={`sel-${p.session}`} className="absolute rounded-md" style={{ left: r.left - rootRect.left - 4, top: r.top - rootRect.top - 4, width: r.width + 8, height: r.height + 8, boxShadow: `0 0 0 2px ${p.color}` }}>
-                <span className="absolute -top-5 right-0 rounded px-1.5 text-[11px] leading-5 font-medium text-white" style={{ background: p.color }}>
+                <span className="absolute -top-5 right-0 rounded px-1.5 text-2xs leading-5 font-medium text-on-status" style={{ background: p.color }}>
                   {p.name}
                 </span>
               </div>
@@ -188,7 +188,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
               <svg width="18" height="20" viewBox="0 0 18 20" className="drop-shadow-sm">
                 <path d="M1 1l6.5 17 2.6-7.1L17 8.2z" fill={p.color} stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
-              <span className="absolute top-4 left-3 rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow-sm" style={{ background: p.color }}>
+              <span className="absolute top-4 left-3 rounded-md px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-on-status shadow-sm" style={{ background: p.color }}>
                 {p.name}
               </span>
             </div>
@@ -202,7 +202,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
 
 function Avatar({ name, color, ring, size = 28 }: { name: string; color: string; ring?: boolean; size?: number }) {
   return (
-    <span className={cn("grid shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white", ring && "ring-background ring-2")} style={{ background: color, width: size, height: size }}>
+    <span className={cn("grid shrink-0 place-items-center rounded-full text-2xs font-semibold text-on-status", ring && "ring-background ring-2")} style={{ background: color, width: size, height: size }}>
       {initials(name)}
     </span>
   )

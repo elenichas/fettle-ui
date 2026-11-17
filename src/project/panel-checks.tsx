@@ -65,15 +65,15 @@ function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; 
   }
   return (
     <span className="relative shrink-0">
-      <button onClick={() => setOpen((o) => !o)} className={button ?? "text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-[12px] font-medium"} aria-expanded={open} title="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
+      <button onClick={() => setOpen((o) => !o)} className={button ?? "text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-xs font-medium"} aria-expanded={open} title="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
         {label}
       </button>
       {open && (
         <span className="bg-popover absolute top-full right-0 z-10 mt-1 flex w-56 flex-col rounded-lg border p-1 shadow-lg">
           {(["checked", "accepted", "not-an-issue"] as const).map((st) => (
-            <button key={st} onClick={() => pick(st)} className="hover:bg-accent rounded-md px-2 py-1.5 text-left text-[12px]">
+            <button key={st} onClick={() => pick(st)} className="hover:bg-accent rounded-md px-2 py-1.5 text-left text-xs">
               <span className="block font-medium">{DISPOSITION_LABEL[st]}</span>
-              <span className="text-muted-foreground block text-[12px] leading-snug">
+              <span className="text-muted-foreground block text-xs leading-snug">
                 {st === "checked" ? "I looked at it at every width; it reads fine." : st === "accepted" ? "A real gap, kept on purpose. Needs a reason." : "The check is wrong here. Needs a reason."}
               </span>
             </button>
@@ -93,7 +93,7 @@ export type Settler = { get: (text: string) => Disposition | undefined; set: (te
 /** A finding in few words: the kind and type are already said by the card and row it is in. */
 function shortText(text: string): string {
   const t = text.replace(/^(Accessibility|Lint|Consistency): /, "")
-  // shadcn lint: '"text-[15px]" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px).'
+  // shadcn lint: '"text-md" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px).'
   const same = /^"([^"]+)" hardcodes an off-token value\. Use "([^"]+)" instead/.exec(t)
   if (same) return `${same[1]} → ${same[2]} (same value)`
   // the step Autofix snaps to (the nearer one; the larger on a tie), as Autofix will write it
@@ -114,15 +114,15 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
     <>
       <ul className="space-y-1.5">
         {(all ? notes : notes.slice(0, limit)).map((f, i) => {
-          const L = struck ? { icon: Check, className: "text-emerald-600" } : LEVEL_ICON[f.level]
+          const L = struck ? { icon: Check, className: "text-success" } : LEVEL_ICON[f.level]
           const src = struck ? null : ruleSource(f.text)
           return (
-            <li key={i} className="group/item flex items-start gap-2 text-[13px] leading-snug" title={src ? `${src === "WCAG" ? "A WCAG requirement" : "One of the product's own design rules"}` : undefined}>
+            <li key={i} className="group/item flex items-start gap-2 text-ui leading-snug" title={src ? `${src === "WCAG" ? "A WCAG requirement" : "One of the product's own design rules"}` : undefined}>
               <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
-              <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-zinc-300")}>
+              <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-border")}>
                 {shortText(f.text)}
                 {!struck && newSince(f.text) && (
-                  <span className="ml-1.5 rounded bg-red-600 px-1 py-px text-[12px] font-semibold text-white" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
+                  <span className="ml-1.5 rounded bg-danger px-1 py-px text-xs font-semibold text-on-status" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
                     New in {newSince(f.text)!.commit}
                   </span>
                 )}
@@ -151,21 +151,21 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
   if (!list.length) return null
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
         <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Settled by a reviewer · {list.length}
       </summary>
       <ul className="mt-2 space-y-1.5">
         {list.map(([k, d]) => (
-          <li key={k} className="flex gap-2 text-[12.5px] leading-snug">
-            <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+          <li key={k} className="flex gap-2 text-xs leading-snug">
+            <Check className="mt-0.5 size-3.5 shrink-0 text-success" />
             <span className="min-w-0 flex-1">
               <span className="text-muted-foreground">{k}</span>
-              <span className="block text-[12px]">
+              <span className="block text-xs">
                 <b>{DISPOSITION_LABEL[d.state]}</b>
                 {d.note && ` · ${d.note}`} <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
               </span>
             </span>
-            <button onClick={() => settle.set(k, null)} className="text-muted-foreground hover:text-foreground shrink-0 text-[12px] underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
+            <button onClick={() => settle.set(k, null)} className="text-muted-foreground hover:text-foreground shrink-0 text-xs underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
               Reopen
             </button>
           </li>
@@ -202,14 +202,14 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
         return (
           <section key={type?.id ?? "other"} className="space-y-2 px-3 py-2.5">
             <header className="flex items-center gap-2">
-              <h4 className="text-[13px] font-semibold">{type?.title ?? "Other notes"}</h4>
+              <h4 className="text-ui font-semibold">{type?.title ?? "Other notes"}</h4>
               <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
               <span className="ml-auto" />
-              {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-[12px] font-medium" />}
+              {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" />}
               <button
                 disabled={!can}
                 onClick={() => (go ? onSuggest?.(go) : can && onSuggest?.("autofix"))}
-                className={cn("flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium disabled:cursor-default", R.className)}
+                className={cn("flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium disabled:cursor-default", R.className)}
                 title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {route === "ai" ? "AI fix…" : R.label}
@@ -230,7 +230,7 @@ function KindCard({ kind, n, children }: { kind: FindingKind; n: number; childre
     <section className="overflow-hidden rounded-lg border">
       <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2" title={KINDS[kind].hint}>
         <span className={cn("size-2 shrink-0 rounded-full", KINDS[kind].dot)} aria-hidden="true" />
-        <h3 className="text-[13px] font-semibold">{KINDS[kind].heading}</h3>
+        <h3 className="text-ui font-semibold">{KINDS[kind].heading}</h3>
         <span className="text-muted-foreground text-xs tabular-nums">{n}</span>
       </header>
       {children}
@@ -246,7 +246,7 @@ function ScanByWidth({ r, before }: { r?: A11yResult; before?: A11yResult }) {
   // the same words as the frame's chip: failing, or passing with some to check by eye
   const eye = (vp?: string) => new Set(r.findings.filter((f) => f.level === "warn" && (!vp || f.viewport === vp)).map((f) => `${f.check}${f.what}`)).size
   const chip = (label: string, n: number, w: number) => (
-    <span key={label} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", n ? "bg-red-500/15 text-red-600" : w ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
+    <span key={label} className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", n ? "bg-danger/10 text-danger" : w ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>
       {label === "All widths" ? "Accessibility" : `Accessibility at ${label.toLowerCase()} width`}: {n ? `${n} failing` : w ? `pass · ${w} to check by eye` : "pass"}
     </span>
   )
@@ -302,7 +302,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
       <ThemeChecks
         project={project}
         notes={drift}
-        settle={(texts) => <Settle texts={texts} settle={settle} label={texts.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-[12px] font-medium" />}
+        settle={(texts) => <Settle texts={texts} settle={settle} label={texts.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-7 items-center rounded-md border px-2 text-xs font-medium" />}
       />
     ) : null
     body = themeView ? (
@@ -330,10 +330,10 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
           </div>
         ) : (
           <>
-          <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+          <p className="flex items-center gap-1.5 text-ui font-medium text-success">
             <Check className="size-3.5" /> No issues: every check passes, or what was found is settled.
           </p>
-          <details className="text-muted-foreground mt-2 text-[12px]">
+          <details className="text-muted-foreground mt-2 text-xs">
             <summary className="cursor-pointer">What was checked</summary>
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4 leading-snug">
               <li>On the rendered component: text and graphics contrast, target size, accessible names, keyboard reach and Tab stops, focus in dialogs, text size, list and tab structure, fitting the screen.</li>
@@ -343,7 +343,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
           </details>
           </>
         )}
-        {reviewClosed && <p className="text-muted-foreground mt-2 text-[12px]">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
+        {reviewClosed && <p className="text-muted-foreground mt-2 text-xs">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
       </div>
     )
   } else {
@@ -358,32 +358,32 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
     body = (
       <div className="space-y-5">
         <div>
-          <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Still open in the fix · {draftNotes === null ? "…" : open.length}</h3>
+          <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Still open in the fix · {draftNotes === null ? "…" : open.length}</h3>
           {draftNotes === null ? (
-            <p className="text-muted-foreground text-[13px]">Re-checking the fix…</p>
+            <p className="text-muted-foreground text-ui">Re-checking the fix…</p>
           ) : open.length ? (
             <div className="overflow-hidden rounded-lg border">
               <Grouped notes={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
             </div>
           ) : (
-            <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+            <p className="flex items-center gap-1.5 text-ui font-medium text-success">
               <Check className="size-3.5" /> No issues in the fix: every check passes.
             </p>
           )}
         </div>
         {!!unchecked.length && (
           <div>
-            <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Review notes to confirm · {unchecked.length}</h3>
-            <p className="text-muted-foreground mb-2 text-[12px] leading-snug">No rule can re-check these. Look at the fix and settle each one (it is closed automatically once the fix is merged).</p>
+            <h3 className="mb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Review notes to confirm · {unchecked.length}</h3>
+            <p className="text-muted-foreground mb-2 text-xs leading-snug">No rule can re-check these. Look at the fix and settle each one (it is closed automatically once the fix is merged).</p>
             <NoteList notes={unchecked} limit={20} settle={settle} />
           </div>
         )}
         {!!inherited.length && (
           <details className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
               <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Already in the original · {inherited.length}
             </summary>
-            <p className="text-muted-foreground mt-1 text-[12px] leading-snug">The fix did not introduce these, so they do not count against it. Fix them in their own round if they matter.</p>
+            <p className="text-muted-foreground mt-1 text-xs leading-snug">The fix did not introduce these, so they do not count against it. Fix them in their own round if they matter.</p>
             <div className="mt-2">
               <NoteList notes={inherited.map((n) => ({ ...n, text: n.text.replace(/ \(already in the original\)$/, "") }))} limit={20} />
             </div>
@@ -391,7 +391,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
         )}
         {!!resolved.length && (
           <details className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
               <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Fixed · {resolved.length}
             </summary>
             <div className="mt-2">
@@ -410,7 +410,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
       {/* a fix: how the live checks compare with the original's */}
       {fixed && (
         <section>
-          <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Live accessibility checks · the fix</h3>
+          <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Live accessibility checks · the fix</h3>
           <ScanByWidth r={a11y?.draft} before={a11y?.current} />
         </section>
       )}

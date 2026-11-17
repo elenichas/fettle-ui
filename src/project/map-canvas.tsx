@@ -235,7 +235,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
           ))}
           <span className="bg-border mx-0.5 h-5 w-px" />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
+            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap", withFixes ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}>
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
@@ -253,7 +253,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         extra={selected && <button aria-label="Centre the selected screen (C)" title="Centre the selected screen (C)" onClick={() => centre(selected)} className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md [&_svg]:size-4"><LocateFixed /></button>}
       />
       {!live && (
-        <p className="bg-background/90 text-muted-foreground pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1.5 text-[12px] shadow-sm backdrop-blur">Zoom in to see the live screens</p>
+        <p className="bg-background/90 text-muted-foreground pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur">Zoom in to see the live screens</p>
       )}
 
       <AnimatePresence>
@@ -292,7 +292,7 @@ function TB({ label, onClick, active, children }: { label: string; onClick: () =
 function KindChip({ node }: { node: MapNode }) {
   if (node.kind === "page" && node.kindGuessed) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold", node.kindGuessed ? "border border-dashed border-zinc-400 text-zinc-600" : "bg-zinc-800 text-white")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
+    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", node.kindGuessed ? "border border-dashed border-input text-muted-foreground" : "bg-foreground text-background")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
       {SCREEN_KIND_LABEL[node.kind]}
     </span>
   )
@@ -311,7 +311,7 @@ function Edges({ edges, view, dim }: { edges: ReturnType<typeof layout>["edges"]
         <defs>
           {(["ok", "changed"] as const).map((m) => (
             <marker key={m} id={`map-arrow-${m}`} viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-              <path d="M1 1 L10 6 L1 11" fill="none" stroke={m === "changed" ? "#ef4444" : "#a1a1aa"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M1 1 L10 6 L1 11" fill="none" stroke={m === "changed" ? "var(--danger)" : "var(--muted-foreground)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </marker>
           ))}
         </defs>
@@ -322,7 +322,7 @@ function Edges({ edges, view, dim }: { edges: ReturnType<typeof layout>["edges"]
               key={l.edge.id}
               d={l.d}
               fill="none"
-              stroke={changed ? "#ef4444" : "#a1a1aa"}
+              stroke={changed ? "var(--danger)" : "var(--muted-foreground)"}
               strokeWidth={Math.max(3, 2 / zoom)}
               strokeDasharray={changed ? `${12 / Math.min(zoom * 2, 1)} ${10 / Math.min(zoom * 2, 1)}` : undefined}
               markerEnd={`url(#map-arrow-${changed ? "changed" : "ok"})`}
@@ -335,12 +335,12 @@ function Edges({ edges, view, dim }: { edges: ReturnType<typeof layout>["edges"]
       {edges.filter((l) => zoom >= 0.3 || (focusing && !dim(l.edge))).map((l) => (
         <div
           key={l.edge.id}
-          className={cn("pointer-events-none absolute w-max -translate-x-1/2 -translate-y-1/2 rounded-md border bg-white/95 px-2 py-1 text-center text-[13px] leading-tight shadow-sm", l.edge.state === "changed" && "border-red-300 text-red-700", dim(l.edge) && "opacity-20")}
+          className={cn("pointer-events-none absolute w-max -translate-x-1/2 -translate-y-1/2 rounded-md border bg-card/95 px-2 py-1 text-center text-ui leading-tight shadow-sm", l.edge.state === "changed" && "border-danger/40 text-danger", dim(l.edge) && "opacity-20")}
           style={{ left: l.label.x, top: l.label.y, maxWidth: (GAP_X - 60) / k, transform: `scale(${k})` }}
           title={l.edge.vias.map((v) => `${v.call} · ${v.file}`).join("\n")}
         >
           <span className="font-medium">{l.edge.action || "Next"}</span>
-          {l.edge.state === "changed" && <span className="block text-[12px] font-semibold">Changed in the repo: trace again</span>}
+          {l.edge.state === "changed" && <span className="block text-xs font-semibold">Changed in the repo: trace again</span>}
         </div>
       ))}
     </>
@@ -350,10 +350,10 @@ function Edges({ edges, view, dim }: { edges: ReturnType<typeof layout>["edges"]
 /** Somewhere a flow leads that the canvas cannot show. */
 function EndNode({ node, box, selected, onSelect }: { node: MapNode; box: Box; selected: boolean; onSelect: () => void }) {
   return (
-    <div data-frame={node.id} onPointerDown={onSelect} className={cn("text-muted-foreground grid place-items-center rounded-xl border-4 border-dashed bg-zinc-50 p-6 text-center", selected && "border-[#0d99ff]")} style={{ height: box.h }}>
+    <div data-frame={node.id} onPointerDown={onSelect} className={cn("text-muted-foreground grid place-items-center rounded-xl border-4 border-dashed bg-muted/50 p-6 text-center", selected && "border-selection")} style={{ height: box.h }}>
       <div style={{ transform: `scale(min(calc(${labelScaleCss(2.4)} / 1.6), 1.8))` }}>
-        <div className="text-[22px] leading-snug font-semibold text-zinc-700">{node.title}</div>
-        <div className="mt-1 text-[15px]">Not on the canvas</div>
+        <div className="text-2xl leading-snug font-semibold text-foreground">{node.title}</div>
+        <div className="mt-1 text-md">Not on the canvas</div>
       </div>
     </div>
   )
@@ -387,7 +387,7 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
         <span className="tabular-nums">{total ? `${traced} of ${total} transitions traced` : "No transitions found to trace"}</span>
         {total > 0 && (
           <span className="bg-muted h-1.5 w-14 overflow-hidden rounded-full" aria-hidden>
-            <span className={cn("block h-full rounded-full", pct === 1 ? "bg-emerald-500" : pct >= 0.6 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${pct * 100}%` }} />
+            <span className={cn("block h-full rounded-full", pct === 1 ? "bg-success" : pct >= 0.6 ? "bg-warning" : "bg-danger")} style={{ width: `${pct * 100}%` }} />
           </span>
         )}
       </button>
@@ -406,18 +406,18 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
               return (
                 <li key={k} className="hover:bg-accent/60 flex items-start gap-2 rounded-md px-2 py-2">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-[12.5px] font-semibold">{g.call}</span>
-                    <span className="text-muted-foreground block truncate font-mono text-[12px]">
+                    <span className="block truncate font-mono text-xs font-semibold">{g.call}</span>
+                    <span className="text-muted-foreground block truncate font-mono text-xs">
                       {g.file}:{g.lines.join(", ")}
                       {g.inside && ` · in ${g.inside}`}
                     </span>
                     {near && (
-                      <button onClick={() => (setOpen(false), onGo(near.id))} className="mt-0.5 text-[12px] font-medium text-sky-700 hover:underline">
+                      <button onClick={() => (setOpen(false), onGo(near.id))} className="mt-0.5 text-xs font-medium text-info hover:underline">
                         On {near.title}
                       </button>
                     )}
                   </span>
-                  <button onClick={() => void copy(g)} className="hover:bg-background flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[12px] font-medium" title="Copy a flow for this transition, to paste into flows.ts">
+                  <button onClick={() => void copy(g)} className="hover:bg-background flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium" title="Copy a flow for this transition, to paste into flows.ts">
                     {copied === k ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied === k ? "Copied" : "Copy as flow"}
                   </button>
                 </li>
@@ -454,14 +454,14 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
   const outgoing = graph.edges.filter((e) => e.from === node.id)
   // components this screen is built from that the Components canvas shows (itself first)
   const parts = node.component ? [...builtFrom(project, node.component)].filter((n) => entries[n]).sort((a, b) => Number(b === node.component) - Number(a === node.component)) : []
-  const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+  const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const Step = ({ e, other }: { e: MapEdge; other: string }) => (
-    <li className="flex items-start gap-2 text-[13px] leading-snug">
+    <li className="flex items-start gap-2 text-ui leading-snug">
       <span className="min-w-0 flex-1">
-        <span className={cn(e.state === "changed" && "text-red-700")}>{e.action || "Next"}</span> <span className="text-muted-foreground">·</span>{" "}
-        <button onClick={() => onGo(other)} className="font-medium text-sky-700 hover:underline">{title(other)}</button>
+        <span className={cn(e.state === "changed" && "text-danger")}>{e.action || "Next"}</span> <span className="text-muted-foreground">·</span>{" "}
+        <button onClick={() => onGo(other)} className="font-medium text-info hover:underline">{title(other)}</button>
         {e.vias.map((v) => (
-          <span key={`${v.file}${v.call}`} className={cn("block font-mono text-[12px]", e.state === "changed" ? "text-red-600" : "text-muted-foreground")}>
+          <span key={`${v.file}${v.call}`} className={cn("block font-mono text-xs", e.state === "changed" ? "text-danger" : "text-muted-foreground")}>
             {v.call} · {v.file.split("/").pop()}
             {e.state === "changed" && " · no longer in the repo"}
           </span>
@@ -491,13 +491,13 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
           <h3 className={h}>{node.terminal ? "Reached from" : "In these flows"}</h3>
           <ul className="space-y-1.5">
             {node.at.map((a) => (
-              <li key={`${a.flow}/${a.screen}`} className="flex items-center gap-2 text-[13px]">
+              <li key={`${a.flow}/${a.screen}`} className="flex items-center gap-2 text-ui">
                 <Workflow className="text-muted-foreground size-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
                   {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
                 </span>
                 {!node.terminal && (
-                  <button onClick={() => openScreen(`${a.flow}/${a.screen}`)} className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline">
+                  <button onClick={() => openScreen(`${a.flow}/${a.screen}`)} className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-info hover:underline">
                     Open in Flows <ArrowUpRight className="size-3.5" />
                   </button>
                 )}
@@ -523,22 +523,22 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
             <h3 className={h}>Built from</h3>
             <ul className="space-y-1">
               {parts.slice(0, 16).map((n) => (
-                <li key={n} className="flex items-center gap-2 text-[13px]">
+                <li key={n} className="flex items-center gap-2 text-ui">
                   <span className="min-w-0 flex-1 truncate font-medium">{n}</span>
-                  <span className="text-muted-foreground shrink-0 text-[12px]">{n === node.component ? "this screen" : `${uses(n)} use${uses(n) === 1 ? "" : "s"}`}</span>
-                  <button onClick={() => onOpen(entries[n])} className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline">
+                  <span className="text-muted-foreground shrink-0 text-xs">{n === node.component ? "this screen" : `${uses(n)} use${uses(n) === 1 ? "" : "s"}`}</span>
+                  <button onClick={() => onOpen(entries[n])} className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-info hover:underline">
                     Open component <ArrowUpRight className="size-3.5" />
                   </button>
                 </li>
               ))}
             </ul>
-            {parts.length > 16 && <p className="text-muted-foreground mt-1 text-[12px]">and {parts.length - 16} more</p>}
+            {parts.length > 16 && <p className="text-muted-foreground mt-1 text-xs">and {parts.length - 16} more</p>}
           </section>
         )}
         {!node.terminal && !!node.drive.length && (
           <section>
             <h3 className={h}>Presses from the start</h3>
-            <p className="text-muted-foreground font-mono text-[12px] leading-relaxed break-words">{node.base} › {node.drive.join(" › ")}</p>
+            <p className="text-muted-foreground font-mono text-xs leading-relaxed break-words">{node.base} › {node.drive.join(" › ")}</p>
           </section>
         )}
       </div>

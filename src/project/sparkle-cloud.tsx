@@ -27,8 +27,8 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
   const size = Math.max(200, Math.min(width * 0.62, 440))
   if (reduce)
     return (
-      <motion.div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-white/70 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-        <span className="text-2xl font-medium text-fuchsia-700">{label}</span>
+      <motion.div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-card/70 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <span className="text-2xl font-medium text-primary">{label}</span>
       </motion.div>
     )
   return (
@@ -41,7 +41,7 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
     >
       {/* dreamy veil over the old component */}
       <motion.div
-        className="absolute inset-0 backdrop-blur-[3px]"
+        className="absolute inset-0 backdrop-blur-xs"
         style={{ background: "radial-gradient(120% 80% at 50% 22%, rgb(255 255 255 / 0.72), rgb(250 245 255 / 0.5) 55%, rgb(236 254 255 / 0.35))" }}
         exit={{ opacity: 0, transition: { duration: 0.6, delay: 0.2 } }}
       />
@@ -116,7 +116,7 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
         ))}
       </div>
       <motion.div
-        className="absolute inset-x-0 text-center font-medium tracking-tight text-fuchsia-800"
+        className="absolute inset-x-0 text-center font-medium tracking-tight text-primary"
         style={{ top: `calc(min(16%, 150px) + ${size * 0.62 + size * 0.12}px)`, fontSize: Math.max(18, size * 0.075) }}
         animate={{ opacity: [0.55, 1, 0.55] }}
         transition={{ duration: 1.6, repeat: Infinity }}

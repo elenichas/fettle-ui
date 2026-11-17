@@ -238,7 +238,7 @@ export function BackgroundChecks({ project }: { project: Project }) {
       <div ref={host} aria-hidden="true" />
       {left > 0 && (
         <Notice order={20}>
-          <div className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] shadow-sm" role="status" title="Every component is checked for accessibility issues in a hidden frame, so the Audit and the Components canvas list them without you opening each one. A component that only exists inside the app is looked for on the user-flow screens it appears on. The Components and Audit tabs show a blue dot until this is done.">
+          <div className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs shadow-sm" role="status" title="Every component is checked for accessibility issues in a hidden frame, so the Audit and the Components canvas list them without you opening each one. A component that only exists inside the app is looked for on the user-flow screens it appears on. The Components and Audit tabs show a blue dot until this is done.">
             <LoaderCircle className={cn("size-3", !progress.paused && "animate-spin")} />
             <span>
               {progress.paused
@@ -251,11 +251,11 @@ export function BackgroundChecks({ project }: { project: Project }) {
       )}
       {progress.failed.length > 0 && left === 0 && (
         <Notice order={21}>
-          <div className="flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[12px] text-amber-900 shadow-sm" role="status">
+          <div className="flex items-center gap-2 rounded-full border border-warning/40 bg-warning/5 px-2.5 py-1 text-xs text-warning shadow-sm" role="status">
             <span title={progress.failed.join(", ")}>
               {progress.failed.length} background check{progress.failed.length === 1 ? "" : "s"} could not be saved, so {progress.failed.length === 1 ? "it does" : "they do"} not count yet
             </span>
-            <button onClick={() => setRound((n) => n + 1)} className="rounded-md border border-amber-300 bg-white px-1.5 font-medium hover:bg-amber-100">
+            <button onClick={() => setRound((n) => n + 1)} className="rounded-md border border-warning/40 bg-card px-1.5 font-medium hover:bg-warning/10">
               Retry
             </button>
           </div>

@@ -64,7 +64,7 @@ class Recover extends Component<{ children: ReactNode }, { error: Error | null }
         <p className="text-muted-foreground mt-2 leading-snug">
           Something it reads did not have the shape it expects. That is often a review file in <code>src/projects/{parsePath(location.pathname).project}/review/</code> edited by hand or by another tool. Nothing was changed.
         </p>
-        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-[12px] whitespace-pre-wrap">{this.state.error.message}</pre>
+        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">{this.state.error.message}</pre>
         <button onClick={() => location.reload()} className="bg-foreground text-background mt-3 rounded-md px-3 py-1.5 font-medium">
           Reload
         </button>

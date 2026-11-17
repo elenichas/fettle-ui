@@ -70,8 +70,8 @@ export function BadgeLegend({ right = 12 }: { right?: number }) {
         <section aria-label="What the badges mean" className="bg-background/95 w-[min(300px,calc(100vw-24px))] rounded-xl border p-2.5 shadow-lg backdrop-blur">
           <header className="mb-1.5 flex items-center gap-1.5">
             <Info className="text-muted-foreground size-3.5" />
-            <h2 className="text-[12.5px] font-semibold">Badges</h2>
-            <span className="text-muted-foreground text-[11px]">hover for more</span>
+            <h2 className="text-xs font-semibold">Badges</h2>
+            <span className="text-muted-foreground text-2xs">hover for more</span>
             <button onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground hover:bg-accent hover:text-foreground ml-auto flex size-5 items-center justify-center rounded">
               <ChevronDown className="size-3.5" />
             </button>
@@ -79,40 +79,40 @@ export function BadgeLegend({ right = 12 }: { right?: number }) {
           <div className="space-y-1.5">
             {GROUPS.map((g) => (
               <div key={g.title}>
-                <h3 className="text-muted-foreground mb-0.5 text-[10px] font-semibold tracking-wide uppercase">{g.title}</h3>
+                <h3 className="text-muted-foreground mb-0.5 text-2xs font-semibold tracking-wide uppercase">{g.title}</h3>
                 <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
                   {g.rows.map((r) => (
                     <li key={r.b.text} className="flex min-w-0 items-center gap-1" title={r.b.hint}>
                       {r.merge ? (
-                        <span className="shrink-0 rounded-full border border-violet-300 bg-violet-50 px-1.5 text-[10.5px] font-semibold whitespace-nowrap text-violet-700">{r.b.text}</span>
+                        <span className="shrink-0 rounded-full border border-primary/40 bg-primary/5 px-1.5 text-2xs font-semibold whitespace-nowrap text-primary">{r.b.text}</span>
                       ) : (
-                        <BadgeView b={r.b} className="px-1.5 py-0 text-[10.5px]" />
+                        <BadgeView b={r.b} className="px-1.5 py-0 text-2xs" />
                       )}
-                      <span className="text-muted-foreground truncate text-[10.5px]">{r.short}</span>
+                      <span className="text-muted-foreground truncate text-2xs">{r.short}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
             <div>
-              <h3 className="text-muted-foreground mb-0.5 text-[10px] font-semibold tracking-wide uppercase">Outlines</h3>
+              <h3 className="text-muted-foreground mb-0.5 text-2xs font-semibold tracking-wide uppercase">Outlines</h3>
               <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
                 <li className="flex items-center gap-1.5" title="Changed or sent: main does not have it yet">
-                  <span className="h-3.5 w-6 shrink-0 rounded outline-2 outline-offset-1 outline-amber-400 outline-dashed" aria-hidden />
-                  <span className="text-muted-foreground text-[10.5px]">not in main</span>
+                  <span className="h-3.5 w-6 shrink-0 rounded outline-2 outline-offset-1 outline-warning/60 outline-dashed" aria-hidden />
+                  <span className="text-muted-foreground text-2xs">not in main</span>
                 </li>
                 <li className="flex items-center gap-1.5" title="The frame shows your change, not the repo's code">
-                  <span className="h-3.5 w-6 shrink-0 rounded border-2 border-fuchsia-400" aria-hidden />
-                  <span className="text-muted-foreground text-[10.5px]">your change</span>
+                  <span className="h-3.5 w-6 shrink-0 rounded border-2 border-primary/60" aria-hidden />
+                  <span className="text-muted-foreground text-2xs">your change</span>
                 </li>
               </ul>
             </div>
           </div>
         </section>
       ) : (
-        <button onClick={() => setOpen(true)} className="bg-background/90 hover:bg-accent flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-[12.5px] font-medium shadow-sm backdrop-blur" title="What the badges mean">
+        <button onClick={() => setOpen(true)} className="bg-background/90 hover:bg-accent flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium shadow-sm backdrop-blur" title="What the badges mean">
           <span className="flex -space-x-0.5" aria-hidden>
-            {(["bg-violet-500", "bg-emerald-500", "bg-red-500", "bg-sky-500", "bg-zinc-400"] as const).map((c) => (
+            {(["bg-primary", "bg-success", "bg-danger", "bg-info", "bg-muted-foreground/40"] as const).map((c) => (
               <span key={c} className={cn("ring-background size-2.5 rounded-full ring-2", c)} />
             ))}
           </span>

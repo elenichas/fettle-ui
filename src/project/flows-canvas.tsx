@@ -161,7 +161,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           {!!notMapped.length && (
             <section className="max-w-5xl">
               <h2 className="text-5xl font-semibold tracking-tight">Not mapped yet · {notMapped.length}</h2>
-              <p className="text-zinc-600 dark:text-zinc-300 mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
+              <p className="text-muted-foreground mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
               <ul className="mt-8 grid grid-cols-2 gap-x-12 gap-y-3 font-mono text-2xl">
                 {notMapped.map((n, i) => (
                   // one line can move the user more than one way (two links on line 56)
@@ -202,7 +202,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           ))}
           <span className="bg-border mx-0.5 h-5 w-px" />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
+            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap", withFixes ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}>
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
@@ -274,7 +274,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
         <div className="text-muted-foreground flex items-center gap-4 text-3xl font-medium tabular-nums">
           Flow {index} · {flow.screens.length} screens
           {project.setup?.flowsBy && (
-            <span className={cn("rounded-xl px-3 py-1 text-2xl font-semibold", project.setup.flowsBy === "ai" ? "bg-fuchsia-500/10 text-fuchsia-700" : "bg-zinc-200/70 text-zinc-700")} title={project.setup.flowsBy === "ai" ? "Traced by AI (Claude) during onboarding, then driven and checked by the canvas" : "Read from the links in the code (no AI), then driven and checked by the canvas"}>
+            <span className={cn("rounded-xl px-3 py-1 text-2xl font-semibold", project.setup.flowsBy === "ai" ? "bg-primary/10 text-primary" : "bg-muted/70 text-foreground")} title={project.setup.flowsBy === "ai" ? "Traced by AI (Claude) during onboarding, then driven and checked by the canvas" : "Read from the links in the code (no AI), then driven and checked by the canvas"}>
               {project.setup.flowsBy === "ai" ? "Traced by AI" : "From the code"}
             </span>
           )}
@@ -291,13 +291,13 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
             <div key={s.id} className="flex items-start">
               {i > 0 && (
                 <div className="flex shrink-0 flex-col items-center px-3" style={{ width: ARROW, marginTop: Math.min(vp.h * 0.36, 300) }}>
-                  <span className={cn("mb-3 text-center text-[22px] leading-tight font-medium", stale && "text-red-600")}>{s.action}</span>
+                  <span className={cn("mb-3 text-center text-2xl leading-tight font-medium", stale && "text-danger")}>{s.action}</span>
                   <svg width={ARROW - 24} height="24" viewBox={`0 0 ${ARROW - 24} 24`} aria-hidden>
-                    <path d={`M2 12 H${ARROW - 34}`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" className={stale ? "text-red-500" : "text-zinc-400"} strokeDasharray={stale ? "8 8" : undefined} />
-                    <path d={`M${ARROW - 46} 3 L${ARROW - 30} 12 L${ARROW - 46} 21`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" className={stale ? "text-red-500" : "text-zinc-400"} />
+                    <path d={`M2 12 H${ARROW - 34}`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" className={stale ? "text-danger" : "text-muted-foreground"} strokeDasharray={stale ? "8 8" : undefined} />
+                    <path d={`M${ARROW - 46} 3 L${ARROW - 30} 12 L${ARROW - 46} 21`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" className={stale ? "text-danger" : "text-muted-foreground"} />
                   </svg>
-                  {s.via && <span className="text-muted-foreground mt-3 text-center font-mono text-[15px] leading-tight break-all">{s.via.call}</span>}
-                  {stale && <span className="mt-2 rounded-full bg-red-500/15 px-2.5 py-1 text-center text-[15px] font-semibold text-red-700">Changed in the repo: trace again</span>}
+                  {s.via && <span className="text-muted-foreground mt-3 text-center font-mono text-md leading-tight break-all">{s.via.call}</span>}
+                  {stale && <span className="mt-2 rounded-full bg-danger/10 px-2.5 py-1 text-center text-md font-semibold text-danger">Changed in the repo: trace again</span>}
                 </div>
               )}
               <div>
@@ -324,12 +324,12 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
                 {!!exits.length && (
                   <ul className="mt-5 space-y-2" style={{ width: vp.w }}>
                     {exits.map((x) => (
-                      <li key={x.label} className="flex items-start gap-2 text-[19px] leading-snug">
+                      <li key={x.label} className="flex items-start gap-2 text-xl leading-snug">
                         <CornerDownRight className="text-muted-foreground mt-1 size-5 shrink-0" />
                         <span>
                           <span className="font-medium">{x.label}</span> <span className="text-muted-foreground">→</span>{" "}
                           {x.toScreen ? (
-                            <button onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)} className="text-sky-700 underline underline-offset-4">
+                            <button onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)} className="text-info underline underline-offset-4">
                               {x.to}
                             </button>
                           ) : (
@@ -354,7 +354,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
 function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
-  const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+  const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   return (
     <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[400px] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
@@ -376,15 +376,15 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
         {pinned && !!pinned.chain.length && (
           <section>
             <h3 className={h}>You clicked</h3>
-            <p className="text-[13px]">{pinned.label}</p>
+            <p className="text-ui">{pinned.label}</p>
             <ol className="mt-2 space-y-1">
               {pinned.chain.map((c, i) => (
-                <li key={`${c.name}${i}`} className="flex items-center gap-2 text-[13px]" style={{ paddingLeft: Math.min(i, 5) * 10 }}>
-                  <span className="text-muted-foreground text-[12px]">{i === 0 ? "is" : "in"}</span>
+                <li key={`${c.name}${i}`} className="flex items-center gap-2 text-ui" style={{ paddingLeft: Math.min(i, 5) * 10 }}>
+                  <span className="text-muted-foreground text-xs">{i === 0 ? "is" : "in"}</span>
                   <span className="font-medium">{c.name}</span>
-                  <span className="text-muted-foreground text-[12px]">{c.library ? "library" : c.file.split("/").pop()}</span>
+                  <span className="text-muted-foreground text-xs">{c.library ? "library" : c.file.split("/").pop()}</span>
                   {entries[c.name] && (
-                    <button onClick={() => onOpen(entries[c.name])} className="ml-auto flex items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline">
+                    <button onClick={() => onOpen(entries[c.name])} className="ml-auto flex items-center gap-0.5 text-xs font-medium text-info hover:underline">
                       Open <ArrowUpRight className="size-3.5" />
                     </button>
                   )}
@@ -398,12 +398,12 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
           <h3 className={h}>How the user gets here</h3>
           <ol className="space-y-2">
             {path.map((s, i) => (
-              <li key={s.id} className="flex gap-2 text-[13px] leading-snug">
+              <li key={s.id} className="flex gap-2 text-ui leading-snug">
                 <span className="text-muted-foreground w-4 shrink-0 tabular-nums">{i + 1}</span>
                 <span>
                   {i === 0 ? <>Starts on <span className="font-medium">{s.title}</span></> : <>{s.action} → <span className="font-medium">{s.title}</span></>}
                   {s.via && (
-                    <span className={cn("block font-mono text-[12px]", viaState(project, s.via) === "changed" ? "text-red-600" : "text-muted-foreground")}>
+                    <span className={cn("block font-mono text-xs", viaState(project, s.via) === "changed" ? "text-danger" : "text-muted-foreground")}>
                       {s.via.call} · {s.via.file.split("/").pop()}
                       {viaState(project, s.via) === "changed" && " · no longer in the repo"}
                     </span>
@@ -412,8 +412,8 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
               </li>
             ))}
           </ol>
-          {state.driven && !state.driven.ok && <p className="mt-2 text-[12.5px] text-red-600">The canvas pressed {state.driven.done} of {screen.drive.length} controls, then found no “{state.driven.wanted}”. The app probably changed: trace this flow again.</p>}
-          {screen.note && <p className="text-muted-foreground mt-2 text-[12px] leading-snug">{screen.note}</p>}
+          {state.driven && !state.driven.ok && <p className="mt-2 text-xs text-danger">The canvas pressed {state.driven.done} of {screen.drive.length} controls, then found no “{state.driven.wanted}”. The app probably changed: trace this flow again.</p>}
+          {screen.note && <p className="text-muted-foreground mt-2 text-xs leading-snug">{screen.note}</p>}
         </section>
       </div>
     </motion.aside>

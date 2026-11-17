@@ -42,7 +42,7 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
   if (incoming)
     return (
       <Shell>
-        <LoaderCircle className="size-4 shrink-0 animate-spin text-sky-600" />
+        <LoaderCircle className="size-4 shrink-0 animate-spin text-info" />
         <span>
           <b>main moved:</b> “{incoming}”. Pulling and rescanning…
         </span>
@@ -53,7 +53,7 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
   const n = changes.added.length
   return (
     <Shell>
-      <GitCommitHorizontal className="size-4 shrink-0 text-sky-600" />
+      <GitCommitHorizontal className="size-4 shrink-0 text-info" />
       <span className="min-w-0">
         <b>{changes.commits.length === 1 ? "New commit on main" : `${changes.commits.length} new commits on main`}</b> · “{first.subject}” by {first.author}
         <span className="text-muted-foreground"> · {n ? `${n} new component${n > 1 ? "s" : ""} to review` : `${changes.changedFiles.length} files changed`}</span>
@@ -79,7 +79,7 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <Notice order={10}>
-      <motion.div initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} role="status" className="bg-background flex w-fit max-w-[min(720px,calc(100vw-24px))] items-center gap-2.5 rounded-xl border border-sky-300 px-3 py-2 text-sm shadow-lg">
+      <motion.div initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} role="status" className="bg-background flex w-fit max-w-[min(720px,calc(100vw-24px))] items-center gap-2.5 rounded-xl border border-info/40 px-3 py-2 text-sm shadow-lg">
         {children}
       </motion.div>
     </Notice>

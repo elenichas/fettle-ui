@@ -115,11 +115,11 @@ export function ProjectToolbar(p: Props) {
         )}
         {sep}
         <nav className="flex items-center gap-0.5" aria-label="Pages">
-          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[12px] tabular-nums">{counts(pg)}</span>))}
+          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-xs tabular-nums">{counts(pg)}</span>))}
           {review &&
             tab(
               review,
-              <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", p.reviewCount ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+              <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", p.reviewCount ? "bg-danger text-on-status" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
                 {p.reviewCount}
               </span>,
             )}
@@ -127,35 +127,35 @@ export function ProjectToolbar(p: Props) {
         {sep}
         <div className="flex items-center gap-0.5" role="group" aria-label="View">
           <ViewMenu icon={<current.icon className="size-4" />}>
-            <label className="flex items-center justify-between gap-3 text-[13px]">
+            <label className="flex items-center justify-between gap-3 text-ui">
               <span className="text-muted-foreground">Theme</span>
-              <select aria-label="Theme" value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 max-w-48 min-w-0 rounded-md border bg-transparent px-1.5 text-[13px] font-medium outline-none" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`}>
+              <select aria-label="Theme" value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 max-w-48 min-w-0 rounded-md border bg-transparent px-1.5 text-ui font-medium outline-none" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`}>
                 {p.themes.map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
               </select>
             </label>
             <div>
-              <p className="text-muted-foreground mb-1 text-[13px]">Width of screens and sheets</p>
+              <p className="text-muted-foreground mb-1 text-ui">Width of screens and sheets</p>
               <div className="grid grid-cols-2 gap-1">
                 {VIEWPORT_OPTIONS.map((v) => (
-                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px]", p.viewport === v.id ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
+                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-ui", p.viewport === v.id ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
                     <v.icon className="size-4" /> {v.label}
                   </button>
                 ))}
               </div>
             </div>
-            <label className="flex items-center gap-2 text-[13px]" title="Hide approved changes the repo does not have yet">
+            <label className="flex items-center gap-2 text-ui" title="Hide approved changes the repo does not have yet">
               <input type="checkbox" checked={p.onlyMain} onChange={() => p.setOnlyMain(!p.onlyMain)} className="accent-foreground" /> Show only what is in main
             </label>
-            <label className="flex items-center gap-2 text-[13px]">
+            <label className="flex items-center gap-2 text-ui">
               <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-foreground" /> Accessibility checks on the components
             </label>
           </ViewMenu>
-          <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-violet-500/15 text-violet-800" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
+          <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-primary/10 text-primary" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
             <ListFilter className="size-4 shrink-0" />
             <span className="sr-only">Show</span>
-            <select aria-label="Show components by where they stand" value={p.show} onChange={(e) => p.setShow(e.target.value as Show)} className="h-7 max-w-40 cursor-pointer rounded bg-transparent text-[13px] font-medium outline-none">
+            <select aria-label="Show components by where they stand" value={p.show} onChange={(e) => p.setShow(e.target.value as Show)} className="h-7 max-w-40 cursor-pointer rounded bg-transparent text-ui font-medium outline-none">
               {SHOWS.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.id === "all" ? "Show all" : s.label} ({p.showCounts[s.id]})
@@ -234,7 +234,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Export the decisions, or clear them">
         <ListChecks className="size-4" /> <span className="max-2xl:sr-only">Decisions</span>
-        <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{n}</span>
+        <span className="bg-muted rounded px-1 text-xs tabular-nums">{n}</span>
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(20rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-2 shadow-lg">

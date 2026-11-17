@@ -53,7 +53,7 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Everything waiting on you, and search (press /)">
         <ListTodo className="size-4" /> To do
-        <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", todo.length ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")}>{todo.length}</span>
+        <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", todo.length ? "bg-danger text-on-status" : "bg-muted text-muted-foreground")}>{todo.length}</span>
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[70vh] w-[min(30rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
@@ -81,22 +81,22 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
                   ["all", `All · ${rows.length}`],
                 ] as const
               ).map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={show === id} tabIndex={show === id ? 0 : -1} onClick={() => setShow(id)} className={cn("rounded-md px-2 py-1 text-[12px] font-medium", show === id ? "bg-accent" : "text-muted-foreground hover:text-foreground")}>
+                <button key={id} role="tab" aria-selected={show === id} tabIndex={show === id ? 0 : -1} onClick={() => setShow(id)} className={cn("rounded-md px-2 py-1 text-xs font-medium", show === id ? "bg-accent" : "text-muted-foreground hover:text-foreground")}>
                   {label}
                 </button>
               ))}
             </div>
           )}
           <ul className="flex-1 overflow-y-auto p-1">
-            {!list.length && <li className="text-muted-foreground p-3 text-[13px]">{q ? "Nothing matches." : show === "todo" ? "Nothing is waiting on you." : "Nothing here."}</li>}
+            {!list.length && <li className="text-muted-foreground p-3 text-ui">{q ? "Nothing matches." : show === "todo" ? "Nothing is waiting on you." : "Nothing here."}</li>}
             {list.map((r) => (
               <li key={r.entry.id}>
                 <button onClick={() => pick(r.entry.id)} className="hover:bg-accent flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left">
                   <span className="flex w-full items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{r.entry.title}</span>
-                    <span className={cn("shrink-0 rounded-full px-1.5 text-[12px] font-semibold", STATUS[r.status].className)}>{STATUS[r.status].label}</span>
+                    <span className="min-w-0 flex-1 truncate text-ui font-medium">{r.entry.title}</span>
+                    <span className={cn("shrink-0 rounded-full px-1.5 text-xs font-semibold", STATUS[r.status].className)}>{STATUS[r.status].label}</span>
                   </span>
-                  <span className="text-muted-foreground truncate text-[12px]">
+                  <span className="text-muted-foreground truncate text-xs">
                     {r.page} · {nextStep(r.entry, r.status)}
                   </span>
                 </button>

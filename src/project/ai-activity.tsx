@@ -34,7 +34,7 @@ export function AiActivity({ project }: { project: string }) {
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="What AI did for this project">
-        <Sparkles className={cn("size-4", data.available ? "text-fuchsia-600" : "text-muted-foreground")} /> <span className="max-2xl:sr-only">AI</span>
+        <Sparkles className={cn("size-4", data.available ? "text-primary" : "text-muted-foreground")} /> <span className="max-2xl:sr-only">AI</span>
         <span className="text-muted-foreground tabular-nums">{n}</span>
       </button>
       {open && (
@@ -49,13 +49,13 @@ export function AiActivity({ project }: { project: string }) {
             <ul className="mt-2 max-h-72 space-y-1 overflow-auto text-xs">
               {data.calls.map((c, i) => (
                 <li key={i} className="flex items-start gap-2 rounded-md border px-2 py-1.5">
-                  <span className={cn("mt-1 size-1.5 shrink-0 rounded-full", c.ok ? "bg-emerald-500" : "bg-red-500")} aria-label={c.ok ? "worked" : "failed"} />
+                  <span className={cn("mt-1 size-1.5 shrink-0 rounded-full", c.ok ? "bg-success" : "bg-danger")} aria-label={c.ok ? "worked" : "failed"} />
                   <span className="min-w-0 flex-1">
                     <span className="font-medium">{c.what}</span>
                     <span className="text-muted-foreground block">
                       {KIND[c.kind]} · {new Date(c.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · {Math.round(c.ms / 1000)}s{c.ok ? "" : " · failed"}
                     </span>
-                    {c.error && <span className="block text-red-700">{c.error.slice(0, 160)}</span>}
+                    {c.error && <span className="block text-danger">{c.error.slice(0, 160)}</span>}
                   </span>
                 </li>
               ))}

@@ -11,16 +11,17 @@ import { cn } from "@/lib/utils"
 import type { Note } from "./types"
 import type { Status } from "./review-model"
 import { kindOf } from "./finding-kinds"
+import { SOFT } from "@/lib/tones"
 
 export type Tone = "green" | "red" | "blue" | "purple" | "grey"
 export type Badge = { tone: Tone; text: string; hint: string }
 
 const TONE: Record<Tone, string> = {
-  green: "bg-emerald-500/15 text-emerald-700",
-  red: "bg-red-500/15 text-red-700",
-  blue: "bg-sky-500/15 text-sky-700",
-  purple: "bg-violet-500/15 text-violet-700",
-  grey: "bg-zinc-500/15 text-zinc-600",
+  green: SOFT.success,
+  red: SOFT.danger,
+  blue: SOFT.info,
+  purple: SOFT.brand,
+  grey: SOFT.neutral,
 }
 
 const purple = (text: string, hint: string): Badge => ({ tone: "purple", text, hint })
@@ -98,7 +99,7 @@ export function issueBadges(notes: Note[], status?: Status): Badge[] {
 
 export function BadgeView({ b, className }: { b: Badge; className?: string }) {
   return (
-    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap", TONE[b.tone], className)} title={b.hint}>
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[b.tone], className)} title={b.hint}>
       {b.text}
     </span>
   )

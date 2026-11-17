@@ -15,36 +15,35 @@ import type { EditChange, ManualEdit, Picked } from "./manual"
 import type { Tool } from "@/preview/measure"
 import type { Plan } from "./consolidate"
 
-/** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
-export const SELECT = "#0d99ff"
 /** A card's label keeps a readable size when the canvas is zoomed out (never more than twice its size). */
 const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
+import { SOFT, SOLID } from "@/lib/tones"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
 /** `viewports`: the widths this result covers (a width with no findings passed there). */
 export type A11yResult = { issues: number; warnings: number; at?: number; findings: Array<LiveFinding & { viewport?: string }>; viewports?: string[] }
 
 export const CONFIDENCE = {
-  rendered: { label: "Rendered", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  assumed: { label: "With assumptions", className: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
-  "not-rendered": { label: "Not rendered", className: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400" },
+  rendered: { label: "Rendered", className: SOFT.success },
+  assumed: { label: "With assumptions", className: SOFT.warning },
+  "not-rendered": { label: "Not rendered", className: SOFT.neutral },
 } as const
 
 export const LEVEL_ICON: Record<Level, { icon: typeof Info; className: string }> = {
-  issue: { icon: CircleX, className: "text-red-600" },
-  warn: { icon: TriangleAlert, className: "text-amber-600" },
-  info: { icon: Info, className: "text-sky-600" },
+  issue: { icon: CircleX, className: "text-danger" },
+  warn: { icon: TriangleAlert, className: "text-warning" },
+  info: { icon: Info, className: "text-info" },
 }
 
 export const DECISION_STYLE: Record<Decision, string> = {
-  flag: "bg-zinc-800 text-white",
-  "apply-fix": "bg-fuchsia-600 text-white",
-  approved: "bg-emerald-600 text-white",
-  variant: "bg-sky-600 text-white",
-  merge: "bg-violet-600 text-white",
-  deprecate: "bg-red-600 text-white",
-  "needs-design": "bg-amber-500 text-white",
+  flag: "bg-foreground text-background",
+  "apply-fix": SOLID.brand,
+  approved: SOLID.success,
+  variant: SOLID.info,
+  merge: SOLID.brand,
+  deprecate: SOLID.danger,
+  "needs-design": SOLID.warning,
 }
 
 type Props = {
@@ -116,8 +115,8 @@ function InfoTip({ lines }: { lines: string[] }) {
   return (
     <span className="group/info relative flex shrink-0 items-center" tabIndex={0} aria-label={`About this preview: ${lines.join(" ")}`} onDoubleClick={(e) => e.stopPropagation()}>
       <Info className="text-muted-foreground group-hover/info:text-foreground size-3.5" aria-hidden="true" />
-      <span role="tooltip" className="bg-popover text-popover-foreground pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-64 space-y-1.5 rounded-lg border p-2.5 text-[12px] leading-snug font-normal whitespace-normal shadow-lg group-focus-visible/info:visible group-hover/info:visible">
-        <span className="text-muted-foreground block text-[11px] font-semibold tracking-wider uppercase">About this preview</span>
+      <span role="tooltip" className="bg-popover text-popover-foreground pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-64 space-y-1.5 rounded-lg border p-2.5 text-xs leading-snug font-normal whitespace-normal shadow-lg group-focus-visible/info:visible group-hover/info:visible">
+        <span className="text-muted-foreground block text-2xs font-semibold tracking-wider uppercase">About this preview</span>
         {lines.map((l) => (
           <span key={l} className="block">
             {l}
@@ -140,7 +139,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
     <div className="mt-5 space-y-4" style={{ maxWidth }}>
       {groups.map(({ k, list }) => (
         <section key={k}>
-          <h4 className="text-muted-foreground mb-1.5 text-[13px] font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
+          <h4 className="text-muted-foreground mb-1.5 text-ui font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
             {KINDS[k].heading}
             {` · ${list.length}`}
           </h4>
@@ -148,8 +147,8 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
             {list.map((f, i) => {
               const L = LEVEL_ICON[f.level]
               return (
-                <li key={i} className="flex gap-2.5 text-[17px] leading-snug">
-                  <L.icon className={cn("mt-0.5 size-[18px] shrink-0", L.className)} />
+                <li key={i} className="flex gap-2.5 text-lg leading-snug">
+                  <L.icon className={cn("mt-0.5 size-4.5 shrink-0", L.className)} />
                   <span>{f.text.replace(/^Lint: |^Consistency: /, "")}</span>
                 </li>
               )
@@ -245,8 +244,7 @@ export function ProjectFrame({ project, entry, widths, theme, view, selected, sh
               e.preventDefault()
               onSelect(e as unknown as React.PointerEvent)
             }}
-            className="focus-visible:ring-ring min-w-0 truncate rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-            style={selected ? { color: SELECT } : undefined}
+            className={cn("focus-visible:ring-ring min-w-0 truncate rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2", selected && "text-selection")}
           >
             {entry.title}
           </span>
@@ -268,24 +266,24 @@ export function ProjectFrame({ project, entry, widths, theme, view, selected, sh
         />
         {/* what was merged into what, said in full on hover */}
         {merges?.labels.map((l) => (
-          <span key={l.text} title={l.hint} className="shrink-0 rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-violet-700">
+          <span key={l.text} title={l.hint} className="shrink-0 rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-primary">
             {l.text}
           </span>
         ))}
       </div>
-      {merges?.into && <p className="mb-2 -mt-1 text-[12.5px] font-medium text-violet-700">Merged into {merges.into} on the canvas: its uses will use {merges.into}.</p>}
+      {merges?.into && <p className="mb-2 -mt-1 text-xs font-medium text-primary">Merged into {merges.into} on the canvas: its uses will use {merges.into}.</p>}
 
       {entry.confidence === "not-rendered" ? (
-        <div className="bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center" style={{ boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
+        <div className={cn("bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center", selected && "ring-3 ring-selection")}>
           <EyeOff className="size-7 opacity-60" />
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
       ) : (
-        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
+        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-warning/60 outline-dashed", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
               <div key={v}>
-                {compare && <p className={cn("mb-2 text-[13px] font-semibold tracking-wider uppercase", v === "draft" ? "text-fuchsia-700" : "text-zinc-500")}>{v === "draft" ? "Fix" : "Original"}</p>}
+                {compare && <p className={cn("mb-2 text-ui font-semibold tracking-wider uppercase", v === "draft" ? "text-primary" : "text-muted-foreground")}>{v === "draft" ? "Fix" : "Original"}</p>}
                 <div className="flex items-start gap-8">
                   {frames.map((f) => (
                     <PreviewFrame
@@ -326,8 +324,8 @@ export function ProjectFrame({ project, entry, widths, theme, view, selected, sh
       )}
 
       {!!entry.findings?.length && reviewClosed && (
-        <p className="mt-5 flex gap-2.5 text-[17px] leading-snug text-emerald-700" style={{ maxWidth: Math.max(width, 380) }}>
-          <CircleCheck className="mt-0.5 size-[18px] shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
+        <p className="mt-5 flex gap-2.5 text-lg leading-snug text-success" style={{ maxWidth: Math.max(width, 380) }}>
+          <CircleCheck className="mt-0.5 size-4.5 shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
         </p>
       )}
       {!!entry.findings?.length && !reviewClosed && <CardNotes notes={entry.findings} maxWidth={Math.max(width, 380)} />}
@@ -492,8 +490,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
       )}
       <div
         ref={boxRef}
-        className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", draft && "border-2 border-fuchsia-400", error && "border-red-400")}
-        style={{ width: w, height: h ?? autoH, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}
+        className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", draft && "border-2 border-primary/60", error && "border-danger/60", selected && "ring-3 ring-selection")}
+        style={{ width: w, height: h ?? autoH }}
       >
         {mounted && <iframe
           key={reloads}
@@ -508,7 +506,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />}
         {(painted === null || painted === "blank") && !missing && (
-          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-[13px]", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
+          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-ui", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
             {painted === null && slow ? (
               <span className="pointer-events-auto flex flex-col items-center gap-2">
                 Still loading after 20 seconds.
@@ -521,7 +519,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
         )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (
           <span
-            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[12px] font-semibold", data.missing.length ? "bg-amber-100 text-amber-900" : "bg-zinc-900/75 text-white")}
+            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-xs font-semibold", data.missing.length ? SOFT.warning : "bg-foreground/75 text-background")}
             title={data.missing.length ? `No recorded answer for: ${data.missing.join(", ")}. The app shows what it does when that call fails.` : `${data.recorded} API call${data.recorded === 1 ? "" : "s"} answered from recordings${data.live ? `, ${data.live} by the live backend` : ""}: this is recorded data, not the live app's.`}
           >
             {data.missing.length ? `${data.missing.length} call${data.missing.length === 1 ? "" : "s"} not recorded` : data.live ? "Recorded and live data" : "Recorded data"}

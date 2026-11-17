@@ -34,7 +34,7 @@ export const Btn = ({ primary, danger, className, ...props }: React.ButtonHTMLAt
   <button
     {...props}
     className={cn(
-      "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors disabled:opacity-40",
+      "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium transition-colors disabled:opacity-40",
       primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : danger ? "text-destructive hover:bg-destructive/10" : "hover:bg-accent border",
       className,
     )}
@@ -169,7 +169,7 @@ export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: 
         </Btn>
         <span className="text-muted-foreground text-xs">{p.entry.where ? "Instant. No AI." : "Needs a source file to work on."}</span>
       </div>
-      {autofixError && <p className="text-xs text-red-600">{autofixError}</p>}
+      {autofixError && <p className="text-xs text-danger">{autofixError}</p>}
       {r && (
         <div className="rounded-lg border p-3 text-xs">
           <div className="mb-2 font-medium">{r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}${r.created ? " (draft created from the source)" : ""}` : "Nothing left that the rules can fix."}</div>
@@ -186,7 +186,7 @@ export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: 
             </details>
           ))}
           {left && (
-            <p className={cn("mt-2 font-medium", left.issues ? "text-amber-700" : "text-emerald-700")}>
+            <p className={cn("mt-2 font-medium", left.issues ? "text-warning" : "text-success")}>
               {left.issues ? `Still ${left.issues} accessibility issue${left.issues > 1 ? "s" : ""} after the rules: finish with Manual or AI fix.` : "The fix now passes the live checks."}
             </p>
           )}
@@ -224,11 +224,11 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
           onChange={(e) => setInstruction(e.target.value)}
           rows={3}
           placeholder="e.g. Add loading and error states. Match the Card component. Keep the photo."
-          className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-[13px] outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-ui outline-none focus-visible:ring-2"
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn primary disabled={fixer.busy} onClick={() => fixer.run(instruction)} className="bg-fuchsia-600 text-white hover:bg-fuchsia-700">
+        <Btn primary disabled={fixer.busy} onClick={() => fixer.run(instruction)} className="bg-primary text-primary-foreground hover:bg-primary">
           {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {p.hasDraft ? "Improve with AI" : "AI fix"}
         </Btn>
         <span className="text-muted-foreground text-xs">
@@ -254,7 +254,7 @@ export function FixerLog({ fixer }: { fixer: AiFixer }) {
             </li>
           ))}
           {fixer.busy && (
-            <li className="flex items-center gap-1.5 text-fuchsia-700">
+            <li className="flex items-center gap-1.5 text-primary">
               <LoaderCircle className="size-3 animate-spin" /> {fixer.phase === "running" ? `Claude, attempt ${fixer.attempt}…` : "Waiting for the canvas to re-scan the draft…"}
             </li>
           )}

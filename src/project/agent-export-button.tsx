@@ -78,17 +78,17 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
               <p className="text-muted-foreground mt-2 text-xs leading-snug">An export is what others act on, so it is made from what the project has saved. Retry the save (bottom of the screen), or export what this browser shows, marked as not saved.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {state.unsaved.map((p) => (
-                  <button key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="bg-primary text-primary-foreground h-8 rounded-md px-2.5 text-[13px] font-medium">
+                  <button key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="bg-primary text-primary-foreground h-8 rounded-md px-2.5 text-ui font-medium">
                     {state.unsaved!.length > 1 ? `Retry saving ${p.key}` : "Retry saving"}
                   </button>
                 ))}
-                <button onClick={() => void run(true)} className="hover:bg-accent h-8 rounded-md border px-2.5 text-[13px] font-medium">
+                <button onClick={() => void run(true)} className="hover:bg-accent h-8 rounded-md border px-2.5 text-ui font-medium">
                   Export anyway, marked unsaved
                 </button>
               </div>
             </div>
           ) : state.error ? (
-            <p className="text-red-700">{state.error}</p>
+            <p className="text-danger">{state.error}</p>
           ) : (
             <>
               {(() => {
@@ -103,10 +103,10 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                       Made {new Date(snap.at).toLocaleTimeString(undefined, { timeStyle: "short" })}. {snap.checked < snap.total ? `Live checks were included for ${snap.checked} of ${snap.total} components. ` : ""}Point an agent at llms.txt in:
                     </p>
                     {changed && (
-                      <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-snug text-amber-950" role="status">
+                      <div className="mt-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-xs leading-snug text-warning" role="status">
                         Newer results arrived since: the Audit now has {open} open issue{open === 1 ? "" : "s"}
                         {audit.live.checked !== snap.checked ? ` and live checks for ${audit.live.checked} of ${audit.live.total} components` : ""}. This export does not include them.
-                        <button onClick={() => void run()} className="mt-1.5 block rounded-md border border-amber-300 bg-white px-2 py-1 font-medium hover:bg-amber-100">
+                        <button onClick={() => void run()} className="mt-1.5 block rounded-md border border-warning/40 bg-card px-2 py-1 font-medium hover:bg-warning/10">
                           Export again
                         </button>
                       </div>
@@ -115,20 +115,20 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                 )
               })()}
               <div className="bg-muted mt-2 flex items-center gap-2 rounded-md px-2 py-1.5">
-                <code className="min-w-0 flex-1 truncate text-[12px]" title={state.dir}>{state.dir}</code>
+                <code className="min-w-0 flex-1 truncate text-xs" title={state.dir}>{state.dir}</code>
                 <button
                   onClick={async () => {
                     await navigator.clipboard.writeText(state.dir ?? "")
                     setCopied(true)
                     setTimeout(() => setCopied(false), 1500)
                   }}
-                  className="hover:bg-background flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-[12px] font-medium"
+                  className="hover:bg-background flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-xs font-medium"
                 >
                   {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy"}
                 </button>
               </div>
               {state.version && (
-                <a href={download(state.version)} download className="hover:bg-accent mt-2 flex h-8 items-center justify-center gap-1.5 rounded-md border text-[13px] font-medium">
+                <a href={download(state.version)} download className="hover:bg-accent mt-2 flex h-8 items-center justify-center gap-1.5 rounded-md border text-ui font-medium">
                   <Download className="size-3.5" /> Download this export (.tar.gz)
                 </a>
               )}

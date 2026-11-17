@@ -22,8 +22,8 @@ type Props = {
 }
 
 function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
-  if (busy) return <LoaderCircle className="size-3 shrink-0 animate-spin text-sky-600" />
-  const color = !s ? "bg-zinc-300" : s.error ? "bg-red-500" : s.behind || s.packages?.missing ? "bg-amber-500" : "bg-emerald-500"
+  if (busy) return <LoaderCircle className="size-3 shrink-0 animate-spin text-info" />
+  const color = !s ? "bg-muted-foreground/40" : s.error ? "bg-danger" : s.behind || s.packages?.missing ? "bg-warning" : "bg-success"
   return (
     <span className="relative flex size-2.5 shrink-0">
       {s && !s.error && !s.behind && !s.packages?.missing && <span className={cn("absolute inset-0 animate-ping rounded-full opacity-40", color)} />}
@@ -95,7 +95,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: -16, opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-[260px] flex-col rounded-xl border shadow-sm backdrop-blur"
+      className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-sidebar flex-col rounded-xl border shadow-sm backdrop-blur"
       aria-label="Canvases"
     >
       <div className="px-4 pt-4 pb-2">
@@ -104,7 +104,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       </div>
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <div className="flex items-center justify-between px-2 pt-2 pb-1">
-          <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Projects</span>
+          <span className="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">Projects</span>
           <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" title="Add a project from a repo link" className={cn("flex size-6 items-center justify-center rounded-md", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Plus className="size-4" />
           </button>
@@ -123,8 +123,8 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                 <span className="truncate text-sm font-medium">{p.manifest.name}</span>
                 <Dot s={status[id]} busy={scanning === id} />
               </span>
-              <span className="text-muted-foreground block truncate font-mono text-[12px]" title={p.config.repo}>{folderOf(p.config.repo)}</span>
-              <span className="text-muted-foreground mt-0.5 block text-[12px] leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
+              <span className="text-muted-foreground block truncate font-mono text-xs" title={p.config.repo}>{folderOf(p.config.repo)}</span>
+              <span className="text-muted-foreground mt-0.5 block text-xs leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
             </span>
           </a>
           {/* the canvases nested in the open project */}
@@ -142,7 +142,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           {s?.error && (
             <details className="text-muted-foreground mt-1">
               <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
-              <code className="mt-1 block font-mono text-[12px] break-all">{s.error}</code>
+              <code className="mt-1 block font-mono text-xs break-all">{s.error}</code>
             </details>
           )}
           <p className="text-muted-foreground mt-1 leading-snug">
@@ -174,7 +174,7 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
             aria-disabled={c.pending ? true : undefined}
             title={tabTitle(c)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]",
+              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-ui",
               c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
@@ -183,7 +183,7 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
               {c.label}
               <BusyMark c={c} />
             </span>
-            <span className="text-[12px] opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
+            <span className="text-xs opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
           </button>
         </li>
       ))}
