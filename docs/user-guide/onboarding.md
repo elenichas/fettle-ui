@@ -1,6 +1,6 @@
 # What onboarding sets up, with and without AI
 
-Add a project from a repo link (**+** in the sidebar). Onboarding clones it next to motioncn, installs what it needs,
+Add a project from a repo link (**+** in the sidebar). Onboarding clones it next to Fettle UI's folder, installs what it needs,
 scans it, and checks every component and screen on the running canvas. It works without AI for three kinds of app.
 
 | The app | Components | Screens | Flows |

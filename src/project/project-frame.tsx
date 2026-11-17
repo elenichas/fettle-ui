@@ -7,6 +7,7 @@ import type { LayoutMetrics, LiveFinding } from "./types"
 import { CircleCheck, CircleX, EyeOff, Info, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
+import { labelScaleCss, useViewValue, type ViewStore } from "@/canvas/canvas"
 import { PENDING, openFindings, type Status } from "./review-model"
 import { KINDS, kindOf, KIND_ORDER } from "./finding-kinds"
 import { Badges } from "./badges"
@@ -15,44 +16,48 @@ import type { Tool } from "@/preview/measure"
 import type { Plan } from "./consolidate"
 import type { Offset } from "@/canvas/move"
 
-/** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
-export const SELECT = "#0d99ff"
 /**
- * The canvas's own frames are outlines, never cards: no rounded corners, no shadow, so nothing we draw looks like UI
- * from the app. Dark gray by default, blue when selected, magenta for a fix, yellow for something to look at.
+ * The canvas's own frames are outlines, never cards: no rounded corners, no shadow, no fill, so nothing it draws looks
+ * like UI from the app. Muted by default, the selection colour when selected, the brand colour for a fix, warning for
+ * something to look at, danger for a frame on top of another (docs/user-guide/badges.md › Frames).
  */
-export const FRAME = { idle: "#52525b", select: SELECT, fix: "#d946ef", attention: "#eab308", overlap: "#ef4444" } as const
+const FRAME = { idle: "var(--muted-foreground)", select: "var(--selection)", fix: "var(--primary)", attention: "var(--warning)", overlap: "var(--danger)" } as const
 export type FrameTone = "idle" | "fix" | "attention" | "overlap"
-/** The outline of a frame (outside the box, so the preview inside keeps its size). Red for an overlap wins over all; then selection. */
+/** The outline of a frame (outside the box, so the preview inside keeps its size). An overlap wins over all; then selection. */
 export const frameOutline = (selected: boolean, tone: FrameTone = "idle"): CSSProperties =>
   tone === "overlap" ? { outline: `3px solid ${FRAME.overlap}` } : selected ? { outline: `2px solid ${FRAME.select}` } : tone === "idle" ? { outline: `1px solid ${FRAME.idle}` } : { outline: `2px solid ${FRAME[tone]}` }
-const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
+
+/** A card's label keeps a readable size when the canvas is zoomed out (never more than twice its size). */
+const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
+import { SOFT, SOLID } from "@/lib/tones"
+import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
 /** `viewports`: the widths this result covers (a width with no findings passed there). */
 export type A11yResult = { issues: number; warnings: number; at?: number; findings: Array<LiveFinding & { viewport?: string }>; viewports?: string[] }
 
 export const CONFIDENCE = {
-  rendered: { label: "Rendered", className: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-  assumed: { label: "With assumptions", className: "bg-amber-500/15 text-amber-700 dark:text-amber-400" },
-  "not-rendered": { label: "Not rendered", className: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400" },
+  rendered: { label: "Rendered", className: SOFT.success },
+  assumed: { label: "With assumptions", className: SOFT.warning },
+  "not-rendered": { label: "Not rendered", className: SOFT.neutral },
 } as const
 
 export const LEVEL_ICON: Record<Level, { icon: typeof Info; className: string }> = {
-  issue: { icon: CircleX, className: "text-red-600" },
-  warn: { icon: TriangleAlert, className: "text-amber-600" },
-  info: { icon: Info, className: "text-sky-600" },
+  issue: { icon: CircleX, className: "text-danger" },
+  warn: { icon: TriangleAlert, className: "text-warning" },
+  info: { icon: Info, className: "text-info" },
 }
 
 export const DECISION_STYLE: Record<Decision, string> = {
-  flag: "bg-zinc-800 text-white",
-  "apply-fix": "bg-fuchsia-600 text-white",
-  approved: "bg-emerald-600 text-white",
-  variant: "bg-sky-600 text-white",
-  merge: "bg-violet-600 text-white",
-  deprecate: "bg-red-600 text-white",
-  "needs-design": "bg-amber-500 text-white",
+  flag: "bg-foreground text-background",
+  "apply-fix": SOLID.brand,
+  approved: SOLID.success,
+  variant: SOLID.info,
+  merge: SOLID.brand,
+  deprecate: SOLID.danger,
+  "needs-design": SOLID.warning,
 }
 
 type Props = {
@@ -60,7 +65,8 @@ type Props = {
   entry: Entry
   widths: Viewport[]
   theme: ProjectTheme
-  zoom: number
+  /** Where the canvas is looking: read only by what needs the zoom (a frame with a tool on), never rendered from. */
+  view: ViewStore
   selected: boolean
   showA11y: boolean
   decision?: Decision | null
@@ -95,11 +101,13 @@ type Props = {
   pick?: { selector: string; n: number }
   /** For a group of hand-written buttons: the reviewer's plan, shown as the "after" column. */
   plan?: Plan
-  /** Draft keys of fixes approved on the canvas: screens of the real app render with them swapped in. */
+  /** Draft keys of fixes made on the canvas: screens of the real app render with them swapped in. */
   fixes?: string[]
   onA11y: (id: string, r: FrameA11y) => void
   /** A fix for it is merged in main: the review's notes describe code that no longer exists. */
   reviewClosed?: string
+  /** Merges made on the canvas: the frames render with them (key: their fingerprint), the card names them. */
+  merges?: { key: string; /** this card is the component whose variants were merged: its frame shows them */ view?: string; labels: Array<{ text: string; hint: string }>; /** this card's component was merged into another */ into?: string }
   /** The responsiveness verdict, when the component is shown at two or more widths. */
   onResponsive?: (id: string, r: ResponsiveResult | null) => void
 }
@@ -127,8 +135,8 @@ function InfoTip({ lines }: { lines: string[] }) {
   return (
     <span className="group/info relative flex shrink-0 items-center" tabIndex={0} aria-label={`About this preview: ${lines.join(" ")}`} onDoubleClick={(e) => e.stopPropagation()}>
       <Info className="text-muted-foreground group-hover/info:text-foreground size-3.5" aria-hidden="true" />
-      <span role="tooltip" className="bg-popover text-popover-foreground pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-64 space-y-1.5 rounded-lg border p-2.5 text-[12px] leading-snug font-normal whitespace-normal shadow-lg group-focus-visible/info:visible group-hover/info:visible">
-        <span className="text-muted-foreground block text-[11px] font-semibold tracking-wider uppercase">About this preview</span>
+      <span role="tooltip" className="bg-popover text-popover-foreground pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-64 space-y-1.5 rounded-lg border p-2.5 text-xs leading-snug font-normal whitespace-normal shadow-lg group-focus-visible/info:visible group-hover/info:visible">
+        <span className="text-muted-foreground block text-2xs font-semibold tracking-wider uppercase">About this preview</span>
         {lines.map((l) => (
           <span key={l} className="block">
             {l}
@@ -151,7 +159,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
     <div className="mt-5 space-y-4" style={{ maxWidth }}>
       {groups.map(({ k, list }) => (
         <section key={k}>
-          <h4 className="text-muted-foreground mb-1.5 text-[13px] font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
+          <h4 className="text-muted-foreground mb-1.5 text-ui font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
             {KINDS[k].heading}
             {` · ${list.length}`}
           </h4>
@@ -159,8 +167,8 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
             {list.map((f, i) => {
               const L = LEVEL_ICON[f.level]
               return (
-                <li key={i} className="flex gap-2.5 text-[17px] leading-snug">
-                  <L.icon className={cn("mt-0.5 size-[18px] shrink-0", L.className)} />
+                <li key={i} className="flex gap-2.5 text-lg leading-snug">
+                  <L.icon className={cn("mt-0.5 size-4.5 shrink-0", L.className)} />
                   <span>{f.text.replace(/^Lint: |^Consistency: /, "")}</span>
                 </li>
               )
@@ -177,7 +185,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -228,14 +236,14 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
     if (cloud && !fixing && fixEnded.current) setTimeout(() => setCloud(null), 350)
   }
 
-  /** Approved fixes the running app could not swap in: this frame does not show them. */
+  /** Canvas fixes the running app could not swap in: this frame does not show them. */
   const [notShown, setNotShown] = useState<string[]>([])
   return (
     <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width, left: offset?.x, top: offset?.y }} onPointerDown={(e) => (onSelect(e), onDrag?.(e))} title={overlap?.length ? `On top of ${overlap.join(", ")}: move it apart` : undefined}>
       {/* Label: counter-scaled so it stays readable when zoomed out (capped, so it never outgrows the frame) */}
       <div
         className="absolute bottom-full left-0 z-20 flex focus-within:z-40 hover:z-40 origin-bottom-left flex-wrap items-center gap-1.5 pb-2"
-        style={{ width: width / labelScale(zoom), transform: `scale(${labelScale(zoom)})` }}
+        style={{ width: `calc(${width}px / ${LABEL_SCALE})`, transform: `scale(${LABEL_SCALE})` }}
         onDoubleClick={onFocus}
         title="Double-click to zoom to this frame"
       >
@@ -256,8 +264,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
               e.preventDefault()
               onSelect(e as unknown as React.PointerEvent)
             }}
-            className="focus-visible:ring-ring min-w-0 truncate rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-            style={selected ? { color: SELECT } : undefined}
+            className={cn("focus-visible:ring-ring min-w-0 truncate rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-offset-2", selected && "text-selection")}
           >
             {entry.title}
           </span>
@@ -265,7 +272,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
             lines={[
               ...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text),
               ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : []),
-              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} you approved; the repo does not have them yet.`] : []),
+              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} made on the canvas; the repo does not have them yet.`] : []),
               ...(notShown.length ? [`The running app could not take these fixes, so this shows the repo's version of them: ${notShown.join(", ")}.`] : []),
             ]}
           />
@@ -277,7 +284,14 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
           checked={showA11y && !!(kind === "draft" ? shown : (shown ?? saved))}
           notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
         />
+        {/* what was merged into what, said in full on hover */}
+        {merges?.labels.map((l) => (
+          <span key={l.text} title={l.hint} className="shrink-0 rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-primary">
+            {l.text}
+          </span>
+        ))}
       </div>
+      {merges?.into && <p className="mb-2 -mt-1 text-xs font-medium text-primary">Merged into {merges.into} on the canvas: its uses will use {merges.into}.</p>}
 
       {entry.confidence === "not-rendered" ? (
         <div className="text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected, overlap?.length ? "overlap" : "idle"), outlineStyle: overlap?.length ? "solid" : "dashed" }}>
@@ -285,11 +299,11 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
       ) : (
-        <div className={cn("relative", PENDING.includes(status) && "outline-2 outline-offset-8 outline-yellow-500 outline-dashed")} title={PENDING.includes(status) ? "Decided on the canvas; the repo has not caught up yet" : undefined}>
+        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-3 outline-offset-8 outline-pending outline-dotted", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
               <div key={v}>
-                {compare && <p className={cn("mb-2 text-[13px] font-semibold tracking-wider uppercase", v === "draft" ? "text-fuchsia-700" : "text-zinc-500")}>{v === "draft" ? "Fix" : "Original"}</p>}
+                {compare && <p className={cn("mb-2 text-ui font-semibold tracking-wider uppercase", v === "draft" ? "text-primary" : "text-muted-foreground")}>{v === "draft" ? "Fix" : "Original"}</p>}
                 <div className="flex items-start gap-8">
                   {frames.map((f) => (
                     <PreviewFrame
@@ -299,9 +313,11 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
                       draft={v === "draft"}
                       fixes={entry.inApp ? fixes : undefined}
                       plan={plan}
+                      merges={compare && v === "current" ? undefined : merges?.key || undefined}
+                      mergeView={merges?.view}
                       manual={v === "draft" ? manual : undefined}
                       tool={v === "draft" ? tool : tool === "measure" ? "measure" : "off"}
-                      zoom={zoom}
+                      view={view}
                       onPicked={v === "draft" ? onPicked : undefined}
                       onEdit={v === "draft" ? onEdit : undefined}
                       pick={v === "draft" ? pick : undefined}
@@ -329,8 +345,8 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
       )}
 
       {!!entry.findings?.length && reviewClosed && (
-        <p className="mt-5 flex gap-2.5 text-[17px] leading-snug text-emerald-700" style={{ maxWidth: Math.max(width, 380) }}>
-          <CircleCheck className="mt-0.5 size-[18px] shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
+        <p className="mt-5 flex gap-2.5 text-lg leading-snug text-success" style={{ maxWidth: Math.max(width, 380) }}>
+          <CircleCheck className="mt-0.5 size-4.5 shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
         </p>
       )}
       {!!entry.findings?.length && !reviewClosed && <CardNotes notes={entry.findings} maxWidth={Math.max(width, 380)} />}
@@ -338,7 +354,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -356,7 +372,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   const at = place?.screens[attempt]
   // The theme in the URL is only the starting one; later changes are posted, so frames keep their state.
   const [startTheme] = useState(theme.id)
-  const applied = fixes?.length ? `&fixes=${fixes.join(",")}` : ""
+  const applied = (fixes?.length ? `&fixes=${fixes.join(",")}` : "") + (merges ? `&merges=${merges}${mergeView ? `&mergeview=${encodeURIComponent(mergeView)}` : ""}` : "")
   const src = at
     ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
     : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
@@ -470,10 +486,13 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
     const edits = JSON.stringify(manual ?? [])
     if (draft && manual && (again || edits !== sentEdits.current)) win.postMessage({ type: "manual", edits: manual }, location.origin)
     sentEdits.current = edits
-    win.postMessage({ type: "tool", tool, zoom, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
+    win.postMessage({ type: "tool", tool, zoom: view.get().z, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
   }
+  // the zoom matters only to a frame with a tool on (its labels keep their size): the others do not follow it, so
+  // zooming a page of sixty frames is not sixty messages a step
+  const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => sendFix(), [manual, tool, Math.round(zoom * 20)])
+  useEffect(() => sendFix(), [manual, tool, zoomStep])
   useEffect(() => {
     if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector }, location.origin)
   }, [pick])
@@ -508,26 +527,26 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />}
         {(painted === null || painted === "blank") && !missing && (
-          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-[13px]", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
+          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-ui", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
             {painted === null && slow ? (
               <span className="pointer-events-auto flex flex-col items-center gap-2">
                 Still loading after 20 seconds.
-                <button onClick={() => (setPainted(null), setReloads((n) => n + 1))} className="bg-background text-foreground hover:bg-accent rounded-md border px-2.5 py-1 font-medium">
+                <Button variant="outline" size="compact" onClick={() => (setPainted(null), setReloads((n) => n + 1))}>
                   Reload this preview
-                </button>
+                </Button>
               </span>
             ) : painted === null ? (!mounted ? (near || keep ? "Waiting to load…" : "Loads when in view") : at ? `Opening ${at.title}…` : "Loading preview…") : "Rendered, but nothing on it is visible"}
           </div>
         )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (
           <span
-            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[12px] font-semibold", data.missing.length ? "bg-amber-100 text-amber-900" : "bg-zinc-900/75 text-white")}
+            className={cn("pointer-events-auto absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-xs font-semibold", data.missing.length ? SOFT.warning : "bg-foreground/75 text-background")}
             title={data.missing.length ? `No recorded answer for: ${data.missing.join(", ")}. The app shows what it does when that call fails.` : `${data.recorded} API call${data.recorded === 1 ? "" : "s"} answered from recordings${data.live ? `, ${data.live} by the live backend` : ""}: this is recorded data, not the live app's.`}
           >
             {data.missing.length ? `${data.missing.length} call${data.missing.length === 1 ? "" : "s"} not recorded` : data.live ? "Recorded and live data" : "Recorded data"}
           </span>
         )}
-        <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Autofixing…"} />}</AnimatePresence>
+        <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Fettling…"} />}</AnimatePresence>
       </div>
     </div>
   )
@@ -548,7 +567,7 @@ export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult):
 /* ── where a component shown in place was found ── */
 
 const screenKey = (s: { base: string; drive: string[] }) => `${s.base}>${s.drive.join(">")}`
-const FOUND = "motioncn:found-on"
+const FOUND = storageKey("found-on")
 function foundMap(): Record<string, string> {
   try {
     return JSON.parse(localStorage.getItem(FOUND) ?? "{}")

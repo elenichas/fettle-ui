@@ -10,6 +10,10 @@ import { screenGraph } from "./map"
 import { componentPages } from "./pages"
 import type { Project } from "@/projects"
 import { projectPath } from "./routes"
+import { APP_NAME, LogoMark } from "./logo"
+import { ThemeMenu } from "./theme-menu"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Props = {
   current: string
@@ -22,8 +26,8 @@ type Props = {
 }
 
 function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
-  if (busy) return <LoaderCircle className="size-3 shrink-0 animate-spin text-sky-600" />
-  const color = !s ? "bg-zinc-300" : s.error ? "bg-red-500" : s.behind || s.packages?.missing ? "bg-amber-500" : "bg-emerald-500"
+  if (busy) return <LoaderCircle className="size-3 shrink-0 animate-spin text-info" />
+  const color = !s ? "bg-muted-foreground/40" : s.error ? "bg-danger" : s.behind || s.packages?.missing ? "bg-warning" : "bg-success"
   return (
     <span className="relative flex size-2.5 shrink-0">
       {s && !s.error && !s.behind && !s.packages?.missing && <span className={cn("absolute inset-0 animate-ping rounded-full opacity-40", color)} />}
@@ -32,8 +36,18 @@ function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
   )
 }
 
-/** What the number next to each canvas counts: components, flows, screens. */
+/**
+ * What the number next to each canvas counts: components, flows, screens. Kept per project: the count builds every
+ * component page (its lint and consistency notes among them) and the screen graph, and the sidebar renders with its
+ * canvas, on every check result a frame reports. A project that was scanned again is a new object, counted again.
+ */
+const counted = new WeakMap<Project, Partial<Record<CanvasId, number | null>>>()
 function countOf(p: Project, c: CanvasId) {
+  const known = counted.get(p) ?? {}
+  if (!(c in known)) counted.set(p, { ...known, [c]: count(p, c) })
+  return counted.get(p)![c] ?? null
+}
+function count(p: Project, c: CanvasId) {
   if (c === "flows") return p.flows.length
   if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
   // the audit's count needs the live checks: shown on the canvas itself
@@ -85,19 +99,20 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: -16, opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-[260px] flex-col rounded-xl border shadow-sm backdrop-blur"
+      className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-sidebar flex-col rounded-xl border shadow-sm backdrop-blur"
       aria-label="Canvases"
     >
-      <div className="px-4 pt-4 pb-2">
-        <div className="text-sm font-semibold">motioncn</div>
-        <div className="text-muted-foreground text-xs">Canvases</div>
+      <div className="flex items-center gap-2.5 pt-3 pr-2 pb-2 pl-4">
+        <LogoMark className="size-6 shrink-0" />
+        <span className="flex-1 text-sm font-semibold tracking-tight">{APP_NAME}</span>
+        <ThemeMenu />
       </div>
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <div className="flex items-center justify-between px-2 pt-2 pb-1">
-          <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">Projects</span>
-          <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" title="Add a project from a repo link" className={cn("flex size-6 items-center justify-center rounded-md", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <span className="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">Projects</span>
+          <Button variant="quiet" size="icon-xs" onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-pressed={adding} aria-label="Add a project" tooltip="Add a project from a repo link" >
             <Plus className="size-4" />
-          </button>
+          </Button>
         </div>
         {adding && <AddProject onClose={() => setAdding(false)} />}
         {Object.entries(projects).map(([id, p]) => (
@@ -113,8 +128,8 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
                 <span className="truncate text-sm font-medium">{p.manifest.name}</span>
                 <Dot s={status[id]} busy={scanning === id} />
               </span>
-              <span className="text-muted-foreground block truncate font-mono text-[12px]" title={p.config.repo}>{folderOf(p.config.repo)}</span>
-              <span className="text-muted-foreground mt-0.5 block text-[12px] leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
+              <span className="text-muted-foreground block truncate font-mono text-xs" title={p.config.repo}>{folderOf(p.config.repo)}</span>
+              <span className="text-muted-foreground mt-0.5 block text-xs leading-snug" title={status[id]?.error}>{scanning === id ? "Rescanning…" : describe(status[id])}</span>
             </span>
           </a>
           {/* the canvases nested in the open project */}
@@ -125,22 +140,24 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         ))}
       </nav>
       {projects[current] && (
-        <div className="border-t p-3 text-xs">
-          <div className="flex items-center gap-2 font-medium">
-            <Dot s={s} busy={scanning === current} /> {s?.error ? "Not connected" : "Live: following " + (s?.watch ?? "main")}
+        // one line: following main, and a way to check now; what "following" does is in the tooltip
+        <div className="border-t p-2 text-xs">
+          <div
+            className="flex items-center gap-2 rounded-md py-1 pr-1 pl-2"
+            title={`New commits on ${s?.watch ?? "main"} are pulled (fast-forward only) and rescanned; new components show under Review. Checked every ${projects[current].config.watch?.intervalSec ?? 30}s.`}
+          >
+            <Dot s={s} busy={scanning === current} />
+            <span className="min-w-0 flex-1 truncate font-medium">{s?.error ? "Not connected" : `Following ${s?.watch ?? "main"}`}</span>
+            <Button variant="quiet" size="icon-compact" onClick={checkNow} aria-label={s?.error ? "Retry" : "Check now"} tooltip={s?.error ? "Retry" : "Check for new commits now"}>
+              <RefreshCw className="size-3.5" />
+            </Button>
           </div>
           {s?.error && (
-            <details className="text-muted-foreground mt-1">
-              <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
-              <code className="mt-1 block font-mono text-[12px] break-all">{s.error}</code>
-            </details>
+            <Collapsible className="text-muted-foreground px-2 pb-1">
+              <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">{problemOf(s.error)} Details</CollapsibleTrigger><CollapsibleContent>
+              <code className="mt-1 block font-mono text-xs break-all">{s.error}</code>
+            </CollapsibleContent></Collapsible>
           )}
-          <p className="text-muted-foreground mt-1 leading-snug">
-            New commits on {s?.watch ?? "main"} are pulled (fast-forward only) and rescanned; new components show under Review. Checked every {projects[current].config.watch?.intervalSec ?? 30}s.
-          </p>
-          <button onClick={checkNow} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium">
-            <RefreshCw className="size-3.5" /> {s?.error ? "Retry" : "Check now"}
-          </button>
         </div>
       )}
     </motion.aside>
@@ -158,14 +175,16 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
     <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
       {tabs.map((c) => (
         <li key={c.id}>
-          <button
+          <Button
+            variant="ghost"
+            size="compact"
             onClick={() => !c.pending && setCanvas(c.id)}
             aria-current={c.id === canvas ? "page" : undefined}
             aria-disabled={c.pending ? true : undefined}
             title={tabTitle(c)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px]",
-              c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              "h-8 w-full justify-start gap-2 px-2 font-normal",
+              c.pending ? "cursor-default opacity-60" : c.id === canvas && "font-medium",
             )}
           >
             {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}
@@ -173,8 +192,8 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
               {c.label}
               <BusyMark c={c} />
             </span>
-            <span className="text-[12px] opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
-          </button>
+            <span className="text-xs opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
+          </Button>
         </li>
       ))}
     </ul>
@@ -183,14 +202,14 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
 
 export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <button
+    <Button variant="quiet" size="icon-sm"
       aria-label="Canvases"
       aria-expanded={open}
-      title={open ? "Hide the canvases" : "Show the canvases"}
+      aria-pressed={open}
+      tooltip={open ? "Hide the canvases" : "Show the canvases"}
       onClick={onToggle}
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-4", open ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
     >
       <PanelLeft />
-    </button>
+    </Button>
   )
 }

@@ -5,9 +5,10 @@
  */
 import { useEffect, useState } from "react"
 import { motion } from "motion/react"
-import { Check, ClipboardCopy, Combine, Eraser, GitBranch, LoaderCircle, Sparkles, X } from "lucide-react"
+import { Check, ClipboardCopy, Combine, Eraser, GitBranch, LoaderCircle, Send, Sparkles, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { repoApi } from "./draft-api"
+import { openSend, useOutbox } from "./outbox"
 import { chosen } from "./policies"
 import { usePolicies } from "./policies-panel"
 import type { Applied } from "./review-model"
@@ -15,6 +16,12 @@ import { cn } from "@/lib/utils"
 import type { Entry } from "./types"
 import { CLOSE, NEAR, describeDiffs, measurable, type Closest, type Proof } from "./look-proof"
 import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook, outcome, primitiveName, suggest, type ButtonGroup, type Choice, type Consolidation, type RawButton } from "./consolidate"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ANY, toSelect, fromSelect } from "@/lib/select"
+import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 type Props = {
   project: Project
@@ -30,7 +37,7 @@ type Props = {
   onAppliedChanged: () => void
 }
 
-const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
 const same = (a?: Choice, b?: Choice) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Everything a button could become, most likely first. */
@@ -58,21 +65,21 @@ function optionsFor(project: Project, b: RawButton, g: ButtonGroup, name: string
 function Pick({ value, options, onChange, label }: { value?: Choice; options: Choice[]; onChange: (c: Choice | null) => void; label: string }) {
   const i = options.findIndex((o) => same(o, value))
   return (
-    <select
-      aria-label={label}
-      value={value ? (i >= 0 ? i : "custom") : ""}
-      onChange={(e) => onChange(e.target.value === "" ? null : options[Number(e.target.value)])}
-      className={cn("h-8 w-full rounded-md border bg-transparent px-1.5 text-[12px]", value ? "border-emerald-500/60 font-medium" : "text-muted-foreground")}
-    >
-      <option value="">Not decided</option>
-      {value && i < 0 && <option value="custom">{describe(value)}</option>}
-      {options.map((o, n) => (
-        <option key={n} value={n}>
-          {n === 0 ? "Suggested: " : ""}
-          {describe(o)}
-        </option>
-      ))}
-    </select>
+    <Select value={toSelect(value ? (i >= 0 ? i : "custom") : "")} onValueChange={(v) => onChange(fromSelect(v) === "" ? null : options[Number(fromSelect(v))])}>
+      <SelectTrigger size="sm" aria-label={label} className={cn("w-full", value && "border-success/60 font-medium")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ANY}>Not decided</SelectItem>
+        {value && i < 0 && <SelectItem value="custom">{describe(value)}</SelectItem>}
+        {options.map((o, n) => (
+          <SelectItem key={n} value={String(n)}>
+            {n === 0 ? "Suggested: " : ""}
+            {describe(o)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -91,14 +98,14 @@ function useProofs(group: string) {
 function ProofLine({ proof, states }: { proof?: Proof; states: number }) {
   if (!proof) return null
   return proof.identical ? (
-    <p className="mt-1 flex items-start gap-1 text-[12px] leading-snug text-emerald-700">
+    <p className="mt-1 flex items-start gap-1 text-xs leading-snug text-success">
       <Check className="mt-0.5 size-3 shrink-0" />
       <span>
         Looks identical to <code className="font-mono">{proof.target}</code>.{states ? " It has states in code, so which prop each becomes needs AI." : ""}
       </span>
     </p>
   ) : (
-    <p className="mt-1 text-[12px] leading-snug text-amber-700" title={proof.diffs.map((d) => `${d.prop}: ${d.before} → ${d.after}`).join("\n")}>
+    <p className="mt-1 text-xs leading-snug text-warning" title={proof.diffs.map((d) => `${d.prop}: ${d.before} → ${d.after}`).join("\n")}>
       Changes its {describeDiffs(proof.diffs)}.{states ? " It also has states in code, so the change needs AI." : ""}
     </p>
   )
@@ -106,6 +113,7 @@ function ProofLine({ proof, states }: { proof?: Proof; states: number }) {
 
 export function ConsolidatePanel({ project, entry, group: g, consolidation, confirmed, setConfirmed, onClose, applied, onAppliedChanged }: Props) {
   const [applyErr, setApplyErr] = useState<string | null>(null)
+  const queued = !!useOutbox(project.manifest.id)[draftKey(entry.id)]
   const policies = usePolicies(project.manifest.id)
   const { plan, choose, setRule } = consolidation
   const { proofs, closest } = useProofs(entry.id)
@@ -151,17 +159,16 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
           return { op: "replace-button" as const, file: b.file, line: b.line, component: c.component, props: c.props, from: libraryFile(c.component)! }
         })
       : undefined
-    repoApi.apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText(), ops }).then(onAppliedChanged, (e) => setApplyErr(String((e as Error).message)))
+    repoApi.queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText(), note: summary, ops }).then(() => (onAppliedChanged(), openSend()), (e: Error) => setApplyErr(String(e.message)))
   }
   const copy = async () => {
     await navigator.clipboard.writeText(briefText())
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
-  const btn = "flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium hover:bg-accent disabled:opacity-40"
 
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="top-canvas bg-background absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">Consolidate</p>
@@ -170,15 +177,15 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
             {g.buttons.length} hand-written · {g.looks.length} look{g.looks.length > 1 ? "s" : ""} · {o.decided} decided
           </p>
         </div>
-        <button onClick={onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+        <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Close details">
           <X className="size-4" />
-        </button>
+        </Button>
       </header>
 
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
         <section>
           <h3 className={h}>What the code says</h3>
-          <ul className="space-y-1.5 text-[13px] leading-snug">
+          <ul className="space-y-1.5 text-ui leading-snug">
             <li>
               <span className="font-medium">{g.looks.length} different look{g.looks.length > 1 ? "s" : ""}</span> across {new Set(g.buttons.map((b) => b.file)).size} files: {g.looks.map((l) => `${l.name} ×${l.buttons.length}`).join(", ")}. These are separate buttons in separate places, so different looks here are either real variants or drift. That is the decision to make.
             </li>
@@ -194,30 +201,30 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
         <section>
           <h3 className={h}>Decide for the whole group</h3>
           <div className="flex flex-wrap gap-1.5">
-            <button className={btn} onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
+            <Button variant="outline" size="sm" className="text-xs" onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
               <Sparkles className="size-3.5" /> Use the suggestions{libMatches ? ` · ${libMatches} have a library match` : ""}
-            </button>
-            <button className={btn} onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
+            </Button>
+            <Button variant="outline" size="sm" className="text-xs" onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
               <Combine className="size-3.5" /> Combine into one new component
-            </button>
-            <button className={btn} disabled={!o.decided} onClick={() => (all(() => null), setConfirmed(false, ""))}>
+            </Button>
+            <Button variant="outline" size="sm" className="text-xs" disabled={!o.decided} onClick={() => (all(() => null), setConfirmed(false, ""))}>
               <Eraser className="size-3.5" /> Clear
-            </button>
+            </Button>
           </div>
-          <label className="mt-2 flex items-center gap-2 text-[12px]">
+          <label className="mt-2 flex items-center gap-2 text-xs">
             <span className="text-muted-foreground shrink-0">New component name</span>
-            <input value={name} onChange={(e) => setName(e.target.value.replace(/[^\w]/g, ""))} className="h-7 min-w-0 flex-1 rounded-md border bg-transparent px-2 font-mono" />
+            <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^\w]/g, ""))} className="h-7 min-w-0 flex-1 px-2 font-mono" />
           </label>
         </section>
 
         <section>
           <h3 className={h}>Rule for the repo</h3>
-          <textarea
+          <Textarea
             value={plan.rules[g.kind] ?? ""}
             onChange={(e) => setRule(g.kind, e.target.value)}
             rows={2}
             placeholder="In your words, for whoever writes the next one. For example: a primary action is black, a secondary one is white; never grey."
-            className="w-full resize-y rounded-md border bg-transparent p-2 text-[12.5px] leading-snug"
+            className="w-full resize-y p-2 text-xs leading-snug"
           />
         </section>
 
@@ -232,7 +239,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
               </h3>
               {l.buttons.length > 1 && (
                 <div className="bg-muted/60 mb-2 rounded-lg p-2">
-                  <p className="mb-1.5 text-[12px]">These {l.buttons.length} look the same. One decision for all of them removes the duplicates:</p>
+                  <p className="mb-1.5 text-xs">These {l.buttons.length} look the same. One decision for all of them removes the duplicates:</p>
                   <Pick label={`All ${l.name} buttons`} value={shared} options={opts} onChange={(c) => all(() => c, l.buttons)} />
                 </div>
               )}
@@ -240,8 +247,8 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                 {l.buttons.map((b) => (
                   <li key={buttonKey(b)} className="rounded-lg border p-2">
                     <div className="flex items-baseline gap-2">
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{b.label}</span>
-                      <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{b.file.split("/").pop()}:{b.line}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui font-medium">{b.label}</span>
+                      <span className="text-muted-foreground shrink-0 font-mono text-xs">{b.file.split("/").pop()}:{b.line}</span>
                     </div>
                     <div className="mt-1.5">
                       <Pick label={`${b.label} becomes`} value={plan.choices[buttonKey(b)]} options={options(b)} onChange={(c) => choose({ [buttonKey(b)]: c })} />
@@ -250,21 +257,21 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                     {(() => {
                       const key = buttonKey(b)
                       const choice = plan.choices[key]
-                      if (!measurable(mainLook(b).cls)) return <p className="text-muted-foreground mt-1 text-[12px] leading-snug">Its look comes from a stylesheet rule around it, not from its own classes, so it cannot be measured out of place. Compare it by eye in the app.</p>
+                      if (!measurable(mainLook(b).cls)) return <p className="text-muted-foreground mt-1 text-xs leading-snug">Its look comes from a stylesheet rule around it, not from its own classes, so it cannot be measured out of place. Compare it by eye in the app.</p>
                       if (choice?.action === "replace" && !choice.addVariant) return <ProofLine proof={proofs[key]?.target === describe(choice) ? proofs[key] : undefined} states={b.states.length} />
                       const c = closest[key]
                       if (choice || !c) return null
                       return c.distance <= NEAR ? (
-                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-snug">
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs leading-snug">
                           <span>
                             Closest in the library: <code className="font-mono">{c.target}</code>, {c.identical ? "identical" : `which changes its ${describeDiffs(c.diffs)}`}.
                           </span>
-                          <button onClick={() => choose({ [key]: { action: "replace", component: c.component, props: c.props } })} className="hover:bg-accent rounded border px-1.5 font-medium">
+                          <Button variant="outline" size="xs" onClick={() => choose({ [key]: { action: "replace", component: c.component, props: c.props } })}>
                             Use it
-                          </button>
+                          </Button>
                         </p>
                       ) : (
-                        <p className="text-muted-foreground mt-1 text-[12px] leading-snug">
+                        <p className="text-muted-foreground mt-1 text-xs leading-snug">
                           Nothing in the library is close (the nearest, <code className="font-mono">{c.target}</code>, differs in {describeDiffs(c.diffs)}). Keep it, or make it a variant.
                         </p>
                       )
@@ -278,57 +285,73 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
       </div>
 
       <footer className="space-y-2 border-t p-3">
-        <p className="text-[12.5px] leading-snug">
+        <p className="text-xs leading-snug">
           <span className="font-semibold">
             {o.decided} of {o.total} decided.
           </span>{" "}
           {summary ? `${g.buttons.length} hand-written buttons become: ${summary}.` : "Nothing changes in the repo until you send the plan."}
         </p>
         <div className="flex gap-1.5">
-          <button
+          <Button variant="ghost" size="sm"
             disabled={!o.decided}
             onClick={() => setConfirmed(!confirmed, summary, !o.targets.length && !o.removed)}
-            className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium disabled:opacity-40", confirmed ? "bg-emerald-600 text-white" : "bg-foreground text-background")}
-            title="Marks the group as decided. The plan goes to the repo with the other decisions (Decisions menu), or copy it here."
+            className="flex-1"
+            title="Marks the group as decided. Then add the plan to Send to repo, or copy it here."
           >
             <Check className="size-3.5" /> {confirmed ? "Plan confirmed" : "Confirm plan"}
-          </button>
-          <button disabled={!o.decided} onClick={copy} className={cn(btn, "h-8")}>
+          </Button>
+          <Button variant="outline" size="sm" disabled={!o.decided} onClick={copy} className={cn("text-xs", "h-8")}>
             {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy brief"}
-          </button>
+          </Button>
         </div>
         {confirmed && !o.targets.length && !o.removed && (
-          <p className="rounded-lg border p-2.5 text-[12px]">Every button stays as it is, so nothing changes in the repo. Problems the live checks find in them are fixed where each button lives.</p>
+          <p className="rounded-lg border p-2.5 text-xs">Every button stays as it is, so nothing changes in the repo. Problems the live checks find in them are fixed where each button lives.</p>
         )}
         {confirmed && (!!o.targets.length || !!o.removed) && (
-          <div className="rounded-lg border p-2.5 text-[12px]">
+          <div className="rounded-lg border p-2.5 text-xs">
             {applied && !applied.retired && (applied.state === "running" || applied.state === "done") ? (
               <>
                 <p className="flex items-center gap-1.5 font-medium">
                   {applied.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />}
                   <span className="font-mono">{applied.branch}</span> {applied.sha && <span className="text-muted-foreground font-mono">@ {applied.sha}</span>}
-                  <span className="ml-auto">{applied.state === "running" ? "Applying…" : applied.merged ? "In main" : "Not merged"}</span>
+                  <span className="ml-auto">{applied.state === "running" ? "Sending…" : applied.merged ? "In main" : "Sent · not merged"}</span>
                 </p>
                 {applied.summary && <p className="text-muted-foreground mt-1">{applied.summary}</p>}
-                {applied.checks && <p className={cn("mt-1 font-medium", applied.checks.ok ? "text-emerald-700" : "text-red-700")}>{applied.checks.ok ? "Repo checks pass" : "Repo checks fail on this branch"}</p>}
+                {applied.checks && <p className={cn("mt-1 font-medium", applied.checks.ok ? "text-success" : "text-danger")}>{applied.checks.ok ? "Repo checks pass" : "Repo checks fail on this branch"}</p>}
                 {applied.state === "done" && !applied.merged && (
                   <>
-                    <p className="text-muted-foreground mt-1">Merge it from the Branches menu (or push it and open a pull request). The canvas notices the merge by itself.</p>
-                    <button onClick={() => confirm(`Apply again? The branch ${applied.branch} is rebuilt from main with the current plan; its current commit is replaced.`) && applyPlan()} className={cn(btn, "mt-2")}>
-                      <GitBranch className="size-3.5" /> Apply again
-                    </button>
+                    <p className="text-muted-foreground mt-1">
+                      {applied.pushed?.pr ? (
+                        <a href={applied.pushed.pr} target="_blank" rel="noreferrer" className="text-foreground font-medium underline underline-offset-2">
+                          Merge its pull request
+                        </a>
+                      ) : (
+                        "Merge its pull request"
+                      )}
+                      : the canvas notices the merge by itself.
+                    </p>
                   </>
                 )}
               </>
+            ) : queued ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1">The plan waits in Send to repo, with your other changes.</span>
+                <Button variant="outline" size="sm" onClick={openSend} className="text-xs">
+                  <Send className="size-3.5" /> Open Send to repo
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void repoApi.unqueue(project.manifest.id, draftKey(entry.id))} className="text-xs">
+                  Take it out
+                </Button>
+              </div>
             ) : (
               <>
-                <button onClick={applyPlan} className="bg-primary text-primary-foreground flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium">
-                  <GitBranch className="size-3.5" /> Apply the plan in the repo
-                </button>
+                <Button size="sm" onClick={applyPlan} className="w-full text-xs">
+                  <Send className="size-3.5" /> Add the plan to Send to repo
+                </Button>
                 {direct ? (
                   <p className="text-muted-foreground mt-1">
-                    <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
-                    {changing.length === 1 ? "This button is" : `These ${changing.length} buttons are`} replaced by an edit to branch canvas/{draftKey(entry.id)}: the tag, its props and the import; classes that say where it sits are kept. Then the repo&apos;s checks run.{" "}
+                    <Badge variant="success" className="mr-1 text-2xs">No AI</Badge>
+                    {changing.length === 1 ? "This button is" : `These ${changing.length} buttons are`} replaced by an edit when you send: the tag, its props and the import; classes that say where it sits are kept. Then the repo&apos;s checks run.{" "}
                     {(() => {
                       const differ = changing.filter((b) => proven(b) && !proven(b)!.identical).length
                       const same = changing.filter((b) => proven(b)?.identical).length
@@ -337,14 +360,14 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                   </p>
                 ) : (
                   <p className="text-muted-foreground mt-1">
-                    <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-                    Claude makes branch canvas/{draftKey(entry.id)} from main with every button changed as planned, then the repo&apos;s checks run. {byHand.length} of {changing.length} cannot be done by an edit alone: {byHand.length === 1 ? "it has" : "they have"} states in code, could not be measured, {byHand.length === 1 ? "is" : "are"} removed, or {byHand.length === 1 ? "needs" : "need"} something new in the library.
+                    <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
+                    When you send, Claude changes every button as planned on your branch, then the repo&apos;s checks run. {byHand.length} of {changing.length} cannot be done by an edit alone: {byHand.length === 1 ? "it has" : "they have"} states in code, could not be measured, {byHand.length === 1 ? "is" : "are"} removed, or {byHand.length === 1 ? "needs" : "need"} something new in the library.
                   </p>
                 )}
-                {applied?.state === "error" && <p className="mt-1 text-red-600">Last attempt failed: {applied.error}</p>}
+                {applied?.state === "error" && <p className="mt-1 text-danger">The last send left it out: {applied.error}</p>}
               </>
             )}
-            {applyErr && <p className="mt-1 text-red-600">{applyErr}</p>}
+            {applyErr && <p className="mt-1 text-danger">{applyErr}</p>}
           </div>
         )}
       </footer>

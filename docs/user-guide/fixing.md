@@ -5,20 +5,23 @@ One path for every component, whichever canvas you start from.
 | Step | Where | What happens |
 |---|---|---|
 | 1. Find | **Audit**, or **Components** with *Show: Needs a fix* | The Audit groups the same problem across components. *Show* (Components toolbar) lists the components at one stage. |
-| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The result is a **Draft**: the repo is unchanged. |
-| 3. Compare | Actions, step 2 | Tick *Compare with the original*. Checks re-run on the fix. |
-| 4. Apply | Actions, step 2 | Makes a local branch `canvas/<component>`. Applying is approving. |
-| 5. Push | Actions, step 2, or **Branches** | *Push branch* asks first and names the remote. With the GitHub CLI on a GitHub remote it opens the pull request too. *Combine* (Branches) puts every unmerged branch into one. |
-| 6. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
+| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The component is now **Changed**: the repo is unchanged. |
+| 3. Compare | Actions, step 2 | Tick *Compare with the original*, as often as you like. Checks re-run on the fix. It is a view, not a step. |
+| 4. Send | **Send to repo** (toolbar) | Every change waits there, with a line each: tick what goes, name the branch, send. One branch, one pull request (below). The component is **Sent**. |
+| 5. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
+
+A component is in one of four places: as the repo has it, **Changed** on the canvas, **Sent** in a pull request, or
+in main once that is merged. There is no separate approval: making a change is the choice, and Send to repo is where
+you decide what goes.
 
 ## The component's panel: Checks, Actions, Edit
 
 Click a component and its panel opens with three tabs:
 
 - **Checks**: what the canvas found.
-- **Actions**: the fixes (Autofix, AI fix), comparing, and applying to the repo.
+- **Actions**: the fixes (Autofix, AI fix), comparing with the original, and where the change stands with the repo.
 - **Edit**: change it visually, and measure it. Opening the tab selects the component itself; its frame shows the
-  edit layer (a pink border). The tab is laid out like a design tool's design panel: the layer path (select any
+  edit layer (a magenta border). The tab is laid out like a design tool's design panel: the layer path (select any
   element holding the selection), *Position and size* (X, Y, W, H, rotation, scale, corner radius), *Auto layout*
   (direction, gap, padding, alignment), *Layer* (opacity), *Text* (words, weight, size, line height, letter spacing,
   alignment, colour), *Fill* and *Stroke*. Number fields take typing, the arrow keys, or a drag on their label. Each
@@ -28,21 +31,48 @@ Click a component and its panel opens with three tabs:
   Alt shows distances. The edit layer is checked like any version of the component, so an edit that breaks something
   shows at once: red text on a red button fails contrast, on the canvas badge and in the tab (*Your edits broke*).
 
-Edits are visual only: nothing in the Edit tab changes the code, and an AI fix does not take them either. They are
-kept with the project (`drafts/<component>.manual.json`); approve them, and they go out with the decisions (the
-export and the agent brief) for a developer or an agent to make. Apply in repo does not take them.
+Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take
+them. They are kept with the project (`drafts/<component>.manual.json`) and wait in **Send to repo**; when you send,
+Claude writes them into the component's code (with its fix, when it has one). They also go out with the decisions
+(the export and the agent brief).
 
-## When applying needs AI, and when it does not
+## Send to repo
 
-The panel says which before you press the button.
+The one place the canvas writes to the repo. The cards never do: a fix, an edit, instructions, a consolidation plan or
+an unused folder to remove only waits in Send to repo. It lists, in groups:
+
+- **Fixes**, **Visual edits** (components changed in the Edit tab), **Theme** (theme changes made on the canvas, each
+  can be undone there) and **Decisions** (removals, merges, promotions, instructions and plans).
+- Everything starts ticked, except a fix that still fails its checks: its line says so. *Discard* (or *Discard all*
+  for a group) puts a component back as the repo has it.
+
+Each line says whether Claude writes it (**AI**) or the canvas writes it in as it is (**No AI**). Name the branch
+(it defaults to `canvas/<date>`) and press *Open branch and send*. After one confirmation that names the remote:
+
+1. The branch is made from main in a worktree of its own: your clone is not touched.
+2. Each change is written and committed on its own, the canvas's own changes first, then Claude's. A change that
+   cannot be written is left out and said so; the others still go.
+3. The repo's checks run once on the result. When Claude wrote part of the branch and they fail, it gets one go at
+   fixing what they report.
+4. The branch is pushed and, with the GitHub CLI on a GitHub remote, one pull request opened. Its description lists
+   every change and what the checks said.
+
+The panel follows it as it runs and keeps earlier sends under *Sent before*, with their pull requests and whether
+they are merged. A component that was sent shows its branch and pull request in its Actions tab.
+
+## When sending needs AI, and when it does not
+
+Send to repo says which for each change before you send.
 
 - **No AI.** The fix only changes code inside what the file already declares: the component itself and helpers next to
-  it, with the same imports. It is written into the branch exactly as you approved it. Every Autofix result is like
+  it, with the same imports. It is written into the branch exactly as it is on the canvas. Every Autofix result is like
   this, and so are most AI fixes.
-- **Uses AI.** The fix adds an import or a helper, or the change is an instruction rather than code (remove it, make
-  it a variant, promote it to the library). Claude Code writes it, and the panel gives the reason.
+- **Uses AI.** The fix adds an import or a helper, the change is an instruction rather than code (remove it, make
+  it a variant, promote it to the library), or it carries visual edits. Claude Code writes it, and the panel gives
+  the reason.
 
-Without the Claude Code CLI the first kind still works end to end. The second kind offers *Copy brief*.
+Without the Claude Code CLI the first kind still works end to end, and the second cannot be ticked: its Actions tab
+offers *Copy a brief instead*, and visual edits go out with the decisions.
 
 ## What the rules act on
 
@@ -71,7 +101,7 @@ Every rule change is run against real files from four repos (`src/project/__fixt
 ## Pages
 
 A screen that is one of the app's own pages (a Next.js `page.tsx` with a named component) is fixed like a component:
-Autofix copies the page's component and its local helpers, and Apply writes them back. Server-rendered pages
+Autofix copies the page's component and its local helpers, and sending writes them back. Server-rendered pages
 (`async` components) and "the whole app" cannot be reached by rules.
 
 ## Consolidation and the library
@@ -94,15 +124,49 @@ Claude, and the panel says which.
 **What cannot be measured.** A button with no classes of its own, styled by a rule around it (`.toolbar button`),
 would be drawn bare out of place. The canvas says so instead of comparing something the app never shows.
 
-**Duplicates** the scan finds show in each component's Checks and in the Audit. Shift-click both to compare, then
-*Keep A*, *Keep B* or *Keep all as variants*.
+**Duplicates** the scan finds (two components with the same props) show in each one's Checks, on the Overview and in
+the Audit, with *Merge duplicates* (below).
 
 **Promote to the library** (Actions) moves a component out of a screen's file. It shows where the component is
 used, suggests the nearest library file, and warns when that file already has one of that name. Moving code between
 files uses AI. Once merged, the component is placed on the library page by itself.
 
-**A folder nothing imports** (an installed kit that was never used) is listed on the Overview and can be removed on
-a branch. The scan looks across the whole repo first, and the repo's own checks run on the branch before you merge.
+**A folder nothing imports** (an installed kit that was never used) is listed on the Overview; its removal can be added
+to Send to repo. The scan looks across the whole repo first, and the repo's own checks run on the branch before you
+merge: they fail if something does use it after all.
+
+## Merging
+
+Two things that should be one become one: pick two, then **Keep A**, **Keep B**, or **Pick and choose**. A merge is a
+change like any other: the canvas shows it at once, and it waits in Send to repo.
+
+**Variants of a component.** A library component with values for a prop (Button's `variant`: primary, dark, sulphur…)
+gets a **Variants** tab. Every value is drawn as it is, with how many times the app uses it. Click two of the same prop:
+
+- *Keep A* or *Keep B*: the other value goes, and its uses become the one kept.
+- *Pick and choose*: each part of the look (fill, text colour, border, effects, hover) from A or B, with the tile of
+  the value kept showing the result as you choose. You also choose which name stays.
+
+The merge plays on the tiles and on the component's card: the value that goes slides into the one kept. The card then
+shows a strip (the old look, an arrow, the kept look, how many uses move) and a chip that says it in short:
+**dark → sulphur**. Every card that uses the component draws it merged. Undo is in the Variants tab, or *Discard* in Send
+to repo.
+
+When sent, the canvas writes it without AI for a component written the plain way (`variant === "dark" && "…"`): the
+value's line and its place in the type go, the default moves if it was the default, and every use
+(`variant="dark"`, and string choices like `variant={x ? "dark" : "light"}`) becomes the value kept. Only files that
+import that component count: a kit's own `Button` is left alone. A use that computes the value some other way
+(`variant={tone}`) is finished by Claude, and the line says so.
+
+**Duplicate components.** *Merge duplicates* opens both side by side, drawn with the same sample content.
+
+- *Keep A* or *Keep B*: the other one's uses use the one kept, and it is removed.
+- *Pick and choose*: colours, typography, spacing and shape, each from A or B. Both are measured, the differences are
+  listed, and the result is drawn live.
+
+The one that goes slides into the one kept; afterwards its card is faded, says *Merged into Row*, and both cards carry
+**Line → Row**. When sent, Claude makes the change (it moves imports and removes a component), with the measured
+values in its brief.
 
 ## When the numbers cannot be trusted
 
@@ -110,5 +174,5 @@ The canvas says so, in a notice and at the top of the Audit:
 
 - **The project's packages are not installed.** Previews cannot load the app's code. Run the install command shown,
   in the project's repo.
-- **The linter did not run.** `npm install` in motioncn installs it; `npm run setup:ui-lint` does it by hand. Until
+- **The linter did not run.** `npm install` in Fettle UI's folder installs it; `npm run setup:ui-lint` does it by hand. Until
   it runs, lint findings are the ones from the last scan it ran on, marked as old.

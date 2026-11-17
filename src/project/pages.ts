@@ -133,7 +133,7 @@ export function duplicateNotes(groups: Duplicate[][] | undefined, e: Pick<Entry,
       return {
         level: "warn" as const,
         check: "duplicate",
-        text: `Duplicate of ${others.map((d) => `${d.name} (${d.file}:${d.line})`).join(" and ")}: the same props${g[0].props ? ` ${g[0].props}` : ""}. Keep one and replace the other, or keep both as named variants (Shift-click both to compare, then decide).`,
+        text: `Duplicate of ${others.map((d) => `${d.name} (${d.file}:${d.line})`).join(" and ")}: the same props${g[0].props ? ` ${g[0].props}` : ""}. Merge them (Merge duplicates, in Checks): keep one, or pick and choose from both.`,
       }
     })
 }

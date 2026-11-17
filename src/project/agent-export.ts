@@ -84,7 +84,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
   files["llms.txt"] = [
     `# ${project.manifest.name}: design and accessibility issues`,
     "",
-    `> Issues found by the motioncn project canvas in ${project.config.repo} at commit ${meta.commit}, exported ${meta.exportedAt}.`,
+    `> Issues found by the Fettle UI project canvas in ${project.config.repo} at commit ${meta.commit}, exported ${meta.exportedAt}.`,
     ...warning,
     `> ${meta.counts.open} open (P1 ${meta.counts.P1}, P2 ${meta.counts.P2}, P3 ${meta.counts.P3}, P4 ${meta.counts.P4}). Live checks were included for ${meta.live.entries} of ${meta.live.of} components${meta.live.entries < meta.live.of ? "; the rest carry review and scan findings only" : ""}${Object.keys(meta.live.widths).length ? ` (checked at ${Object.entries(meta.live.widths).map(([w, n]) => `${w}: ${n}`).join(", ")})` : ""}.`,
     "",
@@ -105,7 +105,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
   files["README.md"] = [
     `# Agent export: ${project.manifest.name}`,
     "",
-    `Exported from the motioncn project canvas (\`/p/${id}\`) on ${meta.exportedAt}. Repo \`${project.config.repo}\` at commit \`${meta.commit}\`.`,
+    `Exported from the Fettle UI project canvas (\`/p/${id}\`) on ${meta.exportedAt}. Repo \`${project.config.repo}\` at commit \`${meta.commit}\`.`,
     "",
     ...warning,
     "## How to work through it",

@@ -1,11 +1,48 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Hand, Mouse } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { PresenceBar, PresenceLayer } from "./presence"
+import { Notices } from "./notice"
+import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 export type View = { x: number; y: number; z: number }
 export const MIN_Z = 0.06
 export const MAX_Z = 3
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z))
+
+/**
+ * Where a canvas is looking, kept outside React state. Panning and zooming change it on every wheel and pointer event:
+ * as state of the canvas's page, each of those rendered the whole page again (every frame's card, the toolbar, the
+ * sidebar, the panel), tens of milliseconds a step. The canvas now moves its world itself, and only what shows a value
+ * of the view (the zoom level, a label's size) reads it, with useViewValue.
+ */
+export type ViewStore = { get: () => View; set: (fn: (v: View) => View) => void; subscribe: (l: () => void) => () => void }
+export function createViewStore(initial: View): ViewStore {
+  let view = initial
+  const listeners = new Set<() => void>()
+  return {
+    get: () => view,
+    set(fn) {
+      const next = fn(view)
+      if (next === view || (next.x === view.x && next.y === view.y && next.z === view.z)) return
+      view = next
+      listeners.forEach((l) => l())
+    },
+    subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
+  }
+}
+/** A canvas's view, for as long as the canvas is mounted. */
+export const useViewStore = (initial: View) => useState(() => createViewStore(initial))[0]
+/** A value worked out from the view (a number, a string, a boolean): the component renders again only when it changes. */
+export function useViewValue<T extends number | string | boolean>(store: ViewStore, pick: (v: View) => T): T {
+  return useSyncExternalStore(store.subscribe, () => pick(store.get()))
+}
+/**
+ * The size of a label that stays readable when the canvas is zoomed out, in CSS: 1 / zoom, up to `max`. The canvas
+ * keeps its zoom in --canvas-zoom on the world, so labels follow it without rendering again.
+ */
+export const labelScaleCss = (max: number) => `min(calc(1 / var(--canvas-zoom, 1)), ${max})`
 
 /** Zoom by a factor around a screen point (keeps that point fixed). */
 export function zoomAt(v: View, factor: number, cx: number, cy: number): View {
@@ -37,7 +74,7 @@ export function fitView(world: HTMLElement | null, vw: number, vh: number, ids?:
  * is a setting, kept for this browser. Pinch or Ctrl/⌘ + scroll always zooms; dragging always pans.
  */
 export type WheelMode = "zoom" | "pan"
-const WHEEL_KEY = "motioncn:wheel"
+const WHEEL_KEY = storageKey("wheel")
 const wheelListeners = new Set<() => void>()
 let wheelMode: WheelMode = (() => {
   try {
@@ -63,14 +100,14 @@ export function WheelModeButton() {
   const mode = useWheelMode()
   const label = mode === "zoom" ? "Scrolling zooms (for a mouse wheel). Press to pan with scrolling instead (for a trackpad)." : "Scrolling pans (for a trackpad). Press to zoom with scrolling instead (for a mouse wheel)."
   return (
-    <button
+    <Button variant="quiet" size="icon-sm"
       aria-label={mode === "zoom" ? "Scroll to zoom" : "Scroll to pan"}
-      title={label}
+      tooltip={label}
       onClick={() => setWheelMode(mode === "zoom" ? "pan" : "zoom")}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4"
+     
     >
       {mode === "zoom" ? <Mouse /> : <Hand />}
-    </button>
+    </Button>
   )
 }
 
@@ -78,8 +115,7 @@ export function WheelModeButton() {
 export const wheelFactor = (deltaY: number, deltaMode: number) => Math.exp(-Math.max(-60, Math.min(60, deltaMode === 1 ? deltaY * 20 : deltaY)) * 0.004)
 
 type Props = {
-  view: View
-  setView: (fn: (v: View) => View) => void
+  view: ViewStore
   onBackgroundClick?: () => void
   worldRef: React.RefObject<HTMLDivElement | null>
   children: ReactNode
@@ -92,8 +128,25 @@ type Props = {
  * - Ctrl/⌘ + scroll or trackpad pinch → zoom at the cursor
  * Interactions inside frames ([data-frame-body]) are left to the components.
  */
-export function Canvas({ view, setView, onBackgroundClick, worldRef, children }: Props) {
+export function Canvas({ view, onBackgroundClick, worldRef, children }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
+  const setView = view.set
+  // The world moves without React: its place and size are written to the elements as the view changes.
+  useLayoutEffect(() => {
+    const apply = () => {
+      const root = rootRef.current
+      const world = worldRef.current
+      if (!root || !world) return
+      const v = view.get()
+      world.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`
+      world.style.setProperty("--canvas-zoom", String(v.z))
+      const g = 24 * v.z
+      root.style.backgroundSize = `${g}px ${g}px`
+      root.style.backgroundPosition = `${v.x}px ${v.y}px`
+    }
+    apply()
+    return view.subscribe(apply)
+  }, [view, worldRef])
   const [space, setSpace] = useState(false)
   const [panning, setPanning] = useState(false)
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
@@ -202,16 +255,11 @@ export function Canvas({ view, setView, onBackgroundClick, worldRef, children }:
     setPanning(false)
   }
 
-  const g = 24 * view.z
   return (
     <div
       ref={rootRef}
-      className={cn("bg-muted relative h-full w-full touch-none overflow-hidden select-none", space && "cursor-grab", panning && "cursor-grabbing")}
-      style={{
-        backgroundImage: "radial-gradient(color-mix(in oklab, var(--muted-foreground) 35%, transparent) 1px, transparent 1px)",
-        backgroundSize: `${g}px ${g}px`,
-        backgroundPosition: `${view.x}px ${view.y}px`,
-      }}
+      // the dot grid (its size and position follow the view: set above, not here)
+      className={cn("canvas-dots relative h-full w-full touch-none overflow-hidden select-none", space && "cursor-grab", panning && "cursor-grabbing")}
       // The canvas pans, it never scrolls: content inside a frame calling scrollIntoView or focus() scrolls its
       // ancestors too, which would shift everything away from where the view state says it is.
       onScroll={(e) => {
@@ -230,10 +278,13 @@ export function Canvas({ view, setView, onBackgroundClick, worldRef, children }:
       <div
         ref={worldRef}
         className={cn("absolute top-0 left-0 origin-top-left", space && "pointer-events-none")}
-        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}
       >
         {children}
       </div>
+      {/* other people on this page: their pointers and selections; and who is on the project */}
+      <PresenceLayer view={view} rootRef={rootRef} />
+      <PresenceBar />
+      <Notices />
     </div>
   )
 }

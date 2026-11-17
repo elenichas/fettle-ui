@@ -21,12 +21,15 @@
 import fs from "node:fs"
 import path from "node:path"
 import { addClassTo, tagEnd } from "./vite.autofix.ts"
+import type { MergeVariantOp } from "./vite.merge.ts"
 
 export type Op =
   | { op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; /** the library file the component is in */ from: string }
   | { op: "remove"; path: string }
   | { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; line?: number; add?: boolean }
   | { op: "add-token"; file: string; name: string; value: string }
+  /** two values of a component's prop become one (vite.merge.ts; written by its own path, not applyOps) */
+  | MergeVariantOp
 
 /** A token name and a colour value the canvas may write into a stylesheet by itself. */
 export const TOKEN_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/

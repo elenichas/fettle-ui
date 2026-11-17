@@ -14,6 +14,7 @@ repo (today: Aspra, `../arden-house-mobile`) and shows its components and user f
 | 3 | [Change over time and variants](03-change-over-time.md) | @derlukasg (git + experiments map) | `changes.json`, `scan-project.mjs`, `reachOf()`, worktrees in `vite.canvas.ts` | L |
 | 4 | [Inspector 2.0](04-inspector.md) | @cabralorenzo "Inspector Interactive Component" (video not viewed, inferred from title) | `preview/main.tsx` inspect/locate modes, `owners.ts`, `lib/a11y.ts`, `manual.ts` | M |
 | 5 | [Design parity](05-design-parity.md) | @anamhira (design source of truth at Uber) | live renders, `scan.tokens`, Plan 3's snapshots | M (+ Figma access) |
+| 6 | [Multiplayer](06-multiplayer.md) | Figma / Miro (presence, live pointers, shared canvas) | `store.ts` per-record ops, HMR socket, `canvas.tsx` | 6a built; L2 M, L3 L |
 
 ## Recommended order
 

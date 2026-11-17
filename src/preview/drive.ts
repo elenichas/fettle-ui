@@ -105,6 +105,30 @@ function settled(quiet = 700, max = 6000) {
   })
 }
 
+/** Something on the page is still on its way: an image loading, an animation that ends (a looping one never does). */
+function busy() {
+  return [...document.images].some((img) => !img.complete && img.loading !== "lazy") || document.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().endTime ?? 0) < 10_000)
+}
+
+/**
+ * Wait for a control to appear, up to `max`: a splash screen or a transition may be in the way. Once the page has
+ * stood completely still for `still` (nothing changed, nothing animating, nothing loading), the control is not coming:
+ * a step that could not be pressed used to wait the whole 9s every time, on a page that had finished long before.
+ */
+async function appear(look: () => HTMLElement | null, max: number, still = 3500): Promise<HTMLElement | null> {
+  let changedAt = Date.now()
+  const mo = new MutationObserver(() => (changedAt = Date.now()))
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+  let el = look()
+  for (const until = Date.now() + max; !el && Date.now() < until; el = look()) {
+    if (busy()) changedAt = Date.now()
+    if (Date.now() - changedAt >= still) break
+    await wait(150)
+  }
+  mo.disconnect()
+  return el
+}
+
 export async function drive(steps: string[], onStep?: (i: number) => void): Promise<{ ok: boolean; done: number; wanted?: string }> {
   let last: HTMLElement | null = null
   for (let i = 0; i < steps.length; i++) {
@@ -118,11 +142,7 @@ export async function drive(steps: string[], onStep?: (i: number) => void): Prom
     // "maybe:" presses a control only where the app shows it (a menu button that exists only on a phone)
     const maybe = steps[i].startsWith("maybe:")
     const step = see ? steps[i].slice(4) : maybe ? steps[i].slice(6) : steps[i]
-    let el: HTMLElement | null = null
-    for (const until = Date.now() + (maybe ? 1200 : 9000); !el && Date.now() < until; ) {
-      el = find(step)
-      if (!el) await wait(150)
-    }
+    let el: HTMLElement | null = await appear(() => find(step), maybe ? 1200 : 9000)
     if (!el && maybe) continue
     // Not on screen: it may be behind a closed menu (a phone's navigation). Open the menu the app shows, once,
     // and look again, so flows need no width-specific steps.

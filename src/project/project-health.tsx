@@ -10,6 +10,7 @@ import type { Project } from "@/projects"
 import { Notice } from "./save-status"
 import { useRepoStatus, type RepoStatus } from "./repo-status"
 import { idiomCount, type ScanLint } from "./lint"
+import { Button } from "@/components/ui/button"
 
 export type HealthProblem = {
   id: "packages" | "lint"
@@ -57,7 +58,7 @@ export function healthOf(project: Project, status?: RepoStatus): HealthProblem[]
         ? `Lint findings (hard-coded values, raw colours, inline styles) are from an older scan, at ${lint.stale.commit}: fixes merged since then still show as open, and new problems are missing.`
         : "No lint findings are shown (hard-coded values, raw colours, inline styles): the Audit is missing a whole kind of problem, not clean of it.",
       command: s.state === "missing" ? "npm run setup:ui-lint" : undefined,
-      where: s.state === "missing" ? "motioncn, then rescan (Check now)" : lint.reason,
+      where: s.state === "missing" ? "Fettle UI's folder, then rescan (Check now)" : lint.reason,
     })
   return out
 }
@@ -65,13 +66,13 @@ export function healthOf(project: Project, status?: RepoStatus): HealthProblem[]
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button
+    <Button variant="attention" size="xs"
       onClick={() => void navigator.clipboard?.writeText(command).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
-      className="inline-flex items-center gap-1 rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-[12px] hover:bg-amber-100"
+      className="font-mono"
       title="Copy the command"
     >
       {command} {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-    </button>
+    </Button>
   )
 }
 
@@ -81,8 +82,8 @@ export function HealthList({ problems }: { problems: HealthProblem[] }) {
   return (
     <ul className="mb-4 space-y-2" aria-label="Setup problems that affect this report">
       {problems.map((p) => (
-        <li key={p.id} role="alert" className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-950">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+        <li key={p.id} role="alert" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-ui text-warning">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
           <span className="min-w-0 leading-snug">
             <b>{p.title}.</b> {p.effect}
             {p.command && (
@@ -90,7 +91,7 @@ export function HealthList({ problems }: { problems: HealthProblem[] }) {
                 Run <CopyCommand command={p.command} /> {p.where && <span>in {p.where}</span>}
               </span>
             )}
-            {!p.command && p.where && <span className="mt-1 block font-mono text-[12px] break-all">{p.where}</span>}
+            {!p.command && p.where && <span className="mt-1 block font-mono text-xs break-all">{p.where}</span>}
           </span>
         </li>
       ))}
@@ -109,8 +110,8 @@ export function HealthNotice({ project }: { project: Project }) {
   if (!problems.length || closed === key || onAudit) return null
   return (
     <Notice order={5}>
-      <div role="alert" className="flex max-w-[min(760px,calc(100vw-24px))] items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-950 shadow-md">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+      <div role="alert" className="flex max-w-[min(760px,calc(100vw-24px))] items-start gap-2 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-ui text-warning shadow-md">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
         <span className="min-w-0 space-y-1 leading-snug">
           {problems.map((p) => (
             <span key={p.id} className="block">
@@ -123,9 +124,9 @@ export function HealthNotice({ project }: { project: Project }) {
             </span>
           ))}
         </span>
-        <button onClick={() => setClosed(key)} aria-label="Dismiss" className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-amber-100">
+        <Button variant="quiet" size="icon-xs" onClick={() => setClosed(key)} aria-label="Dismiss">
           <X className="size-4" />
-        </button>
+        </Button>
       </div>
     </Notice>
   )

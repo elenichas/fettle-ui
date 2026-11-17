@@ -9,8 +9,10 @@ import { cn } from "@/lib/utils"
 import type { ScreenGraph } from "./map"
 import type { ScreenControls } from "./types"
 import { LEVEL_ORDER, LOGIC_CHECKS, aiFindings, byNode, flowLogic, reviewContext, type AiReview, type LogicFinding, type LogicLevel } from "./flow-logic"
+import { SOFT } from "@/lib/tones"
+import { storageKey } from "@/lib/storage"
 
-const SET_ASIDE = (project: string) => `motioncn:${project}:logic-set-aside`
+const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")
 const read = (k: string): string[] => {
   try {
     return JSON.parse(localStorage.getItem(k) ?? "[]")
@@ -75,7 +77,7 @@ export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<
 export type FlowLogic = ReturnType<typeof useFlowLogic>
 
 const worst = (fs: LogicFinding[]): LogicLevel | null => (fs.length ? fs.reduce((a, b) => (LEVEL_ORDER[b.level] < LEVEL_ORDER[a.level] ? b : a)).level : null)
-const TONE: Record<LogicLevel, string> = { issue: "bg-red-500/15 text-red-700", warn: "bg-amber-500/15 text-amber-800", info: "bg-sky-500/10 text-sky-800" }
+const TONE: Record<LogicLevel, string> = { issue: SOFT.danger, warn: SOFT.warning, info: SOFT.info }
 const ICON: Record<LogicLevel, typeof CircleX> = { issue: CircleX, warn: TriangleAlert, info: Info }
 const SOURCE: Record<LogicFinding["source"], string> = { map: "From the map", screen: "On the live screen", ai: "AI suggestion" }
 
@@ -94,18 +96,18 @@ export function LogicChip({ findings }: { findings?: LogicFinding[] }) {
 function FindingRow({ f, where, onGo, onAside, asideLabel = "Fine as it is" }: { f: LogicFinding; where?: string; onGo?: () => void; onAside?: () => void; asideLabel?: string }) {
   const Icon = ICON[f.level]
   return (
-    <li className="rounded-lg px-2 py-2 hover:bg-zinc-500/5">
+    <li className="rounded-lg px-2 py-2 hover:bg-accent">
       <div className="flex items-start gap-2">
-        <Icon className={cn("mt-0.5 size-3.5 shrink-0", f.level === "issue" ? "text-red-600" : f.level === "warn" ? "text-amber-600" : "text-sky-600")} />
+        <Icon className={cn("mt-0.5 size-3.5 shrink-0", f.level === "issue" ? "text-danger" : f.level === "warn" ? "text-warning" : "text-info")} />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] leading-snug font-medium">
             {f.title}
-            {f.source === "ai" && <span className="ml-1.5 rounded bg-fuchsia-500/10 px-1 py-px align-[1px] text-[11px] font-semibold text-fuchsia-700">AI</span>}
+            {f.source === "ai" && <span className={cn("ml-1.5 rounded px-1 py-px align-[1px] text-2xs font-semibold", SOFT.brand)}>AI</span>}
           </p>
           <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">{f.detail}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px]">
             {where && onGo && (
-              <button onClick={onGo} className="font-medium text-sky-700 hover:underline">
+              <button onClick={onGo} className="font-medium text-primary hover:underline">
                 On {where}
               </button>
             )}
@@ -124,7 +126,7 @@ function FindingRow({ f, where, onGo, onAside, asideLabel = "Fine as it is" }: {
 
 /** In a screen's panel: its logic findings. */
 export function LogicSection({ findings, logic, live }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean }) {
-  const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+  const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   return (
     <section>
       <h3 className={h}>Logic · can the user get on and back</h3>
@@ -133,7 +135,7 @@ export function LogicSection({ findings, logic, live }: { findings?: LogicFindin
           {findings.map((f) => <FindingRow key={f.id} f={f} onAside={() => logic.toggleAside(f.id)} />)}
         </ul>
       ) : (
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+        <p className="flex items-center gap-1.5 text-[13px] font-medium text-success">
           <Check className="size-3.5" /> {live ? "No logic problems found." : "Nothing found on the map. The live checks run once the screen has loaded."}
         </p>
       )}
@@ -163,7 +165,7 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Logic checks: can the user get where they want, and back">
         <Signpost className="size-4" /> Logic
-        <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", w ? TONE[w] : "bg-emerald-500/15 text-emerald-700")}>{code.length}</span>
+        <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", w ? TONE[w] : SOFT.success)}>{code.length}</span>
       </button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex max-h-[75vh] w-[min(36rem,calc(100vw-24px))] flex-col rounded-xl border whitespace-normal shadow-lg">
@@ -179,9 +181,9 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
                 {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
               </ul>
             )}
-            <div className="m-1.5 mt-3 rounded-lg border border-fuchsia-200 bg-fuchsia-50/50 p-2.5 dark:border-fuchsia-900 dark:bg-fuchsia-950/20">
+            <div className="m-1.5 mt-3 rounded-lg border border-primary/20 bg-primary/5 p-2.5">
               <div className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-fuchsia-600" />
+                <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-semibold">Ask AI what code cannot judge</p>
                   <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">
@@ -190,12 +192,12 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
                   {ai.available === false ? (
                     <p className="text-muted-foreground mt-1.5 text-[12px]">Claude Code is not installed here. The code checks above work without it.</p>
                   ) : (
-                    <button onClick={() => void ai.run()} disabled={ai.running || ai.available === null} className="mt-2 flex h-7 items-center gap-1.5 rounded-md bg-fuchsia-600 px-2.5 text-[12px] font-medium text-white hover:bg-fuchsia-700 disabled:opacity-60">
+                    <button onClick={() => void ai.run()} disabled={ai.running || ai.available === null} className="mt-2 flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
                       {ai.running ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
                       {ai.running ? "Claude is reviewing the flows…" : ai.review ? "Review again with AI" : "Review the flows with AI"}
                     </button>
                   )}
-                  {ai.error && <p className="mt-1.5 text-[12px] text-red-600">{ai.error}</p>}
+                  {ai.error && <p className="mt-1.5 text-[12px] text-danger">{ai.error}</p>}
                   {ai.review && <p className="text-muted-foreground mt-1.5 text-[12px]">Last review {new Date(ai.review.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}: {ai.review.findings.length} suggestion{ai.review.findings.length === 1 ? "" : "s"}.</p>}
                 </div>
               </div>

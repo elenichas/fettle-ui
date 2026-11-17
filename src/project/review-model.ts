@@ -2,9 +2,10 @@
  * The review model: what state a component is in, what kind of fixes it needs, and what to do next.
  * Pure functions over what the canvas already knows (findings, a11y scans, drafts, decisions, repo branches).
  */
-import type { Decision, Entry, Note } from "./types"
+import type { Entry, Note } from "./types"
 import type { FrameA11y } from "./project-frame"
 import type { DecisionRecord } from "./decisions"
+import { SOFT, SOLID } from "@/lib/tones"
 
 /* ───────────────────────── fix types ───────────────────────── */
 
@@ -127,7 +128,7 @@ export const FIX_INFO: Record<FixType, { label: string; short: string; how: stri
   ai: {
     label: "AI fix",
     short: "AI fix",
-    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want. Your Edit-tab changes stay a visual layer; they are not written into the code. The canvas re-checks and sends failures back, up to 3 attempts.",
+    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want. Your Edit-tab changes stay a visual layer here; they are written into the code when you send them. The canvas re-checks and sends failures back, up to 3 attempts.",
   },
 }
 
@@ -161,15 +162,11 @@ export function openFindings(o: { entry: Entry; result?: FrameA11y["current"]; r
 
 export type Status =
   | "incoming"
-  | "proposal"
   | "not-on-canvas"
   | "needs-fix"
   | "ok"
   | "local-ok"
-  | "fix-drafted"
-  | "sketch"
-  | "approved"
-  | "needs-code"
+  | "changed"
   | "applying"
   | "apply-failed"
   | "in-branch"
@@ -177,40 +174,32 @@ export type Status =
   | "merged-failing"
   | "verified"
   | "removal"
-  | "dropped"
   | "checking"
   | "kept"
   | "removed"
   | "regressed"
   | "unseen"
-  | "flagged"
 
 type StatusInfo = { label: string; hint: string; next: string; className: string }
 export const STATUS: Record<Status, StatusInfo> = {
-  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: "bg-sky-500/15 text-sky-700" },
-  proposal: { label: "Proposal · no code yet", hint: "Drawn on the canvas from existing parts. It does not exist in the repo.", next: "Draft its code with AI fix, then approve it and apply it.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: "bg-zinc-500/15 text-zinc-700" },
-  "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: "bg-red-500/15 text-red-700" },
-  ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: "bg-emerald-500/15 text-emerald-700" },
-  "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: "bg-emerald-500/15 text-emerald-700" },
-  "fix-drafted": { label: "Fix drafted · not approved", hint: "A fix exists on the canvas (new, or changed since you approved it). The repo is unchanged.", next: "Compare it with the original and approve it (Actions, step 2).", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  sketch: { label: "Visual edits", hint: "Changes made in the Edit tab: a visual layer, checked like any version. They go out with the decisions (export, agent brief); Apply in repo does not take them.", next: "Approve them and export the decisions (Decisions menu), or discard them in the Edit tab.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  approved: { label: "Approved · not in repo", hint: "You approved the fix. The repo does not have it yet.", next: "Actions › Apply in repo: Claude makes a branch with the change.", className: "bg-violet-500/15 text-violet-700" },
-  "needs-code": { label: "Approved · needs code", hint: "Approved, but there is no code for the repo yet.", next: "Actions › AI fix drafts the code. Then Apply in repo.", className: "bg-violet-500/15 text-violet-700" },
-  applying: { label: "Applying in repo…", hint: "Claude is editing a branch of the repo in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: "bg-amber-500/15 text-amber-700" },
-  "apply-failed": { label: "Apply failed", hint: "The last attempt to change the repo did not finish.", next: "Read the error in Actions, then Apply again.", className: "bg-red-500/15 text-red-700" },
-  "in-branch": { label: "In branch · not merged", hint: "Committed on a local branch. Main does not have it yet.", next: "Push the branch and merge its pull request. The canvas notices the merge by itself.", className: "bg-amber-500/15 text-amber-700" },
-  merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: "bg-amber-500/15 text-amber-700" },
-  "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: "bg-red-500/15 text-red-700" },
-  verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: "bg-emerald-600 text-white" },
-  unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: "bg-zinc-500/15 text-zinc-700" },
-  regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: "bg-red-600 text-white" },
-  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: "bg-emerald-600 text-white" },
-  kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: "bg-zinc-500/15 text-zinc-700" },
-  checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: "bg-zinc-500/10 text-zinc-500" },
-  dropped: { label: "Proposal dropped", hint: "A proposal you decided not to build. Nothing in the repo changes.", next: "Nothing to do.", className: "bg-zinc-500/15 text-zinc-700" },
-  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Actions › Apply in repo removes it and its uses on a branch.", className: "bg-red-600 text-white" },
-  flagged: { label: "Flagged", hint: "Sent back to the author; not fixed on the canvas.", next: "Waiting on the author.", className: "bg-zinc-800 text-white" },
+  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: SOFT.incoming },
+  "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: SOFT.neutral },
+  "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: SOFT.danger },
+  ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: SOFT.success },
+  "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: SOFT.success },
+  changed: { label: "Changed on the canvas", hint: "Fixed, edited or decided on the canvas. The repo does not have it yet: it goes with your next Send to repo.", next: "Send it with Send to repo (toolbar), with your other changes. Compare it with the original any time.", className: SOFT.brand },
+  applying: { label: "Sending…", hint: "Being written onto the branch you are sending, in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: SOFT.warning },
+  "apply-failed": { label: "Not sent", hint: "The last send left it out.", next: "Read the error in Actions, then send it again.", className: SOFT.danger },
+  "in-branch": { label: "Sent · not merged", hint: "On a branch you sent. Main does not have it yet.", next: "Merge its pull request (Send to repo has the link). The canvas notices the merge by itself.", className: SOFT.warning },
+  merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: SOFT.warning },
+  "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: SOFT.danger },
+  verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: SOFT.success },
+  unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: SOFT.neutral },
+  regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: SOLID.danger },
+  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: SOFT.danger },
+  kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: SOFT.neutral },
+  checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: SOFT.neutral },
+  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: SOFT.danger },
 }
 
 export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks; /** false: written in as it is, no AI */ ai?: boolean; pushed?: Pushed }
@@ -219,8 +208,6 @@ export type Pushed = { at: string; remote: string; sha: string; pr?: string; not
 /** The repo's own checks, run in the branch's worktree after Apply. */
 export type RepoChecks = { ok: boolean; ran: string[]; output?: string }
 
-const APPROVING: Decision[] = ["apply-fix", "approved", "variant", "merge", "deprecate"]
-
 export function statusOf(o: {
   entry: Entry
   incoming: boolean
@@ -228,7 +215,7 @@ export function statusOf(o: {
   hasDraft: boolean
   /** Manual edits that are not in the draft's code yet. */
   manual: number
-  /** The draft's current version (hash): an approval of another version does not count. */
+  /** The draft's current version (hash). */
   draftVersion?: string
   /** Failing checks that appeared when main moved (they passed on the commit before). */
   regressed?: number
@@ -238,13 +225,13 @@ export function statusOf(o: {
   a11y?: FrameA11y
   applied?: Applied
   disposition?: DispositionOf
+  /** Waiting in Send to repo as instructions or a plan (the outbox). */
+  queued?: boolean
 }): Status {
   const d = o.decision?.status
   const a = o.applied
-  if (d === "flag") return "flagged"
   if (a?.state === "running") return "applying"
-  // After a merged fix was retired, a new draft or decision starts a new round.
-  // only new work (a new draft, new manual edits) starts a new round; approving again does not reopen a merged fix
+  // After a merged fix was retired, new work (a new draft, new edits) starts a new round
   const newRound = !!a?.retired && (o.hasDraft || !!o.manual)
   if (a?.state === "done" && a.merged && !newRound) {
     if (a.removes && a.scanned) return "removed"
@@ -253,20 +240,13 @@ export function statusOf(o: {
     return o.regressed ? "regressed" : "merged-failing"
   }
   if (a?.state === "done" && !newRound) return "in-branch"
-  if (a?.state === "error" && d && APPROVING.includes(d)) return "apply-failed"
-  if (o.manual) return "sketch"
+  if (a?.state === "error") return "apply-failed"
   // a consolidation plan that keeps every button as it is: decided, nothing for the repo
-  if (o.entry.id.startsWith("buttons~") && d === "approved") return "local-ok"
-  if (d === "deprecate") return o.entry.proposal ? "dropped" : "removal"
-  if (d && APPROVING.includes(d)) {
-    // the fix changed after it was approved: what was approved is not what would be applied
-    if (o.hasDraft && (d === "apply-fix" || d === "approved") && o.decision?.version !== o.draftVersion) return "fix-drafted"
-    if (o.hasDraft || d === "merge" || d === "variant") return "approved"
-    if (o.entry.proposal) return "needs-code"
-  }
-  if (o.hasDraft) return "fix-drafted"
+  if (o.entry.id.startsWith("buttons~") && d === "approved" && !o.queued) return "local-ok"
+  if (d === "deprecate") return "removal"
+  // anything done to it on the canvas and not sent yet: a fix, the Edit tab's edits, instructions or a plan, a decision
+  if (o.hasDraft || o.manual || o.queued || d === "merge" || d === "variant") return "changed"
   if (o.incoming && !d) return "incoming"
-  if (o.entry.proposal) return "proposal"
   if (o.entry.confidence === "not-rendered") return d ? "kept" : "not-on-canvas"
   // a confirmed consolidation plan answers the group's notes ("decide which are variants"); the live checks still count
   // Its specimen shows the buttons with placeholder labels, so its live scan is not evidence: the screens check the real ones.
@@ -282,14 +262,14 @@ export function statusOf(o: {
 /** The next step for one entry: the status's, unless the entry is a group of hand-written buttons, which is consolidated rather than fixed. */
 export function nextStep(entry: Entry, status: Status): string {
   if (entry.id.startsWith("buttons~")) {
-    if (status === "needs-fix") return "Select it and choose what each button becomes, then Confirm plan and Apply the plan in the repo."
-    if (status === "approved") return "Apply the plan in the repo from its panel."
+    if (status === "needs-fix") return "Select it and choose what each button becomes, then confirm the plan and add it to Send to repo."
+    if (status === "changed") return "Send it with Send to repo (toolbar)."
   }
   return STATUS[status].next
 }
 
-/** Decided on the canvas, but main does not have it yet. */
-export const PENDING: Status[] = ["approved", "needs-code", "applying", "in-branch", "merged", "removal"]
+/** Changed on the canvas, but main does not have it yet. */
+export const PENDING: Status[] = ["changed", "applying", "in-branch", "merged", "removal"]
 
 /** Statuses that are waiting on you. */
-export const WAITING: Status[] = ["regressed", "incoming", "proposal", "not-on-canvas", "needs-fix", "fix-drafted", "sketch", "needs-code", "apply-failed", "merged-failing"]
+export const WAITING: Status[] = ["regressed", "incoming", "not-on-canvas", "needs-fix", "changed", "apply-failed", "merged-failing"]

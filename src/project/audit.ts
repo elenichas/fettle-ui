@@ -16,6 +16,7 @@ import { KIND_LABEL, kindOf, type FindingKind, type Status } from "./review-mode
 import { componentOf, reachOf, type Reach } from "./flows"
 import { screenGraph, slug, type ScreenGraph } from "./map"
 import { choiceBrief, familyOfCheck, type FamilyChoices } from "./families"
+import { SOFT, SOLID } from "@/lib/tones"
 
 export type Impact = "broken-task" | "accessibility" | "consistency" | "cosmetic"
 export type Severity = "high" | "medium" | "low"
@@ -301,6 +302,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const ownership = g.items.find((x) => x.ownership)?.ownership
       out.push({
         id,
+        // kept as it was before the rename: issues already filed elsewhere carry this key
         dedupeKey: `motioncn:${project.manifest.id}:${id}`,
         title: issueTitle(g.title, component, entry.id),
         summary: g.live ? `${g.items.length === 1 ? "One element" : `${g.items.length} elements`} in ${component} ${severity === "high" ? (g.items.length === 1 ? "fails" : "fail") : g.items.length === 1 ? "needs a look for" : "need a look for"} the ${g.title} check.` : g.items[0].text,
@@ -454,8 +456,8 @@ export function prioritiesOn(issues: AuditIssue[], toKey: (screenKey: string) =>
 export const nodePriorities = (issues: AuditIssue[], graph: ScreenGraph) => prioritiesOn(issues, (k) => graph.byScreen[k])
 
 export const PRIORITY_STYLE: Record<Priority, string> = {
-  P1: "bg-red-600 text-white",
-  P2: "bg-orange-700 text-white",
-  P3: "bg-amber-300 text-amber-950",
-  P4: "bg-zinc-200 text-zinc-700",
+  P1: SOLID.danger,
+  P2: SOFT.warning,
+  P3: "text-muted-foreground ring-1 ring-border ring-inset",
+  P4: SOFT.neutral,
 }

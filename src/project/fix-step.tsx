@@ -12,6 +12,9 @@ import type { DecisionRecord } from "./decisions"
 import { autofix, type AutofixJob } from "./draft-api"
 import { needsRedesign, openFindings, type FixType, type Status } from "./review-model"
 import type { ManualEdit } from "./manual"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Textarea } from "@/components/ui/textarea"
 
 export const MAX_ATTEMPTS = 3
 
@@ -30,16 +33,6 @@ export type FixProps = {
   setTab: (t: FixType | null) => void
 }
 
-export const Btn = ({ primary, danger, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; danger?: boolean }) => (
-  <button
-    {...props}
-    className={cn(
-      "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors disabled:opacity-40",
-      primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : danger ? "text-destructive hover:bg-destructive/10" : "hover:bg-accent border",
-      className,
-    )}
-  />
-)
 
 /* ───────────────────────── AI fix with the canvas re-check ───────────────────────── */
 
@@ -164,29 +157,29 @@ export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Btn primary disabled={autofixBusy || !p.entry.where} onClick={p.runAutofix}>
+        <Button size="sm" disabled={autofixBusy || !p.entry.where} onClick={p.runAutofix}>
           {autofixBusy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} {p.hasDraft ? "Run autofix on the draft" : "Run autofix"}
-        </Btn>
+        </Button>
         <span className="text-muted-foreground text-xs">{p.entry.where ? "Instant. No AI." : "Needs a source file to work on."}</span>
       </div>
-      {autofixError && <p className="text-xs text-red-600">{autofixError}</p>}
+      {autofixError && <p className="text-xs text-danger">{autofixError}</p>}
       {r && (
         <div className="rounded-lg border p-3 text-xs">
           <div className="mb-2 font-medium">{r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}${r.created ? " (draft created from the source)" : ""}` : "Nothing left that the rules can fix."}</div>
           {byRule.map((g) => (
-            <details key={g.rule} className="group mb-1.5">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium">
-                <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
-              </summary>
+            <Collapsible key={g.rule} className="group mb-1.5">
+              <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 font-medium">
+                <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
+              </CollapsibleTrigger><CollapsibleContent>
               <ul className="text-muted-foreground mt-1 space-y-0.5 pl-5">
                 {g.items.map((c, i) => (
                   <li key={i}>{c.detail}</li>
                 ))}
               </ul>
-            </details>
+            </CollapsibleContent></Collapsible>
           ))}
           {left && (
-            <p className={cn("mt-2 font-medium", left.issues ? "text-amber-700" : "text-emerald-700")}>
+            <p className={cn("mt-2 font-medium", left.issues ? "text-warning" : "text-success")}>
               {left.issues ? `Still ${left.issues} accessibility issue${left.issues > 1 ? "s" : ""} after the rules: finish with Manual or AI fix.` : "The fix now passes the live checks."}
             </p>
           )}
@@ -219,18 +212,18 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
     <div className="space-y-2.5">
       <label className="block">
         <span className="text-muted-foreground mb-1 block text-xs">What should Claude do? Optional: the findings are always sent.</span>
-        <textarea
+        <Textarea
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
           rows={3}
           placeholder="e.g. Add loading and error states. Match the Card component. Keep the photo."
-          className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-[13px] outline-none focus-visible:ring-2"
+          className="w-full resize-y px-2.5 py-2 text-ui"
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn primary disabled={fixer.busy} onClick={() => fixer.run(instruction)} className="bg-fuchsia-600 text-white hover:bg-fuchsia-700">
+        <Button size="sm" disabled={fixer.busy} onClick={() => fixer.run(instruction)}>
           {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {p.hasDraft ? "Improve with AI" : "AI fix"}
-        </Btn>
+        </Button>
         <span className="text-muted-foreground text-xs">
           {count} finding{count === 1 ? "" : "s"}
           {manual.length ? ` · keeps your ${manual.length} manual edit${manual.length > 1 ? "s" : ""}` : ""} · re-checked, up to {MAX_ATTEMPTS} attempts
@@ -254,7 +247,7 @@ export function FixerLog({ fixer }: { fixer: AiFixer }) {
             </li>
           ))}
           {fixer.busy && (
-            <li className="flex items-center gap-1.5 text-fuchsia-700">
+            <li className="flex items-center gap-1.5 text-primary">
               <LoaderCircle className="size-3 animate-spin" /> {fixer.phase === "running" ? `Claude, attempt ${fixer.attempt}…` : "Waiting for the canvas to re-scan the draft…"}
             </li>
           )}

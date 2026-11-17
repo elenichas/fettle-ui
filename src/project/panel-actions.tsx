@@ -1,19 +1,27 @@
 /**
- * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between
- * (undo / redo), and applying an approved fix to the repo. Decisions themselves are made on the canvas.
+ * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between (undo / redo), and comparing
+ * the fix with the original. Every change waits in Send to repo; nothing here writes to the repo.
  */
 import { useEffect, useState } from "react"
-import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react"
+import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Send, Sparkles, Undo2, Wand2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
 import { DECISIONS } from "./types"
 import type { AutofixPreview } from "./panel-checks"
 import { POLICIES } from "./policies"
 import { openFixGuide } from "./policies-panel"
-import { PublishButton } from "./publish-button"
+import { openSend } from "./outbox"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
-import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
+import { AiTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
+import { Button } from "@/components/ui/button"
+import { confirmDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -75,12 +83,12 @@ export function ActionsTab(p: Props) {
                     }}
                     className={cn(
                       "relative flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50",
-                      on ? "border-foreground bg-foreground text-background" : "hover:bg-accent",
+                      on ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent",
                     )}
                   >
                     {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
-                    <span className="text-[13px] font-semibold">{t.label}</span>
-                    {t.id === rec && <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 text-[11px] font-semibold", on ? "bg-background/20" : "bg-emerald-500/15 text-emerald-700")}><span className="sr-only">: </span>start here</span>}
+                    <span className="text-ui font-semibold">{t.label}</span>
+                    {t.id === rec && <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 text-2xs font-semibold", on ? "bg-background/20" : "bg-success/10 text-success")}><span className="sr-only">: </span>start here</span>}
                   </button>
                 )
               })}
@@ -99,9 +107,9 @@ export function ActionsTab(p: Props) {
             )}
             <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1 text-xs leading-snug">
               Rather change it yourself?
-              <button onClick={p.openEditor} className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-2">
+              <Button variant="link" size="inline" onClick={p.openEditor}>
                 <PenTool className="size-3" /> Use the Edit tab
-              </button>
+              </Button>
               <span>: size, text, colours, borders, checked as you go.</span>
             </p>
             {tool && tool !== "manual" && (
@@ -113,22 +121,22 @@ export function ActionsTab(p: Props) {
             <Versions {...p} />
           </>
         ) : (
-          <p className="text-muted-foreground text-[13px]">This one is not rendered on the canvas, so it cannot be fixed here. Approve or remove it on the canvas.</p>
+          <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>
         )}
       </Step>
 
-      <Step n={2} title="Compare and apply" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Applying…" : "In branch") : hasFix ? "Ready" : "After a fix"}>
+      <Step n={2} title="Compare and send" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Sending…" : "Sent") : hasFix ? "Changed, not sent" : "After a fix"}>
         {s2 === "locked" ? (
-          <p className="text-muted-foreground text-[12.5px]">Once a fix is drafted, compare it with the original on the canvas and apply it to the repo here.</p>
+          <p className="text-muted-foreground text-xs">Once it is fixed, compare it with the original here, as often as you like. Every change waits in Send to repo until you send it.</p>
         ) : (
           <div className="space-y-3">
             {hasFix && !live && (
               <div className="space-y-1.5">
-                <label className="flex items-center gap-2 text-[13px]">
-                  <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-foreground" />
+                <label className="flex items-center gap-2 text-ui">
+                  <Checkbox checked={p.showOriginal} onCheckedChange={(c) => p.setShowOriginal(c === true)} />
                   Compare with the original (side by side on the canvas)
                 </label>
-                {p.a11y?.draft && <p className={cn("text-[12.5px]", failing ? "text-amber-700" : "text-emerald-700")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>}
+                {p.a11y?.draft && <p className={cn("text-xs", failing ? "text-warning" : "text-success")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>}
               </div>
             )}
             <RepoSection {...p} />
@@ -147,11 +155,11 @@ function Step({ n, title, state, status, children }: { n: number; title: string;
   return (
     <li className={cn("rounded-xl border", state === "current" && "border-foreground/25 shadow-sm")} aria-current={state === "current" ? "step" : undefined}>
       <header className="flex items-center gap-2.5 px-3 py-2.5">
-        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold", state === "done" ? "bg-emerald-600 text-white" : state === "current" ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
+        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", state === "done" ? "bg-success text-on-status" : state === "current" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
           {state === "done" ? <Check className="size-3.5" aria-label="Done" /> : n}
         </span>
-        <h3 className={cn("text-[13.5px] font-semibold", state === "locked" && "text-muted-foreground")}>{title}</h3>
-        <span className="text-muted-foreground ml-auto text-[12px]">{status}</span>
+        <h3 className={cn("text-ui font-semibold", state === "locked" && "text-muted-foreground")}>{title}</h3>
+        <span className="text-muted-foreground ml-auto text-xs">{status}</span>
       </header>
       <div className={cn("border-t px-3 py-3", state === "locked" && "opacity-70")}>{children}</div>
     </li>
@@ -162,47 +170,47 @@ function Step({ n, title, state, status, children }: { n: number; title: string;
 
 function AutofixResult(p: Props) {
   const { autofixReport: r, autofixBusy, autofixError, a11y } = p
-  if (autofixBusy) return <p className="text-muted-foreground flex items-center gap-2 text-[13px]"><LoaderCircle className="size-3.5 animate-spin" /> Autofixing…</p>
-  if (autofixError) return <p className="text-[13px] text-red-600">{autofixError}</p>
+  if (autofixBusy) return <p className="text-muted-foreground flex items-center gap-2 text-ui"><LoaderCircle className="size-3.5 animate-spin" /> Fettling…</p>
+  if (autofixError) return <p className="text-ui text-danger">{autofixError}</p>
   if (!r) return null
   const byRule = [...new Set(r.changes.map((c) => c.rule))].map((rule) => ({ rule, items: r.changes.filter((c) => c.rule === rule) }))
   const left = a11y?.draft
   return (
     <div className="rounded-lg border p-3 text-xs">
-      <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
+      <div className="mb-2 flex items-center gap-2 text-ui font-medium">
         {r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}` : "Nothing left that the rules can fix."}
-        {left && <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[12px] font-semibold", left.issues ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</span>}
+        {left && <Badge variant={left.issues ? "warning" : "success"} className="ml-auto">{left.issues ? `${left.issues} still open` : "passes the checks"}</Badge>}
       </div>
       {byRule.map((g) => (
-        <details key={g.rule} className="group mb-1">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium">
-            <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
-          </summary>
+        <Collapsible key={g.rule} className="group mb-1">
+          <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 font-medium">
+            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
+          </CollapsibleTrigger><CollapsibleContent>
           <ul className="text-muted-foreground mt-1 space-y-0.5 pl-5">
             {g.items.map((c, i) => (
               <li key={i}>
                 {c.detail}
-                {c.policy && <span className="ml-1 rounded bg-zinc-100 px-1 text-[12px] text-zinc-600" title="The fix policy this change followed (toolbar › Fix guide)">{POLICIES.find((x) => x.id === c.policy)?.title ?? c.policy}</span>}
+                {c.policy && <span className="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground" title="The fix policy this change followed (toolbar › Fix guide)">{POLICIES.find((x) => x.id === c.policy)?.title ?? c.policy}</span>}
               </li>
             ))}
           </ul>
-        </details>
+        </CollapsibleContent></Collapsible>
       ))}
       {!!r.left?.length && (
-        <p className="mt-2 text-amber-700" title={r.left.join(" ")}>
+        <p className="mt-2 text-warning" title={r.left.join(" ")}>
           {r.left.length} raw palette colour{r.left.length > 1 ? "s were" : " was"} left as {r.left.length > 1 ? "they are" : "it is"} ({r.left.slice(0, 4).join(", ")}{r.left.length > 4 ? "…" : ""}): the theme has no token for {r.left.length > 1 ? "these hues" : "this hue"}, and the nearest one could mean something else. Add a token for it to the theme, or use AI fix.
         </p>
       )}
-      {!!left?.issues && <p className="mt-2 text-amber-700">Rules cannot fix the rest. Use AI fix, or change it yourself in the Edit tab.</p>}
+      {!!left?.issues && <p className="mt-2 text-warning">Rules cannot fix the rest. Use AI fix, or change it yourself in the Edit tab.</p>}
       <div className="mt-2 flex items-start gap-2">
         <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
-        <button
+        <Button variant="outline" size="compact"
           onClick={() => openFixGuide([...new Set(r.changes.map((c) => c.policy).filter((x): x is string => !!x))])}
-          className="hover:bg-accent flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[12px] font-medium"
+          className="text-xs"
           title="Open the Fix guide at the policies these changes followed"
         >
           <BookOpenCheck className="size-3.5" /> Open policies
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -235,29 +243,29 @@ function Versions(p: Props) {
   if (h.versions.length < 2) return null
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
-      <span className="text-muted-foreground mr-1 text-[12px]" title="Every fix is a version: step back and forth between them">History</span>
+      <span className="text-muted-foreground mr-1 text-xs" title="Every fix is a version: step back and forth between them">History</span>
       <ol className="flex flex-wrap items-center gap-1">
         {h.versions.map((v, i) => (
           <li key={i} className="flex items-center gap-1">
             {i > 0 && <span className="text-muted-foreground text-xs">→</span>}
-            <button
+            <Button variant="outline" size="xs"
               onClick={() => go({ action: "goto", to: i })}
               aria-current={i === h.index ? "step" : undefined}
               title={`${v.label} · ${new Date(v.at).toLocaleString()}`}
-              className={cn("rounded-full border px-2 py-0.5 text-[12px]", i === h.index ? "border-foreground bg-foreground text-background" : "hover:bg-accent", i > h.index && "opacity-50")}
+              className={cn("rounded-full", i > h.index && "opacity-50")}
             >
               {v.label}
-            </button>
+            </Button>
           </li>
         ))}
       </ol>
       <span className="ml-auto flex gap-1">
-        <button disabled={h.index <= 0} onClick={() => go({ action: "undo" })} title="Undo the last fix" aria-label="Undo" className="hover:bg-accent flex size-7 items-center justify-center rounded-md border disabled:opacity-40">
+        <Button variant="outline" size="icon-compact" disabled={h.index <= 0} onClick={() => go({ action: "undo" })} tooltip="Undo the last fix" aria-label="Undo">
           <Undo2 className="size-3.5" />
-        </button>
-        <button disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} title="Redo" aria-label="Redo" className="hover:bg-accent flex size-7 items-center justify-center rounded-md border disabled:opacity-40">
+        </Button>
+        <Button variant="outline" size="icon-compact" disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} tooltip="Redo" aria-label="Redo">
           <Redo2 className="size-3.5" />
-        </button>
+        </Button>
       </span>
     </div>
   )
@@ -265,14 +273,13 @@ function Versions(p: Props) {
 
 /* ── apply to the repo ── */
 
-/** What Apply would do for this decision, or why it cannot. */
+/** What sending this decision to the repo would do, or why there is nothing to send. */
 export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "manual" | "status">): { kind: "fix" | "new" | "brief"; brief?: string; label: string; removes?: boolean } | { blocked: string } {
-  const { entry, decision, hasCode: hasDraft, manual, status } = p
+  const { entry, decision, hasCode: hasDraft, status } = p
   const d = decision?.status
   // a screen that is one of the app's own pages has a source (its page file) though its entry names none: its fix is a
   // fix to that page, not something new for the library
   const noSource = !entry.where && !/^screen-/.test(entry.id)
-  if (manual.length) return { blocked: "This component has visual edits (Edit tab). Apply in repo does not take them: they go out with the decisions. Discard them in the Edit tab to apply the drafted code." }
   if (d === "deprecate" && entry.proposal) return { blocked: "A dropped proposal was never in the repo: there is nothing to apply." }
   if (d === "deprecate")
     return { kind: "brief", label: "Remove it in the repo", removes: true, brief: `Remove ${entry.title}${entry.where ? ` (${entry.where})` : ""} and every use of it. Where it is used, replace it with what the reviewer says, or remove the use when the screen works without it.${decision?.note ? `\nReviewer: ${decision.note}` : ""}` }
@@ -282,33 +289,28 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
     return {
       kind: "brief",
       label: d === "merge" ? "Merge it in the repo" : "Make it a variant in the repo",
-      brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.${hasDraft ? ` A fix for ${entry.title} was approved on the canvas: its code is the draft in the added directory (${draftKey(entry.id)}.tsx). Carry that version over, not the one in the repo.` : ""}`,
+      brief: `${entry.title}${entry.where ? ` (${entry.where})` : ""}: ${decision?.note || (d === "merge" ? "merge into the canonical component" : "keep as a named variant of the canonical component")}. Update every use.${hasDraft ? ` A fix for ${entry.title} was made on the canvas: its code is the draft in the added directory (${draftKey(entry.id)}.tsx). Carry that version over, not the one in the repo.` : ""}`,
     }
-  // a drafted fix is applied as it is shown: applying it is the approval (recorded with its version)
-  if (hasDraft && (!d || d === "apply-fix" || d === "approved")) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
-  if (!d || !["apply-fix", "approved", "merge", "variant"].includes(d)) return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first; then the fix can be applied here." : "Nothing to apply: there is no fix." }
-  if (!hasDraft)
-    return entry.proposal
-      ? { blocked: "There is no code yet. Draft it with AI fix above, then apply." }
-      : // approved as it was, and then a check found something (a merge broke it, or a new check): that approval is not the end
-        status === "needs-fix" || status === "regressed"
-        ? { blocked: status === "regressed" ? "This was approved, then a merge broke it. Fix it again above (Autofix or AI fix) and approve the fix." : "This was approved as it is, but its checks now find something open. Fix it above (Autofix or AI fix), or settle what is not real in Checks." }
-        : { blocked: "Approved as it is: nothing in the repo needs to change." }
-  return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Apply the fix" }
+  // the fix on the canvas is what goes, as it is shown
+  if (hasDraft) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Send the fix" }
+  if (entry.proposal) return { blocked: "There is no code yet. Draft it with AI fix above." }
+  return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first (Autofix, AI fix or the Edit tab); the change then waits in Send to repo." : "Nothing to send: it is as the repo has it." }
 }
 
+/**
+ * Where this component's change stands with the repo. The panel never writes to the repo: every change waits in Send
+ * to repo (toolbar), which sends everything ticked as one branch and pull request when you say so. Once sent, this
+ * shows the branch and its pull request.
+ */
 function RepoSection(p: Props) {
-  const { project, entry, applied, decision, onAppliedChanged } = p
+  const { project, entry, applied, decision, status } = p
   const key = draftKey(entry.id)
   const repo = project.config.repo.replace(/^\.\.\//, "")
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState<string | null>(null)
-  const copy = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => (setCopied(what), setTimeout(() => setCopied(null), 1500)))
+  const [copied, setCopied] = useState(false)
   const plan = applyPlan(p)
-  // How the fix reaches the repo. A page project's fix is its files, merged as they are. A React fix is written in as
-  // it is when it only changes code inside what the file already declares (the server says: /apply-plan); anything
-  // more is written by Claude.
+  // How the fix will reach the repo. A page project's fix is its files, merged as they are. A React fix is written in
+  // as it is when it only changes code inside what the file already declares (the server says: /apply-plan); anything
+  // more, and visual edits, are written by Claude.
   const isFix = "blocked" in plan || plan.kind === "fix"
   const [how, setHow] = useState<Awaited<ReturnType<typeof repoApi.plan>>>(null)
   useEffect(() => {
@@ -318,139 +320,83 @@ function RepoSection(p: Props) {
     return () => void (live = false)
     // p.preview changes with every version of the fix (Autofix, undo, an AI fix landing)
   }, [project, key, p.hasCode, isFix, p.preview, applied?.state])
-  const direct = isFix && (project.config.kind === "page" || !!how?.direct)
-  const needsCli = !direct && how?.claude === false
+  const direct = isFix && !p.manual.length && (project.config.kind === "page" || !!how?.direct)
   const findings = openNow(p)
   const brief = `Apply the canvas decision for ${entry.title}${entry.where ? ` (${entry.where})` : ""} in ${repo}: ${DECISIONS.find((d) => d.id === decision?.status)?.label ?? "review"}.${decision?.note ? ` ${decision.note}` : ""}${p.hasDraft ? ` The approved version is in motioncn/src/projects/${project.manifest.id}/drafts/${key}.tsx.` : ""}\n${findings.map((f) => `- ${f.text}`).join("\n")}`
-  const apply = async () => {
-    if ("blocked" in plan) return
-    const failing = p.a11y?.draft?.issues ?? 0
-    if (plan.kind === "fix" && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Apply it anyway?`)) return
-    setErr(null)
-    setBusy(true)
-    // applying a fix is approving it: the decision records the version that went to the repo
-    if (p.hasDraft && decision?.status !== "apply-fix") p.setDecision("apply-fix")
-    try {
-      await repoApi.apply({ project: project.manifest.id, entry: key, id: entry.id, title: entry.title, where: entry.where, note: decision?.note || undefined, kind: plan.kind, brief: plan.brief, removes: plan.removes })
-      onAppliedChanged()
-    } catch (e) {
-      setErr(String((e as Error).message))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const copy = () => navigator.clipboard.writeText(brief).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))
   const live = applied && (applied.state === "done" || applied.state === "running") && !applied.retired
-  const newRound = !!applied?.retired
+  const failing = p.hasCode ? (p.a11y?.draft?.issues ?? 0) : 0
+  const how1 = direct ? (
+    <>
+      <Badge variant="success" className="mr-1 text-2xs">No AI</Badge>
+      When sent, the fix is written in as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}.
+    </>
+  ) : (
+    <span title="Claude Code on this machine (your Claude account) writes the change when you send; each call is listed under AI activity.">
+      <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
+      When sent, Claude writes it into the code{p.manual.length ? `, with your ${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : ""}{how?.reason && isFix && !p.manual.length ? ` (it cannot be written in as it is: ${how.reason})` : ""}.
+      {how?.claude === false ? " The Claude Code CLI is not installed here: copy the brief for whoever makes the change." : ""}
+    </span>
+  )
 
   return (
-    <section>
-      <p className="text-muted-foreground mb-2.5 text-xs leading-snug">
-        {direct ? (
-          <>
-            <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
-            The fix is written into a local branch of {repo} as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}. Then the repo&apos;s checks run. Nothing is pushed.
-          </>
-        ) : needsCli ? (
-          <>This fix needs AI to be written into the repo{how?.reason ? ` (${how.reason})` : ""}, and the Claude Code CLI is not installed. Install it, or copy the brief for whoever makes the change.</>
-        ) : (
-          <span title="Claude Code on this machine (your Claude account) writes the change; if the repo's checks fail, it gets one go at fixing them. Each call is listed under AI activity.">
-            <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-            Claude writes the fix into a local branch of {repo}, then the repo&apos;s checks run. Nothing is pushed.
-            {how?.reason && isFix ? ` It cannot be written in as it is: ${how.reason}.` : ""}
-          </span>
-        )}
-      </p>
+    <section className="space-y-2">
       {applied?.retired && applied.merged && (
-        <p className="mb-2 flex items-center gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-[12.5px] text-emerald-800">
+        <p className="flex items-center gap-1.5 rounded-lg bg-success/5 p-2.5 text-xs text-success">
           <Check className="size-3.5 shrink-0" /> {applied.branch} @ {applied.sha} is merged in main. Main was rescanned, so the canvas now shows main&apos;s code.
         </p>
       )}
       {live ? (
         <div className="rounded-lg border p-3">
-          <div className="flex items-center gap-2 text-[13px] font-medium">
-            {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-amber-600" /> : <GitBranch className="size-4" />}
-            <span className="font-mono text-xs">{applied.branch}</span>
+          <div className="flex items-center gap-2 text-ui font-medium">
+            {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-warning" /> : <GitBranch className="size-4" />}
+            <span className="truncate font-mono text-xs">{applied.branch}</span>
             {applied.sha && <span className="text-muted-foreground font-mono text-xs">@ {applied.sha}</span>}
-            {applied.merged ? <span className="ml-auto rounded-full bg-emerald-600 px-2 py-0.5 text-[12px] font-semibold text-white">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-semibold text-amber-700">Not merged</span>}
+            {applied.merged ? <Badge variant="success" className="ml-auto">Merged</Badge> : applied.state === "done" && <Badge variant="warning" className="ml-auto">Sent · not merged</Badge>}
           </div>
           {applied.state === "running" ? (
-            <p className="text-muted-foreground mt-1.5 text-xs">{direct && applied.kind !== "brief" ? "Writing the fix into the branch in its own worktree" : "Claude is editing the branch in its own worktree"}, then the repo&apos;s checks run. Your clone and main are not touched. This takes a few minutes.</p>
+            <p className="text-muted-foreground mt-1.5 text-xs">Being written onto the branch you are sending. Send to repo shows how it goes.</p>
           ) : (
             <>
               {applied.summary && <p className="mt-1.5 text-xs">{applied.summary}</p>}
-              <ul className="text-muted-foreground mt-1.5 font-mono text-[12px]">
-                {applied.files.map((f) => (
-                  <li key={f} className="truncate">{f}</li>
-                ))}
-              </ul>
-              {applied.checks && (
-                <div className={cn("mt-2 rounded-md p-2 text-xs", applied.checks.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>
-                  <p className="font-medium">
-                    {applied.checks.ok ? (applied.checks.ran.length ? `Repo checks pass: ${applied.checks.ran.join(", ")}` : "No repo checks ran") : applied.checks.ran.length ? "Repo checks fail on this branch: do not merge it as it is" : "Repo checks could not run"}
-                  </p>
-                  {applied.checks.output && <pre className="mt-1 max-h-40 overflow-auto font-mono text-[12px] whitespace-pre-wrap">{applied.checks.output}</pre>}
-                </div>
-              )}
-              {!applied.merged && (
-                <>
-                  <p className="mt-2 mb-1.5 text-xs font-medium">To finish: push the branch, open a pull request and merge it. The canvas sees the merge on main by itself, rescans, and marks it verified.</p>
-                  <PublishButton project={project.manifest.id} entry={key} branch={applied.branch} sha={applied.sha} pushed={applied.pushed} checksFail={!!applied.checks && !applied.checks.ok} onDone={onAppliedChanged} />
-                  <details className="mt-1.5 text-xs">
-                    <summary className="text-muted-foreground cursor-pointer">Or do it by hand</summary>
-                    <pre className="bg-muted mt-1.5 overflow-x-auto rounded-md p-2 font-mono text-[12px] leading-relaxed">{`cd ${applied.worktree}\ngit push -u origin ${applied.branch}\ngh pr create --fill`}</pre>
-                  </details>
-                </>
-              )}
-              <div className="mt-2 flex flex-wrap gap-2">
-                {!applied.merged && (
-                  <Btn onClick={() => copy("push", `cd "${applied.worktree}" && git push -u origin ${applied.branch} && gh pr create --fill`)}>
-                    {copied === "push" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy commands
-                  </Btn>
-                )}
-                <a href={`vscode://file${applied.worktree}`} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[13px]">
-                  <ExternalLink className="size-3.5" /> Open branch
-                </a>
-                {!applied.merged && !("blocked" in plan) && (
-                  <Btn disabled={busy} onClick={() => confirm(`Apply again? The branch ${applied.branch} is rebuilt from main with the current fix; its current commit is replaced.`) && apply()}>
-                    <GitBranch className="size-3.5" /> Apply again
-                  </Btn>
-                )}
-                {!applied.merged && (
-                  <Btn
-                    danger
-                    className="ml-auto"
-                    onClick={() => confirm(`Delete the local branch ${applied.branch} and its worktree? Commits that were not pushed are lost.`) && repoApi.discard(project.manifest.id, key).then(onAppliedChanged, (e) => setErr(String(e)))}
-                  >
-                    <Trash2 className="size-3.5" /> Discard branch
-                  </Btn>
-                )}
-              </div>
+              {applied.checks && <p className={cn("mt-1.5 text-xs font-medium", applied.checks.ok ? "text-success" : "text-danger")}>{applied.checks.ok ? "The repo's checks pass on the branch." : "The repo's checks fail on the branch: see Send to repo."}</p>}
+              <p className="mt-1.5 text-xs">
+                {applied.pushed?.pr ? (
+                  <a href={applied.pushed.pr} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
+                    Pull request <ExternalLink className="size-3" />
+                  </a>
+                ) : (
+                  (applied.pushed?.note ?? "Not pushed.")
+                )}{" "}
+                {!applied.merged && "Merge it there: the canvas sees the merge by itself."}
+              </p>
             </>
           )}
         </div>
-      ) : "blocked" in plan ? (
+      ) : "blocked" in plan && !p.manual.length ? (
         <>
-          <Btn primary disabled title={plan.blocked}>
-            <GitBranch className="size-3.5" /> Apply the fix
-          </Btn>
-          {!(newRound && !decision?.status) && <p className="text-muted-foreground mt-2 text-[12.5px]">{plan.blocked}</p>}
-          {!p.hasCode && !p.manual.length && <Instruct {...p} onApplied={onAppliedChanged} />}
+          <p className="text-muted-foreground text-xs">{plan.blocked}</p>
+          {!p.hasCode && <Instruct {...p} />}
         </>
       ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Btn primary disabled={busy || needsCli} onClick={apply}>
-              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />} {plan.label}{direct ? "" : " (uses AI)"}
-            </Btn>
-            <Btn onClick={() => copy("brief", brief)}>
-              {copied === "brief" ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} Copy brief instead
-            </Btn>
+        <>
+          {applied?.state === "error" && <p className="text-xs text-danger">The last send left it out: {applied.error}</p>}
+          <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
+            <p className="font-medium">Changed on the canvas · not sent</p>
+            <p className="text-muted-foreground mt-0.5 leading-snug">
+              What goes: {[status === "removal" ? "removing it and its uses" : "", p.hasCode ? "the fix" : "", p.manual.length ? `${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : "", "blocked" in plan ? "" : plan.kind === "brief" && status !== "removal" ? plan.label.toLowerCase() : ""].filter(Boolean).join(", ")}. It waits in Send to repo with your other changes; nothing reaches the repo until you send.
+            </p>
+            {!!failing && <p className="mt-1 text-warning">The fix still fails {failing} check{failing > 1 ? "s" : ""} (see Checks): it starts unticked in Send to repo.</p>}
+            <Button variant="outline" size="sm" onClick={openSend} className="mt-2">
+              <Send className="size-3.5" /> Open Send to repo
+            </Button>
           </div>
-          <p className="text-muted-foreground text-xs">Makes branch canvas/{key} from main{plan.kind === "fix" ? " with the approved fix, updating every use" : plan.kind === "new" ? ", adding it to the library" : ""}.</p>
-          {applied?.state === "error" && <p className="text-xs text-red-600">Last attempt failed: {applied.error}</p>}
-        </div>
+          {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
+          <Button variant="link-quiet" size="inline" onClick={copy} className="text-xs">
+            {copied ? <Check className="size-3" /> : <ClipboardCopy className="size-3" />} Copy a brief instead, for someone else to make the change
+          </Button>
+        </>
       )}
-      {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
     </section>
   )
 }
@@ -494,15 +440,14 @@ function Promote(p: Props & { live: boolean }) {
   // only for code the repo has, outside the library, that is one component (not a screen, a group or a proposal);
   // and not while it has a branch on its way (step 2 shows that one, the promotion included)
   if (p.live || !file || !library.length || library.includes(file) || entry.proposal || /^(screen-|buttons~|themes$)/.test(entry.id) || project.config.kind === "page" || !import.meta.env.DEV) return null
-  const go = () => {
-    if (p.hasCode && !confirm(`${name} has a drafted fix. Promoting moves the code the repo has now: apply the fix first, or it will have to be drafted again after the move. Promote anyway?`)) return
+  const go = async () => {
+    if (p.hasCode && !(await confirmDialog({ title: `Promote ${name} anyway?`, description: "It has a drafted fix. Promoting moves the code the repo has now: apply the fix first, or it will have to be drafted again after the move.", action: "Promote" }))) return
     setErr(null)
     setBusy(true)
     const brief = `Promote ${name} to the component library. Move it from ${entry.where} into ${to} and export it from there, with whatever it needs that is only its own (types, helpers, constants). In ${file} and every other file that uses it, import it from ${to} instead. Change nothing about how it looks or behaves, and do not rename it. If ${to} already exports something called ${name}, stop and say so instead of overwriting it.`
-    p.setDecision("approved", `Promote to the library (${to})`)
     repoApi
-      .apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief, note: `Promote ${name} to the library (${to})` })
-      .then(p.onAppliedChanged, (e) => setErr(/claude-cli-missing/.test(String((e as Error).message)) ? "Moving a component between files needs the Claude Code CLI, which is not installed. Copy the brief for whoever makes the change." : String((e as Error).message)))
+      .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief, note: `Promote ${name} to the library (${to})` })
+      .then(() => openSend(), (e) => setErr(String((e as Error).message)))
       .finally(() => setBusy(false))
   }
   return (
@@ -511,41 +456,46 @@ function Promote(p: Props & { live: boolean }) {
         <span className="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-full">
           <LibraryBig className="size-3.5" />
         </span>
-        <span className="text-[13.5px] font-semibold">Promote to the library</span>
-        <span className="text-muted-foreground ml-auto text-[12px]">Not in the library</span>
+        <span className="text-ui font-semibold">Promote to the library</span>
+        <span className="text-muted-foreground ml-auto text-xs">Not in the library</span>
         <ChevronDown className={cn("text-muted-foreground size-4 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="space-y-2 border-t px-3 py-3 text-[12.5px]">
+        <div className="space-y-2 border-t px-3 py-3 text-xs">
           <p className="text-muted-foreground leading-snug">
-            {name} is written in <code className="font-mono text-[12px]">{file}</code>, not in the library. Promoting moves it into a library file and imports it from there everywhere it is used, so every screen shares one version.
+            {name} is written in <code className="font-mono text-xs">{file}</code>, not in the library. Promoting moves it into a library file and imports it from there everywhere it is used, so every screen shares one version.
           </p>
           <p className="leading-snug">
             {uses ? (
               <>
-                Used <b>{uses}</b> time{uses === 1 ? "" : "s"} in {usedIn.length} file{usedIn.length === 1 ? "" : "s"}: <span className="text-muted-foreground font-mono text-[12px]">{usedIn.slice(0, 4).map((f) => f.split("/").pop()).join(", ")}{usedIn.length > 4 ? `, +${usedIn.length - 4}` : ""}</span>. {usedIn.length > 1 ? "Those files change with it." : "Only its own file changes, besides the library."}
+                Used <b>{uses}</b> time{uses === 1 ? "" : "s"} in {usedIn.length} file{usedIn.length === 1 ? "" : "s"}: <span className="text-muted-foreground font-mono text-xs">{usedIn.slice(0, 4).map((f) => f.split("/").pop()).join(", ")}{usedIn.length > 4 ? `, +${usedIn.length - 4}` : ""}</span>. {usedIn.length > 1 ? "Those files change with it." : "Only its own file changes, besides the library."}
               </>
             ) : (
-              <span className="text-amber-700">The scan finds no use of it. Removing it may be the better decision than promoting it.</span>
+              <span className="text-warning">The scan finds no use of it. Removing it may be the better decision than promoting it.</span>
             )}
           </p>
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground shrink-0">Into</span>
-            <select value={to} onChange={(e) => setTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 font-mono text-[12px]" aria-label="The library file it moves into">
-              {library.map((f) => (
-                <option key={f} value={f}>{f}</option>
-              ))}
-            </select>
+            <Select value={toSelect(to)} onValueChange={(v) => setTo(fromSelect(v))}>
+              <SelectTrigger size="sm" aria-label="The library file it moves into" className="min-w-0 flex-1 font-mono text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {library.map((f) => (
+                  <SelectItem key={f} value={String(f)}>{f}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
           <p className="text-muted-foreground text-xs">
-            <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-            Claude moves the code on branch canvas/{draftKey(entry.id)}, then the repo&apos;s checks run. Nothing is pushed. Once merged, it arrives on Review as a new library component.
+            <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
+            Promoting adds the move to Send to repo; when you send, Claude moves the code on your branch and the repo&apos;s checks run. Once merged, it arrives on Review as a new library component.
           </p>
-          {clash && <p className="text-amber-700">{to.split("/").pop()} already has a component called {name}. Choose another file, or merge the two instead (Shift-click both on the canvas).</p>}
-          <Btn primary disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component already has a branch (step 2): merge or discard it first." : undefined}>
+          {clash && <p className="text-warning">{to.split("/").pop()} already has a component called {name}. Choose another file, or merge the two instead (Shift-click both on the canvas).</p>}
+          <Button size="sm" disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component was sent already (step 2): merge its pull request first." : undefined}>
             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LibraryBig className="size-3.5" />} Promote {name}
-          </Btn>
-          {err && <p className="text-xs text-red-600">{err}</p>}
+          </Button>
+          {err && <p className="text-xs text-danger">{err}</p>}
         </div>
       )}
     </li>
@@ -554,9 +504,9 @@ function Promote(p: Props & { live: boolean }) {
 
 /**
  * For what has no single component file to draft (tokens, the type scale, a screen, a refactor): describe the change,
- * and Claude makes it on a branch like any other fix. Writing it is the approval; it is recorded as the decision's note.
+ * and it waits in Send to repo; when sent, Claude makes it on the branch like any other change.
  */
-function Instruct(p: Props & { onApplied: () => void }) {
+function Instruct(p: Props) {
   const { project, entry } = p
   const [text, setText] = useState("")
   const [open, setOpen] = useState(false)
@@ -564,30 +514,29 @@ function Instruct(p: Props & { onApplied: () => void }) {
   const findings = openNow(p)
   if (!open)
     return (
-      <button onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="text-muted-foreground hover:text-foreground mt-2 text-xs underline underline-offset-2">
+      <Button variant="link-quiet" size="inline" onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="mt-2 text-xs">
         Or change it in the repo with written instructions
-      </button>
+      </Button>
     )
   const go = () => {
     setErr(null)
-    p.setDecision("approved", text.trim().split("\n")[0].slice(0, 140))
     repoApi
-      .apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief: text.trim() })
-      .then(p.onApplied, (e) => setErr(String((e as Error).message)))
+      .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief: text.trim(), note: text.trim().split("\n")[0].slice(0, 140) })
+      .then(() => (setOpen(false), openSend()), (e) => setErr(String((e as Error).message)))
   }
   return (
     <div className="mt-2 space-y-2 rounded-lg border p-2.5">
       <label className="block">
-        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? Claude follows this on branch canvas/{draftKey(entry.id)}; applying it counts as your approval.</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-[12.5px] outline-none focus-visible:ring-2" />
+        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? It waits in Send to repo; when you send, Claude follows it on your branch.</span>
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full resize-y px-2.5 py-2 text-xs" />
       </label>
       <div className="flex gap-2">
-        <Btn primary disabled={!text.trim()} onClick={go}>
-          <GitBranch className="size-3.5" /> Apply these instructions
-        </Btn>
-        <Btn onClick={() => setOpen(false)}>Cancel</Btn>
+        <Button size="sm" disabled={!text.trim()} onClick={go}>
+          <Send className="size-3.5" /> Add to Send to repo
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
-      {err && <p className="text-xs text-red-600">{err}</p>}
+      {err && <p className="text-xs text-danger">{err}</p>}
     </div>
   )
 }

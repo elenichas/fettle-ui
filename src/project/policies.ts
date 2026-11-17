@@ -4,7 +4,7 @@
  * Many problems have several valid fixes (darken the text or the surface? grow the button or only its hit area?
  * a variant or a new component?). A policy names the options, says which one the project uses, and why.
  * - Autofix applies the policies its rules can carry out (`autofix: true`), and every change it reports names its policy.
- * - AI fix and Apply in repo get every policy's rule in their instructions, so Claude fixes things the same way.
+ * - AI fix and Send to repo get every policy's rule in their instructions, so Claude fixes things the same way.
  * - The reviewer sees and changes them in the canvas (Policies); choices are saved in src/projects/<id>/review/policies.json.
  *
  * Plain data, shared by the dev server (vite.canvas.ts, vite.autofix.ts) and the canvas.
@@ -47,12 +47,12 @@ export const POLICIES: Policy[] = [
     area: "Accessibility",
     only: "tailwind",
     title: "Faded text (token with opacity)",
-    problem: "Text in a token class with opacity, like text-white/70 or text-ink/60, that reads too faint over glass or photos.",
+    problem: "Text in a token class with opacity, like text-on-status/70 or text-ink/60, that reads too faint over glass or photos.",
     autofix: true,
     default: "solid",
     options: [
-      { id: "solid", label: "Make it solid", rule: "Drop the opacity from text colour classes (text-white/70 → text-white). Show hierarchy with size and weight instead of fading." },
-      { id: "raise", label: "Raise it to 90%", rule: "Raise the opacity of faded text classes to /90 (text-white/70 → text-white/90): keeps a hint of hierarchy and nearly always passes." },
+      { id: "solid", label: "Make it solid", rule: "Drop the opacity from text colour classes (text-on-status/70 → text-on-status). Show hierarchy with size and weight instead of fading." },
+      { id: "raise", label: "Raise it to 90%", rule: "Raise the opacity of faded text classes to /90 (text-on-status/70 → text-on-status/90): keeps a hint of hierarchy and nearly always passes." },
       { id: "keep", label: "Leave it (fix by hand)", rule: "Do not change text opacity automatically; fix each case by hand." },
     ],
   },
@@ -61,11 +61,11 @@ export const POLICIES: Policy[] = [
     area: "Accessibility",
     only: "tailwind",
     title: "Light text on a see-through light surface",
-    problem: "White text on bg-white/10–40 glass (chips, pills over a gradient or photo): the surface lightens what is behind it and the text loses contrast.",
+    problem: "White text on bg-card/10–40 glass (chips, pills over a gradient or photo): the surface lightens what is behind it and the text loses contrast.",
     autofix: true,
     default: "dark-glass",
     options: [
-      { id: "dark-glass", label: "Use dark glass", rule: "Under light text, a see-through white surface becomes see-through ink (bg-white/15 → bg-ink/40): it still reads as glass and the text passes AA." },
+      { id: "dark-glass", label: "Use dark glass", rule: "Under light text, a see-through white surface becomes see-through ink (bg-card/15 → bg-ink/40): it still reads as glass and the text passes AA." },
       { id: "solid", label: "Use a solid surface", rule: "Under light text, a see-through surface becomes the solid dark surface token (bg-ink)." },
       { id: "keep", label: "Leave it (fix by hand)", rule: "Do not change see-through surfaces automatically." },
     ],
@@ -236,7 +236,7 @@ export const chosen = (choices: PolicyChoices, id: string) => {
   return choices[id] && p.options.some((o) => o.id === choices[id]) ? choices[id] : p.default
 }
 
-/** The policies as instructions for Claude (AI fix, Apply in repo). */
+/** The policies as instructions for Claude (AI fix, Send to repo). */
 export function policyBrief(choices: PolicyChoices, styling: Styling = "tailwind"): string[] {
   return [
     "Follow this project's fix policies (chosen by the reviewer; they decide between fixes that would all be valid):",

@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react"
 import { RotateCcw, TriangleAlert } from "lucide-react"
+import { storageKey } from "@/lib/storage"
 
 export type Offset = { x: number; y: number }
 export type Offsets = Record<string, Offset>
@@ -27,7 +28,7 @@ export function overlaps(rects: Rect[], tol = 4): Map<string, string[]> {
 
 /** The offsets of the frames moved on one canvas, kept in this browser. */
 export function useOffsets(key: string) {
-  const storage = `motioncn:${key}:moved`
+  const storage = storageKey(key, "moved")
   const read = (): Offsets => {
     try {
       return JSON.parse(localStorage.getItem(storage) ?? "{}") as Offsets
@@ -140,7 +141,7 @@ export function MovedBar({ moved, overlapping, onReset, left = 12 }: { moved: nu
     <div className="pointer-events-none absolute bottom-4 flex justify-center" style={{ left, right: 12 }}>
       <div className="bg-background/95 pointer-events-auto flex items-center gap-2 rounded-xl border p-1 pl-3 text-[13px] shadow-sm backdrop-blur">
         {!!overlapping && (
-          <span className="flex items-center gap-1.5 font-semibold text-red-600">
+          <span className="flex items-center gap-1.5 font-semibold text-danger">
             <TriangleAlert className="size-4" aria-hidden="true" /> {overlapping} frames overlap
           </span>
         )}

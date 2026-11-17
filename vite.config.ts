@@ -5,6 +5,8 @@ import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { canvasApi, canvasSwap, externalRepos, loadProjects, repoJsx } from "./vite.canvas.ts"
 import { canvasWorkspace } from "./vite.workspace.ts"
+import { canvasPresence } from "./vite.presence.ts"
+import { canvasShare } from "./vite.share.ts"
 
 /** Repos shown on project canvases (src/projects/<id>/config.json), when they are checked out next to this one. */
 const projects = loadProjects()
@@ -13,11 +15,14 @@ export default defineConfig({
   // the canvas has routes (/p/<project>/<canvas>/<page>): assets come from the root, whatever the path
   base: "/",
   plugins: [
+    // first: nothing is served to someone else without the share key
+    canvasShare(),
     externalRepos(projects),
     canvasWorkspace(projects),
     repoJsx(projects),
     canvasSwap(projects),
     canvasApi(projects),
+    canvasPresence(),
     react(),
     tailwindcss(),
     {

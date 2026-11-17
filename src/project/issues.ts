@@ -9,6 +9,7 @@
  * - eye: only a person can tell (text over a photo the scan can only estimate). Autofix may still help (scrims).
  */
 import type { Note } from "./types"
+import { SOFT } from "@/lib/tones"
 
 export type Route = "autofix" | "ai" | "consolidate" | "eye"
 export type IssueType = { id: string; title: string; route: Route; policies: string[]; match: (n: Note) => boolean }
@@ -49,9 +50,9 @@ export const ISSUES: IssueType[] = [
 export const issueOf = (n: Note): IssueType | null => ISSUES.find((i) => i.match(n)) ?? null
 
 export const ROUTE: Record<Route | "other", { label: string; className: string; hint: string }> = {
-  autofix: { label: "Autofix", className: "bg-sky-500/10 text-sky-700", hint: "Runs now: the rules fix this, following the project's policies (no AI, can be undone). Then compare and approve the result in Actions." },
-  ai: { label: "AI fix", className: "bg-fuchsia-500/10 text-fuchsia-700", hint: "Opens AI fix in Actions, with these findings ready to send: it changes how the code behaves, so Claude does it, guided by the policies." },
-  consolidate: { label: "Consolidate", className: "bg-violet-500/10 text-violet-700", hint: "Copies of a library component: decide a plan, then apply it." },
-  eye: { label: "Check by eye", className: "bg-amber-500/15 text-amber-800", hint: "Over a photo the scan can only estimate. Autofix strengthens scrims; then look and settle it." },
-  other: { label: "No automatic fix", className: "bg-zinc-100 text-zinc-600", hint: "Neither Autofix nor AI fix covers this kind. If it is real, describe the change in Actions (written instructions); if not, Settle it." },
+  autofix: { label: "Autofix", className: SOFT.info, hint: "Runs now: the rules fix this, following the project's policies (no AI, can be undone). Then compare and approve the result in Actions." },
+  ai: { label: "AI fix", className: SOFT.brand, hint: "Opens AI fix in Actions, with these findings ready to send: it changes how the code behaves, so Claude does it, guided by the policies." },
+  consolidate: { label: "Consolidate", className: SOFT.brand, hint: "Copies of a library component: decide a plan, then apply it." },
+  eye: { label: "Check by eye", className: SOFT.warning, hint: "Over a photo the scan can only estimate. Autofix strengthens scrims; then look and settle it." },
+  other: { label: "No automatic fix", className: SOFT.neutral, hint: "Neither Autofix nor AI fix covers this kind. If it is real, describe the change in Actions (written instructions); if not, Settle it." },
 }

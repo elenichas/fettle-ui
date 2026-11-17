@@ -10,14 +10,17 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { chosen } from "./policies"
 import { usePolicies } from "./policies-panel"
-import { openChanges } from "./changes-menu"
+import { openSend } from "./outbox"
 import { useWorkspace, workspaceApi, workspaceOf, type WorkspaceChange } from "./workspace"
 import { closest, colourIn, hueName, rgbOf } from "./colour"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote, type SwapOp } from "./theme-align"
 import { componentPages } from "./pages"
 import { PART, focusTheme, openEntryOnCanvas, placeOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
-const code = "font-mono text-[12px]"
+const code = "font-mono text-xs"
 
 const WHAT: Record<string, string> = {
   "theme-type-sizes": "text sizes",
@@ -28,7 +31,7 @@ const WHAT: Record<string, string> = {
 
 /**
  * Autofix for what breaks the theme (all of it, or one part): it happens on the canvas at once, in the workspace
- * (workspace.ts), and can be undone; nothing goes to the repo until it is sent from Changes. Each part is its own
+ * (workspace.ts), and can be undone; nothing goes to the repo until it is sent (Send to repo). Each part is its own
  * change, so one can be undone without the others.
  */
 export function AutofixTheme({ project, only, label = "Autofix" }: { project: Project; only?: string[]; label?: string }) {
@@ -66,19 +69,19 @@ export function AutofixTheme({ project, only, label = "Autofix" }: { project: Pr
   return (
     <span className="contents">
       {todo.length > 0 && (
-        <button onClick={fix} disabled={busy} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700 disabled:opacity-50" title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it from Changes.">
+        <Button variant="outline" size="compact" onClick={fix} disabled={busy} title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it (Send to repo).">
           <Wand2 className="size-3.5" /> {busy ? "Fixing…" : label}
-        </button>
+        </Button>
       )}
       {done.length > 0 && !todo.length && (
-        <span className="flex items-center gap-1.5 text-[12.5px] text-emerald-700">
+        <span className="flex items-center gap-1.5 text-xs text-success">
           <Check className="size-3.5" /> Fixed on the canvas: {fixed} place{fixed === 1 ? "" : "s"}
-          <button onClick={undo} disabled={busy} className="text-muted-foreground hover:text-foreground ml-1 flex items-center gap-1 underline underline-offset-2">
+          <Button variant="link-quiet" size="inline" onClick={undo} disabled={busy} className="ml-1">
             <Undo2 className="size-3" /> Undo
-          </button>
+          </Button>
         </span>
       )}
-      {err && <span className="basis-full text-[12.5px] text-red-700">{err}</span>}
+      {err && <span className="basis-full text-xs text-danger">{err}</span>}
     </span>
   )
 }
@@ -145,25 +148,25 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
     <div className="space-y-3">
       <section className="rounded-lg border p-3">
         {remaining ? (
-          <p className="text-[13px] leading-snug">
-            <b className="text-[20px] font-semibold tabular-nums text-red-600">{remaining}</b> place{remaining === 1 ? "" : "s"} in the code {fixedHere ? "still " : ""}break{remaining === 1 ? "s" : ""} the theme{fixedHere ? "" : <>, in <b>{parts.length}</b> of its parts</>}.
+          <p className="text-ui leading-snug">
+            <b className="text-xl font-semibold tabular-nums text-danger">{remaining}</b> place{remaining === 1 ? "" : "s"} in the code {fixedHere ? "still " : ""}break{remaining === 1 ? "s" : ""} the theme{fixedHere ? "" : <>, in <b>{parts.length}</b> of its parts</>}.
           </p>
         ) : (
-          <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700">
+          <p className="flex items-center gap-1.5 text-ui font-medium text-success">
             <Check className="size-4" /> Nothing on the canvas breaks the theme now.
           </p>
         )}
         {!fixedHere && (
-          <p className="text-muted-foreground mt-1 text-[12.5px]">
+          <p className="text-muted-foreground mt-1 text-xs">
             Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
           </p>
         )}
         {fixedHere > 0 && (
-          <p className="mt-1.5 text-[12.5px] text-emerald-700">
+          <p className="mt-1.5 text-xs text-success">
             <b className="tabular-nums">{fixedHere}</b> fixed on the canvas, not in the repo yet.{" "}
-            <button onClick={openChanges} className="font-medium underline underline-offset-2">
-              Send them from Changes
-            </button>{" "}
+            <Button variant="link" size="inline" onClick={openSend}>
+              Send them with Send to repo
+            </Button>{" "}
             when you are ready.
           </p>
         )}
@@ -201,26 +204,26 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
   }
   const shown = all ? items : items.slice(0, 10)
   return (
-    <section className={cn("overflow-hidden rounded-lg border", open && (clean ? "border-emerald-300" : "border-red-300"))}>
-      <button onClick={onToggle} aria-expanded={open} className={cn("flex w-full items-start gap-2 px-3 py-2.5 text-left", open ? (clean ? "bg-emerald-50" : "bg-red-50") : "hover:bg-accent/50")}>
+    <section className={cn("overflow-hidden rounded-lg border", open && (clean ? "border-success/40" : "border-danger/40"))}>
+      <button onClick={onToggle} aria-expanded={open} className={cn("flex w-full items-start gap-2 px-3 py-2.5 text-left", open ? (clean ? "bg-success/5" : "bg-danger/5") : "hover:bg-accent/50")}>
         <ChevronRight className={cn("text-muted-foreground mt-0.5 size-4 shrink-0 transition-transform", open && "rotate-90")} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold">{part.title}</span>
-          <span className="text-muted-foreground block text-[12px]">{clean ? "Fixed on the canvas, not in the repo yet." : `${items.length} value${items.length === 1 ? "" : "s"} · ${part.what}`}</span>
+          <span className="block text-sm font-semibold">{part.title}</span>
+          <span className="text-muted-foreground block text-xs">{clean ? "Fixed on the canvas, not in the repo yet." : `${items.length} value${items.length === 1 ? "" : "s"} · ${part.what}`}</span>
         </span>
         {done ? (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-700" title="Fixed on the canvas, not in the repo yet">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success" title="Fixed on the canvas, not in the repo yet">
             <Check className="size-3" /> {done}
-            {left ? <span className="font-normal text-amber-800">· {left} left</span> : null}
+            {left ? <span className="font-normal text-warning">· {left} left</span> : null}
           </span>
         ) : (
-          <span className="shrink-0 rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700 tabular-nums">{places(items)}</span>
+          <Badge variant="danger" className="shrink-0 tabular-nums">{places(items)}</Badge>
         )}
       </button>
       {open && (
         <div className="border-t">
-          <p className="text-muted-foreground flex items-center gap-1.5 px-3 pt-2 text-[12px]">
-            <Crosshair className={cn("size-3.5", clean ? "text-emerald-600" : "text-red-600")} />
+          <p className="text-muted-foreground flex items-center gap-1.5 px-3 pt-2 text-xs">
+            <Crosshair className={cn("size-3.5", clean ? "text-success" : "text-danger")} />
             {clean ? "Its tokens are marked green on the theme: every place now uses them, on the canvas." : done ? "Red on the theme: still open. Green: fixed on the canvas." : "Marked in red on the theme. Pick a value to see its token and who uses it."}
           </p>
           <ul className="divide-y">
@@ -229,7 +232,7 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
             ))}
           </ul>
           {items.length > 10 && (
-            <button onClick={() => setAll(!all)} className="text-muted-foreground hover:text-foreground w-full border-t px-3 py-1.5 text-left text-[12px] underline underline-offset-2">
+            <button onClick={() => setAll(!all)} className="text-muted-foreground hover:text-foreground w-full border-t px-3 py-1.5 text-left text-xs underline underline-offset-2">
               {all ? "Show fewer" : `Show ${items.length - 10} more`}
             </button>
           )}
@@ -249,9 +252,9 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
   // what a person chose for it on the canvas (another theme colour, or one added to the theme)
   const swappedTo = fix?.ops.flatMap((o) => (o.op === "swap-classes" ? o.swaps : [])).find((w) => w.from === it.value)?.to
   return (
-    <li className={cn(open && "bg-red-50/60")}>
-      <button onClick={onPick} aria-expanded={open} className="hover:bg-accent/40 flex w-full items-center gap-2 px-3 py-1.5 text-left text-[12.5px]">
-        {done && <Check className="size-3.5 shrink-0 text-emerald-600" aria-label="Fixed on the canvas" />}
+    <li className={cn(open && "bg-danger/5")}>
+      <button onClick={onPick} aria-expanded={open} className="hover:bg-accent/40 flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs">
+        {done && <Check className="size-3.5 shrink-0 text-success" aria-label="Fixed on the canvas" />}
         {check === "theme-colours" && <Swatch colour={colourIn(it.value)} />}
         <code className={cn(code, "min-w-0 truncate", done && "text-muted-foreground line-through")}>{it.label ? `“${it.label}”` : it.value}</code>
         <span className="text-muted-foreground shrink-0 tabular-nums">×{it.count}</span>
@@ -260,7 +263,7 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
             <>
               <span className="text-muted-foreground">→</span>
               {check === "theme-colours" && <Swatch colour={themeColour(project, swappedTo)} />}
-              <code className={cn(code, "rounded bg-emerald-500/10 px-1 text-emerald-800")}>{swappedTo}</code>
+              <code className={cn(code, "rounded bg-success/10 px-1 text-success")}>{swappedTo}</code>
             </>
           ) : it.to ? (
             <>
@@ -268,41 +271,41 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
                 {it.halfway ? "↑" : "→"}
               </span>
               {check === "theme-colours" && <Swatch colour={themeColour(project, it.to)} />}
-              <code className={cn(code, "rounded bg-emerald-500/10 px-1 text-emerald-800")}>{it.to}</code>
+              <code className={cn(code, "rounded bg-success/10 px-1 text-success")}>{it.to}</code>
             </>
           ) : (
-            <span className="rounded bg-amber-500/15 px-1.5 text-[11.5px] font-medium text-amber-800">{it.near?.length === 2 ? `${it.near[0]} or ${it.near[1]}?` : "your choice"}</span>
+            <Badge variant="warning" className="px-1.5">{it.near?.length === 2 ? `${it.near[0]} or ${it.near[1]}?` : "your choice"}</Badge>
           )}
         </span>
       </button>
       {open && used && (
         <div className="space-y-1.5 px-3 pb-2.5">
-          {!it.to && !done && <p className="text-[12px] text-amber-800">{it.why}</p>}
+          {!it.to && !done && <p className="text-xs text-warning">{it.why}</p>}
           {it.halfway && (
-            <p className="text-muted-foreground text-[12px]">
+            <p className="text-muted-foreground text-xs">
               Exactly halfway between <code className={code}>{it.halfway[0]}</code> and <code className={code}>{it.halfway[1]}</code>: it goes to the larger, <code className={code}>{it.to}</code>.
             </p>
           )}
-          {it.label && <p className="text-muted-foreground text-[12px]">Its corners are <code className={code}>{it.value}</code>.</p>}
+          {it.label && <p className="text-muted-foreground text-xs">Its corners are <code className={code}>{it.value}</code>.</p>}
           {check === "theme-colours" && colourIn(it.value) && <ColourChoice project={project} item={it} items={items} fix={fix} />}
-          <p className="text-muted-foreground text-[12px]">Used in</p>
+          <p className="text-muted-foreground text-xs">Used in</p>
           <div className="flex flex-wrap gap-1.5">
             {used.components.map((c) => (
-              <button key={c.id} onClick={() => openEntryOnCanvas(c.id)} className="hover:bg-accent flex h-6 items-center gap-1 rounded-md border px-1.5 text-[12px] font-medium" title={`Fly to ${c.title} on the canvas`}>
+              <Button variant="outline" size="xs" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Fly to ${c.title} on the canvas`}>
                 {c.title}
                 <span className="text-muted-foreground tabular-nums">×{c.count}</span>
                 <ArrowUpRight className="text-muted-foreground size-3" />
-              </button>
+              </Button>
             ))}
             {used.unplaced.map((c) => (
-              <button key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="hover:bg-accent flex h-6 items-center gap-1 rounded-md border border-dashed px-1.5 text-[12px] font-medium" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
+              <Button variant="outline" size="xs" key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="border-dashed" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
                 {c.name}
                 <span className="text-muted-foreground tabular-nums">×{c.count}</span>
                 <ArrowUpRight className="text-muted-foreground size-3" />
-              </button>
+              </Button>
             ))}
             {used.files.map((f) => (
-              <span key={f.file} className="text-muted-foreground flex h-6 items-center rounded-md border border-dashed px-1.5 font-mono text-[11px]" title="A file the canvas shows no component of">
+              <span key={f.file} className="text-muted-foreground flex h-6 items-center rounded-md border border-dashed px-1.5 font-mono text-2xs" title="A file the canvas shows no component of">
                 {f.file.split("/").pop()} ×{f.count}
               </span>
             ))}
@@ -380,21 +383,21 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
   }
   if (fix)
     return (
-      <p className="flex items-center gap-1.5 text-[12px] text-emerald-700">
+      <p className="flex items-center gap-1.5 text-xs text-success">
         <Check className="size-3.5" /> {fix.title.replace(/^Palette: /, "")}, on the canvas.
-        <button onClick={() => run(() => workspaceApi.undo(id, fix.id))} disabled={busy} className="text-muted-foreground hover:text-foreground flex items-center gap-1 underline underline-offset-2">
+        <Button variant="link-quiet" size="inline" onClick={() => run(() => workspaceApi.undo(id, fix.id))} disabled={busy}>
           <Undo2 className="size-3" /> Undo
-        </button>
+        </Button>
       </p>
     )
   return (
-    <div className="space-y-2 rounded-md border bg-white p-2">
-      <div className="flex items-center gap-3 text-[12px]">
+    <div className="space-y-2 rounded-md border bg-card p-2">
+      <div className="flex items-center gap-3 text-xs">
         <span className="flex items-center gap-1.5">
           <span className="size-6 rounded border" style={{ background: css }} />
           <span>
             This colour
-            <span className="text-muted-foreground block font-mono text-[11px]">{css}</span>
+            <span className="text-muted-foreground block font-mono text-2xs">{css}</span>
           </span>
         </span>
         {near && (
@@ -402,7 +405,7 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
             <span className="size-6 rounded border" style={{ background: near.value }} />
             <span>
               Closest in the theme
-              <span className="text-muted-foreground block font-mono text-[11px]">
+              <span className="text-muted-foreground block font-mono text-2xs">
                 --{near.name} · {near.distance < 3 ? "looks the same" : near.distance < 10 ? "slightly different" : "visibly different"}
               </span>
             </span>
@@ -412,37 +415,37 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
       {naming === null ? (
         <div className="flex flex-wrap gap-1.5">
           {near && (
-            <button onClick={useNearest} disabled={busy} className="flex h-7 items-center rounded-md border px-2 text-[12px] font-medium hover:bg-accent disabled:opacity-50" title={`Replace ${it.value} with ${prefix}-${near.name}${alpha}, on the canvas`}>
+            <Button variant="outline" size="compact" onClick={useNearest} disabled={busy} className="text-xs" title={`Replace ${it.value} with ${prefix}-${near.name}${alpha}, on the canvas`}>
               Use {near.name}
-            </button>
+            </Button>
           )}
-          <button onClick={() => setNaming(suggest())} disabled={busy} className="flex h-7 items-center rounded-md border px-2 text-[12px] font-medium hover:bg-accent disabled:opacity-50" title="Make this colour part of the theme, so these places use a token instead of a typed colour">
+          <Button variant="outline" size="compact" onClick={() => setNaming(suggest())} disabled={busy} className="text-xs" title="Make this colour part of the theme, so these places use a token instead of a typed colour">
             Add to the theme…
-          </button>
+          </Button>
         </div>
       ) : (
         <form onSubmit={(e) => (e.preventDefault(), void addToTheme(naming.trim()))} className="space-y-1.5">
-          <label className="block text-[12px]">
+          <label className="block text-xs">
             Name it
-            <span className="mt-1 flex items-center gap-1 font-mono text-[12px]">
+            <span className="mt-1 flex items-center gap-1 font-mono text-xs">
               --
-              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} className="h-7 min-w-0 flex-1 rounded-md border px-1.5" />
+              <Input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} className="h-7 min-w-0 flex-1 px-1.5" />
             </span>
           </label>
-          <p className="text-muted-foreground text-[12px]">
+          <p className="text-muted-foreground text-xs">
             Its places use <code className={code}>{prefix}-{naming || "…"}</code>. Added to the theme in {(project.config as { css?: string }).css ?? "the stylesheet"}.
           </p>
           <div className="flex gap-1.5">
-            <button type="submit" disabled={busy || !naming.trim()} className="bg-primary text-primary-foreground flex h-7 items-center rounded-md px-2 text-[12px] font-medium disabled:opacity-50">
+            <Button size="compact" type="submit" disabled={busy || !naming.trim()} className="text-xs">
               Add to the theme
-            </button>
-            <button type="button" onClick={() => setNaming(null)} className="text-muted-foreground hover:text-foreground h-7 px-1.5 text-[12px]">
+            </Button>
+            <Button variant="quiet" size="compact" type="button" onClick={() => setNaming(null)} className="px-1.5 text-xs">
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       )}
-      {err && <p className="text-[12px] text-red-700">{err}</p>}
+      {err && <p className="text-xs text-danger">{err}</p>}
     </div>
   )
 }
@@ -450,7 +453,7 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
 /** A small box of a colour, so it can be seen before deciding (nothing when the colour is not known). */
 function Swatch({ colour }: { colour: string | null | undefined }) {
   if (!colour) return null
-  return <span className="size-4 shrink-0 rounded border border-black/15" style={{ background: colour }} title={colour} aria-hidden="true" />
+  return <span className="size-4 shrink-0 rounded border border-foreground/15" style={{ background: colour }} title={colour} aria-hidden="true" />
 }
 
 /** The colour a theme class paints (text-ink-3 → the palette's ink-3), including colours added on the canvas. */

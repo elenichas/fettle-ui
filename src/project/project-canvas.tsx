@@ -1,11 +1,9 @@
 import { setUrlParams, urlParam } from "./url-state"
 import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
@@ -14,16 +12,21 @@ import { ProjectFrame, withOtherWidths, type FrameA11y } from "./project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "./project-toolbar"
 import { DetailPanel, type PanelTab } from "./detail-panel"
 import { ownerIn, useDecisions, useDispositions } from "./decisions"
-import { Sidebar } from "./sidebar"
 import { UpdateBanner } from "./update-banner"
-import { useRepoStatus } from "./repo-status"
-import { draftVersions, listDrafts, repoApi } from "./draft-api"
+import { draftApi, draftVersions, listDrafts, repoApi } from "./draft-api"
 import { CanvasActions } from "./canvas-actions"
+import { BadgeLegend } from "./badge-legend"
 import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
-import { applyEdit, manualApi, type ManualEdit, type Picked } from "./manual"
+import { applyEdit, applyManualOps, describeEdit, describeOps, manualApi, manualOps, type ManualEdit, type ManualOp, type Picked } from "./manual"
+import { myName, presenceSession } from "@/canvas/presence"
+import { notify } from "@/canvas/notice"
+import { useOutbox } from "./outbox"
+import { componentBrief, duplicatePairs, entryMerges, mergeLabel, mergesKey, mergeSentence, useMerges, type ComponentMerge, type VariantMerge } from "./merges"
+import { DuplicateMerge, OPEN_MERGE } from "./duplicate-merge"
+import type { SendCandidate } from "./send-menu"
 import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
@@ -31,13 +34,17 @@ import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
 import { useWorkspace } from "./workspace"
 import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type ToPlace } from "./theme-focus"
+import { storageKey } from "@/lib/storage"
+import { CanvasShell, useSidebarOpen } from "./chrome"
+import { CHROME_GAP, PANEL_EDGE, PANEL_WIDTH, SIDEBAR_WIDTH } from "./layout"
+import { sparks } from "@/canvas/sparks"
+import { Button } from "@/components/ui/button"
 
 /** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
 const NO_EDITS: ManualEdit[] = []
 
 const MIN_Z = 0.06
 const MAX_Z = 3
-const SIDEBAR = 272
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z))
 const readLocal = <T,>(key: string, fallback: T): T => {
   try {
@@ -76,10 +83,12 @@ type CanvasProps = {
 
 export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, focusTab, focusFrom, openScreen, setCanvas }: CanvasProps) {
   const { manifest } = project
-  const key = `motioncn:project:${manifest.id}`
+  const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
-  const [view, setViewState] = useState<View>({ x: 80, y: 120, z: 0.5 })
-  const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
+  // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
+  const view = useViewStore({ x: 80, y: 120, z: 0.5 })
+  const setView = view.set
+  const setViewState = view.set
 
   const placements = usePlacements(manifest.id)
   // what was fixed on the canvas is not open any more (workspace.ts)
@@ -99,7 +108,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const [themeId, setThemeId] = useState<string>(() => readLocal(`${key}:theme`, manifest.themes[0].id))
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [viewport, setViewport] = useState<ViewportMode>(() => readLocal(`${key}:viewport`, "phone"))
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => sidebarStartsOpen() && readLocal("motioncn:sidebar", true))
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [showA11y, setShowA11y] = useState(true)
   /** Show only what main has: hides things decided on the canvas that the repo has not caught up with, and proposals. */
   const [onlyMain, setOnlyMain] = useState(false)
@@ -111,6 +120,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const selected = selection.length === 1 ? selection[0] : null
   const setSelected = (id: string | null) => setSelection(id ? [id] : [])
   const select = (id: string, add: boolean) => {
+    // a new component under the file: a burst of sparks (not when adding to a comparison, or pressing it again)
+    if (!add && selected !== id) sparks()
     setSelection((s) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]))
     // the details panel opens over the right of the canvas: slide the frame clear of it (and of the sidebar)
     setTimeout(() => reveal(id), 60)
@@ -120,8 +131,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     const el = worldRef.current?.querySelector<HTMLElement>(`[data-fit="${CSS.escape(id)}"]`)
     if (!el || window.innerWidth < 640) return
     const r = el.getBoundingClientRect()
-    const left = (sidebarOpen ? SIDEBAR : 0) + 24
-    const right = window.innerWidth - 452
+    const left = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + 24
+    const right = window.innerWidth - PANEL_EDGE
     const top = canvasTop() + 70
     let dx = 0
     if (r.right > right) dx = right - r.right
@@ -139,7 +150,17 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const dispositions = useDispositions(manifest.id)
   const consolidation = useConsolidation(manifest.id)
   const groups = useMemo(() => buttonGroups(project), [project])
-  const repo = useRepoStatus()
+  const outbox = useOutbox(manifest.id)
+  // merges made on the canvas (variants of a component, duplicate components), and the merge view for duplicates
+  const { merges, set: setMerge } = useMerges(manifest.id)
+  const mKey = mergesKey(merges)
+  const pairs = useMemo(() => duplicatePairs(project), [project])
+  const [mergePair, setMergePair] = useState<string | null>(() => urlParam("merge"))
+  useEffect(() => {
+    const on = (e: Event) => setMergePair((e as CustomEvent<{ pair: string }>).detail.pair)
+    window.addEventListener(OPEN_MERGE, on)
+    return () => window.removeEventListener(OPEN_MERGE, on)
+  }, [])
 
   const [versions, setVersions] = useState<Record<string, string>>({})
   const refreshDrafts = useCallback(
@@ -171,7 +192,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       if (d.project !== manifest.id) return
       void refreshApplied()
       void refreshDrafts()
-      setManualState((m) => ({ ...m, [d.entry]: [] }))
+      takeManual(d.entry, [])
     }
     hot?.on("canvas:applied", on)
     hot?.on("canvas:status", on)
@@ -184,18 +205,64 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }, [refreshApplied, refreshDrafts, manifest.id])
   // Manual edits per draft key (drafts/<key>.manual.json), the inspect toggle, and the element picked in a fix frame.
   const [manual, setManualState] = useState<Record<string, ManualEdit[]>>({})
+  // Several people can edit one component: what the server last confirmed (per draft key) and what this tab has
+  // now. A save sends the property changes between the two (manualOps), and the server merges them with everyone's.
+  const confirmedManual = useRef<Record<string, ManualEdit[]>>({})
+  const latestManual = useRef<Record<string, ManualEdit[]>>({})
+  /** The server's edits for a key, with this tab's changes it has not saved yet put back on top. */
+  const takeManual = useCallback((key: string, server: ManualEdit[]) => {
+    const pending = manualOps(confirmedManual.current[key] ?? [], latestManual.current[key] ?? [])
+    confirmedManual.current[key] = server
+    const next = pending.length ? applyManualOps(server, pending).edits : server
+    latestManual.current[key] = next
+    setManualState((m) => ({ ...m, [key]: next }))
+  }, [])
   useEffect(() => {
     manualApi.list(manifest.id).then(async (keys) => {
       const all = await Promise.all(keys.map(async (k) => [k, await manualApi.get(manifest.id, k)] as const))
-      setManualState(Object.fromEntries(all))
+      for (const [k, edits] of all) takeManual(k, edits)
     })
-  }, [manifest.id])
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const setManual = (key: string, edits: ManualEdit[]) => {
-    setManualState((m) => ({ ...m, [key]: edits }))
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => manualApi.put(manifest.id, key, edits), 250)
+  }, [manifest.id, takeManual])
+  const titleOf = (key: string) => all.find((e) => draftKey(e.id) === key)?.title ?? "a component"
+  const manualTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const saveManual = async (key: string) => {
+    const next = latestManual.current[key] ?? []
+    const ops = manualOps(confirmedManual.current[key] ?? [], next)
+    if (!ops.length) return
+    try {
+      const r = await manualApi.patch(manifest.id, key, { ops, from: presenceSession, by: myName() })
+      confirmedManual.current[key] = r.edits
+      // nothing newer here: show the server's edits, which include everyone's
+      if (latestManual.current[key] === next) takeManual(key, r.edits)
+      if (r.conflicts.length) notify(`Your change replaced one someone else had just made on ${titleOf(key)}: ${describeOps(r.conflicts)}.`)
+    } catch (e) {
+      notify(`Your edit to ${titleOf(key)} is not saved: ${(e as Error).message}. It stays on screen; edit again to retry.`, "error")
+    }
   }
+  const setManual = (key: string, edits: ManualEdit[]) => {
+    latestManual.current[key] = edits
+    setManualState((m) => ({ ...m, [key]: edits }))
+    // one timer per component: editing another one straight after must not drop this one's save
+    clearTimeout(manualTimers.current[key])
+    manualTimers.current[key] = setTimeout(() => void saveManual(key), 250)
+  }
+  // someone else's edits: merged in live; said when it is the component you have open
+  const selectedKey = selected ? draftKey(selected) : null
+  const selectedKeyRef = useRef(selectedKey)
+  selectedKeyRef.current = selectedKey
+  useEffect(() => {
+    const hot = import.meta.hot
+    const on = (d: { project: string; entry: string; from?: string; by?: string; ops: ManualOp[] }) => {
+      if (d.project !== manifest.id || d.from === presenceSession) return
+      void manualApi.get(manifest.id, d.entry).then((edits) => {
+        takeManual(d.entry, edits)
+        if (selectedKeyRef.current === d.entry && d.ops.length) notify(`${d.by ?? "Someone"} changed ${titleOf(d.entry)}: ${describeOps(d.ops)}.`)
+      })
+    }
+    hot?.on("canvas:manual", on)
+    return () => hot?.off("canvas:manual", on)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manifest.id, takeManual])
   // Which components are being fixed right now (the sparkly cloud), and whether to show the original instead of the fix.
   const [fixing, setFixingState] = useState<Record<string, "autofix" | "ai" | null>>({})
   const panelOwns = useRef(new Set<string>())
@@ -236,10 +303,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   useEffect(() => {
     const hot = import.meta.hot
     const on = (d: { project: string; entry: string; job: { state: string } }) =>
-      d.project === manifest.id && d.job.state === "done" && manualApi.get(manifest.id, d.entry).then((edits) => setManualState((m) => ({ ...m, [d.entry]: edits })))
+      d.project === manifest.id && d.job.state === "done" && manualApi.get(manifest.id, d.entry).then((edits) => takeManual(d.entry, edits))
     hot?.on("canvas:autofix", on)
     return () => hot?.off("canvas:autofix", on)
-  }, [manifest.id])
+  }, [manifest.id, takeManual])
   /** The fix row shows when there is a draft, manual edits, or you are about to make some. */
   const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && tool === "edit")
 
@@ -256,19 +323,76 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       library: !!e.where && libraryFiles.some((f) => e.where!.startsWith(f + ":")),
       decision: decisions.get(e.id),
       a11y: a11y[e.id],
-      applied: applied[draftKey(e.id)],
+      // a card whose only change is a merge that was sent shows where that send stands
+      // (a merge not sent yet is a new change: the card is Changed again, whatever was sent before)
+      applied: mergeWaiting(e) ? undefined : (applied[draftKey(e.id)] ?? mergeSent(e)),
       disposition: (text) => dispositions.get(e.id, text, ownerIn(a11y[e.id]?.current?.findings, text, e.inPlace?.component ?? e.title)),
+      queued: !!outbox[draftKey(e.id)] || mergeWaiting(e),
     })
-  /** Apply in repo for one approved entry, the same request its Actions tab would send; null when it cannot be applied. */
-  const applyFor = (e: Entry) => {
+  /** A merge on this card that is not sent yet. */
+  const mergeWaiting = (e: Entry) => entryMerges(project, merges, e).ids.some((id) => !applied[id] || applied[id].state === "error" || !!applied[id].retired)
+  /** The send of this card's merges, when all of them were sent. */
+  const mergeSent = (e: Entry) => {
+    const ids = entryMerges(project, merges, e).ids
+    return ids.length && ids.every((id) => applied[id] && applied[id].state !== "error" && !applied[id].retired) ? applied[ids[0]] : undefined
+  }
+  /** Merges, as Send to repo offers them: one line each, the canvas's own writing for variants, Claude's for duplicates. */
+  const mergeCandidates: SendCandidate[] = Object.entries(merges).flatMap(([id, m]): SendCandidate[] => {
+    const a = applied[id]
+    if (a && (a.state === "running" || (a.state === "done" && !a.retired))) return []
+    const discard = async () => setMerge(id, null)
+    if (m.kind === "variant") {
+      const vm = m as VariantMerge
+      return [{ key: id, title: `${vm.component} · ${mergeLabel(vm)}`, group: "merges", what: mergeSentence(vm), on: true, discard, change: { entry: id, id, title: `${vm.component}: merge ${vm.prop} ${mergeLabel(vm)}`, kind: "brief", brief: mergeSentence(vm), ops: [{ op: "merge-variant", file: vm.file, component: vm.component, prop: vm.prop, from: vm.from, into: vm.into, ...(vm.mode === "pick" && vm.classes !== undefined ? { classes: vm.classes } : {}) }] } }]
+    }
+    const cm = m as ComponentMerge
+    return [{ key: id, title: `${cm.keep.name} ← ${cm.drop.name}`, group: "merges", what: mergeSentence(cm), on: true, ai: true, discard, change: { entry: id, id, title: `Merge ${cm.drop.name} into ${cm.keep.name}`, kind: "brief", brief: componentBrief(cm) } }]
+  })
+  // a merge whose send is merged in main, and rescanned, is done: it leaves the canvas
+  useEffect(() => {
+    for (const id of Object.keys(merges)) if (applied[id]?.merged && applied[id]?.scanned) setMerge(id, null)
+  }, [applied, merges, setMerge])
+  /** What a card shows of the merges: its frames render with them, chips say what went into what. */
+  const frameMerges = (e: Entry) => {
+    const em = entryMerges(project, merges, e)
+    const labels = [
+      ...em.variant.map((m) => ({ text: mergeLabel(m), hint: `${mergeSentence(m)}. Made on the canvas; it goes with your next Send to repo.` })),
+      ...(em.component ? [{ text: em.role === "keep" ? `${em.component.keep.name} ← ${em.component.drop.name}` : `${em.component.drop.name} → ${em.component.keep.name}`, hint: `${mergeSentence(em.component)}.` }] : []),
+    ]
+    return { key: onlyMain ? "" : mKey, view: em.view, labels, into: em.role === "drop" ? em.component!.keep.name : undefined }
+  }
+  /**
+   * What one component has waiting for Send to repo: a fix, its visual edits, a decision. Everything is ticked to
+   * start with, except a fix that still fails its checks. Null when it has nothing, or it is sent already.
+   */
+  const sendFor = (e: Entry): SendCandidate | null => {
     const k = draftKey(e.id)
-    const plan = applyPlan({ entry: e, decision: decisions.get(e.id), hasCode: drafts.has(k), manual: manual[k] ?? [], status: statusFor(e) })
-    if ("blocked" in plan || applied[k]?.state === "running" || (applied[k]?.state === "done" && !applied[k]?.retired)) return null
-    return () => repoApi.apply({ project: manifest.id, entry: k, id: e.id, title: e.title, where: e.where, note: decisions.get(e.id)?.note || undefined, kind: plan.kind, brief: plan.brief, removes: plan.removes }).then(refreshApplied)
+    const a = applied[k]
+    if (isGroup(e.id) || outbox[k] || a?.state === "running" || (a?.state === "done" && !a.retired)) return null
+    const d = decisions.get(e.id)
+    const edits = manual[k] ?? []
+    const hasDraft = drafts.has(k)
+    const plan = applyPlan({ entry: e, decision: d, hasCode: hasDraft, manual: edits, status: statusFor(e) })
+    const base = { entry: k, id: e.id, title: e.title, where: e.where, note: d?.note || undefined }
+    const n = edits.length
+    const editLine = n ? `${n} visual edit${n === 1 ? "" : "s"}: ${edits.slice(0, 2).map((m) => `${m.label} (${describeEdit(m)})`).join("; ")}${n > 2 ? "…" : ""}` : ""
+    // putting it back as the repo has it: the fix, the edits and the decision go
+    const discard = async () => {
+      if (hasDraft) await draftApi(manifest.id, k).remove()
+      if (n) setManual(k, [])
+      if (d?.status && ["merge", "variant", "deprecate"].includes(d.status)) decisions.set(e.id, null)
+      await refreshDrafts()
+    }
+    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, change: { ...base, kind: "edits", edits: true }, on: true, discard } : null
+    const change = { ...base, kind: plan.kind, brief: plan.brief, removes: plan.removes, ...(n ? { edits: true } : {}) }
+    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), change, on: true, discard }
+    const file = e.where?.split(":")[0]
+    const failing = a11y[e.id]?.draft?.issues ?? 0
+    const what = [plan.kind === "new" ? "New library component" : `Fix${file ? ` in ${file}` : ""}`, n ? `with ${editLine}` : ""].filter(Boolean).join(" · ")
+    return { key: k, title: e.title, group: "fixes", what, change, on: !failing, failing, discard }
   }
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
-  useEffect(() => writeLocal("motioncn:sidebar", sidebarOpen), [sidebarOpen])
   // the page shown is in the address; an address that names another page (Back, a link) shows that one
   useEffect(() => setPage(page.id), [page.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -301,8 +425,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setViewState(() => {
         // on a phone the details are a sheet over the bottom half (see DetailPanel): fit above it, the full width
         const phone = window.innerWidth < 640
-        const left = sidebarOpen && !phone ? SIDEBAR : 0
-        const vw = window.innerWidth - left - (ids && !phone ? 420 : 0)
+        const left = sidebarOpen && !phone ? SIDEBAR_WIDTH + CHROME_GAP : 0
+        const vw = window.innerWidth - left - (ids && !phone ? PANEL_WIDTH : 0)
         const vh = phone && ids ? window.innerHeight * PHONE_SHEET_TOP : window.innerHeight
         const pad = phone ? 16 : 60
         const z = clampZ(Math.min((vw - pad * 2) / (x1 - x0), (vh - pad - canvasTop() - (phone ? 40 : 90)) / (y1 - y0), ids ? 1 : 0.9))
@@ -358,7 +482,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       // a wide page then runs off to the right, to pan to, rather than shrinking to a size nobody can read
       setViewState((v) => {
         const z = Math.min(1, Math.max(v.z, window.innerWidth >= 900 ? 0.5 : 0.32))
-        return { z, x: z === v.z ? v.x : (sidebarOpen && window.innerWidth >= 640 ? SIDEBAR : 0) + 40, y: canvasTop() + 24 }
+        return { z, x: z === v.z ? v.x : (sidebarOpen && window.innerWidth >= 640 ? SIDEBAR_WIDTH + CHROME_GAP : 0) + 40, y: canvasTop() + 24 }
       })
     }, want ? 350 : 80)
     return () => clearTimeout(t)
@@ -383,7 +507,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // components moved by hand, and which end up on top of another
   const moves = useOffsets(`${manifest.id}:components`)
   const overlapping = useOverlaps(worldRef, `${JSON.stringify(moves.offsets)}|${page.id}|${viewport}|${show}|${onlyMain}|${isolated}`)
-  const titleOf = (id: string) => all.find((e) => e.id === id)?.title ?? id
+  const entryTitle = (id: string) => all.find((e) => e.id === id)?.title ?? id
   // Waiting on you: anything incoming, needing a fix, or with a fix to look at, on any page.
   const reviewPage = pages.find((p) => p.kind === "review")
   const reviewCount = (reviewPage?.sections.flatMap((s) => s.entries) ?? []).filter((e) => WAITING.includes(statusFor(e))).length
@@ -490,8 +614,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       following.current = null
       setViewState(() => {
         const phone = window.innerWidth < 640
-        const left = sidebarOpen && !phone ? SIDEBAR : 0
-        const vw = window.innerWidth - left - (phone ? 0 : 420)
+        const left = sidebarOpen && !phone ? SIDEBAR_WIDTH + CHROME_GAP : 0
+        const vw = window.innerWidth - left - (phone ? 0 : PANEL_WIDTH)
         const vh = phone ? window.innerHeight * PHONE_SHEET_TOP : window.innerHeight
         const top = canvasTop() + 20
         const z = clampZ(Math.min((vw - 80) / (x1 - x0), (vh - top - 40) / (y1 - y0), 1.4))
@@ -544,13 +668,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setPageId(target.id)
     } else setTimeout(() => fit([id]), 120)
   }
-  // Fixes approved on the canvas that have draft code: screens of the real app show them swapped in.
-  const approvedFixes = onlyMain ? [] : all.filter((e) => statusFor(e) === "approved" && drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
+  // Fixes on the canvas (draft code): screens of the real app show them swapped in.
+  const approvedFixes = onlyMain ? [] : all.filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
   const fixesKey = approvedFixes.join(",")
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixes = useMemo(() => approvedFixes, [fixesKey])
   const isoEntry = isolated ? all.find((e) => e.id === isolated) : undefined
-  const visible = (e: Entry) => (!onlyMain || ![...PENDING, "proposal"].includes(statusFor(e))) && showsStatus(show, statusFor(e))
+  const visible = (e: Entry) => (!onlyMain || !PENDING.includes(statusFor(e))) && showsStatus(show, statusFor(e))
   const shownSections: Section[] = isoEntry ? [{ title: "", entries: [isoEntry] }] : page.sections.map((s) => ({ ...s, entries: s.entries.filter(visible) })).filter((s) => s.entries.length)
   const pageStatuses = page.sections.flatMap((s) => s.entries).map(statusFor)
   // A long page is laid out wider, so it is not a thin column that "Fit page" shrinks until nothing can be read:
@@ -568,20 +692,20 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }
 
   return (
-    <div className="relative h-full w-full">
-      <Canvas view={view} setView={setView} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
-        <div className="flex flex-col gap-28 p-10" style={{ width: "max-content" }}>
+    <CanvasShell project={project} canvas="components" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
+      <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
+        <div className="flex w-max flex-col gap-28 p-10">
           {!isoEntry && (
             <header data-fit="__header" className="max-w-6xl">
-              <div className="text-zinc-600 dark:text-zinc-300 text-3xl font-medium">{manifest.name}</div>
+              <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
               <h1 className="mt-2 text-8xl font-semibold tracking-tight">{page.title}</h1>
-              <p className="text-zinc-600 dark:text-zinc-300 mt-5 text-4xl">{page.blurb}</p>
+              <p className="text-muted-foreground mt-5 text-4xl">{page.blurb}</p>
             </header>
           )}
           {!isoEntry && !shownSections.length && (
-            <p className="text-zinc-600 dark:text-zinc-300 max-w-5xl text-4xl">
+            <p className="text-muted-foreground max-w-5xl text-4xl">
               Nothing on this page is “{SHOWS.find((s) => s.id === show)?.label}”{onlyMain ? " (showing only what is in main)" : ""}.{" "}
-              <button onClick={() => setShow("all")} className="underline underline-offset-4">Show all</button>
+              <Button variant="link" size="inline" onClick={() => setShow("all")}>Show all</Button>
             </p>
           )}
           {/* sections flow like words: short ones (a file with two components) sit side by side, a long one takes a row */}
@@ -591,7 +715,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               {!isoEntry && (
                 <div className="mb-60">
                   <h2 className="text-6xl font-semibold tracking-tight">{s.title}</h2>
-                  {s.blurb && <p className="text-zinc-600 dark:text-zinc-300 mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
+                  {s.blurb && <p className="text-muted-foreground mt-3 max-w-5xl text-3xl">{s.blurb}</p>}
                 </div>
               )}
               <div className="flex flex-wrap items-start gap-x-16 gap-y-56" style={{ maxWidth: worldWidth }}>
@@ -602,7 +726,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     entry={e}
                     widths={widths}
                     theme={theme}
-                    zoom={view.z}
+                    view={view}
                     selected={selection.includes(e.id)}
                     showA11y={showA11y}
                     saved={a11y[e.id]?.current}
@@ -619,15 +743,16 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     pick={selected === e.id ? pick : undefined}
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
-                    onSelect={(ev) => select(e.id, ev.shiftKey || ev.metaKey)}
+                    onSelect={() => select(e.id, false)}
                     offset={moves.offsets[e.id]}
-                    onDrag={(ev) => startDrag(ev, view.z, moves.offsets[e.id], (o) => moves.set(e.id, o), moves.commit)}
-                    overlap={overlapping.get(e.id)?.map(titleOf)}
-                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, entries: all, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", sketch: !!manual[draftKey(e.id)]?.length, version: versions[draftKey(e.id)], apply: applyFor(e) ?? undefined, failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
+                    onDrag={(ev) => startDrag(ev, view.get().z, moves.offsets[e.id], (o) => moves.set(e.id, o), moves.commit)}
+                    overlap={overlapping.get(e.id)?.map(entryTitle)}
+                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
                     onResponsive={onResponsive}
                     reviewClosed={applied[draftKey(e.id)]?.merged && applied[draftKey(e.id)]?.retired ? applied[draftKey(e.id)].sha : undefined}
+                    merges={frameMerges(e)}
                   />
                 ))}
               </div>
@@ -637,9 +762,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         </div>
       </Canvas>
 
-      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? 284 : 12} />
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="components" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-
+      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : CHROME_GAP} />
       <ProjectToolbar
         project={project}
         pages={pages}
@@ -647,7 +770,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         setPage={(id) => (setIsolate([]), setPageId(id))}
         reviewCount={reviewCount}
         sidebarOpen={sidebarOpen}
-        toggleSidebar={() => setSidebarOpen((o) => !o)}
+        setSidebarOpen={setSidebarOpen}
         themes={manifest.themes}
         theme={theme}
         setTheme={setThemeId}
@@ -660,37 +783,37 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         show={show}
         setShow={(s) => (setShow(s), setTimeout(() => fit(), 120))}
         showCounts={showCounts(pageStatuses)}
-        zoom={view.z}
-        zoomIn={() => setView((v) => zoomAt(v, 1.2, window.innerWidth / 2, window.innerHeight / 2))}
-        zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, window.innerWidth / 2, window.innerHeight / 2))}
+        view={view}
         fit={() => fit()}
         decisions={decisions}
         entries={all}
         drafts={drafts}
         setCanvas={setCanvas}
-        rows={all.map((e) => ({ entry: e, status: statusFor(e), page: pageOf(e.id)?.title ?? "" }))}
         openEntry={(id) => (setIsolate([]), openEntry(id))}
         openEntryByKey={(k) => {
           const e = all.find((x) => draftKey(x.id) === k)
           if (e) (setIsolate([]), openEntry(e.id))
         }}
         applied={Object.values(applied)}
-        ready={all.filter((e) => !isGroup(e.id) && ["approved", "removal"].includes(statusFor(e))).map((e) => ({ title: e.title, apply: applyFor(e) })).filter((x): x is { title: string; apply: () => Promise<void> } => !!x.apply)}
+        sendable={[...all.map(sendFor).filter((c): c is SendCandidate => !!c), ...mergeCandidates]}
       />
 
-      {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}
+      {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} />}
+
+      {/* what the badges mean; it moves left of a component's panel while one is open */}
+      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend clearOfPanel={!!selectedEntry} />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
       {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
 
       {isoEntry && (
-        <div className="pointer-events-none absolute right-[444px] flex justify-center transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>
+        <div className="left-chrome right-panel top-canvas pointer-events-none absolute flex justify-center transition-[left] duration-200">
           <nav aria-label="Where you are" className="bg-background pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1.5 text-sm shadow-md">
             {focusFrom && (
               <>
-                <button onClick={() => openScreen(focusFrom.key)} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 font-medium" title="Back to this screen on the User flows canvas">
+                <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} title="Back to this screen on the User flows canvas">
                   <ArrowLeft className="size-4" /> {focusFrom.title}
-                </button>
+                </Button>
                 <ChevronRight className="text-muted-foreground size-4" />
               </>
             )}
@@ -700,21 +823,21 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               return (
                 <span key={id} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight className="text-muted-foreground size-4" />}
-                  <button disabled={last} onClick={() => openEntry(id)} className={cn("h-8 rounded-md px-2 font-medium", last ? "bg-[#0d99ff]/10 text-[#0d99ff]" : "hover:bg-accent")}>
+                  <Button variant="ghost" size="sm" disabled={last} onClick={() => openEntry(id)} aria-current={last ? "page" : undefined}>
                     {e?.title ?? id}
-                  </button>
+                  </Button>
                 </span>
               )
             })}
             <span className="bg-border mx-1 h-5 w-px" />
-            {focusFrom && ["apply-fix", "approved"].includes(decisions.get(isolate[0])?.status ?? "") && (
-              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 font-medium text-white" title="The screen now renders with the approved fix">
+            {focusFrom && drafts.has(draftKey(isolate[0])) && (
+              <Button variant="success" size="sm" onClick={() => openScreen(focusFrom.key)} title="The screen renders with the fix">
                 See it on the screen <ArrowUpRight className="size-4" />
-              </button>
+              </Button>
             )}
-            <button onClick={showAll} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-8 items-center gap-1.5 rounded-md px-2" title="Leave this focused view">
+            <Button variant="quiet" size="sm" onClick={showAll} title="Leave this focused view">
               <LayoutGrid className="size-4" /> Show all components
-            </button>
+            </Button>
           </nav>
         </div>
       )}
@@ -761,6 +884,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             onClose={() => setSelected(null)}
             panelTab={panelTab}
             setPanelTab={setPanelTab}
+            merges={merges}
+            setMerge={setMerge}
             responsive={responsive[selectedEntry.id] ?? null}
             allWidths={viewport === "all"}
             showAllWidths={() => setViewport("all")}
@@ -771,20 +896,23 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           />
         )}
       </AnimatePresence>
-    </div>
+      {mergePair && pairs.find((x) => x.id === mergePair) && (
+        <DuplicateMerge project={project} pair={pairs.find((x) => x.id === mergePair)!} merges={merges} setMerge={setMerge} onClose={() => (setMergePair(null), setUrlParams({ merge: null }))} />
+      )}
+    </CanvasShell>
   )
 }
 
 /** While the Edit tab is open: what the pointer does in the component, and the way back. */
-function ToolHint({ onExit, sidebar }: { onExit: () => void; sidebar: boolean }) {
+function ToolHint({ onExit }: { onExit: () => void }) {
   return (
-    <div className="pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden" style={{ left: sidebar ? 284 : 12, right: 452 }}>
-      <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-fuchsia-200 bg-fuchsia-50 py-1 pr-1 pl-3 text-[12.5px] text-fuchsia-900 shadow-md dark:bg-fuchsia-950 dark:text-fuchsia-100">
+    <div className="left-chrome right-panel pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden">
+      <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
         <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>
-        <button onClick={onExit} className="bg-background text-foreground hover:bg-accent shrink-0 rounded-full border px-2 py-0.5 text-[12px] font-medium">
+        <Button variant="outline" size="xs" onClick={onExit} className="rounded-full">
           Done
-        </button>
+        </Button>
       </div>
     </div>
   )

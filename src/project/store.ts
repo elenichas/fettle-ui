@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { diffOps, problemsOf, type StoreOp } from "./store-schema"
+import { storageKey } from "@/lib/storage"
 
 const tab = Math.random().toString(36).slice(2)
 /** Last known values, so plain functions (the export, the brief) can read them synchronously. */
@@ -27,7 +28,7 @@ const problem = (p: StoreProblem | null, id: string, kind: StoreProblem["kind"])
 export const useStoreStatus = () => useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => status)
 
 /** What each kind of review state is called, in messages. */
-const LABEL: Record<string, string> = { dispositions: "settled findings", decisions: "decisions", triage: "filed issues", policies: "fix policies", consolidation: "consolidation plan" }
+const LABEL: Record<string, string> = { dispositions: "settled findings", decisions: "decisions", triage: "filed issues", policies: "fix policies", consolidation: "consolidation plan", merges: "merges" }
 const labelOf = (key: string) => LABEL[key] ?? key
 const url = (project: string, key: string) => `/__canvas/store?project=${encodeURIComponent(project)}&key=${encodeURIComponent(key)}`
 async function load(project: string, key: string): Promise<unknown> {
@@ -167,7 +168,7 @@ export function sidebarStartsOpen() {
   if (typeof window === "undefined") return true
   if (window.innerWidth < 900) return false
   try {
-    return localStorage.getItem("motioncn:sidebar") !== "false"
+    return localStorage.getItem(storageKey("sidebar")) !== "false"
   } catch {
     return true
   }

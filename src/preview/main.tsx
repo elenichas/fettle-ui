@@ -14,9 +14,11 @@ import { ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
 import { drive } from "./drive"
 import { readControls } from "./controls"
 import { centre } from "./centre"
-import { declared, overrides } from "./swap"
+import { declared, localComponent, overrides } from "./swap"
 import { ButtonGroupSpecimen } from "./button-groups"
 import { isGroup } from "@/project/consolidate"
+import { variantsOf, type VariantMerge } from "@/project/merges"
+import { applyStyles, loadMerges, mergedParts, MergeStrip, readStyles, Sample, VariantsSpecimen } from "./merges"
 
 // A project whose packages are bundled on their own (vite.repodeps.ts) gets this frame's React through here, so a
 // frame always has exactly one React.
@@ -507,6 +509,8 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
     locating = e.data.on
     if (!locating) showLocated(null)
   }
+  else if (e.data?.type === "styles-request") post({ type: "styles", elements: readStyles(e.data.props) })
+  else if (e.data?.type === "style-overrides") applyStyles(e.data.rules)
   else if (e.data?.type === "pick") {
     // the panel picked an element by selector (e.g. from the list of edited elements)
     const el = document.querySelector(e.data.selector)
@@ -521,6 +525,42 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
  * - otherwise the entry's specimen as the repo has it today
  */
 async function content(mod: PreviewModule): Promise<ReactNode> {
+  // merges made on the canvas: the components as they make them (only when the canvas asks: not the Original in Compare)
+  const merges = params.has("merges") ? await loadMerges(project.manifest.id) : {}
+  const node = await specimen(mod, merges)
+  const merged = mergedParts(mod.parts, merges)
+  if (!Object.keys(merged).length) return node
+  // above a merged component's own specimen: what was merged into what (played once when it is new)
+  const name = params.get("mergeview")
+  const strip = name && merged[name] ? await mergeStrip(name, mod.parts[name] as ComponentType<Record<string, unknown>>, merged[name], Object.values(merges).filter((m): m is VariantMerge => m.kind === "variant" && m.component === name)) : null
+  return (
+    <mod.Parts.Provider value={{ ...mod.parts, ...merged }}>
+      {strip}
+      {node}
+    </mod.Parts.Provider>
+  )
+}
+
+async function mergeStrip(name: string, Orig: ComponentType<Record<string, unknown>>, Merged: ComponentType<Record<string, unknown>>, list: VariantMerge[]) {
+  const uses: Record<string, number> = {}
+  for (const prop of new Set(list.map((m) => m.prop))) {
+    const r = await fetch(`/__canvas/variant-uses?project=${encodeURIComponent(project.manifest.id)}&component=${encodeURIComponent(name)}&prop=${encodeURIComponent(prop)}`).catch(() => null)
+    const c = r?.ok ? ((await r.json()) as { counts: Record<string, number> }) : null
+    for (const m of list) if (m.prop === prop && c) uses[m.from] = c.counts[m.from] ?? 0
+  }
+  return <MergeStrip merges={list} Orig={Orig} Merged={Merged} uses={uses} />
+}
+
+async function specimen(mod: PreviewModule, merges: Awaited<ReturnType<typeof loadMerges>>): Promise<ReactNode> {
+  // the Variants tab: every value of one prop as a tile (variants~<component>~<prop>)
+  if (id.startsWith("variants~")) {
+    const [, name, prop] = id.split("~")
+    const info = variantsOf(project, name).find((v) => v.prop === prop)
+    const Orig = mod.parts[name] as ComponentType<Record<string, unknown>> | undefined
+    if (!info || !Orig) return <p style={{ padding: 16 }}>{name} has no variants the canvas knows.</p>
+    void merges
+    return <VariantsSpecimen component={name} prop={prop} values={info.values.map((v) => v.value)} Orig={Orig} post={(m) => post(m)} />
+  }
   const auto = id.startsWith("auto~") ? id.split("~") : null
   // A fix frame with no draft code (manual edits only) shows the original; the edits are layered on as CSS.
   // In a driven frame (a flow screen, a component in place) the app itself is shown: the fix is swapped into it.
@@ -530,7 +570,8 @@ async function content(mod: PreviewModule): Promise<ReactNode> {
     // A draft of a new component with no preview of its own: render its fixed export with no props.
     const Fixed = auto ? (draft.parts?.[auto[2]] as ComponentType | undefined) : undefined
     return (
-      <mod.Parts.Provider value={{ ...mod.parts, ...draft.parts }}>
+      // the merges apply to the fixed parts as well (a fixed Button whose "dark" was merged away still has no "dark")
+      <mod.Parts.Provider value={{ ...mod.parts, ...draft.parts, ...mergedParts({ ...mod.parts, ...draft.parts }, merges) }}>
         {Own ? <Own /> : Fixed ? <mod.AutoFrame><Fixed /></mod.AutoFrame> : mod.previews[id]?.()}
       </mod.Parts.Provider>
     )
@@ -539,8 +580,12 @@ async function content(mod: PreviewModule): Promise<ReactNode> {
     const [, file, name] = auto
     const load = Object.entries(mod.modules).find(([k]) => k.endsWith("/" + file))?.[1]
     if (!load) return <p style={{ padding: 16 }}>Cannot load {file}.</p>
-    const C = (await load())[name] as ComponentType | undefined
-    if (!C) return <p style={{ padding: 16 }}>{file} has no export named {name}.</p>
+    // an export, or a component local to its file (registered as the file loads)
+    const C = ((await load())[name] ?? localComponent(file, name)) as ComponentType<Record<string, unknown>> | undefined
+    if (!C) return <p style={{ padding: 16 }}>{file} has no component named {name}.</p>
+    // sample props (merging duplicates): the same for both, so they are compared like for like
+    const sample = params.get("props")
+    if (sample) return <Sample><C {...(JSON.parse(sample) as Record<string, unknown>)} /></Sample>
     return (
       <mod.AutoFrame>
         <C />
@@ -637,12 +682,30 @@ async function main() {
   if (params.has("drive")) {
     const result = await drive(steps, (i) => post({ type: "step", at: i, of: steps.length }))
     post({ type: "driven", ...result })
+    // The view may still be loading its data (many frames load at once): what is looked for gets a moment to appear.
+    // Up to 8s while the page is still changing or loading; once it has been still for a second and a half, what is
+    // not there is not coming (every screen a component was not on used to cost the whole 8s).
+    const appears = async (there: () => boolean) => {
+      let changedAt = Date.now()
+      const watch = new MutationObserver(() => (changedAt = Date.now()))
+      watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+      for (const until = Date.now() + 8000; !there() && Date.now() < until && (Date.now() - changedAt < 1500 || settling()); ) await new Promise((r) => setTimeout(r, 250))
+      watch.disconnect()
+    }
+    // Asked which of several components this screen shows (the background checks, before checking each where it is):
+    // one copy of the app answers for all of them, instead of one copy per component per screen it may be on.
+    const probe = params.get("probe")
+    if (probe !== null) {
+      const names = probe.split(",").filter(Boolean)
+      const here = () => names.filter((n) => rootsOf(n).length > 0)
+      if (result.ok) await appears(() => here().length === names.length)
+      return post({ type: "probe", found: result.ok ? here() : [] })
+    }
     // what the user can press on the screen reached, for the logic checks (once its entrance has settled)
     if (result.ok && !focusName) setTimeout(() => post({ type: "controls", controls: readControls() }), 900)
     if (focusName) {
-      // the view may still be loading its data (many frames load at once): give the component a moment to appear
-      let roots = result.ok ? rootsOf(focusName) : []
-      for (const until = Date.now() + 8000; result.ok && !roots.length && Date.now() < until; roots = rootsOf(focusName)) await new Promise((r) => setTimeout(r, 250))
+      if (result.ok) await appears(() => rootsOf(focusName).length > 0)
+      const roots = result.ok ? rootsOf(focusName) : []
       for (const el of roots) el.setAttribute("data-canvas-focus", "")
       if (roots[0]) centre(roots[0])
       post({ type: "focus", found: roots.length > 0 })

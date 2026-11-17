@@ -14,9 +14,14 @@ export const overrides: Record<string, Any> = {}
 
 /** Every component name the running app made replaceable (each repo module declares its own when it loads). */
 export const declared = new Set<string>()
-export function __canvasDeclare(names: string[]) {
+/** The components themselves, local ones included, by "<file>#<name>" (the file as the dev server knows it). */
+export const locals = new Map<string, Any>()
+export function __canvasDeclare(names: string[], file?: string, components?: Record<string, Any>) {
   for (const n of names) declared.add(n)
+  if (file && components) for (const [n, c] of Object.entries(components)) locals.set(`${file}#${n}`, c)
 }
+/** A component declared in a repo file, exported or not ("components/a.tsx", "Row"). */
+export const localComponent = (file: string, name: string): Any | undefined => [...locals].find(([k]) => k.endsWith(`/${file}#${name}`))?.[1]
 
 /** Names being replaced further up the tree: a fix that wraps the original must get the original. */
 const Inside = createContext<ReadonlySet<string>>(new Set())

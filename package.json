@@ -1,9 +1,11 @@
 {
-  "name": "motioncn",
+  "name": "fettle-ui",
   "version": "1.0.0",
   "description": "Onboard a React repo, see its components and flows, check them, fix them and send the fixes back to the repo.",
   "scripts": {
     "dev": "vite",
+    "dev:share": "vite --host",
+    "share:tunnel": "node scripts/share-tunnel.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -12,15 +14,20 @@
     "onboard": "node scripts/onboard/onboard.mjs",
     "test:unit": "vitest run",
     "setup:ui-lint": "npm --prefix tools/ui-lint install --no-audit --no-fund",
-    "postinstall": "npm run setup:ui-lint || echo \"The design-system linter was not installed (npm run setup:ui-lint): the canvas will say lint did not run.\""
+    "postinstall": "npm run setup:ui-lint || echo \"The design-system linter was not installed (npm run setup:ui-lint): the canvas will say lint did not run.\"",
+    "lint:ui": "node scripts/lint-ui.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.70.0",
     "motion": "^14.10.1",
+    "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.18.5",
