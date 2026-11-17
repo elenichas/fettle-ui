@@ -1,5 +1,5 @@
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { AnimatePresence } from "motion/react"
 import { SparkleCloud } from "./sparkle-cloud"
 import { judgeResponsive, type ResponsiveResult } from "./responsive"
@@ -16,6 +16,15 @@ import type { Plan } from "./consolidate"
 
 /** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
 export const SELECT = "#0d99ff"
+/**
+ * The canvas's own frames are outlines, never cards: no rounded corners, no shadow, so nothing we draw looks like UI
+ * from the app. Dark gray by default, blue when selected, magenta for a fix, yellow for something to look at.
+ */
+export const FRAME = { idle: "#52525b", select: SELECT, fix: "#d946ef", attention: "#eab308" } as const
+export type FrameTone = "idle" | "fix" | "attention"
+/** The outline of a frame (outside the box, so the preview inside keeps its size). Selection wins over the tone. */
+export const frameOutline = (selected: boolean, tone: FrameTone = "idle"): CSSProperties =>
+  selected ? { outline: `2px solid ${FRAME.select}` } : tone === "idle" ? { outline: `1px solid ${FRAME.idle}` } : { outline: `2px solid ${FRAME[tone]}` }
 const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 
@@ -264,12 +273,12 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
       </div>
 
       {entry.confidence === "not-rendered" ? (
-        <div className="bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center" style={{ boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
+        <div className="bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected), outlineStyle: "dashed" }}>
           <EyeOff className="size-7 opacity-60" />
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
       ) : (
-        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed")} title={PENDING.includes(status) ? "Decided on the canvas; the repo has not caught up yet" : undefined}>
+        <div className={cn("relative", PENDING.includes(status) && "outline-2 outline-offset-8 outline-yellow-500 outline-dashed")} title={PENDING.includes(status) ? "Decided on the canvas; the repo has not caught up yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
               <div key={v}>
@@ -475,8 +484,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       )}
       <div
         ref={boxRef}
-        className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", draft && "border-2 border-fuchsia-400", error && "border-red-400")}
-        style={{ width: w, height: h ?? autoH, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}
+        className="bg-background relative overflow-hidden"
+        style={{ width: w, height: h ?? autoH, ...frameOutline(selected, error ? "attention" : draft ? "fix" : "idle") }}
       >
         {mounted && <iframe
           key={reloads}

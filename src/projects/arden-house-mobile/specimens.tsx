@@ -51,7 +51,7 @@ function Group({ title, children, width, dark }: { title: string; children: Reac
           flexWrap: "wrap",
           gap: 16,
           alignItems: "flex-start",
-          ...(dark ? { background: DARK, color: "#fff", padding: 16, borderRadius: 20 } : {}),
+          ...(dark ? { background: DARK, color: "#fff", padding: 16 } : {}),
           ...(width ? { width } : {}),
         }}
       >

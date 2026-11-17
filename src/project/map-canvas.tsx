@@ -20,6 +20,7 @@ import { useRepoStatus } from "./repo-status"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "./checks-switch"
 import { ZoomWidget } from "./zoom-widget"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { frameOutline } from "./project-frame"
 import { ScreenChecks, ScreenFrame, labelScale, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
 import { useAudit } from "./audit-data"
@@ -357,7 +358,7 @@ function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]
 /** Somewhere a flow leads that the canvas cannot show. */
 function EndNode({ node, box, zoom, selected, onSelect }: { node: MapNode; box: Box; zoom: number; selected: boolean; onSelect: () => void }) {
   return (
-    <div data-frame={node.id} onPointerDown={onSelect} className={cn("text-muted-foreground grid place-items-center rounded-xl border-4 border-dashed bg-zinc-50 p-6 text-center", selected && "border-[#0d99ff]")} style={{ height: box.h }}>
+    <div data-frame={node.id} onPointerDown={onSelect} className="text-muted-foreground grid place-items-center bg-zinc-50 p-6 text-center" style={{ height: box.h, ...frameOutline(selected), outlineStyle: "dashed", outlineWidth: 2 }}>
       <div style={{ transform: `scale(${Math.min(labelScale(zoom) / 1.6, 1.8)})` }}>
         <div className="text-[22px] leading-snug font-semibold text-zinc-700">{node.title}</div>
         <div className="mt-1 text-[15px]">Not on the canvas</div>

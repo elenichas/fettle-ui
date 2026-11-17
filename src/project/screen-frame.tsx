@@ -8,7 +8,7 @@ import { ArrowUpRight, CircleCheck, CircleX, MousePointerClick, TriangleAlert } 
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, ScreenControls, Viewport } from "./types"
-import { SELECT } from "./project-frame"
+import { SELECT, frameOutline } from "./project-frame"
 import { useDecisions, useDispositions } from "./decisions"
 import { draftVersions, listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
@@ -164,7 +164,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
         {component && <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{component}</span>}
       </div>
-      <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
+      <div ref={box} className="bg-background relative overflow-hidden" style={{ width: vp.w, height: vp.h, ...frameOutline(selected, failed || state.error ? "attention" : "idle") }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out

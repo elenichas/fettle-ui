@@ -38,3 +38,11 @@ checked). While a fix is drafted, red, blue and green describe the fix, not the 
 
 The Audit uses the same words. A row's purple **N in progress** counts the components where a fix is drafted,
 approved or on its way to the repo.
+
+## Frames
+
+The canvas draws its own frames as outlines, never as cards, so nothing it adds looks like part of the app: square
+corners, no shadow. A dark gray outline is a frame; blue is the one selected; magenta is a fix (its draft); yellow
+is something to look at (a screen the canvas could not reach, a preview that failed, a decision the repo has not
+caught up with). A dashed outline is a frame with nothing to show: a component that was not rendered, or an end of a
+flow the Map cannot show.
