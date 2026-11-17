@@ -512,7 +512,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
             {painted === null && slow ? (
               <span className="pointer-events-auto flex flex-col items-center gap-2">
                 Still loading after 20 seconds.
-                <Button variant="outline" size="compact" onClick={() => (setPainted(null), setReloads((n) => n + 1))} className="text-foreground">
+                <Button variant="outline" size="compact" onClick={() => (setPainted(null), setReloads((n) => n + 1))}>
                   Reload this preview
                 </Button>
               </span>

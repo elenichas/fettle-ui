@@ -107,7 +107,7 @@ export function ActionsTab(p: Props) {
             )}
             <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1 text-xs leading-snug">
               Rather change it yourself?
-              <Button variant="link" size="inline" onClick={p.openEditor} className="text-foreground gap-1 underline underline-offset-2">
+              <Button variant="link" size="inline" onClick={p.openEditor}>
                 <PenTool className="size-3" /> Use the Edit tab
               </Button>
               <span>: size, text, colours, borders, checked as you go.</span>
@@ -179,7 +179,7 @@ function AutofixResult(p: Props) {
     <div className="rounded-lg border p-3 text-xs">
       <div className="mb-2 flex items-center gap-2 text-ui font-medium">
         {r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}` : "Nothing left that the rules can fix."}
-        {left && <Badge variant="plain" className={cn("ml-auto", left.issues ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</Badge>}
+        {left && <Badge variant={left.issues ? "warning" : "success"} className="ml-auto">{left.issues ? `${left.issues} still open` : "passes the checks"}</Badge>}
       </div>
       {byRule.map((g) => (
         <Collapsible key={g.rule} className="group mb-1">
@@ -206,7 +206,7 @@ function AutofixResult(p: Props) {
         <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
         <Button variant="outline" size="compact"
           onClick={() => openFixGuide([...new Set(r.changes.map((c) => c.policy).filter((x): x is string => !!x))])}
-          className="gap-1 px-2 text-xs"
+          className="text-xs"
           title="Open the Fix guide at the policies these changes followed"
         >
           <BookOpenCheck className="size-3.5" /> Open policies
@@ -252,7 +252,7 @@ function Versions(p: Props) {
               onClick={() => go({ action: "goto", to: i })}
               aria-current={i === h.index ? "step" : undefined}
               title={`${v.label} · ${new Date(v.at).toLocaleString()}`}
-              className={cn("rounded-full text-xs", i === h.index ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent", i > h.index && "opacity-50")}
+              className={cn("rounded-full", i > h.index && "opacity-50")}
             >
               {v.label}
             </Button>
@@ -352,7 +352,7 @@ function RepoSection(p: Props) {
             {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-warning" /> : <GitBranch className="size-4" />}
             <span className="truncate font-mono text-xs">{applied.branch}</span>
             {applied.sha && <span className="text-muted-foreground font-mono text-xs">@ {applied.sha}</span>}
-            {applied.merged ? <Badge variant="plain" className="ml-auto bg-success text-on-status">Merged</Badge> : applied.state === "done" && <Badge variant="warning" className="ml-auto">Sent · not merged</Badge>}
+            {applied.merged ? <Badge variant="success" className="ml-auto">Merged</Badge> : applied.state === "done" && <Badge variant="warning" className="ml-auto">Sent · not merged</Badge>}
           </div>
           {applied.state === "running" ? (
             <p className="text-muted-foreground mt-1.5 text-xs">Being written onto the branch you are sending. Send to repo shows how it goes.</p>
@@ -392,7 +392,7 @@ function RepoSection(p: Props) {
             </Button>
           </div>
           {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
-          <Button variant="link" size="inline" onClick={copy} className="text-muted-foreground gap-1 text-xs underline underline-offset-2">
+          <Button variant="link-quiet" size="inline" onClick={copy} className="text-xs">
             {copied ? <Check className="size-3" /> : <ClipboardCopy className="size-3" />} Copy a brief instead, for someone else to make the change
           </Button>
         </>
@@ -514,7 +514,7 @@ function Instruct(p: Props) {
   const findings = openNow(p)
   if (!open)
     return (
-      <Button variant="link" size="inline" onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="text-muted-foreground mt-2 text-xs underline underline-offset-2">
+      <Button variant="link-quiet" size="inline" onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="mt-2 text-xs">
         Or change it in the repo with written instructions
       </Button>
     )

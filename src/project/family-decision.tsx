@@ -46,7 +46,7 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
           <Badge variant="brand" className="px-1.5">Decided: {label(chosen.choice).label}</Badge>
           {chosen.variant && <span className="font-mono text-xs">{chosen.variant}</span>}
           {chosen.note && <span className="text-muted-foreground">“{chosen.note}”</span>}
-          <Button variant="outline" size="compact" onClick={() => audit.setFamily(key, null)} className="gap-1 px-2 text-xs" title="Undo the decision: the family follows the project's consistency policy again.">
+          <Button variant="outline" size="compact" onClick={() => audit.setFamily(key, null)} className="text-xs" title="Undo the decision: the family follows the project's consistency policy again.">
             <RotateCcw className="size-3.5" /> Change
           </Button>
           <span className="text-muted-foreground basis-full">For every member of the family. {label(chosen.choice).hint}</span>
@@ -60,12 +60,12 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
             placeholder={mode === "keep" ? "Why they differ (shown to everyone)" : "The variant's name, like bordered"}
             aria-label={mode === "keep" ? "Why the difference is kept" : "The variant's name"}
             required
-            className="bg-background h-8 min-w-56 flex-1 px-2 text-ui"
+            className="h-8 min-w-56 flex-1 px-2 text-ui"
           />
-          <Button size="sm" type="submit" disabled={!text.trim()} className="px-3 text-ui">
+          <Button size="sm" type="submit" disabled={!text.trim()} className="text-ui">
             {mode === "keep" ? "Keep for the family" : "Make it a variant"}
           </Button>
-          <Button variant="ghost" size="sm" type="button" onClick={() => setMode(null)} className="text-muted-foreground px-2 text-ui">
+          <Button variant="quiet" size="sm" type="button" onClick={() => setMode(null)} className="text-ui">
             Cancel
           </Button>
         </form>
@@ -77,7 +77,7 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
               key={c.id}
               onClick={() => (c.id === "align" ? decide("align") : (setMode(c.id), setText("")))}
               title={c.hint}
-              className={cn("px-2 text-xs")}
+              className={cn("text-xs")}
             >
               {c.label}
               {c.id !== "align" && "…"}

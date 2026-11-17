@@ -110,7 +110,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <div className="flex items-center justify-between px-2 pt-2 pb-1">
           <span className="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">Projects</span>
-          <Button variant="ghost" size="icon-xs" onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" tooltip="Add a project from a repo link" className={cn("", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <Button variant="quiet" size="icon-xs" onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-pressed={adding} aria-label="Add a project" tooltip="Add a project from a repo link" >
             <Plus className="size-4" />
           </Button>
         </div>
@@ -148,7 +148,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           >
             <Dot s={s} busy={scanning === current} />
             <span className="min-w-0 flex-1 truncate font-medium">{s?.error ? "Not connected" : `Following ${s?.watch ?? "main"}`}</span>
-            <Button variant="ghost" size="icon-compact" onClick={checkNow} aria-label={s?.error ? "Retry" : "Check now"} tooltip={s?.error ? "Retry" : "Check for new commits now"} className="text-muted-foreground">
+            <Button variant="quiet" size="icon-compact" onClick={checkNow} aria-label={s?.error ? "Retry" : "Check now"} tooltip={s?.error ? "Retry" : "Check for new commits now"}>
               <RefreshCw className="size-3.5" />
             </Button>
           </div>
@@ -184,7 +184,7 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
             title={tabTitle(c)}
             className={cn(
               "h-8 w-full justify-start gap-2 px-2 font-normal",
-              c.pending ? "text-muted-foreground/60 cursor-default hover:bg-transparent" : c.id === canvas ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary font-medium" : "text-muted-foreground hover:text-foreground",
+              c.pending ? "cursor-default opacity-60" : c.id === canvas && "font-medium",
             )}
           >
             {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}

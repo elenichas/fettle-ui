@@ -66,9 +66,9 @@ export function healthOf(project: Project, status?: RepoStatus): HealthProblem[]
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <Button variant="outline" size="xs"
+    <Button variant="attention" size="xs"
       onClick={() => void navigator.clipboard?.writeText(command).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
-      className="gap-1 border-warning/40 font-mono text-xs hover:bg-warning/10"
+      className="font-mono"
       title="Copy the command"
     >
       {command} {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -124,7 +124,7 @@ export function HealthNotice({ project }: { project: Project }) {
             </span>
           ))}
         </span>
-        <Button variant="ghost" size="icon-xs" onClick={() => setClosed(key)} aria-label="Dismiss" className="hover:bg-warning/10">
+        <Button variant="quiet" size="icon-xs" onClick={() => setClosed(key)} aria-label="Dismiss">
           <X className="size-4" />
         </Button>
       </div>

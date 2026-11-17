@@ -26,6 +26,10 @@ const badgeVariants = cva(
         brand: SOFT.brand,
         incoming: SOFT.incoming,
         neutral: SOFT.neutral,
+        /** a merge made on the canvas: outlined in the brand */
+        merge: "border-primary/40 bg-primary/5 text-primary",
+        /** a label that must read on any background (the A and B of a comparison) */
+        contrast: "bg-foreground text-background",
         /* the colour comes with the className (a tone computed from state) */
         plain: "",
       },

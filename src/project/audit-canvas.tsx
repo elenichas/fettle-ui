@@ -130,7 +130,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           <div className="bg-background sticky top-0 z-1 mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-2 shadow-sm max-sm:static">
             <div role="group" aria-label="Status" className="bg-muted flex items-center rounded-lg p-0.5">
               {STATUSES.map(([id, label]) => (
-                <Button variant="ghost" size="compact" key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} className={cn("gap-1 px-2 text-ui", filter.status === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                <Button variant="quiet" size="compact" key={id} aria-pressed={filter.status === id} onClick={() => set({ status: id })} >
                   {label}
                   <span className="text-xs tabular-nums opacity-70">{id === "all" ? Object.values(byStatus).reduce((a, b) => a + (b ?? 0), 0) : (byStatus[id] ?? 0)}</span>
                 </Button>
@@ -145,7 +145,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                     key={p}
                     aria-pressed={on}
                     onClick={() => set({ priority: on ? filter.priority!.filter((x) => x !== p) : [...(filter.priority ?? []), p] })}
-                    className={cn("gap-1 px-2 text-xs font-semibold tabular-nums", on ? PRIORITY_STYLE[p] + " border-transparent" : "text-muted-foreground hover:bg-accent")}
+                    className={cn("text-xs font-semibold tabular-nums", on && PRIORITY_STYLE[p])}
                     title={PRIORITY_HINT[p]}
                   >
                     {p} <span className="font-normal opacity-80">{byPriority[p] ?? 0}</span>
@@ -155,7 +155,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             </div>
             <span className="bg-border h-6 w-px" />
             <Select value={toSelect(filter.impact)} onValueChange={(v) => set({ impact: fromSelect(v) as Impact | "" })}>
-              <SelectTrigger size="sm" aria-label="Impact" className="text-ui data-[size=sm]:h-7 border-0 shadow-none hover:bg-accent dark:bg-transparent">
+              <SelectTrigger variant="ghost" size="compact" aria-label="Impact">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -164,7 +164,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               </SelectContent>
             </Select>
             <Select value={toSelect(filter.kind)} onValueChange={(v) => set({ kind: fromSelect(v) as FindingKind | "" })}>
-              <SelectTrigger size="sm" aria-label="Kind" className="text-ui data-[size=sm]:h-7 border-0 shadow-none hover:bg-accent dark:bg-transparent">
+              <SelectTrigger variant="ghost" size="compact" aria-label="Kind">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -174,7 +174,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             </Select>
             <label className="ml-auto flex h-7 items-center gap-1.5 rounded-md border px-2">
               <Search className="text-muted-foreground size-3.5" />
-              <Input value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 bg-transparent text-ui outline-none h-auto px-0 py-0 border-0 shadow-none focus-visible:ring-0 dark:bg-transparent" />
+              <Input variant="flat" value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 text-ui" />
             </label>
           </div>
 
@@ -190,7 +190,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
                       No open issues.{" "}
                       {(["intentional", "filed"] as const).filter((k) => byStatus[k]).map((k) => `${byStatus[k]} ${k === "intentional" ? "marked intentional" : "filed as a ticket"}`).join(", ")}
                       {" · "}
-                      <Button variant="link" size="inline" onClick={() => set({ status: "all" })} className="text-foreground underline underline-offset-2">Show them</Button>
+                      <Button variant="link" size="inline" onClick={() => set({ status: "all" })}>Show them</Button>
                     </span>
                   )
                   : "Nothing matches these filters."
@@ -210,7 +210,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               <label className="ml-auto flex items-center gap-1.5">
                 <span className="text-muted-foreground">Sort by</span>
                 <Select value={toSelect(sort)} onValueChange={(v) => setSort(fromSelect(v) as "places" | "priority")}>
-                  <SelectTrigger size="sm" aria-label="Sort by" className="text-ui data-[size=sm]:h-7">
+                  <SelectTrigger size="compact" aria-label="Sort by">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -264,7 +264,7 @@ function UnmatchedDecisions({ audit }: { audit: Audit }) {
                   Attach to {c.entryTitle}{c.where ? ` (${c.where})` : ""}
                 </Button>
               ))}
-              <Button variant="ghost" size="compact" onClick={() => audit.reattach(key, null)} className="text-muted-foreground">
+              <Button variant="quiet" size="compact" onClick={() => audit.reattach(key, null)}>
                 Discard it
               </Button>
             </div>
@@ -336,7 +336,7 @@ function HowFixed({ project, policies, type }: { project: Project; policies: str
         {how}
       </span>
       {!!policies.length && (
-        <Button variant="link" size="inline" onClick={() => openFixGuide(policies)} className="text-xs underline underline-offset-2" title={`Choose how it is fixed: ${titles.join(", ")} (Fix guide)`}>
+        <Button variant="link" size="inline" onClick={() => openFixGuide(policies)} className="text-xs" title={`Choose how it is fixed: ${titles.join(", ")} (Fix guide)`}>
           Change
         </Button>
       )}
@@ -376,7 +376,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
         {!g.consolidation && (
           <div className="flex max-w-[45%] shrink-0 flex-wrap items-center justify-end gap-1.5">
             {settleable.length > 0 && (
-              <Button variant="outline" size="compact" onClick={settleAll} className="text-muted-foreground px-2 text-xs" title="Mark it fine as it is everywhere it occurs, with one reason. The components' Checks show it settled too.">
+              <Button variant="outline" size="compact" onClick={settleAll} title="Mark it fine as it is everywhere it occurs, with one reason. The components' Checks show it settled too.">
                 {settleable.length > 1 ? "Settle all" : "Settle"}
               </Button>
             )}
@@ -423,11 +423,11 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
         </button>
         <div className="flex shrink-0 items-center gap-1">
           {/* "Open" beside an Open filter read like a status: these say where they go, and whose */}
-          <Button variant="ghost" size="compact" onClick={() => openEntry(x.entry)} aria-label={`View ${x.component} on the Components canvas`} className="gap-1 px-2 text-xs" title={`View ${x.entryTitle} on the Components canvas`}>
+          <Button variant="ghost" size="compact" onClick={() => openEntry(x.entry)} aria-label={`View ${x.component} on the Components canvas`} className="text-xs" title={`View ${x.entryTitle} on the Components canvas`}>
             View <ArrowUpRight className="size-3.5" />
           </Button>
           {onMap && (
-            <Button variant="ghost" size="compact" onClick={() => openOnMap(x.screens[0].key)} aria-label={`Show ${x.screens[0].title} on the Map`} className="gap-1 px-2 text-xs" title={`Show ${x.screens[0].title} on the Map`}>
+            <Button variant="ghost" size="compact" onClick={() => openOnMap(x.screens[0].key)} aria-label={`Show ${x.screens[0].title} on the Map`} className="text-xs" title={`Show ${x.screens[0].title} on the Map`}>
               <Network className="size-3.5" /> Map
             </Button>
           )}
@@ -443,7 +443,7 @@ function TriageChip({ issue: x }: { issue: AuditIssue }) {
   return x.triage.state === "filed" ? (
     <Badge variant="info" className="px-1.5">Filed</Badge>
   ) : (
-    <Badge variant="plain" className="bg-muted-foreground/15 px-1.5 text-foreground" title={x.triage.note}>Intentional</Badge>
+    <Badge variant="neutral" className="px-1.5" title={x.triage.note}>Intentional</Badge>
   )
 }
 
@@ -485,11 +485,11 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
       <section>
         <h3 className={h}>See it</h3>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => openEntry(x.entry)} className="gap-1 px-2.5 text-ui">
+          <Button variant="outline" size="sm" onClick={() => openEntry(x.entry)} className="gap-1 text-ui">
             Open on the canvas <ArrowUpRight className="size-3.5" />
           </Button>
           {openOnMap && (
-            <Button variant="outline" size="sm" onClick={openOnMap} className="gap-1 px-2.5 text-ui">
+            <Button variant="outline" size="sm" onClick={openOnMap} className="gap-1 text-ui">
               <Network className="size-3.5" /> {x.screens[0].title} on the Map
             </Button>
           )}
@@ -527,7 +527,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
             {x.triage.by === "family" ? (
               <span className="text-muted-foreground">Kept for its whole family: change it under How to fix.</span>
             ) : (
-              <Button variant="outline" size="compact" onClick={() => audit.setTriage(x, null)} className="gap-1 px-2 text-xs">
+              <Button variant="outline" size="compact" onClick={() => audit.setTriage(x, null)} className="text-xs">
                 <RotateCcw className="size-3.5" /> Reopen
               </Button>
             )}
@@ -542,21 +542,21 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
               aria-label={mode === "filed" ? "Link to the ticket" : "Why it is intended"}
               type={mode === "filed" ? "url" : "text"}
               required
-              className="bg-background h-8 min-w-64 flex-1 px-2 text-ui"
+              className="h-8 min-w-64 flex-1 px-2 text-ui"
             />
-            <Button size="sm" type="submit" disabled={!text.trim()} title={!text.trim() ? (mode === "filed" ? "Paste the ticket's link" : "Say why, so the next person knows it was a choice") : undefined} className="px-3 text-ui">
+            <Button size="sm" type="submit" disabled={!text.trim()} title={!text.trim() ? (mode === "filed" ? "Paste the ticket's link" : "Say why, so the next person knows it was a choice") : undefined} className="text-ui">
               {mode === "filed" ? "Mark filed" : "Mark intentional"}
             </Button>
-            <Button variant="ghost" size="sm" type="button" onClick={() => setMode(null)} className="text-muted-foreground px-2 text-ui">
+            <Button variant="quiet" size="sm" type="button" onClick={() => setMode(null)} className="text-ui">
               Cancel
             </Button>
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setMode("intentional")} className="px-3 text-ui" title="It is meant to be this way. It is settled on the canvas too (Accepted, with your reason): it leaves the open list and To do, and the export says so.">
+            <Button variant="outline" size="sm" onClick={() => setMode("intentional")} className="text-ui" title="It is meant to be this way. It is settled on the canvas too (Accepted, with your reason): it leaves the open list and To do, and the export says so.">
               Intentional…
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setMode("filed")} className="px-3 text-ui" title="A ticket exists for it. Paste the link.">
+            <Button variant="outline" size="sm" onClick={() => setMode("filed")} className="text-ui" title="A ticket exists for it. Paste the link.">
               Filed…
             </Button>
             <span className="text-muted-foreground font-mono text-xs">{x.id}</span>

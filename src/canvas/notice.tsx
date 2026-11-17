@@ -28,7 +28,7 @@ export function Notices() {
       {list.map((x) => (
         <div key={x.id} className={cn("bg-background flex items-start gap-2 rounded-lg border px-3 py-2 text-ui shadow-md", x.tone === "error" && "border-danger/40 text-danger")}>
           <p className="min-w-0 flex-1">{x.text}</p>
-          <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={() => dismiss(x.id)} className="text-muted-foreground -mr-1">
+          <Button variant="quiet" size="icon-xs" aria-label="Close" onClick={() => dismiss(x.id)} className="-mr-1">
             <X className="size-3.5" />
           </Button>
         </div>

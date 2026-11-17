@@ -184,7 +184,7 @@ export function DetailPanel(p: Props) {
               </p>
             )}
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={p.onClose} aria-label="Close details" className="text-muted-foreground">
+          <Button variant="quiet" size="icon-sm" onClick={p.onClose} aria-label="Close details">
             <X className="size-4" />
           </Button>
         </div>
@@ -227,7 +227,7 @@ export function DetailPanel(p: Props) {
               <span className="min-w-0 flex-1">
                 {p.merges[pair.id] ? <>Merged: <b>{mergeLabel(p.merges[pair.id])}</b>, waiting in Send to repo.</> : <>{pair.a.name} and {pair.b.name} are duplicates: the same props, written twice.</>}
               </span>
-              <Button variant="outline" size="compact" onClick={() => openMerge(pair.id)} className="gap-1.5 px-2 text-xs">
+              <Button variant="outline" size="compact" onClick={() => openMerge(pair.id)} className="text-xs">
                 <Layers className="size-3.5" /> {p.merges[pair.id] ? "See the merge" : "Merge duplicates…"}
               </Button>
             </div>

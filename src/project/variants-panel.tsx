@@ -167,7 +167,7 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
                 </RadioGroup>
                 <span className="text-muted-foreground">· the tile “{kept}” above shows the result</span>
               </div>
-              <Button size="sm" onClick={() => merge(other, kept, "pick")} className="gap-1.5 px-2.5 text-xs">
+              <Button size="sm" onClick={() => merge(other, kept, "pick")} className="text-xs">
                 <GitMerge className="size-3.5" /> Merge into “{kept}” with this look
               </Button>
             </div>
@@ -179,17 +179,17 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
         <ul className="mt-2.5 divide-y rounded-lg border">
           {mine.map((m) => (
             <li key={m.from} className="flex items-center gap-2 px-2.5 py-2 text-xs">
-              <Badge variant="plain" className="border border-primary/40 bg-primary/5 text-primary">{mergeLabel(m)}</Badge>
+              <Badge variant="merge">{mergeLabel(m)}</Badge>
               <span className="text-muted-foreground min-w-0 flex-1 truncate">
                 {m.mode === "pick" ? "a look made of both" : `as “${m.into}” is`} · {n(m.from) ?? "…"} use{n(m.from) === 1 ? "" : "s"} move
               </span>
-              <Button variant="ghost" size="compact" onClick={() => setMerge(variantMergeId(m), null)} className="text-muted-foreground gap-1 px-1.5 text-xs" title="Undo this merge">
+              <Button variant="quiet" size="compact" onClick={() => setMerge(variantMergeId(m), null)} className="px-1.5 text-xs" title="Undo this merge">
                 <Undo2 className="size-3.5" /> Undo
               </Button>
             </li>
           ))}
           <li className="px-2.5 py-2">
-            <Button variant="link" size="inline" onClick={openSend} className="gap-1.5 text-xs underline underline-offset-2">
+            <Button variant="link" size="inline" onClick={openSend} className="gap-1.5 text-xs">
               <Send className="size-3.5" /> Waiting in Send to repo
             </Button>
           </li>

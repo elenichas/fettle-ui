@@ -36,7 +36,7 @@ export function ChecksSwitch({ on, set }: { on: boolean; set: (on: boolean) => v
       aria-checked={on}
       onClick={() => set(!on)}
       title={on ? "Hide the results of the checks on the screens" : "Show the results of the checks on each screen (accessibility issues, and what to look at by eye)"}
-      className={cn("gap-2 px-2", on ? "text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-accent")}
+      
     >
       <Accessibility className="size-4" aria-hidden="true" />
       Checks

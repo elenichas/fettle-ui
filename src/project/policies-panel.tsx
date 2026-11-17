@@ -59,7 +59,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
     // the project's rulebook is a sheet down the side of the window, not a small menu: fifteen policies need the room
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="sm" tooltip="What the canvas fixes, and how this project fixes it" className="gap-1.5 px-2 data-[state=open]:bg-accent">
+        <Button variant="ghost" size="sm" tooltip="What the canvas fixes, and how this project fixes it">
           <BookOpenCheck /> <span className="max-2xl:sr-only">Fix guide</span>
           {!!changed && <Badge variant="neutral" className="px-1.5 tabular-nums">{changed} set</Badge>}
         </Button>
@@ -103,7 +103,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" role="radiogroup" aria-label="Which theme's policies">
                 <span className="text-muted-foreground">For</span>
                 {[{ id: "", name: "the whole app" }, ...themes.slice(1).map((t) => ({ id: t.id, name: `${t.name} theme` }))].map((t) => (
-                  <Button variant="outline" size="xs" key={t.id || "all"} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={cn("rounded-full", theme === t.id ? "border-primary/40 bg-primary/10 text-primary" : "hover:bg-accent")}>
+                  <Button variant="outline" size="xs" key={t.id || "all"} role="radio" aria-checked={theme === t.id} aria-pressed={theme === t.id} onClick={() => setTheme(t.id)} className="rounded-full">
                     {t.name}
                   </Button>
                 ))}
@@ -129,7 +129,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                             </p>
                             <p className="text-muted-foreground text-xs leading-snug">{p.problem}</p>
                           </div>
-                          <Badge variant="plain" className={cn("flex shrink-0 items-center gap-1 px-1.5", p.autofix ? "bg-info/10 text-info" : "bg-primary/10 text-primary")}>
+                          <Badge variant={p.autofix ? "info" : "brand"} className="px-1.5">
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}
                           </Badge>
                         </div>

@@ -68,7 +68,7 @@ function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="xs" className={cn("text-muted-foreground shrink-0 data-[state=open]:bg-accent", button)} tooltip="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
+        <Button variant="quiet" size="xs" className={cn("", button)} tooltip="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
           {label}
         </Button>
       </DropdownMenuTrigger>
@@ -139,7 +139,7 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
         })}
       </ul>
       {notes.length > limit && (
-        <Button variant="link" size="inline" onClick={() => setAll((x) => !x)} className="text-muted-foreground mt-1.5 text-xs underline underline-offset-2">
+        <Button variant="link-quiet" size="inline" onClick={() => setAll((x) => !x)} className="mt-1.5 text-xs">
           {all ? "Show fewer" : `Show ${notes.length - limit} more`}
         </Button>
       )}
@@ -167,7 +167,7 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
                 {d.note && ` · ${d.note}`} <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
               </span>
             </span>
-            <Button variant="link" size="inline" onClick={() => settle.set(k, null)} className="text-muted-foreground text-xs underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
+            <Button variant="link-quiet" size="inline" onClick={() => settle.set(k, null)} className="text-xs" title={`Reopen this finding on ${entry.title}`}>
               Reopen
             </Button>
           </li>
@@ -211,7 +211,7 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
               <Button variant="ghost" size="xs"
                 disabled={!can}
                 onClick={() => (go ? onSuggest?.(go) : can && onSuggest?.("autofix"))}
-                className={cn("gap-1 px-2 text-xs disabled:cursor-default", R.className)}
+                className={cn("disabled:cursor-default", R.className)}
                 title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {route === "ai" ? "AI fix…" : R.label}

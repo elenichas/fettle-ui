@@ -115,13 +115,13 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                 ))}
               </div>
               {(r.kind === "here" || r.kind === "unknown") && onFixHere && (
-                <Button size="compact" onClick={onFixHere} className="gap-1 px-2 text-xs" title="Open the fix tools: change it by hand, Autofix, or AI fix">
+                <Button size="compact" onClick={onFixHere} className="text-xs" title="Open the fix tools: change it by hand, Autofix, or AI fix">
                   <Wrench className="size-3.5" /> Fix
                 </Button>
               )}
               {r.kind !== "here" && r.kind !== "unknown" &&
                 (entry ? (
-                  <Button size="compact" onClick={() => onOpen(entry)} className="gap-1 px-2 text-xs" title={`Open ${entry.title} on the Components canvas, where it can be fixed`}>
+                  <Button size="compact" onClick={() => onOpen(entry)} className="text-xs" title={`Open ${entry.title} on the Components canvas, where it can be fixed`}>
                     Fix there <ArrowUpRight className="size-3.5" />
                   </Button>
                 ) : (

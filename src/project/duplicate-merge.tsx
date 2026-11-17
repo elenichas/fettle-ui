@@ -124,7 +124,7 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
             </DialogTitle>
             <DialogDescription className="mt-0.5 text-xs">The scan found they take the same props{pair.props ? <> (<code className="font-mono text-xs">{pair.props}</code>)</> : ""}. Both are drawn with the same sample content.</DialogDescription>
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close" className="text-muted-foreground">
+          <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Close">
             <X className="size-4" />
           </Button>
         </header>
@@ -135,7 +135,7 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
               return (
                 <div key={k} ref={cards[k]} className={cn("rounded-xl border p-3", gone && "opacity-40 grayscale", existing && !gone && "border-primary/40 ring-2 ring-primary/25")}>
                   <p className="mb-2 flex items-center gap-2 text-xs">
-                    <Badge variant="plain" className="bg-foreground text-background px-1.5 text-2xs">{k.toUpperCase()}</Badge>
+                    <Badge variant="contrast" className="px-1.5 text-2xs">{k.toUpperCase()}</Badge>
                     <span className="truncate font-medium">{label(sides[k])}</span>
                     <span className="text-muted-foreground ml-auto shrink-0">used {usage(sides[k])}×</span>
                   </p>
@@ -150,15 +150,15 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
           {existing || done ? (
             <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-ui">
               <p className="font-medium">
-                <Badge variant="plain" className="mr-2 border border-primary/40 bg-card text-primary">{existing ? mergeLabel(existing) : "…"}</Badge>
+                <Badge variant="merge" className="mr-2">{existing ? mergeLabel(existing) : "…"}</Badge>
                 Merged on the canvas{existing?.mode === "pick" ? `, ${existing.keep.name} taking ${COMPONENT_ASPECTS.filter((a) => existing.picks?.[a.id] === "drop").map((a) => a.label.toLowerCase()).join(", ") || "nothing"} from ${existing.drop.name}` : ""}.
               </p>
               <p className="text-muted-foreground mt-1 text-xs">It waits in Send to repo. When sent, Claude replaces every use of {existing?.drop.name} with {existing?.keep.name} and removes {existing?.drop.name} (this uses AI).</p>
               <div className="mt-2 flex gap-2">
-                <Button variant="outline" size="sm" onClick={openSend} className="gap-1.5 px-2.5 text-xs">
+                <Button variant="outline" size="sm" onClick={openSend} className="text-xs">
                   <Send className="size-3.5" /> Open Send to repo
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => (setMerge(pair.id, null), setDone(false))} className="gap-1.5 px-2.5 text-xs">
+                <Button variant="outline" size="sm" onClick={() => (setMerge(pair.id, null), setDone(false))} className="text-xs">
                   <Undo2 className="size-3.5" /> Undo the merge
                 </Button>
               </div>
@@ -185,7 +185,7 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
                               <span className="w-24 font-medium">{x.label}</span>
                               {d.length ? (
                                 (["a", "b"] as const).map((k) => (
-                                  <Button variant="outline" size="xs" key={k} onClick={() => setPicks((p) => ({ ...p, [x.id]: k }))} className={cn("text-xs", side === k ? "border-info bg-info/5 text-info" : "hover:bg-accent")}>
+                                  <Button variant="outline" size="xs" key={k} aria-pressed={side === k} onClick={() => setPicks((p) => ({ ...p, [x.id]: k }))}>
                                     from {k.toUpperCase()} · {sides[k].name}
                                   </Button>
                                 ))

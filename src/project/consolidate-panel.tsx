@@ -66,7 +66,7 @@ function Pick({ value, options, onChange, label }: { value?: Choice; options: Ch
   const i = options.findIndex((o) => same(o, value))
   return (
     <Select value={toSelect(value ? (i >= 0 ? i : "custom") : "")} onValueChange={(v) => onChange(fromSelect(v) === "" ? null : options[Number(fromSelect(v))])}>
-      <SelectTrigger size="sm" aria-label={label} className={cn("h-8 w-full rounded-md border bg-transparent px-1.5 text-xs", value ? "border-success/60 font-medium" : "text-muted-foreground")}>
+      <SelectTrigger size="sm" aria-label={label} className={cn("w-full", value && "border-success/60 font-medium")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -177,7 +177,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
             {g.buttons.length} hand-written · {g.looks.length} look{g.looks.length > 1 ? "s" : ""} · {o.decided} decided
           </p>
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details" className="text-muted-foreground">
+        <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Close details">
           <X className="size-4" />
         </Button>
       </header>
@@ -201,13 +201,13 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
         <section>
           <h3 className={h}>Decide for the whole group</h3>
           <div className="flex flex-wrap gap-1.5">
-            <Button variant="outline" size="sm" className="gap-1.5 px-2.5 text-xs" onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
+            <Button variant="outline" size="sm" className="text-xs" onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
               <Sparkles className="size-3.5" /> Use the suggestions{libMatches ? ` · ${libMatches} have a library match` : ""}
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5 px-2.5 text-xs" onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
+            <Button variant="outline" size="sm" className="text-xs" onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
               <Combine className="size-3.5" /> Combine into one new component
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5 px-2.5 text-xs" disabled={!o.decided} onClick={() => (all(() => null), setConfirmed(false, ""))}>
+            <Button variant="outline" size="sm" className="text-xs" disabled={!o.decided} onClick={() => (all(() => null), setConfirmed(false, ""))}>
               <Eraser className="size-3.5" /> Clear
             </Button>
           </div>
@@ -295,12 +295,12 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
           <Button variant="ghost" size="sm"
             disabled={!o.decided}
             onClick={() => setConfirmed(!confirmed, summary, !o.targets.length && !o.removed)}
-            className={cn("flex-1 gap-1.5 text-xs", confirmed ? "bg-success text-on-status" : "bg-primary text-primary-foreground")}
+            className="flex-1"
             title="Marks the group as decided. Then add the plan to Send to repo, or copy it here."
           >
             <Check className="size-3.5" /> {confirmed ? "Plan confirmed" : "Confirm plan"}
           </Button>
-          <Button variant="outline" size="sm" disabled={!o.decided} onClick={copy} className={cn("gap-1.5 px-2.5 text-xs", "h-8")}>
+          <Button variant="outline" size="sm" disabled={!o.decided} onClick={copy} className={cn("text-xs", "h-8")}>
             {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy brief"}
           </Button>
         </div>
@@ -336,16 +336,16 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
             ) : queued ? (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1">The plan waits in Send to repo, with your other changes.</span>
-                <Button variant="outline" size="sm" onClick={openSend} className="gap-1.5 px-2.5 text-xs">
+                <Button variant="outline" size="sm" onClick={openSend} className="text-xs">
                   <Send className="size-3.5" /> Open Send to repo
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => void repoApi.unqueue(project.manifest.id, draftKey(entry.id))} className="gap-1.5 px-2.5 text-xs">
+                <Button variant="outline" size="sm" onClick={() => void repoApi.unqueue(project.manifest.id, draftKey(entry.id))} className="text-xs">
                   Take it out
                 </Button>
               </div>
             ) : (
               <>
-                <Button size="sm" onClick={applyPlan} className="w-full gap-1.5 text-xs">
+                <Button size="sm" onClick={applyPlan} className="w-full text-xs">
                   <Send className="size-3.5" /> Add the plan to Send to repo
                 </Button>
                 {direct ? (

@@ -155,7 +155,7 @@ function Num({ icon, label, value, onCommit, step = 1, min, max, suffix, title, 
       <span onPointerDown={scrub} className="text-muted-foreground flex w-3.5 shrink-0 cursor-ew-resize items-center justify-center text-2xs select-none">
         {icon ?? label}
       </span>
-      <Input
+      <Input variant="flat"
         inputMode="decimal"
         aria-label={title}
         value={shown}
@@ -169,7 +169,7 @@ function Num({ icon, label, value, onCommit, step = 1, min, max, suffix, title, 
             commit(String((parseFloat(shown) || 0) + (e.key === "ArrowUp" ? 1 : -1) * step * (e.shiftKey ? 10 : 1)))
           }
         }}
-        className="w-full min-w-0 bg-transparent text-xs tabular-nums outline-none h-auto px-0 py-0 border-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+        className="w-full min-w-0 text-xs tabular-nums"
       />
       {suffix && <span className="text-muted-foreground shrink-0 text-2xs">{suffix}</span>}
     </label>
@@ -181,7 +181,7 @@ function Segmented<T extends string>({ value, options, onPick, label }: { value:
   return (
     <div className="bg-muted/70 flex h-7 items-center gap-0.5 rounded-xs p-0.5" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <Button variant="ghost" size="xs" key={o.id} role="radio" aria-checked={value === o.id} title={o.title} onClick={() => onPick(o.id)} className={cn("flex-1 rounded-xs", value === o.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+        <Button variant="quiet" size="xs" key={o.id} role="radio" aria-checked={value === o.id} aria-pressed={value === o.id} title={o.title} onClick={() => onPick(o.id)} className="flex-1 rounded-xs">
           {o.icon}
         </Button>
       ))}
@@ -208,7 +208,7 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
   return (
     <div>
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="compact" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("bg-muted/70 min-w-0 gap-1.5 rounded-xs border-transparent px-1.5 hover:border-border focus-within:border-selection focus-within:bg-background", "flex-1 cursor-pointer text-left", open && "border-selection")} title={`${label}: choose a colour`}>
+        <Button variant="outline" size="compact" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("bg-muted/70 min-w-0 rounded-xs border-transparent px-1.5 hover:border-border focus-within:border-selection focus-within:bg-background", "flex-1 cursor-pointer text-left", open && "border-selection")} title={`${label}: choose a colour`}>
           <span className="size-4 shrink-0 rounded-xs border border-foreground/10" style={{ background: hex ?? checker }} />
           <span className="min-w-0 flex-1 truncate text-xs">{state.kind === "none" ? "None" : state.kind === "theme" ? state.name : hex?.slice(1).toUpperCase()}</span>
           <span
@@ -222,12 +222,12 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
           </span>
         </Button>
         {state.edited && (
-          <Button variant="ghost" size="icon-xs" onClick={() => onPick(null)} className="text-muted-foreground rounded-xs" tooltip={`Back to the component's own ${label.toLowerCase()}`} aria-label={`Reset ${label.toLowerCase()}`}>
+          <Button variant="quiet" size="icon-xs" onClick={() => onPick(null)} className="rounded-xs" tooltip={`Back to the component's own ${label.toLowerCase()}`} aria-label={`Reset ${label.toLowerCase()}`}>
             <RotateCcw className="size-3.5" />
           </Button>
         )}
         {onRemove && (
-          <Button variant="ghost" size="icon-xs" onClick={onRemove} className="text-muted-foreground rounded-xs" tooltip={`Remove the ${label.toLowerCase()}`} aria-label={`Remove the ${label.toLowerCase()}`}>
+          <Button variant="quiet" size="icon-xs" onClick={onRemove} className="rounded-xs" tooltip={`Remove the ${label.toLowerCase()}`} aria-label={`Remove the ${label.toLowerCase()}`}>
             <Minus className="size-3.5" />
           </Button>
         )}
@@ -244,7 +244,7 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
               <ToggleGroupItem value="theme" disabled={!tokens.length} className="h-5.5 rounded-xs text-2xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm">Theme</ToggleGroupItem>
               <ToggleGroupItem value="custom" className="h-5.5 rounded-xs text-2xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm">Custom</ToggleGroupItem>
             </ToggleGroup>
-            <Button variant="ghost" size="icon-xs" onClick={() => setOpen(false)} className="text-muted-foreground rounded-xs" aria-label="Close the picker">
+            <Button variant="quiet" size="icon-xs" onClick={() => setOpen(false)} className="rounded-xs" aria-label="Close the picker">
               <X className="size-3.5" />
             </Button>
           </div>
@@ -271,14 +271,14 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
                 </label>
                 <label className={cn(field, "flex-1")}>
                   <span className="text-muted-foreground font-mono text-2xs">#</span>
-                  <Input
+                  <Input variant="flat"
                     aria-label={`${label} (hex)`}
                     value={draft ?? hex?.slice(1).toUpperCase() ?? ""}
                     placeholder="RRGGBB"
                     onChange={(e) => setDraft(e.target.value)}
                     onBlur={(e) => draft !== null && applyHex(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && applyHex((e.target as HTMLInputElement).value)}
-                    className="w-full min-w-0 bg-transparent font-mono text-xs uppercase outline-none h-auto px-0 py-0 border-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    className="w-full min-w-0 font-mono text-xs uppercase"
                   />
                 </label>
               </div>
@@ -333,7 +333,7 @@ export function EditorTab(p: Props) {
         <div className="min-w-0 flex-1">
           <EditChecks a11y={a11y} edits={manual.length} hasCode={p.hasCode} openDetails={p.openChecks} />
         </div>
-        <Button variant="ghost" size="icon-xs" onClick={undo} disabled={!past.current.length} className={cn("text-muted-foreground rounded-xs", "mt-2")} tooltip="Undo (⌘Z)" aria-label="Undo">
+        <Button variant="quiet" size="icon-xs" onClick={undo} disabled={!past.current.length} className={cn("rounded-xs", "mt-2")} tooltip="Undo (⌘Z)" aria-label="Undo">
           <Undo2 className="size-3.5" />
         </Button>
       </div>
@@ -386,11 +386,11 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
             {picked.name}
             {picked.text !== undefined && <span className="text-muted-foreground font-normal"> · {picked.text.slice(0, 24)}</span>}
           </span>
-          <Button variant="ghost" size="icon-xs" onClick={() => set({ display: hidden ? null : "none" })} className="text-muted-foreground rounded-xs" tooltip={hidden ? "Show it" : "Hide it"} aria-label={hidden ? "Show" : "Hide"}>
+          <Button variant="quiet" size="icon-xs" onClick={() => set({ display: hidden ? null : "none" })} className="rounded-xs" tooltip={hidden ? "Show it" : "Hide it"} aria-label={hidden ? "Show" : "Hide"}>
             {hidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
           </Button>
           {own && (
-            <Button variant="ghost" size="icon-xs" onClick={() => commit(manual.filter((m) => m.selector !== picked.selector))} className="text-muted-foreground rounded-xs" tooltip="Undo every change to this layer" aria-label="Reset this layer">
+            <Button variant="quiet" size="icon-xs" onClick={() => commit(manual.filter((m) => m.selector !== picked.selector))} className="rounded-xs" tooltip="Undo every change to this layer" aria-label="Reset this layer">
               <RotateCcw className="size-3.5" />
             </Button>
           )}
@@ -426,7 +426,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
         title="Auto layout"
         action={
           !flex && (
-            <Button variant="ghost" size="icon-xs" onClick={() => set({ display: "flex", "flex-direction": "column" })} className="text-muted-foreground rounded-xs" tooltip="Add auto layout: lay out what it holds in a row or a column" aria-label="Add auto layout">
+            <Button variant="quiet" size="icon-xs" onClick={() => set({ display: "flex", "flex-direction": "column" })} className="rounded-xs" tooltip="Add auto layout: lay out what it holds in a row or a column" aria-label="Add auto layout">
               <Plus className="size-3.5" />
             </Button>
           )
@@ -489,7 +489,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
             className="bg-muted/70 w-full resize-y rounded-xs border border-transparent px-1.5 py-1 text-xs outline-none hover:border-border focus:border-selection focus:bg-background"
           />
           {own?.text !== undefined && (
-            <Button variant="link" size="inline" onClick={() => setText(null)} className="text-muted-foreground text-2xs underline underline-offset-2">
+            <Button variant="link-quiet" size="inline" onClick={() => setText(null)} className="text-2xs">
               Put the original words back
             </Button>
           )}
@@ -548,7 +548,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
         title="Fill"
         action={
           !fill && (
-            <Button variant="ghost" size="icon-xs" onClick={() => set({ background: sw.surface[0]?.css ?? "#ffffff" })} className="text-muted-foreground rounded-xs" tooltip="Add a fill" aria-label="Add a fill">
+            <Button variant="quiet" size="icon-xs" onClick={() => set({ background: sw.surface[0]?.css ?? "#ffffff" })} className="rounded-xs" tooltip="Add a fill" aria-label="Add a fill">
               <Plus className="size-3.5" />
             </Button>
           )
@@ -561,7 +561,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
         title="Stroke"
         action={
           !stroke && (
-            <Button variant="ghost" size="icon-xs" onClick={() => set({ "border-width": "1px", "border-style": "solid", ...(toHex(cs["border-top-color"]) ? {} : { "border-color": sw.border[0]?.css ?? "currentColor" }) })} className="text-muted-foreground rounded-xs" tooltip="Add a stroke" aria-label="Add a stroke">
+            <Button variant="quiet" size="icon-xs" onClick={() => set({ "border-width": "1px", "border-style": "solid", ...(toHex(cs["border-top-color"]) ? {} : { "border-color": sw.border[0]?.css ?? "currentColor" }) })} className="rounded-xs" tooltip="Add a stroke" aria-label="Add a stroke">
               <Plus className="size-3.5" />
             </Button>
           )
@@ -650,7 +650,7 @@ function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
     <Section
       title={`Changes · ${manual.length}`}
       action={
-        <Button variant="ghost" size="xs" onClick={async () => (await confirmDialog({ title: `Discard all ${manual.length} changes to ${p.entry.title}?`, action: "Discard", destructive: true })) && commit([])} className="text-muted-foreground hover:text-destructive gap-1 rounded-xs px-1.5 text-2xs" title="Discard every change">
+        <Button variant="danger-ghost" size="xs" onClick={async () => (await confirmDialog({ title: `Discard all ${manual.length} changes to ${p.entry.title}?`, action: "Discard", destructive: true })) && commit([])} className="rounded-xs text-2xs" title="Discard every change">
           <Trash2 className="size-3" /> Discard all
         </Button>
       }
@@ -662,7 +662,7 @@ function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
               <span className="block truncate font-medium">{m.label}</span>
               <span className="text-muted-foreground block truncate text-2xs">{describeEdit(m)}</span>
             </button>
-            <Button variant="ghost" size="icon-xs" aria-label={`Undo the changes to ${m.label}`} onClick={() => commit(manual.filter((x) => x.selector !== m.selector))} className="text-muted-foreground hover:text-destructive mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
+            <Button variant="danger-ghost" size="icon-xs" aria-label={`Undo the changes to ${m.label}`} onClick={() => commit(manual.filter((x) => x.selector !== m.selector))} className="mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
               <X className="size-3.5" />
             </Button>
           </li>

@@ -137,7 +137,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
                         disabled={!has}
                         onClick={() => open(c.name)}
                         title={has ? `Open ${c.name} on the Components canvas` : `${c.file}:${c.line} · not on the Components canvas`}
-                        className={cn("gap-1 rounded-full px-2.5 text-xs", has ? (i === 0 ? "bg-selection text-on-status" : "bg-accent hover:bg-muted") : "text-muted-foreground border border-dashed")}
+                        className={cn("rounded-full text-xs", has ? (i === 0 ? "bg-selection text-on-status" : "bg-accent hover:bg-muted") : "text-muted-foreground border border-dashed")}
                       >
                         {c.name}
                         {c.library && <span className="opacity-70">· library</span>}
@@ -157,7 +157,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {chips}
         {failed && <Badge variant="danger">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</Badge>}
         {showA11y && ready && !failed && a && (
-          <Badge variant="plain" className={cn("flex shrink-0 items-center gap-1", a.issues ? "bg-danger/10 text-danger" : a.warnings ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>
+          <Badge variant={a.issues ? "danger" : a.warnings ? "warning" : "success"}>
             {a.issues ? <CircleX className="size-3" /> : a.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
             {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
           </Badge>
@@ -249,7 +249,7 @@ export function ScreenChecks({ state, component, entries, uses, onOpen, settle }
             {byEye.map(([what, { text, owner }]) => (
               <li key={what} className="flex items-center gap-2 text-xs leading-snug">
                 <span className="min-w-0 flex-1 truncate">{what}</span>
-                <Button variant="outline" size="xs" onClick={() => settle(text, owner)} className="text-xs" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
+                <Button variant="outline" size="xs" onClick={() => settle(text, owner)} title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
                   Looks fine
                 </Button>
               </li>

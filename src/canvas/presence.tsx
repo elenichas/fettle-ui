@@ -238,7 +238,7 @@ export function PresenceBar() {
             onClick={() => !same && navigate(p.room)}
             title={same ? `${p.name} is on this page` : `${p.name} is on ${where}. Press to go there.`}
             aria-label={same ? `${p.name}, on this page` : `Go to ${p.name}: ${where}`}
-            className="gap-1.5 rounded-lg pr-2"
+            className="rounded-lg pr-2"
           >
             <Avatar name={p.name} color={p.color} />
             <span className="text-muted-foreground max-w-28 truncate text-xs">{same ? p.name : where}</span>
@@ -260,7 +260,7 @@ export function PresenceBar() {
           <Input autoFocus aria-label="Your name" value={draft} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} className="h-7 w-36 px-2 text-xs" />
         </form>
       ) : (
-        <Button variant="ghost" size="xs" disabled={self.signedIn} onClick={() => (setDraft(self.name), setEditing(true))} title={self.signedIn ? `You, signed in as ${self.name}` : "This is you. Press to change your name."} aria-label={`You: ${self.name}. Change your name`} className="gap-1.5 rounded-lg pr-2">
+        <Button variant="ghost" size="xs" disabled={self.signedIn} onClick={() => (setDraft(self.name), setEditing(true))} title={self.signedIn ? `You, signed in as ${self.name}` : "This is you. Press to change your name."} aria-label={`You: ${self.name}. Change your name`} className="rounded-lg pr-2">
           <Avatar name={self.name} color={self.color} />
           <span className="text-muted-foreground text-xs">{others.length ? "You" : "Only you"}</span>
         </Button>

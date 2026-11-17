@@ -17,15 +17,15 @@ export function ZoomWidget({ view, fit, fitLabel = "Fit (Shift+1)", extra }: { v
   return (
     <div role="group" aria-label="Zoom" className="bg-background/90 left-chrome absolute bottom-3 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur transition-[left] duration-200">
       <WheelModeButton />
-      <Button variant="ghost" size="icon-sm" aria-label="Zoom out" tooltip="Zoom out" onClick={zoomOut} className="text-muted-foreground">
+      <Button variant="quiet" size="icon-sm" aria-label="Zoom out" tooltip="Zoom out" onClick={zoomOut}>
         <Minus />
       </Button>
       <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{percent}%</span>
-      <Button variant="ghost" size="icon-sm" aria-label="Zoom in" tooltip="Zoom in" onClick={zoomIn} className="text-muted-foreground">
+      <Button variant="quiet" size="icon-sm" aria-label="Zoom in" tooltip="Zoom in" onClick={zoomIn}>
         <Plus />
       </Button>
       {extra}
-      <Button variant="ghost" size="icon-sm" aria-label={fitLabel} tooltip={fitLabel} onClick={fit} className="text-muted-foreground">
+      <Button variant="quiet" size="icon-sm" aria-label={fitLabel} tooltip={fitLabel} onClick={fit}>
         <Maximize />
       </Button>
     </div>

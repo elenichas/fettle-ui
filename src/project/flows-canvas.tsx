@@ -182,7 +182,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           <CanvasNav project={project} current="flows" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
           <ToolbarDivider />
           <Select value="" onValueChange={(v) => (setSelected(null), fit([`flow:${fromSelect(v)}`]))}>
-            <SelectTrigger size="sm" aria-label="Jump to a flow" className="max-w-56 min-w-0 text-sm border-0 shadow-none hover:bg-accent dark:bg-transparent">
+            <SelectTrigger variant="ghost" size="sm" aria-label="Jump to a flow" className="max-w-56 min-w-0 text-sm">
               <SelectValue placeholder="Jump to a flow…" />
             </SelectTrigger>
             <SelectContent>
@@ -197,7 +197,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
             <Select value={toSelect(theme.id)} onValueChange={(v) => (localStorage.setItem(`${key}:theme`, JSON.stringify(fromSelect(v))), setThemeId(fromSelect(v)))}>
-              <SelectTrigger size="sm" className="text-sm border-0 shadow-none hover:bg-accent dark:bg-transparent">
+              <SelectTrigger variant="ghost" size="sm" className="text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -329,7 +329,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
                         <span>
                           <span className="font-medium">{x.label}</span> <span className="text-muted-foreground">→</span>{" "}
                           {x.toScreen ? (
-                            <Button variant="link" size="inline" onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)} className="text-info underline underline-offset-4">
+                            <Button variant="link" size="inline" onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)}>
                               {x.to}
                             </Button>
                           ) : (
@@ -368,7 +368,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             </p>
           )}
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details" className="text-muted-foreground">
+        <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Close details">
           <X className="size-4" />
         </Button>
       </header>
@@ -384,7 +384,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
                   <span className="font-medium">{c.name}</span>
                   <span className="text-muted-foreground text-xs">{c.library ? "library" : c.file.split("/").pop()}</span>
                   {entries[c.name] && (
-                    <Button variant="link" size="inline" onClick={() => onOpen(entries[c.name])} className="ml-auto gap-0.5 text-xs text-info">
+                    <Button variant="link" size="inline" onClick={() => onOpen(entries[c.name])} className="ml-auto gap-0.5 text-xs">
                       Open <ArrowUpRight className="size-3.5" />
                     </Button>
                   )}

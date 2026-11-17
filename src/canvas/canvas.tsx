@@ -100,11 +100,11 @@ export function WheelModeButton() {
   const mode = useWheelMode()
   const label = mode === "zoom" ? "Scrolling zooms (for a mouse wheel). Press to pan with scrolling instead (for a trackpad)." : "Scrolling pans (for a trackpad). Press to zoom with scrolling instead (for a mouse wheel)."
   return (
-    <Button variant="ghost" size="icon-sm"
+    <Button variant="quiet" size="icon-sm"
       aria-label={mode === "zoom" ? "Scroll to zoom" : "Scroll to pan"}
       tooltip={label}
       onClick={() => setWheelMode(mode === "zoom" ? "pan" : "zoom")}
-      className="text-muted-foreground"
+     
     >
       {mode === "zoom" ? <Mouse /> : <Hand />}
     </Button>

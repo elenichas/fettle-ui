@@ -98,7 +98,7 @@ export function ProjectToolbar(p: Props) {
       key={pg.id}
       onClick={() => p.setPage(pg.id)}
       aria-current={pg.id === p.page.id ? "page" : undefined}
-      className={cn("gap-1.5 px-2.5", pg.id === p.page.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
+      
     >
       {pg.title}
       {badge}
@@ -119,7 +119,7 @@ export function ProjectToolbar(p: Props) {
           {review &&
             tab(
               review,
-              <Badge variant="plain" className={cn("px-1.5 tabular-nums", p.reviewCount ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+              <Badge variant={p.reviewCount ? "default" : "neutral"} className="px-1.5 tabular-nums" title={`${p.reviewCount} waiting for a decision`}>
                 {p.reviewCount}
               </Badge>,
             )}
@@ -144,7 +144,7 @@ export function ProjectToolbar(p: Props) {
               <p className="text-muted-foreground mb-1 text-ui">Width of screens and sheets</p>
               <div className="grid grid-cols-2 gap-1">
                 {VIEWPORT_OPTIONS.map((v) => (
-                  <Button variant="ghost" size="sm" key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("gap-1.5 px-2 text-ui", p.viewport === v.id ? "bg-primary/10 text-primary" : "hover:bg-accent")}>
+                  <Button variant="ghost" size="sm" key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} >
                     <v.icon className="size-4" /> {v.label}
                   </Button>
                 ))}
@@ -161,7 +161,7 @@ export function ProjectToolbar(p: Props) {
             <ListFilter className="size-4 shrink-0" />
             <span className="sr-only">Show</span>
             <Select value={toSelect(p.show)} onValueChange={(v) => p.setShow(fromSelect(v) as Show)}>
-              <SelectTrigger size="sm" aria-label="Show components by where they stand" className="max-w-40 text-ui data-[size=sm]:h-7 border-0 shadow-none hover:bg-accent dark:bg-transparent">
+              <SelectTrigger variant="ghost" size="compact" aria-label="Show components by where they stand" className="max-w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -197,7 +197,7 @@ function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" tooltip="Theme, widths and what the frames show" className="gap-1.5 px-2 data-[state=open]:bg-accent">
+        <Button variant="ghost" size="sm" tooltip="Theme, widths and what the frames show">
           {icon} <span className="max-2xl:sr-only">View</span>
         </Button>
       </PopoverTrigger>
@@ -237,7 +237,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" tooltip="Export the decisions, or clear them" className="gap-1.5 px-2 data-[state=open]:bg-accent">
+        <Button variant="ghost" size="sm" tooltip="Export the decisions, or clear them">
           <ListChecks /> <span className="max-2xl:sr-only">Decisions</span>
           <Badge variant="neutral" className="px-1.5 tabular-nums">{n}</Badge>
         </Button>

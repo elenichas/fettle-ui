@@ -28,11 +28,11 @@ export function SaveStatus() {
         <div key={`${p.id}/${p.kind}`} role="alert" className="order-40 pointer-events-auto flex max-w-xl items-start gap-2 rounded-lg border border-danger/40 bg-danger/5 p-2.5 text-ui text-danger shadow-md">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 flex-1 leading-snug">{p.error}</span>
-          <Button variant="outline" size="xs" onClick={p.retry} className="gap-1 border-danger/40 hover:bg-danger/10">
+          <Button variant="outline" size="xs" onClick={p.retry}>
             <RotateCcw className="size-3.5" /> {p.kind === "load" ? "Try again" : "Retry"}
           </Button>
           {p.discard && (
-            <Button variant="ghost" size="xs" onClick={p.discard} className="hover:bg-danger/10">
+            <Button variant="danger-ghost" size="xs" onClick={p.discard}>
               Discard
             </Button>
           )}

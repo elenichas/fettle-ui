@@ -6,7 +6,6 @@
 import { useState } from "react"
 import { Check, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
 import type { Project } from "@/projects"
-import { cn } from "@/lib/utils"
 import type { Entry, Page } from "./types"
 import { placeable, suggestPlacement, targets, type Placements } from "./placements"
 import type { Decisions } from "./decisions"
@@ -62,7 +61,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
         <>
           <span className="px-1.5 text-xs font-semibold">Add to</span>
           <Select value={toSelect(placing)} onValueChange={(v) => setPlacing(fromSelect(v))}>
-            <SelectTrigger size="sm" aria-label="Where it goes in the library" className="text-xs data-[size=sm]:h-7">
+            <SelectTrigger size="compact" aria-label="Where it goes in the library" className="text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -73,10 +72,10 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               ))}
             </SelectContent>
           </Select>
-          <Button variant="ghost" size="compact" onClick={confirmPlace} className={cn("gap-1 rounded-full px-2.5 text-xs", "bg-success text-on-status")}>
+          <Button variant="success" size="compact" onClick={confirmPlace} className="rounded-full">
             <Check className="size-3.5" /> Approve and add
           </Button>
-          <Button variant="ghost" size="compact" onClick={() => setPlacing(null)} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent")}>
+          <Button variant="quiet" size="compact" onClick={() => setPlacing(null)} className="rounded-full">
             Cancel
           </Button>
         </>,
@@ -85,7 +84,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
       <>
         {/* on Review, approving accepts a new component into the library; elsewhere a change needs no approval: it waits in Send to repo */}
         {(inReview || !!placement) && (
-          <Button variant="ghost" size="compact"
+          <Button variant={approved ? "success" : "quiet"} size="compact"
             onClick={async () => {
               if (approved) {
                 decisions.set(entry.id, null)
@@ -95,14 +94,14 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
               else decisions.set(entry.id, approveAs, undefined, undefined, version)
             }}
-            className={cn("gap-1 rounded-full px-2.5 text-xs", "disabled:opacity-40", approved ? "bg-success text-on-status" : "hover:bg-success/5 hover:text-success")}
+            className="rounded-full"
             title={approved && placement ? "Undo: un-approve and move it back to Review" : approved ? "Approved into the library. Press to undo." : "Approve it into the library"}
           >
             <Check className="size-3.5" /> {approved ? "Approved" : "Approve"}
           </Button>
         )}
         {approved && inReview && placeable(entry) && !placement && (
-          <Button variant="ghost" size="compact" onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn("gap-1 rounded-full px-2.5 text-xs", "bg-primary text-primary-foreground")} title="Move it out of Review onto a library page">
+          <Button size="compact" onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className="rounded-full" title="Move it out of Review onto a library page">
             <Layers className="size-3.5" /> Add to library
           </Button>
         )}
@@ -111,7 +110,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               const [page, section] = fromSelect(v).split("::")
               placements.place({ ...placement, page, section })
             }}>
-            <SelectTrigger size="sm" aria-label="Move to" title="Move to another page or section" className="text-muted-foreground max-w-44 text-xs data-[size=sm]:h-7">
+            <SelectTrigger size="compact" aria-label="Move to" title="Move to another page or section" className="max-w-44 rounded-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -124,19 +123,19 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
           </Select>
         )}
         {placement && (
-          <Button variant="ghost" size="compact" onClick={() => (placements.unplace(entry.id), decisions.set(entry.id, null))} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent")} title="Un-approve and move it back to Review">
+          <Button variant="quiet" size="compact" onClick={() => (placements.unplace(entry.id), decisions.set(entry.id, null))} className="rounded-full" title="Un-approve and move it back to Review">
             <Undo2 className="size-3.5" /> Back to review
           </Button>
         )}
-        <Button variant="ghost" size="compact" onClick={() => setPanelTab("actions")} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Fix it (Shift-click another component to compare the two)">
+        <Button variant="quiet" size="compact" onClick={() => setPanelTab("actions")} className="rounded-full" title="Fix it (Shift-click another component to compare the two)">
           <Wrench className="size-3.5" /> Fix
         </Button>
-        <Button variant="ghost" size="compact" onClick={() => setPanelTab("edit")} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Change it yourself, and measure its spacing: the Edit tab">
+        <Button variant="quiet" size="compact" onClick={() => setPanelTab("edit")} className="rounded-full" title="Change it yourself, and measure its spacing: the Edit tab">
           <PenTool className="size-3.5" /> Edit
         </Button>
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />
-        <Button variant="ghost" size="compact" onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn("gap-1 rounded-full px-2.5 text-xs", removed ? "bg-danger text-on-status" : "text-muted-foreground hover:bg-danger/5 hover:text-danger")} title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
+        <Button variant={removed ? "destructive" : "danger-ghost"} size="compact" onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className="rounded-full" title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
           <Trash2 className="size-3.5" /> {removed ? "Marked for removal" : "Remove"}
         </Button>
       </>,

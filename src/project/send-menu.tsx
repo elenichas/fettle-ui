@@ -172,7 +172,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" className={cn("gap-1.5 px-2", count ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
+      <Button variant={count ? "default" : "ghost"} size="sm" title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} <span className="max-xl:sr-only">Send to repo</span>
         {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
       </Button>
@@ -204,7 +204,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                   {r.group === "theme" || r.group === "merges" ? (
                                     <span className="truncate font-medium">{r.title}</span>
                                   ) : (
-                                    <Button variant="link" size="inline" data-send-keep onClick={() => openEntryByKey(r.key)} className="text-foreground min-w-0 justify-start truncate font-medium">
+                                    <Button variant="link" size="inline" data-send-keep onClick={() => openEntryByKey(r.key)} className="min-w-0 justify-start truncate">
                                       {r.title}
                                     </Button>
                                   )}
@@ -217,7 +217,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                         <span className="min-w-0 flex-1 truncate">
                                           {c.title} · {c.swapped} place{c.swapped === 1 ? "" : "s"}
                                         </span>
-                                        <Button variant="ghost" size="xs" onClick={() => void workspaceApi.undo(id, c.id)} className="gap-1 px-1 text-xs" title="Undo this change on the canvas">
+                                        <Button variant="ghost" size="xs" onClick={() => void workspaceApi.undo(id, c.id)} className="px-1" title="Undo this change on the canvas">
                                           <Undo2 className="size-3" /> Undo
                                         </Button>
                                       </li>
@@ -230,7 +230,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                 {!usable(r) && <span className="block text-warning">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
                               </span>
                               {r.group !== "theme" && (
-                                <Button variant="ghost" size="compact" onClick={() => void discard([r])} className="text-muted-foreground gap-1 px-1.5 text-xs" title="Discard this change: it goes back to what the repo has">
+                                <Button variant="quiet" size="compact" onClick={() => void discard([r])} className="px-1.5 text-xs" title="Discard this change: it goes back to what the repo has">
                                   <Trash2 className="size-3.5" /> Discard
                                 </Button>
                               )}
@@ -245,7 +245,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                             {g.label} <span className="font-normal">{list.length}</span>
                           </span>
                           {list.length > 1 && (
-                            <Button variant="link" size="inline" onClick={() => void discard(list)} className="text-muted-foreground hover:text-foreground ml-auto text-xs font-medium normal-case tracking-normal">
+                            <Button variant="link-quiet" size="inline" onClick={() => void discard(list)} className="ml-auto text-xs normal-case tracking-normal">
                               Discard all
                             </Button>
                           )}
@@ -295,7 +295,7 @@ function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void })
         {rec.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : rec.state === "done" ? <Check className="size-3.5 text-success" /> : <TriangleAlert className="size-3.5 text-danger" />}
         <span className="truncate font-mono text-xs">{rec.branch}</span>
         {onClose && (
-          <Button variant="link" size="inline" onClick={onClose} className="text-muted-foreground hover:text-foreground ml-auto text-xs">
+          <Button variant="link-quiet" size="inline" onClick={onClose} className="ml-auto text-xs">
             Close
           </Button>
         )}
@@ -353,7 +353,7 @@ function History({ sends }: { sends: SendRecord[] }) {
             <li key={s.id} className="px-2.5 py-2 text-xs">
               <p className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate font-mono">{s.branch}</span>
-                <Badge variant="plain" className={cn("shrink-0 px-1.5", s.state === "error" ? "bg-danger/10 text-danger" : s.merged ? "bg-success/10 text-success" : s.closed ? "bg-muted text-muted-foreground" : "bg-warning/12 text-warning")}>
+                <Badge variant={s.state === "error" ? "danger" : s.merged ? "success" : s.closed ? "neutral" : "warning"} className="px-1.5">
                   {s.state === "error" ? "Failed" : s.merged ? "Merged" : s.closed ? "Closed" : "Open"}
                 </Badge>
               </p>

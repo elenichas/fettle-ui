@@ -66,12 +66,12 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
             onReview()
             dismiss()
           }}
-          className="ml-1 px-2.5 text-xs"
+          className="ml-1 text-xs"
         >
           Review
         </Button>
       )}
-      <Button variant="ghost" size="icon-compact" onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground">
+      <Button variant="quiet" size="icon-compact" onClick={dismiss} aria-label="Dismiss">
         <X className="size-4" />
       </Button>
     </Shell>

@@ -256,7 +256,7 @@ export function BackgroundChecks({ project }: { project: Project }) {
             <span title={progress.failed.join(", ")}>
               {progress.failed.length} background check{progress.failed.length === 1 ? "" : "s"} could not be saved, so {progress.failed.length === 1 ? "it does" : "they do"} not count yet
             </span>
-            <Button variant="outline" size="xs" onClick={() => setRound((n) => n + 1)} className="border-warning/40 hover:bg-warning/10">
+            <Button variant="attention" size="xs" onClick={() => setRound((n) => n + 1)}>
               Retry
             </Button>
           </div>

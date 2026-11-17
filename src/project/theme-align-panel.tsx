@@ -69,14 +69,14 @@ export function AutofixTheme({ project, only, label = "Autofix" }: { project: Pr
   return (
     <span className="contents">
       {todo.length > 0 && (
-        <Button variant="ghost" size="compact" onClick={fix} disabled={busy} className="gap-1 bg-info/10 px-2 text-xs text-info" title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it (Send to repo).">
+        <Button variant="outline" size="compact" onClick={fix} disabled={busy} title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it (Send to repo).">
           <Wand2 className="size-3.5" /> {busy ? "Fixing…" : label}
         </Button>
       )}
       {done.length > 0 && !todo.length && (
         <span className="flex items-center gap-1.5 text-xs text-success">
           <Check className="size-3.5" /> Fixed on the canvas: {fixed} place{fixed === 1 ? "" : "s"}
-          <Button variant="link" size="inline" onClick={undo} disabled={busy} className="text-muted-foreground ml-1 gap-1 underline underline-offset-2">
+          <Button variant="link-quiet" size="inline" onClick={undo} disabled={busy} className="ml-1">
             <Undo2 className="size-3" /> Undo
           </Button>
         </span>
@@ -164,7 +164,7 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
         {fixedHere > 0 && (
           <p className="mt-1.5 text-xs text-success">
             <b className="tabular-nums">{fixedHere}</b> fixed on the canvas, not in the repo yet.{" "}
-            <Button variant="link" size="inline" onClick={openSend} className="underline underline-offset-2">
+            <Button variant="link" size="inline" onClick={openSend}>
               Send them with Send to repo
             </Button>{" "}
             when you are ready.
@@ -291,14 +291,14 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
           <p className="text-muted-foreground text-xs">Used in</p>
           <div className="flex flex-wrap gap-1.5">
             {used.components.map((c) => (
-              <Button variant="outline" size="xs" key={c.id} onClick={() => openEntryOnCanvas(c.id)} className="gap-1 px-1.5 text-xs" title={`Fly to ${c.title} on the canvas`}>
+              <Button variant="outline" size="xs" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Fly to ${c.title} on the canvas`}>
                 {c.title}
                 <span className="text-muted-foreground tabular-nums">×{c.count}</span>
                 <ArrowUpRight className="text-muted-foreground size-3" />
               </Button>
             ))}
             {used.unplaced.map((c) => (
-              <Button variant="outline" size="xs" key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="gap-1 border-dashed px-1.5 text-xs" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
+              <Button variant="outline" size="xs" key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="border-dashed" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
                 {c.name}
                 <span className="text-muted-foreground tabular-nums">×{c.count}</span>
                 <ArrowUpRight className="text-muted-foreground size-3" />
@@ -385,7 +385,7 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
     return (
       <p className="flex items-center gap-1.5 text-xs text-success">
         <Check className="size-3.5" /> {fix.title.replace(/^Palette: /, "")}, on the canvas.
-        <Button variant="link" size="inline" onClick={() => run(() => workspaceApi.undo(id, fix.id))} disabled={busy} className="text-muted-foreground gap-1 underline underline-offset-2">
+        <Button variant="link-quiet" size="inline" onClick={() => run(() => workspaceApi.undo(id, fix.id))} disabled={busy}>
           <Undo2 className="size-3" /> Undo
         </Button>
       </p>
@@ -415,11 +415,11 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
       {naming === null ? (
         <div className="flex flex-wrap gap-1.5">
           {near && (
-            <Button variant="outline" size="compact" onClick={useNearest} disabled={busy} className="px-2 text-xs" title={`Replace ${it.value} with ${prefix}-${near.name}${alpha}, on the canvas`}>
+            <Button variant="outline" size="compact" onClick={useNearest} disabled={busy} className="text-xs" title={`Replace ${it.value} with ${prefix}-${near.name}${alpha}, on the canvas`}>
               Use {near.name}
             </Button>
           )}
-          <Button variant="outline" size="compact" onClick={() => setNaming(suggest())} disabled={busy} className="px-2 text-xs" title="Make this colour part of the theme, so these places use a token instead of a typed colour">
+          <Button variant="outline" size="compact" onClick={() => setNaming(suggest())} disabled={busy} className="text-xs" title="Make this colour part of the theme, so these places use a token instead of a typed colour">
             Add to the theme…
           </Button>
         </div>
@@ -436,10 +436,10 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
             Its places use <code className={code}>{prefix}-{naming || "…"}</code>. Added to the theme in {(project.config as { css?: string }).css ?? "the stylesheet"}.
           </p>
           <div className="flex gap-1.5">
-            <Button size="compact" type="submit" disabled={busy || !naming.trim()} className="px-2 text-xs">
+            <Button size="compact" type="submit" disabled={busy || !naming.trim()} className="text-xs">
               Add to the theme
             </Button>
-            <Button variant="ghost" size="compact" type="button" onClick={() => setNaming(null)} className="text-muted-foreground px-1.5 text-xs">
+            <Button variant="quiet" size="compact" type="button" onClick={() => setNaming(null)} className="px-1.5 text-xs">
               Cancel
             </Button>
           </div>

@@ -143,7 +143,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               <span className="text-muted-foreground block text-ui leading-snug">{next.detail}</span>
             </span>
             {next.to !== "none" && next.to !== "setup" && (
-              <Button onClick={go} className="gap-1.5 px-3">
+              <Button onClick={go} className="gap-1.5">
                 {next.to === "audit" ? "Open the Audit" : next.to === "components" ? "Show the drafts" : "Open Components"} <ArrowRight className="size-4" />
               </Button>
             )}
@@ -229,7 +229,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                       <span className="text-muted-foreground shrink-0 text-xs">Waiting in Send to repo (Components canvas)</span>
                     ) : (
                       (!cleanup || cleanup.state === "error") && (
-                        <Button variant="outline" size="sm" onClick={removeUnused} disabled={removing === ""} className="gap-1.5 px-2.5" title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
+                        <Button variant="outline" size="sm" onClick={removeUnused} disabled={removing === ""} title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
                           <Trash2 className="size-3.5" /> Add removal to Send to repo
                         </Button>
                       )

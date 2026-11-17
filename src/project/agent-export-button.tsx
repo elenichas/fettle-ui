@@ -61,7 +61,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
     // what the export wrote opens under the button; a click elsewhere closes it
     <Popover open={!!state && !state.busy} onOpenChange={(o) => !o && setState(null)}>
       <PopoverAnchor asChild>
-        <Button variant="outline" size="sm" onClick={() => void run()} disabled={state?.busy} tooltip="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)" className="gap-1.5 px-2.5">
+        <Button variant="outline" size="sm" onClick={() => void run()} disabled={state?.busy} tooltip="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
           {state?.busy ? <LoaderCircle className="animate-spin" /> : <Bot />} Export for agents
         </Button>
       </PopoverAnchor>
@@ -76,11 +76,11 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
               <p className="text-muted-foreground mt-2 text-xs leading-snug">An export is what others act on, so it is made from what the project has saved. Retry the save (bottom of the screen), or export what this browser shows, marked as not saved.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {state.unsaved.map((p) => (
-                  <Button size="sm" key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="px-2.5 text-ui">
+                  <Button size="sm" key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="text-ui">
                     {state.unsaved!.length > 1 ? `Retry saving ${p.key}` : "Retry saving"}
                   </Button>
                 ))}
-                <Button variant="outline" size="sm" onClick={() => void run(true)} className="px-2.5 text-ui">
+                <Button variant="outline" size="sm" onClick={() => void run(true)} className="text-ui">
                   Export anyway, marked unsaved
                 </Button>
               </div>
@@ -104,7 +104,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                       <div className="mt-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-xs leading-snug text-warning" role="status">
                         Newer results arrived since: the Audit now has {open} open issue{open === 1 ? "" : "s"}
                         {audit.live.checked !== snap.checked ? ` and live checks for ${audit.live.checked} of ${audit.live.total} components` : ""}. This export does not include them.
-                        <Button variant="outline" size="xs" onClick={() => void run()} className="border-warning/40 hover:bg-warning/10 mt-1.5 flex">
+                        <Button variant="attention" size="xs" onClick={() => void run()} className="mt-1.5 flex">
                           Export again
                         </Button>
                       </div>
@@ -120,7 +120,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                     setCopied(true)
                     setTimeout(() => setCopied(false), 1500)
                   }}
-                  className="hover:bg-background gap-1 px-1.5 text-xs"
+                  
                 >
                   {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy"}
                 </Button>

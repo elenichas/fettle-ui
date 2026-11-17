@@ -32,7 +32,7 @@ export function AiActivity({ project }: { project: string }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" className={cn("gap-1.5 px-2", "data-[state=open]:bg-accent")} title="What AI did for this project">
+      <Button variant="ghost" size="sm" className={cn("", "data-[state=open]:bg-accent")} title="What AI did for this project">
         <Sparkles className={cn("size-4", data.available ? "text-primary" : "text-muted-foreground")} /> <span className="max-2xl:sr-only">AI</span>
         <span className="text-muted-foreground tabular-nums">{n}</span>
       </Button>

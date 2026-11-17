@@ -83,7 +83,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
       {(todo.length > 0 || running) && <Button variant="outline" size="compact"
         onClick={(e) => (e.stopPropagation(), void start(route === "autofix" ? "autofix" : "ai"))}
         disabled={running || !todo.length}
-        className="gap-1.5 px-2 hover:bg-muted/50"
+        
         title={route === "autofix" ? "The rules fix each one the same way, following the project's policies. Each one waits in Send to repo, where you can discard it." : "Claude drafts a fix for each one, two at a time, following the project's policies. Each one waits in Send to repo, where you can discard it."}
       >
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Icon className="size-3.5" />}
@@ -92,7 +92,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
       {left.length > 0 && (
         <Button variant="outline" size="compact"
           onClick={(e) => (e.stopPropagation(), (aiList.current = left), void start("ai"))}
-          className="gap-1.5 px-2 hover:bg-muted/50"
+          
           title="Claude drafts a fix for each component the rules could not change, two at a time. Each one waits in Send to repo, where you can discard it."
         >
           <Sparkles className="size-3.5" /> AI fix the {left.length} left

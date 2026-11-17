@@ -75,7 +75,7 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
             <Info className="text-muted-foreground size-4" />
             <h2 className="text-sm font-semibold">Badges</h2>
             <span className="text-muted-foreground text-xs">Hover one for the full meaning</span>
-            <Button variant="ghost" size="icon-compact" onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground ml-auto">
+            <Button variant="quiet" size="icon-compact" onClick={() => setOpen(false)} aria-label="Close the legend" className="ml-auto">
               <ChevronDown className="size-4" />
             </Button>
           </header>
@@ -85,7 +85,7 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
                 {g.rows.map((r) => (
                   <Item key={r.b.text} hint={r.b.hint} label={r.short}>
                     {r.merge ? (
-                      <Badge variant="plain" className="border border-primary/40 bg-primary/5 text-primary">{r.b.text}</Badge>
+                      <Badge variant="merge">{r.b.text}</Badge>
                     ) : (
                       <BadgeView b={r.b} className="text-xs" />
                     )}
@@ -104,7 +104,7 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
           </div>
         </section>
       ) : (
-        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="bg-background/90 gap-1.5 rounded-xl px-2.5 text-xs backdrop-blur" title="What the badges mean">
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="rounded-xl backdrop-blur" title="What the badges mean">
           <span className="flex -space-x-0.5" aria-hidden>
             {(["bg-primary", "bg-success", "bg-danger", "bg-info", "bg-muted-foreground/40"] as const).map((c) => (
               <span key={c} className={cn("ring-background size-2.5 rounded-full ring-2", c)} />

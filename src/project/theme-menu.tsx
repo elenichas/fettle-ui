@@ -16,7 +16,7 @@ export function ThemeMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-compact" tooltip="Appearance" aria-label="Appearance" className="text-muted-foreground data-[state=open]:bg-accent">
+        <Button variant="quiet" size="icon-compact" tooltip="Appearance" aria-label="Appearance">
           <Icon />
         </Button>
       </DropdownMenuTrigger>

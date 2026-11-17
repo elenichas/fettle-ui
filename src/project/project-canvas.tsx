@@ -3,7 +3,6 @@ import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
-import { cn } from "@/lib/utils"
 import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
@@ -701,7 +700,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           {!isoEntry && !shownSections.length && (
             <p className="text-muted-foreground max-w-5xl text-4xl">
               Nothing on this page is “{SHOWS.find((s) => s.id === show)?.label}”{onlyMain ? " (showing only what is in main)" : ""}.{" "}
-              <Button variant="link" size="inline" onClick={() => setShow("all")} className="underline underline-offset-4">Show all</Button>
+              <Button variant="link" size="inline" onClick={() => setShow("all")}>Show all</Button>
             </p>
           )}
           {/* sections flow like words: short ones (a file with two components) sit side by side, a long one takes a row */}
@@ -803,7 +802,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           <nav aria-label="Where you are" className="bg-background pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1.5 text-sm shadow-md">
             {focusFrom && (
               <>
-                <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} className="gap-1.5 px-2" title="Back to this screen on the User flows canvas">
+                <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} title="Back to this screen on the User flows canvas">
                   <ArrowLeft className="size-4" /> {focusFrom.title}
                 </Button>
                 <ChevronRight className="text-muted-foreground size-4" />
@@ -815,7 +814,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               return (
                 <span key={id} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight className="text-muted-foreground size-4" />}
-                  <Button variant="ghost" size="sm" disabled={last} onClick={() => openEntry(id)} className={cn("px-2", last ? "bg-selection/10 text-selection" : "hover:bg-accent")}>
+                  <Button variant="ghost" size="sm" disabled={last} onClick={() => openEntry(id)} aria-current={last ? "page" : undefined}>
                     {e?.title ?? id}
                   </Button>
                 </span>
@@ -823,11 +822,11 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             })}
             <span className="bg-border mx-1 h-5 w-px" />
             {focusFrom && drafts.has(draftKey(isolate[0])) && (
-              <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} className="gap-1.5 bg-success px-2.5 text-on-status" title="The screen renders with the fix">
+              <Button variant="success" size="sm" onClick={() => openScreen(focusFrom.key)} title="The screen renders with the fix">
                 See it on the screen <ArrowUpRight className="size-4" />
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={showAll} className="text-muted-foreground gap-1.5 px-2" title="Leave this focused view">
+            <Button variant="quiet" size="sm" onClick={showAll} title="Leave this focused view">
               <LayoutGrid className="size-4" /> Show all components
             </Button>
           </nav>
@@ -902,7 +901,7 @@ function ToolHint({ onExit }: { onExit: () => void }) {
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
         <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>
-        <Button variant="outline" size="xs" onClick={onExit} className="text-foreground rounded-full text-xs">
+        <Button variant="outline" size="xs" onClick={onExit} className="rounded-full">
           Done
         </Button>
       </div>
