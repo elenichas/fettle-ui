@@ -1,0 +1,10 @@
+{
+  "choices": {
+    "src/screens/confirmation.tsx:30": {
+      "action": "keep"
+    },
+    "src/screens/details.tsx:49": {
+      "action": "remove"
+    }
+  }
+}

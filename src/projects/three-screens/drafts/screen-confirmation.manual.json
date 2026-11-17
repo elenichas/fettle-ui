@@ -1,0 +1,16 @@
+[
+  {
+    "selector": "#root > main:nth-child(1) > div:nth-child(2) > div:nth-child(3) > p:nth-child(2)",
+    "label": "<p> “We will email you a confirmation wi…”",
+    "styles": {
+      "color": "var(--primary-foreground)"
+    }
+  },
+  {
+    "selector": "#root > main:nth-child(1) > div:nth-child(2) > div:nth-child(3) > p:nth-child(1)",
+    "label": "<p> “What happens next”",
+    "styles": {
+      "color": "var(--primary-foreground)"
+    }
+  }
+]

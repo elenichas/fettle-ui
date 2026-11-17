@@ -1,0 +1,115 @@
+{
+  "entries": [
+    {
+      "id": "pageheader",
+      "title": "PageHeader",
+      "file": "src/components/page-header.tsx",
+      "line": 3,
+      "section": "Page header",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "stepindicator",
+      "title": "StepIndicator",
+      "file": "src/components/step-indicator.tsx",
+      "line": 3,
+      "section": "Step indicator",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "button",
+      "title": "Button",
+      "file": "src/components/button.tsx",
+      "line": 10,
+      "section": "Button",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "card",
+      "title": "Card",
+      "file": "src/components/card.tsx",
+      "line": 3,
+      "section": "Card",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "notice",
+      "title": "Notice",
+      "file": "src/components/notice.tsx",
+      "line": 3,
+      "section": "Notice",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "textfield",
+      "title": "TextField",
+      "file": "src/components/text-field.tsx",
+      "line": 5,
+      "section": "Text field",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "panel",
+      "title": "Panel",
+      "file": "src/components/panel.tsx",
+      "line": 3,
+      "section": "Panel",
+      "specimen": true,
+      "sample": "ai"
+    },
+    {
+      "id": "passwordfield",
+      "title": "PasswordField",
+      "file": "src/components/password-field.tsx",
+      "line": 5,
+      "section": "Password field",
+      "specimen": true,
+      "sample": "ai"
+    }
+  ],
+  "screens": [
+    {
+      "id": "screen-app",
+      "title": "Home",
+      "route": "/",
+      "files": [
+        "src/screens/login.tsx"
+      ],
+      "component": "Login"
+    },
+    {
+      "id": "screen-confirmation",
+      "title": "/confirmation",
+      "route": "/confirmation",
+      "files": [
+        "src/screens/confirmation.tsx"
+      ],
+      "component": "Confirmation"
+    },
+    {
+      "id": "screen-details",
+      "title": "/details",
+      "route": "/details",
+      "files": [
+        "src/screens/details.tsx"
+      ],
+      "component": "Details"
+    }
+  ],
+  "notes": [
+    "React app (Vite).",
+    "Styling: Tailwind.",
+    "Themes: App on :root.",
+    "Repo checks: TypeScript.",
+    "Library: 8 files the app uses from several places (src/components/page-header.tsx, src/components/step-indicator.tsx, src/components/button.tsx, src/components/card.tsx, …).",
+    "Routes: 3 read from src/main.tsx (React Router)."
+  ],
+  "failed": {},
+  "flowsBy": "ai"
+}

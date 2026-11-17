@@ -1,0 +1,112 @@
+{
+  "id": "three-screens",
+  "name": "three-screens",
+  "repo": "../three-screens",
+  "generated": {
+    "by": "scripts/onboard",
+    "at": "2026-11-17T16:54:03.766Z",
+    "from": "https://github.com/elenichas/three-screens"
+  },
+  "aliasRoot": "src",
+  "css": "src/index.css",
+  "sourceDirs": [
+    "src"
+  ],
+  "deps": "own",
+  "themes": [
+    {
+      "id": "app",
+      "name": "App",
+      "scope": ":root"
+    }
+  ],
+  "watch": {
+    "branch": "main",
+    "intervalSec": 20
+  },
+  "autofix": {
+    "styling": "tailwind",
+    "text": [
+      "foreground",
+      "muted-foreground",
+      "primary-foreground",
+      "card-foreground"
+    ],
+    "surface": [
+      "primary",
+      "muted",
+      "card",
+      "muted-foreground"
+    ],
+    "border": [
+      "muted-foreground"
+    ],
+    "typeScale": [
+      12,
+      14,
+      16,
+      18,
+      20,
+      24,
+      30,
+      36,
+      48,
+      60,
+      72,
+      96,
+      128
+    ],
+    "typeSteps": {
+      "xs": 12,
+      "sm": 14,
+      "base": 16,
+      "lg": 18,
+      "xl": 20,
+      "2xl": 24,
+      "3xl": 30,
+      "4xl": 36,
+      "5xl": 48,
+      "6xl": 60,
+      "7xl": 72,
+      "8xl": 96,
+      "9xl": 128
+    },
+    "minText": 12,
+    "radius": [
+      8,
+      12,
+      16
+    ],
+    "grid": 4,
+    "page": "background"
+  },
+  "checks": [
+    {
+      "name": "TypeScript",
+      "run": [
+        "npx",
+        "tsc",
+        "--noEmit",
+        "--incremental",
+        "false",
+        "-p",
+        "tsconfig.json"
+      ]
+    }
+  ],
+  "checkLinks": [
+    "node_modules"
+  ],
+  "framework": "vite",
+  "library": [
+    "src/components/page-header.tsx",
+    "src/components/step-indicator.tsx",
+    "src/components/button.tsx",
+    "src/components/card.tsx",
+    "src/components/notice.tsx",
+    "src/components/text-field.tsx",
+    "src/components/panel.tsx",
+    "src/components/password-field.tsx"
+  ],
+  "routerApp": "src/main.tsx"
+}
