@@ -6,9 +6,9 @@
 import { autoId, draftKey, type Project } from "@/projects"
 import type { Entry, Note, Page, Section } from "../../model/types"
 import type { Placement } from "./placements"
-import { withButtonGroups } from "../../fixes/consolidate"
 import { withFound } from "../flows/flows"
 import { fixedValues } from "../../model/workspace"
+import { readPlan } from "../../fixes/consolidate"
 import { draftCodesOf, lineHas } from "../../model/draft-codes"
 import { consistencyNotes, hasLint, lintNotes, within, type ScanDeviation, type ScanLint } from "../../model/lint"
 import type { DriftItem } from "../../fixes/theme-align"
@@ -17,7 +17,8 @@ import type { DriftItem } from "../../fixes/theme-align"
 export function newFromMain(project: Project): Section | null {
   const c = project.changes
   // a component promoted to the library is not news to review: it goes straight to its library page (promotedEntries)
-  const added = c.added.filter((x) => !isPromotion(project, x))
+  // (nor is a new screen's own page component: it is on the Screens page, as a screen, marked New there)
+  const added = c.added.filter((x) => !isPromotion(project, x) && !isScreenComponent(project, x))
   if (!added.length) return null
   const by = c.commits[0]
   return {
@@ -39,6 +40,11 @@ export function newFromMain(project: Project): Section | null {
     ),
   }
 }
+
+/** A component that is a screen's own page (the one its route names): the screen shows it. */
+const isScreenComponent = (project: Project, a: { name: string; file: string }) => !!project.setup?.screens?.some((s) => s.component === a.name && s.files?.[0] === a.file)
+/** The screens main gained since the last review: their page component arrived with those commits. */
+export const newScreens = (project: Project): string[] => (project.setup?.screens ?? []).filter((s) => project.changes.added.some((a) => a.name === s.component && a.file === s.files?.[0])).map((s) => s.id)
 
 /** A component main gained in a library file while losing one of the same name elsewhere: it was moved in (promoted). */
 const isPromotion = (project: Project, a: { name: string; file: string }) =>
@@ -85,14 +91,17 @@ const shown = (p: Page) => p.kind !== "review" || p.sections.some((s) => s.entri
 
 function pagesOf(project: Project, placements: Placement[]): Page[] {
   const fresh = newFromMain(project)
-  let base = project.manifest.pages.map((p) => (p.kind === "review" && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
-  base = withPromoted(project, withButtonGroups(project, base))
+  // what arrived from main shows where components live, first and marked New: nothing is set apart to review. (A
+  // project that still has a Review page of its own, a page app's, keeps getting them there.)
+  const home = project.manifest.pages.find((p) => p.kind === "review") ?? project.manifest.pages.find((p) => p.id === "components") ?? project.manifest.pages.find((p) => p.id !== "foundations") ?? project.manifest.pages[0]
+  let base = project.manifest.pages.map((p) => (p === home && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
+  base = withPromoted(project, base)
   if (!placements.length) return withFound(project, base).filter(shown)
   const placed = new Set(placements.map((p) => p.id))
   const known = new Map(base.flatMap((p) => p.sections.flatMap((s) => s.entries)).map((e) => [e.id, e]))
   base = base.map((p) => ({
     ...p,
-    sections: p.sections.map((s) => ({ ...s, entries: s.entries.filter((e) => !placed.has(e.id)) })).filter((s) => s.entries.length || p.kind !== "review"),
+    sections: p.sections.map((s) => ({ ...s, entries: s.entries.filter((e) => !placed.has(e.id)) })).filter((s) => s.entries.length || (p.kind !== "review" && s.title !== fresh?.title)),
   }))
   for (const pl of placements) {
     const found =
@@ -202,10 +211,14 @@ function screenFilesOf(project: Project): Map<string, string[]> {
  */
 function driftWithFixes(project: Project, pages: Page[], drift: Note[] | undefined): Note[] | undefined {
   const codes = draftCodesOf(project.manifest.id)
-  if (!drift?.length || !Object.keys(codes).length) return drift
+  // a button built on a screen whose fate was decided there (the shared button, a new component, kept, removed) is
+  // not an open question about its corners any more
+  const decided = Object.keys(readPlan(project.manifest.id).choices)
+  if (!drift?.length || (!Object.keys(codes).length && !decided.length)) return drift
   const components = (project.scan as unknown as { components?: Array<{ file: string; line: number }> }).components ?? []
   const screenFiles = screenFilesOf(project)
   const done = new Set<string>()
+  for (const n of drift) if (n.check === "theme-button-corners") for (const it of n.items ?? []) for (const p of it.at ?? []) if (decided.includes(p)) done.add(`${n.check}\0${it.value}\0${p}`)
   for (const e of pages.flatMap((p) => p.sections.flatMap((s) => s.entries))) {
     const code = codes[draftKey(e.id)]
     if (!code || e.inPlace || e.id === "themes") continue
@@ -244,6 +257,7 @@ export function componentPages(project: Project, placements: Placement[]): Page[
   if (!hasLint(scan.lint) && !scan.consistency?.deviations.length && !scan.duplicates?.length && !drift?.length) return pages
   const components = scan.components ?? []
   const screenFiles = screenFilesOf(project)
+  const decidedButtons = Object.keys(readPlan(project.manifest.id).choices)
   // an exported constant (EASE, a list of options) that onboarding listed next to the components is not one: the scan
   // knows which names are components
   const isComponent = new Set((scan.components ?? []).map((c) => (c as { name?: string }).name))
@@ -256,7 +270,7 @@ export function componentPages(project: Project, placements: Placement[]): Page[
         const dup = duplicateNotes(scan.duplicates, e)
         if (e.inPlace || e.id === "themes") return dup.length ? { ...e, findings: [...(e.findings ?? []), ...dup] } : e
         const files = screenFiles.get(e.id)
-        const off = driftNotes(drift, components, files ? undefined : e.where, files, fixed)
+        const off = driftNotes(drift, components, files ? undefined : e.where, files, fixed).filter((n) => !(n.check === "theme-button-corners" && decidedButtons.includes(n.where ?? "")))
         // the linter reports the same typed value ("text-[10px]" hardcodes…): it is said once, as what it is. That
         // holds once the value is fixed on the canvas from the Theme too: the linter's copy of it leaves with it,
         // or a colour just aligned with the theme would come back as a lint finding with nothing left to point at.

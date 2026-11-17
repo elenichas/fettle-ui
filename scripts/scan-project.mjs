@@ -470,13 +470,15 @@ for (const [f, text] of Object.entries(src)) {
 // something opened (setStayOpen(true)), or an app event. The flows canvas cites these, so a rescan can tell
 // which steps of a flow changed and which transitions no flow covers yet.
 const openers = (config.navigation?.also ?? []).join("|")
-const NAV = new RegExp(`\\b(set[A-Z]\\w*)\\(\\s*"([\\w-]+)"\\s*\\)|\\b(set\\w*Open${openers ? "|" + openers : ""})\\(true\\)|new Event\\("([\\w:-]+)"\\)`, "g")
+const NAV = new RegExp(`\\b(set[A-Z]\\w*)\\(\\s*"([\\w-]+)"\\s*\\)|\\b(set\\w*Open${openers ? "|" + openers : ""})\\(true\\)|new Event\\("([\\w:-]+)"\\)|\\b(navigate|router\\.push|router\\.replace)\\(\\s*["'](/[^"'?#]*)["']`, "g")
 const navigation = []
 for (const [f, text] of Object.entries(src)) {
   if (!f.endsWith(".tsx")) continue
   for (const m of text.matchAll(NAV)) {
     const line = lineOf(text, m.index)
-    const call = m[1] ? `${m[1]}("${m[2]}")` : m[3] ? `${m[3]}(true)` : `event ${m[4]}`
+    // going to another page by its address (React Router's navigate("/x"), Next's router.push("/x")) is a transition
+    // too: the commonest one in an app with routes
+    const call = m[1] ? `${m[1]}("${m[2]}")` : m[3] ? `${m[3]}(true)` : m[5] ? `${m[5]}("${m[6]}")` : `event ${m[4]}`
     navigation.push({ call, file: rel(f), line, inside: insideOf(rel(f), line) })
   }
 }

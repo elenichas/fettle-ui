@@ -8,8 +8,14 @@ import { type RepoStatus, packagesOfRepo } from "../repo-status.ts"
 import { live } from "./http.ts"
 import { appliedList } from "./send/records.ts"
 
-/** Rescans a project (scripts/scan-project.mjs). */
-const scan = (id: string) => run(process.execPath, [path.join(root, "scripts/scan-project.mjs"), id], { cwd: root, timeout: 60_000 })
+/**
+ * Rescans a project (scripts/scan-project.mjs), then reads its screens again: a route main gained is a screen the
+ * canvas must show, and one it lost must leave (scripts/onboard/refresh-routes.mjs; a React Router app only, no AI).
+ */
+const scan = async (id: string) => {
+  await run(process.execPath, [path.join(root, "scripts/scan-project.mjs"), id], { cwd: root, timeout: 60_000 })
+  await run(process.execPath, [path.join(root, "scripts/onboard/refresh-routes.mjs"), id], { cwd: root, timeout: 30_000 }).catch(() => {})
+}
 /** The commit the project's scan.json was made at. */
 export const scannedCommit = (id: string) => {
   try {

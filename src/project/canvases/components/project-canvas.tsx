@@ -7,7 +7,7 @@ import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "../../model/types"
-import { componentPages, newFromMain } from "./pages"
+import { componentPages, newFromMain, newScreens } from "./pages"
 import { ProjectFrame, withOtherWidths, type FrameA11y } from "../../frames/project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "../../shell/project-toolbar"
 import { DetailPanel, type PanelTab } from "../../panel/detail-panel"
@@ -30,8 +30,8 @@ import type { SendCandidate } from "../../shell/send-menu"
 import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "../flows/flows"
 import type { CanvasId } from "../../shell/canvas-switch"
-import { buttonGroups, groupId, isGroup, useConsolidation } from "../../fixes/consolidate"
-import { ConsolidatePanel } from "../../panel/consolidate-panel"
+import { isGroup, readPlan, useConsolidation } from "../../fixes/consolidate"
+import { useButtonsChange } from "../../fixes/buttons-change"
 import { useWorkspace } from "../../model/workspace"
 import { scopeOf } from "../../fixes/scope"
 import { draftCodes, useDraftCodes } from "../../model/draft-codes"
@@ -97,7 +97,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const workspace = useWorkspace(manifest.id)
   // nor is what a component's or a screen's fix no longer has (draft-codes.ts): the Theme counts those too
   const fixCodes = useDraftCodes(manifest.id)
-  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list, workspace, fixCodes])
+  // nor is a button built on a screen, once it was decided what it becomes (consolidate.ts)
+  const buttonsDecided = JSON.stringify(readPlan(manifest.id).choices)
+  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list, workspace, fixCodes, buttonsDecided])
   const pageOf = (id: string) => pages.find((p) => p.sections.some((s) => s.entries.some((e) => e.id === id)))
   const [pageId, setPageId] = useState(() => (focusEntry && pageOf(focusEntry)?.id) || routePage || pages[0].id)
   /** An entry to select and zoom to once its page is on screen. */
@@ -153,8 +155,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const decisions = useDecisions(manifest.id)
   const dispositions = useDispositions(manifest.id)
   const consolidation = useConsolidation(manifest.id)
-  const groups = useMemo(() => buttonGroups(project), [project])
   const outbox = useOutbox(manifest.id)
+  // what was decided for the buttons built on screens goes to the repo as one change (fixes/buttons-change.ts)
+  useButtonsChange(project, consolidation.plan, outbox)
   // merges made on the canvas (variants of a component, duplicate components), and the merge view for duplicates
   const { merges, set: setMerge } = useMerges(manifest.id)
   const mKey = mergesKey(merges)
@@ -314,7 +317,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   /** The fix row shows when there is a draft, manual edits, or you are about to make some. */
   const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && tool === "edit")
 
-  const incoming = useMemo(() => new Set((newFromMain(project)?.entries.map((e) => e.id) ?? []).filter((id) => !placements.get(id))), [project, placements])
+  const incoming = useMemo(() => new Set([...(newFromMain(project)?.entries.map((e) => e.id) ?? []).filter((id) => !placements.get(id)), ...newScreens(project)]), [project, placements])
   const libraryFiles = project.config.library ?? []
   const statusFor = (e: Entry): Status =>
     statusOf({
@@ -752,7 +755,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     offset={moves.offsets[e.id]}
                     onDrag={(ev) => startDrag(ev, view.get().z, moves.offsets[e.id], (o) => moves.set(e.id, o), moves.commit)}
                     overlap={overlapping.get(e.id)?.map(entryTitle)}
-                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), showOriginal, setShowOriginal, setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
+                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), showOriginal, setShowOriginal, setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review" || incoming.has(e.id), version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
                     onResponsive={onResponsive}
@@ -771,6 +774,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       <ProjectToolbar
         project={project}
         pages={pages}
+        fresh={Object.fromEntries(pages.map((pg) => [pg.id, pg.sections.reduce((n, s) => n + s.entries.filter((e) => statusFor(e) === "incoming").length, 0)]))}
         page={page}
         setPage={(id) => (setIsolate([]), setPageId(id))}
         reviewCount={reviewCount}
@@ -809,7 +813,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend clearOfPanel={!!selectedEntry} />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
-      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
+      {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} screens={newScreens(project).length} onReview={project.changes.added.length ? () => setPageId((reviewPage ?? pages.find((p) => p.sections.some((sec) => sec.entries.some((e) => incoming.has(e.id)))) ?? page).id) : undefined} />}
 
       {isoEntry && (
         <div className="left-chrome right-panel top-canvas pointer-events-none absolute flex justify-center transition-[left] duration-200">
@@ -848,24 +852,11 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       )}
 
       <AnimatePresence>
-        {selectedEntry && isGroup(selectedEntry.id) && groups.some((g) => groupId(g.kind) === selectedEntry.id) && (
-          <ConsolidatePanel
-            key="consolidate"
-            project={project}
-            entry={selectedEntry}
-            group={groups.find((g) => groupId(g.kind) === selectedEntry.id)!}
-            consolidation={consolidation}
-            confirmed={["merge", "approved"].includes(decisions.get(selectedEntry.id)?.status ?? "")}
-            setConfirmed={(on, note, keepAll) => decisions.set(selectedEntry.id, on ? (keepAll ? "approved" : "merge") : null, on ? note : "")}
-            onClose={() => setSelected(null)}
-            applied={applied[draftKey(selectedEntry.id)]}
-            onAppliedChanged={refreshApplied}
-          />
-        )}
         {selectedEntry && !isGroup(selectedEntry.id) && (
           <DetailPanel
             key="panel"
             project={project}
+            consolidation={consolidation}
             entry={selectedEntry}
             a11y={a11y[selectedEntry.id]}
             hasDraft={hasFix(selectedEntry.id)}

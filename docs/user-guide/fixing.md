@@ -135,26 +135,27 @@ Autofix copies the page's component and its local helpers, and sending writes th
 
 The **Overview** says how much of the app's buttons come from the library, and what would bring more in.
 
-**Buttons written by hand** are on **Review**, grouped by type. For each one the canvas draws it next to every
-variant of every library button and measures both: size, padding, corners, fill, text colour, border, type, shadow.
+**A button built on a screen** instead of taken from the app's shared button is asked about where it is: in that
+screen's Checks, in a card of its own, *What should the "Confirm" button be?* Each answer says what it does:
 
-- **Closest in the library** is the variant that measured nearest, with what choosing it changes ("changes its
-  padding, type"). *Use it* takes it; *Use the suggestions* takes every close one at once.
-- **Nothing in the library is close** means it is its own look: keep it, or make it a variant.
-- Once you choose, the line says what that choice changes, or that it looks identical.
+- **Use the shared Button**: it becomes the library's component, by rule, with no AI (the tag, its props and the
+  import). Classes that say where it sits (`shrink-0`, margins, position) are kept; the ones that gave it its look
+  are dropped.
+- **Make it a new shared component**: you name it, and Claude writes it when you send.
+- **Keep it as it is**: it is meant to be different, and stops being asked about.
+- **Remove it**.
 
-**Applying the plan.** A plain button with no states in code is replaced by an edit, with no AI: the tag, its props
-and the import. Classes that say where it sits (`shrink-0`, margins, position) are kept; the ones that gave it its
-look are dropped. A button whose classes depend on a condition, one that needs a new variant, and a removal go to
-Claude, and the panel says which.
+What was decided moves to **Decided**, with **Revert**, and leaves the Theme's count of button shapes. The decisions
+of every screen wait in **Send to repo** as one change, *Hand-written buttons*: there is nothing to confirm. The
+screen shows the result once it is sent.
 
-**What cannot be measured.** A button with no classes of its own, styled by a rule around it (`.toolbar button`),
-would be drawn bare out of place. The canvas says so instead of comparing something the app never shows.
+There is no Review page. A component that arrives with a commit on main shows on the **Components** page, first and
+marked **New**, and a banner says it arrived, with a button that goes to it.
 
 **Duplicates** the scan finds (two components with the same props) show in each one's Checks, on the Overview and in
 the Audit, with *Merge duplicates* (below).
 
-**Promote to the library** (Actions) moves a component out of a screen's file. It shows where the component is
+**Promote to the library** (the AI fix tab) moves a component out of a screen's file. It shows where the component is
 used, suggests the nearest library file, and warns when that file already has one of that name. Moving code between
 files uses AI. Once merged, the component is placed on the library page by itself.
 

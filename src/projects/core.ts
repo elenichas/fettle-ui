@@ -89,12 +89,33 @@ function reviewed(manifest: Manifest, flows: Flow[], r?: SetupReview): { manifes
 }
 
 
+/**
+ * The app's screens that no traced flow reaches: a route main gained since the flows were traced, or one the flows
+ * could not get to. Each is a screen of the app all the same, so it is on User flows and the Map, in a flow of its
+ * own that says so, shown directly (not reached by pressing through the others) until the flows are traced again.
+ */
+function withUnreached(flows: Flow[], setup?: ProjectSetup): Flow[] {
+  if (!flows.length) return flows
+  const reached = new Set(flows.flatMap((fl) => fl.screens).flatMap((s) => [s.component, s.drive.length ? undefined : s.base, `screen-${s.id}`, s.id === "home" ? "screen-app" : undefined]))
+  const missing = (setup?.screens ?? []).filter((s) => s.route && !reached.has(s.component) && !reached.has(s.id))
+  if (!missing.length) return flows
+  return [
+    ...flows,
+    {
+      id: "not-in-a-flow",
+      title: "Not in a flow yet",
+      goal: "Screens no traced flow reaches: new from main, or that the flows could not get to. Each is shown on its own. Trace the flows again to connect them.",
+      screens: missing.map((s) => ({ id: s.id.replace(/^screen-/, ""), title: s.title && s.title !== s.route ? s.title : (s.component ?? s.route!), base: s.id, drive: [], ...(s.component ? { component: s.component } : {}) })),
+    },
+  ]
+}
+
 type Files = { config: ProjectConfig; scan: Scan; changes?: Changes; manifest: Manifest; flows?: Flow[]; setup?: ProjectSetup; previews: () => Promise<PreviewModule> }
 /** One project from its files: the manifest kept current with the scan, and the person's setup review applied. */
 export function buildProject(f: Files): Project {
   const scan = f.scan
   const raw = current(f.manifest, scan as { moved?: Record<string, number> })
-  const rawFlows = f.flows ?? []
+  const rawFlows = withUnreached(f.flows ?? [], f.setup)
   const setup: ProjectSetup | undefined = f.setup && {
     ...f.setup,
     all: {

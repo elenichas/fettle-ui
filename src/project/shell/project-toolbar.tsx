@@ -29,6 +29,8 @@ export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 type Props = {
   project: Project
   pages: Page[]
+  /** How many components that arrived from main, not looked at yet, each page holds: its tab gets a dot. */
+  fresh?: Record<string, number>
   page: Page
   setPage: (id: string) => void
   /** Items on the Review page still waiting for a decision. */
@@ -102,6 +104,14 @@ export function ProjectToolbar(p: Props) {
     >
       {pg.title}
       {badge}
+      {/* something arrived from main on this page and was not looked at yet: the New badge's colour, as a dot */}
+      {!!p.fresh?.[pg.id] && (
+        <span className="relative flex size-2" title={`${p.fresh[pg.id]} new from main on this page, not looked at yet`}>
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-incoming opacity-60 motion-reduce:hidden" />
+          <span className="relative inline-flex size-2 rounded-full bg-incoming" />
+          <span className="sr-only">{p.fresh[pg.id]} new from main</span>
+        </span>
+      )}
     </Button>
   )
   const current = VIEWPORT_OPTIONS.find((v) => v.id === p.viewport) ?? VIEWPORT_OPTIONS[0]

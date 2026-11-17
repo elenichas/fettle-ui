@@ -4,7 +4,7 @@ import path from "node:path"
 import { policyBrief } from "../../../src/project/fixes/policies.ts"
 import { loggedAi } from "../../ai.ts"
 import { applyDirect, directPlan } from "../../direct-fix.ts"
-import { type ManualEdit, draftPath, readManual } from "../../drafts.ts"
+import { type ManualEdit, draftPath, readManual, screenWhere } from "../../drafts.ts"
 import { applyMergeVariant, type MergeVariantOp } from "../../merge.ts"
 import { applyOps as applyRepoOps } from "../../ops.ts"
 import { applyPageDraft, isPage } from "../../page-draft.ts"
@@ -14,6 +14,20 @@ import type { LoadedProject } from "../../projects.ts"
 import { editLine } from "../../prompts.ts"
 import { projectConfig } from "./checks.ts"
 import type { SendItem } from "./state.ts"
+
+/**
+ * A screen's entry names no source (it is the app's own page): its page component is where its fix goes. Without
+ * this, a screen's fix read as "a new library component", and Claude moved the whole screen into the library.
+ */
+function withScreenSource(p: LoadedProject, body: SendItem): SendItem {
+  if (body.where || body.kind === "brief") return body
+  try {
+    const where = screenWhere(p, body.entry)
+    return where ? { ...body, kind: "fix", where } : body
+  } catch {
+    return body
+  }
+}
 
 function applyPrompt(p: LoadedProject, body: SendItem, branch: string, draft: string | null) {
   const library = projectConfig(p).library?.[0] ?? "the component library"
@@ -59,7 +73,8 @@ function editsPrompt(edits: ManualEdit[]) {
  * as it is (changes it proved, a fix that only changes code its file already declares, a page's own files); the rest
  * (instructions, visual edits, a fix that adds an import) is Claude's, and needs the Claude Code CLI.
  */
-export async function writeChange(p: LoadedProject, body: SendItem, bin: string | null, worktree: string, branch: string): Promise<{ summary: string; ai: boolean }> {
+export async function writeChange(p: LoadedProject, sent: SendItem, bin: string | null, worktree: string, branch: string): Promise<{ summary: string; ai: boolean }> {
+  const body = withScreenSource(p, sent)
   const draft = body.kind === "fix" || body.kind === "new" ? (fs.existsSync(draftPath(p.id, body.entry)) ? draftPath(p.id, body.entry) : null) : null
   const edits = body.edits ? readManual(p.id, body.entry) : []
   const claude = async (prompt: string) => {

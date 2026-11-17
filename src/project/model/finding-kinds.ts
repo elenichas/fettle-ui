@@ -25,7 +25,7 @@ export const KINDS: Record<FindingKind, { one: string; many: string; heading: st
 }
 
 /** The order kinds are listed in: what blocks the rest first. */
-export const KIND_ORDER: FindingKind[] = ["render", "a11y", "eye", "code", "theme", "review", "info"]
+const KIND_ORDER: FindingKind[] = ["render", "a11y", "eye", "code", "theme", "review", "info"]
 
 export function kindOf(n: Note): FindingKind {
   if (n.level === "info") return "info"

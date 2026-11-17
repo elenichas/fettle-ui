@@ -587,9 +587,11 @@ async function specimen(mod: PreviewModule, merges: Awaited<ReturnType<typeof lo
     // sample props (merging duplicates): the same for both, so they are compared like for like
     const sample = params.get("props")
     if (sample) return <Sample><C {...(JSON.parse(sample) as Record<string, unknown>)} /></Sample>
+    // no sample content yet: its own name as the words it shows (a badge with nothing in it is an empty shape)
+    const words = name.replace(/([a-z])([A-Z])/g, "$1 $2")
     return (
       <mod.AutoFrame>
-        <C />
+        <C label={words} title={words}>{words}</C>
       </mod.AutoFrame>
     )
   }

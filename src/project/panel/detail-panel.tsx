@@ -24,6 +24,10 @@ import type { ResponsiveResult } from "../model/responsive"
 import type { RoutingInfo } from "./panel-checks"
 import { VariantsTab } from "./variants-panel"
 import { scopeOf } from "../fixes/scope"
+import { buttonsIn, mainLook, type Consolidation } from "../fixes/consolidate"
+import { ScreenButtons } from "./screen-buttons"
+import { markFinding } from "../fixes/mark-finding"
+import { FindingLink, type Link } from "./finding-link"
 import { remainingIn, useFixCheck } from "./fix-remaining"
 import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "../fixes/merges"
 import { openMerge } from "./duplicate-merge"
@@ -65,6 +69,8 @@ type Props = {
   showOriginal: boolean
   setShowOriginal: (on: boolean) => void
   /** Which tab of the panel is open; kept by the canvas so it survives selecting another component. */
+  /** What was decided for the buttons built on screens (a screen's Checks asks, where the button is). */
+  consolidation: Consolidation
   panelTab: PanelTab
   setPanelTab: (t: PanelTab) => void
   /** The project's merges (merges.ts): the Variants tab makes and undoes them. */
@@ -276,6 +282,7 @@ export function DetailPanel(p: Props) {
   const open = openNotes.reduce((n, x) => n + (x.items?.reduce((c, i) => c + i.count, 0) || 1), 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
+  const [buttonLink, setButtonLink] = useState<Link | null>(null)
   const scope = scopeOf(project, entry)
 
   return (
@@ -348,6 +355,21 @@ export function DetailPanel(p: Props) {
           <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} />
         ) : panelTab === "checks" ? (
           <>
+          {/* a screen: the buttons built on it instead of taken from the library, each asked about here */}
+          {entry.pageFile && buttonsIn(project, entry.pageFile).length > 0 && (
+            <div className="mb-3 space-y-3">
+              <ScreenButtons
+                project={project}
+                buttons={buttonsIn(project, entry.pageFile)}
+                consolidation={p.consolidation}
+                point={(b, row) => {
+                  const note = b ? ({ level: "warn", check: "theme-button-corners", text: "", items: [{ value: (mainLook(b).cls.split(/\s+/).find((c) => /^rounded(-|$)/.test(c)) ?? ""), label: b.label, count: 1, files: [b.file], add: !/(^|\s)rounded(-|\s|$)/.test(mainLook(b).cls) }] } as Note) : null
+                  setButtonLink(note && row ? { from: row.getBoundingClientRect(), to: markFinding(entry.id, note) } : (markFinding(entry.id, null), null))
+                }}
+              />
+              <FindingLink link={buttonLink} />
+            </div>
+          )}
           {/* Autofix runs here, where the findings are: what it is doing, and why when it changed nothing */}
           {autofixBusy ? (
             <p className="text-muted-foreground mb-3 flex items-center gap-2 text-xs"><LoaderCircle className="size-3.5 animate-spin" /> Autofix is fixing it…</p>

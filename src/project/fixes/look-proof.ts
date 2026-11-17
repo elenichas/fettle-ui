@@ -92,8 +92,6 @@ export function distanceOf(diffs: Diff[]): number {
 }
 /** Close enough to suggest without being asked: the same colours and shape, with drift in spacing or type at most. */
 export const CLOSE = 3
-/** Near enough to offer: the same colours, a little further apart. Beyond this it is its own look. */
-export const NEAR = 5
 
 /** The library component, with these props, that measured closest to a button. */
 export type Closest = Proof & { component: string; props: Record<string, string>; distance: number }

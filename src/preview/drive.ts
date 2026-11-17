@@ -89,6 +89,51 @@ function press(el: HTMLElement) {
   el.click()
 }
 
+/** A value a field would accept, by what it asks for. */
+function sampleFor(el: HTMLInputElement | HTMLTextAreaElement): string {
+  const hint = `${el.getAttribute("autocomplete") ?? ""} ${el.name} ${el.id} ${el.labels?.[0]?.textContent ?? ""} ${el.getAttribute("placeholder") ?? ""}`.toLowerCase()
+  const type = el instanceof HTMLInputElement ? el.type : "text"
+  if (type === "email" || /e-?mail/.test(hint)) return "sam.rivera@example.com"
+  if (type === "password" || /password/.test(hint)) return "Sample-pass-123"
+  if (type === "tel" || /phone|mobile|tel\b/.test(hint)) return "555 0100"
+  if (type === "url" || /website|url/.test(hint)) return "https://example.com"
+  if (type === "number" || type === "range") return (el as HTMLInputElement).min || "1"
+  if (type === "date") return new Date().toISOString().slice(0, 10)
+  if (type === "time") return "10:00"
+  if (/company|organi[sz]ation/.test(hint)) return "Example Co"
+  if (/name/.test(hint)) return "Sam Rivera"
+  if (/zip|postal|postcode/.test(hint)) return "10001"
+  return "Sample"
+}
+
+/** Sets a field the way typing does, so the app's own state follows (React reads the native setter and the event). */
+function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
+  const proto = el instanceof HTMLInputElement ? HTMLInputElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLSelectElement.prototype
+  Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, value)
+  el.dispatchEvent(new Event("input", { bubbles: true }))
+  el.dispatchEvent(new Event("change", { bubbles: true }))
+}
+
+/**
+ * Before a form's button is pressed: every field the form requires and that is still empty gets a value it accepts.
+ * A person fills the form before sending it; without this the browser stops the press ("Please fill out this
+ * field"), the app stays where it is, and the next screen of a flow is never the one it names.
+ */
+function fillRequired(control: HTMLElement) {
+  const form = control.closest("form")
+  const submits = control.matches('button:not([type="button"]):not([type="reset"]), input[type="submit"]')
+  if (!form || !submits) return
+  for (const el of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) {
+    if (!el.required || el.disabled || !visible(el)) continue
+    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
+      const group = el.type === "radio" && el.name ? [...form.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(el.name)}"]`)] : [el]
+      if (!group.some((x) => x.checked)) el.click()
+    } else if (el instanceof HTMLSelectElement) {
+      if (!el.value) type(el, [...el.options].find((o) => o.value && !o.disabled)?.value ?? "")
+    } else if (!el.value) type(el, sampleFor(el))
+  }
+}
+
 /** Resolves once nothing on the page has changed for a moment: entrance animations are over. */
 function settled(quiet = 700, max = 6000) {
   return new Promise<void>((resolve) => {
@@ -169,6 +214,7 @@ export async function drive(steps: string[], onStep?: (i: number) => void): Prom
     if (!el) return { ok: false, done: i, wanted: step.replace(/^tab:/, "") }
     if (see) continue
     centre(el)
+    fillRequired(el)
     press(el)
     last = el
     // the next press once the page has stopped changing (not a fixed half second: most steps settle much sooner)

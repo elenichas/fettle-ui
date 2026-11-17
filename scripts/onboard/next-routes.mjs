@@ -73,7 +73,66 @@ export function linksIn(text) {
     const label = m[0].match(/\b(?:label|name|title):\s*["']([^"']+)["']/)?.[1]
     if (label) out.push({ to: m[1] || "/", label })
   }
+  // a button, or a form's submit button, whose handler goes to a page: navigate("/x"), router.push("/x")
+  for (const m of text.matchAll(/\b(navigate|router\.push|router\.replace)\(\s*["'](\/[^"'#?]*)["']/g)) {
+    const label = pressedFor(text, m.index)
+    // (the call is kept as the scan writes it, so the Map can say the step is still in the code)
+    if (label) out.push({ to: m[2] || "/", label, call: `${m[1]}("${m[2]}")` })
+  }
   return out
+}
+
+/** Where an opening tag ends: its ">" outside any {…} and string (an arrow in a handler, () => x, is not the end). */
+function tagEnds(text, from) {
+  let depth = 0
+  let quote = ""
+  for (let i = from; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (c === quote) quote = ""
+    } else if (c === '"' || c === "'" || c === "`") quote = c
+    else if (c === "{") depth++
+    else if (c === "}") depth--
+    else if (c === ">" && depth === 0) return i
+  }
+  return -1
+}
+/** Every <button> and <Button> in a file: where it starts, its attributes, and the words on it. */
+function buttonsIn(text) {
+  const out = []
+  for (const m of text.matchAll(/<(button|Button)(?=[\s>])/g)) {
+    const end = tagEnds(text, m.index)
+    if (end < 0 || text[end - 1] === "/") continue
+    const close = text.indexOf(`</${m[1]}>`, end)
+    if (close < 0) continue
+    const attrs = text.slice(m.index + m[0].length, end)
+    out.push({ from: m.index, attrs, label: attrs.match(/aria-label=["']([^"']+)["']/)?.[1] ?? plain(text.slice(end + 1, close)) })
+  }
+  return out
+}
+/**
+ * The words on the control that runs the code at `at`: the button whose onClick holds it, or, when it is in a
+ * function, the button that calls that function, or the submit button of the form that does.
+ */
+function pressedFor(text, at) {
+  const buttons = buttonsIn(text)
+  // written in the button itself: onClick={() => navigate("/x")}
+  const inTag = buttons.find((b) => at > b.from && at < b.from + b.attrs.length + 8)
+  if (inTag?.label) return inTag.label
+  // in a function: who calls it
+  const before = text.slice(0, at)
+  const fn = [...before.matchAll(/(?:function\s+(\w+)\s*\(|(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>)/g)].pop()
+  const name = fn?.[1] ?? fn?.[2]
+  if (!name) return null
+  const by = buttons.find((b) => new RegExp(`onClick=\\{\\s*(?:\\(\\)\\s*=>\\s*)?${name}\\b`).test(b.attrs))
+  if (by?.label) return by.label
+  const form = new RegExp(`<form\\b[^>]*onSubmit=\\{\\s*(?:\\(?\\w*\\)?\\s*=>\\s*)?${name}\\b`).exec(text)
+  if (!form) return null
+  const end = text.indexOf("</form>", form.index)
+  const inside = buttons.filter((b) => b.from > form.index && (end < 0 || b.from < end))
+  // the form's submit button: the one that says so, else its last button that is not type="button"
+  const submit = inside.find((b) => /type=["']submit["']/.test(b.attrs)) ?? inside.filter((b) => !/type=["']button["']/.test(b.attrs)).pop()
+  return submit?.label || null
 }
 
 /** The repo's own files a file imports ("@/x", "./x"), one level: links often live in a component the page renders. */
@@ -100,7 +159,7 @@ export function linkFlows(repo, config, routes, blocked = new Set()) {
   for (const r of shown) {
     const files = [r.page, ...r.layouts]
     const all = [...new Set([...files, ...files.flatMap((f) => localImports(repo, config, f))])]
-    const links = all.flatMap((f) => linksIn(read(path.join(repo, f))))
+    const links = all.flatMap((f) => linksIn(read(path.join(repo, f))).map((l) => ({ ...l, file: f })))
     // a link the drive could not press (shown only when signed in, say) is not a way to its page: it usually sits in a
     // shared layout, so it is set aside wherever it appears
     edges.set(r.path, links.filter((l, i) => l.to !== r.path && links.findIndex((x) => x.to === l.to) === i && !blocked.has(`${l.label}>${l.to}`)))
@@ -127,7 +186,7 @@ export function linkFlows(repo, config, routes, blocked = new Set()) {
     const queue = [root]
     while (queue.length) {
       const at = queue.shift()
-      for (const l of edges.get(at) ?? []) if (byPath.has(l.to) && !parent.has(l.to)) (parent.set(l.to, { from: at, label: l.label }), queue.push(l.to))
+      for (const l of edges.get(at) ?? []) if (byPath.has(l.to) && !parent.has(l.to)) (parent.set(l.to, { from: at, label: l.label, ...(l.call ? { via: { file: l.file, call: l.call } } : {}) }), queue.push(l.to))
     }
     const reached = [...parent.keys()].filter((p) => !seen.has(p))
     if (reached.length < 2 && root !== "/") break
@@ -148,7 +207,7 @@ export function linkFlows(repo, config, routes, blocked = new Set()) {
       id: `pages-${root === "/" ? "home" : root.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase()}`,
       title: `From ${title(root)}`,
       goal: `The pages reachable from ${title(root)} by pressing links (read from the code, no AI).`,
-      screens: reached.slice(0, 10).map((p) => ({ id: screenIdOf(p).replace(/^screen-/, "") || "home", title: title(p), base: screenIdOf(root), drive: drive(p), ...(parent.get(p) ? { action: `Press “${parent.get(p).label}”`, edges: path(p) } : {}) })),
+      screens: reached.slice(0, 10).map((p) => ({ id: screenIdOf(p).replace(/^screen-/, "") || "home", title: title(p), base: screenIdOf(root), drive: drive(p), ...(byPath.get(p).component ? { component: byPath.get(p).component } : {}), ...(parent.get(p)?.via ? { via: parent.get(p).via } : {}), ...(parent.get(p) ? { action: `Press “${parent.get(p).label}”`, edges: path(p) } : {}) })),
       exits: [...new Set(reached.flatMap((p) => (edges.get(p) ?? []).filter((l) => !byPath.has(l.to)).map((l) => JSON.stringify({ from: screenIdOf(p).replace(/^screen-/, "") || "home", label: l.label, to: `${l.to} · not shown: ${routes.find((r) => r.path === l.to)?.server ? "loads its data on the server" : "not a page of this app"}` }))))].map((x) => JSON.parse(x)),
     })
   }

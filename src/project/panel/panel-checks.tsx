@@ -346,7 +346,8 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
 
   let body: React.ReactNode
   if (!fixed) {
-    const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition })
+    // (on a screen, a button built there is asked about in its own card, above: not listed again as a corner to fix)
+    const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
     // the Theme entry: what breaks the theme, from the scan, fixed on the canvas or not (theme-align-panel.tsx)
     const drift = entry.id === "themes" ? themeDriftNow(project).filter((n) => !disposition(n.text)) : []
     const themeView = drift.length ? (
@@ -403,7 +404,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     // stays until a person settles it.
     const live = openFindings({ entry: { ...entry, findings: [] }, result: a11y?.draft, disposition })
     const { kept, resolved, introduced } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
-    const open = [...live, ...[...kept, ...introduced].filter((n) => !disposition(n.text))]
+    const open = [...live, ...[...kept, ...introduced].filter((n) => !disposition(n.text))].filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
     body = (
       <div className="space-y-3">
         {draftNotes === null && <p className="text-muted-foreground text-xs">Re-checking the fix…</p>}

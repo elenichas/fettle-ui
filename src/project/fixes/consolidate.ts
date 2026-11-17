@@ -9,17 +9,24 @@
 import { useCallback, useMemo } from "react"
 import { readStored, useStored } from "../model/store"
 import type { Project } from "@/projects"
-import type { Entry, Note, Page } from "../model/types"
 import { storageKey } from "@/lib/storage"
 
 export type RawButton = Project["scan"]["rawButtons"][number]
 type Look = RawButton["looks"][number]
 
 /** A match's props as plain strings (the scan's JSON types them per button). */
-export const matchProps = (b: RawButton) => ({ ...(b.match?.props ?? {}) }) as Record<string, string>
+const matchProps = (b: RawButton) => ({ ...(b.match?.props ?? {}) }) as Record<string, string>
 export const buttonKey = (b: { file: string; line: number }) => `${b.file}:${b.line}`
 export const groupId = (kind: string) => `buttons~${kind.toLowerCase().replace(/\W+/g, "-")}`
 export const isGroup = (id: string) => id.startsWith("buttons~")
+/** The one change the decisions about hand-written buttons go to the repo as (Send to repo lists it once). */
+export const BUTTONS_CHANGE = "buttons~hand-written"
+/** The library component a hand-written button would become: the one the scan matched, else the library's button. */
+export const libraryFor = (project: Project, b: RawButton): { component: string; props: Record<string, string> } | null => {
+  if (b.match) return { component: b.match.component, props: matchProps(b) }
+  const lib = (project.scan.libraryButtons as Array<{ name: string }>)[0]
+  return lib ? { component: lib.name, props: {} } : null
+}
 
 /** What a hand-written button becomes. */
 export type Choice =
@@ -98,25 +105,6 @@ export const primitiveName = (kind: string) =>
     .join("")
 
 /** What the canvas would do with a button if you asked it: the library match, else a new primitive for the group. */
-/**
- * The suggested choice for one hand-written button, following the project's consolidation policy:
- * - library-first: the matching library component (a new variant if only the look differs); else a new component
- *   when three or more buttons share the shape; else keep it
- * - variants: as above, but a button with no match becomes a variant of the library component most of its group uses
- */
-export function suggest(b: RawButton, g: ButtonGroup, policy = "library-first"): Choice {
-  const m = b.match
-  if (m) return m.exact ? { action: "replace", component: m.component, props: matchProps(b) } : { action: "replace", component: m.component, props: matchProps(b), addVariant: lookName(mainLook(b)) }
-  if (policy === "variants") {
-    const counts = new Map<string, number>()
-    for (const x of g.buttons) if (x.match) counts.set(x.match.component, (counts.get(x.match.component) ?? 0) + 1)
-    const top = [...counts].sort((a, z) => z[1] - a[1])[0]?.[0]
-    if (top) return { action: "replace", component: top, props: {}, addVariant: lookName(mainLook(b)) }
-  }
-  if (g.kind === "Other" || g.buttons.length < 3) return { action: "keep" }
-  return { action: "new", name: primitiveName(g.kind), variant: lookName(mainLook(b)) }
-}
-
 export function describe(c: Choice | undefined): string {
   if (!c) return "Not decided"
   if (c.action === "keep") return "Keep as it is"
@@ -127,7 +115,7 @@ export function describe(c: Choice | undefined): string {
 }
 
 /** What the plan leaves the repo with, for one group: "9 buttons → ListRow with 4 variants". */
-export function outcome(g: ButtonGroup, plan: Plan) {
+function outcome(g: ButtonGroup, plan: Plan) {
   const picks = g.buttons.map((b) => plan.choices[buttonKey(b)])
   const decided = picks.filter(Boolean).length
   const targets = new Map<string, Set<string>>()
@@ -145,39 +133,8 @@ export function outcome(g: ButtonGroup, plan: Plan) {
   }
 }
 
-/* ───────────────────────── canvas entries ───────────────────────── */
-
-const GROUPS_SECTION = "Hand-written buttons · by type"
-
-/** One Review entry per button type, in place of a single wall of every button. */
-export function withButtonGroups(project: Project, pages: Page[]): Page[] {
-  const groups = buttonGroups(project)
-  if (!groups.length) return pages
-  const entries: Entry[] = groups.map((g) => {
-    const matched = g.buttons.filter((b) => b.match?.exact).length
-    const near = g.buttons.filter((b) => b.match && !b.match.exact).length
-    const lib = [...new Set(g.buttons.map((b) => b.match?.component).filter(Boolean))].join(", ")
-    const findings: Note[] = [
-      g.looks.length > 1
-        ? { level: "issue", text: `${g.buttons.length} buttons written by hand in ${g.looks.length} different looks (${g.looks.map((l) => `${l.name} ×${l.buttons.length}`).join(", ")}). Decide which are real variants and which are copies.` }
-        : { level: "warn", text: `${g.buttons.length} button${g.buttons.length > 1 ? "s" : ""} written by hand, all with the same look.` },
-      ...(g.stateful.length ? [{ level: "info" as const, text: `${g.stateful.length} change look with a condition in the code. Those looks are states of one button (shown side by side), not separate buttons.` }] : []),
-      ...(matched ? [{ level: "info" as const, text: `${matched} already look like a library ${lib} variant and can be replaced with it as it is.` }] : []),
-      ...(near ? [{ level: "info" as const, text: `${near} have the shape of a library ${lib} but a look it has no variant for: pick an existing variant, or add one.` }] : []),
-      ...(!lib ? [{ level: "info" as const, text: "The library has no component of this shape. Combining them into a new one would give every screen the same version." }] : []),
-    ]
-    return { id: groupId(g.kind), title: `${g.kind}s · ${g.buttons.length} hand-written, ${g.looks.length} look${g.looks.length > 1 ? "s" : ""}`, confidence: "rendered", w: 1180, findings }
-  })
-  const blurb = "Every <button> written outside the library, grouped by type. Each row is one button with its states; the right side shows what your decision turns it into."
-  return pages.map((p) =>
-    p.kind !== "review"
-      ? p
-      : {
-          ...p,
-          sections: [{ title: GROUPS_SECTION, blurb, entries }, ...p.sections.map((s) => ({ ...s, entries: s.entries.filter((e) => e.id !== "drift-buttons") })).filter((s) => s.entries.length)],
-        },
-  )
-}
+/** The buttons built in a file (a screen's own page file) instead of taken from the library. */
+export const buttonsIn = (project: Project, file: string | undefined): RawButton[] => (file ? project.scan.rawButtons.filter((b) => b.file === file) : [])
 
 /* ───────────────────────── for the repo ───────────────────────── */
 

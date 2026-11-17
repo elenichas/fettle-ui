@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
  * Shown when the last rescan brought in commits from main that have not been looked at yet,
  * and while a pull or rescan is in flight (the canvas reloads with the new scan when it lands).
  */
-export function UpdateBanner({ project, changes, onReview }: { project: string; changes: Changes; /** Opens the Review page; left out when there is nothing on it (the commit only changed files). */ onReview?: () => void }) {
+export function UpdateBanner({ project, changes, onReview, screens = 0 }: { project: string; changes: Changes; /** how many of what arrived are new screens (the rest are components) */ screens?: number; /** Goes to what arrived (the new components, on the Components page); left out when the commit only changed files. */ onReview?: () => void }) {
   const key = storageKey("seen", project)
   const [seen, setSeen] = useState(() => {
     try {
@@ -58,7 +58,7 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
       <GitCommitHorizontal className="size-4 shrink-0 text-info" />
       <span className="min-w-0">
         <b>{changes.commits.length === 1 ? "New commit on main" : `${changes.commits.length} new commits on main`}</b> · “{first.subject}” by {first.author}
-        <span className="text-muted-foreground"> · {n ? `${n} new component${n > 1 ? "s" : ""} to review` : `${changes.changedFiles.length} files changed`}</span>
+        <span className="text-muted-foreground"> · {n ? `${[n - screens > 0 ? `${n - screens} new component${n - screens > 1 ? "s" : ""}` : "", screens ? `${screens} new screen${screens > 1 ? "s" : ""}` : ""].filter(Boolean).join(" and ")}` : `${changes.changedFiles.length} files changed`}</span>
       </span>
       {onReview && (
         <Button size="compact"
@@ -68,7 +68,7 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
           }}
           className="ml-1 text-xs"
         >
-          Review
+          Show {n === 1 ? "it" : "them"}
         </Button>
       )}
       <Button variant="quiet" size="icon-compact" onClick={dismiss} aria-label="Dismiss">

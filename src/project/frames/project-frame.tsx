@@ -9,7 +9,6 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { labelScaleCss, useViewValue, type ViewStore } from "@/canvas/canvas"
 import { PENDING, openFindings, type Status } from "../model/review-model"
-import { KINDS, kindOf, KIND_ORDER } from "../model/finding-kinds"
 import { Badges } from "../canvases/components/badges"
 import type { EditChange, ManualEdit, Picked } from "../model/manual"
 import type { Tool } from "@/preview/measure"
@@ -131,39 +130,6 @@ function InfoTip({ lines }: { lines: string[] }) {
         ))}
       </span>
     </span>
-  )
-}
-
-/** The review's notes under a component (not its code lint: that is in the Checks tab), grouped by kind under a heading that says what they are. */
-function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>; maxWidth: number }) {
-  // code lint and what is off the theme are only counted on the card (its chip); the lines themselves are in the
-  // Checks tab, nor what is said about how the preview was made: that is the info icon next to the name
-  const groups = KIND_ORDER.filter((k) => k !== "code" && k !== "theme" && k !== "info")
-    .map((k) => ({ k, list: notes.filter((n) => kindOf(n) === k) }))
-    .filter((g) => g.list.length)
-  if (!groups.length) return null
-  return (
-    <div className="mt-5 space-y-4" style={{ maxWidth }}>
-      {groups.map(({ k, list }) => (
-        <section key={k}>
-          <h4 className="text-muted-foreground mb-1.5 text-ui font-semibold tracking-wider uppercase" title={KINDS[k].hint}>
-            {KINDS[k].heading}
-            {` · ${list.length}`}
-          </h4>
-          <ul className="space-y-2.5">
-            {list.map((f, i) => {
-              const L = LEVEL_ICON[f.level]
-              return (
-                <li key={i} className="flex gap-2.5 text-lg leading-snug">
-                  <L.icon className={cn("mt-0.5 size-4.5 shrink-0", L.className)} />
-                  <span>{f.text.replace(/^Lint: |^Consistency: /, "")}</span>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
   )
 }
 
@@ -339,7 +305,6 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
           <CircleCheck className="mt-0.5 size-4.5 shrink-0" /> The review&apos;s notes were closed by the fix merged in {reviewClosed}.
         </p>
       )}
-      {!!entry.findings?.length && !reviewClosed && <CardNotes notes={entry.findings} maxWidth={Math.max(width, 380)} />}
     </div>
   )
 }
