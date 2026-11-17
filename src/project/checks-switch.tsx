@@ -4,9 +4,8 @@
  */
 import { useState } from "react"
 import { Accessibility } from "lucide-react"
-import { cn } from "@/lib/utils"
 import { storageKey } from "@/lib/storage"
-import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
 
 const KEY = (canvas: string) => storageKey(canvas, "checks")
 
@@ -31,18 +30,13 @@ export function useChecksShown(canvas: "flows" | "map"): [boolean, (on: boolean)
 
 export function ChecksSwitch({ on, set }: { on: boolean; set: (on: boolean) => void }) {
   return (
-    <Button variant="ghost" size="sm"
-      role="switch"
-      aria-checked={on}
-      onClick={() => set(!on)}
+    <label
+      className="hover:bg-accent flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-medium"
       title={on ? "Hide the results of the checks on the screens" : "Show the results of the checks on each screen (accessibility issues, and what to look at by eye)"}
-      
     >
       <Accessibility className="size-4" aria-hidden="true" />
       Checks
-      <span className={cn("relative h-4 w-7 rounded-full transition-colors", on ? "bg-foreground" : "bg-muted-foreground/40")} aria-hidden="true">
-        <span className={cn("absolute top-0.5 size-3 rounded-full bg-card shadow transition-[left]", on ? "left-3.5" : "left-0.5")} />
-      </span>
-    </Button>
+      <Switch checked={on} onCheckedChange={set} aria-label="Show the checks on the screens" />
+    </label>
   )
 }

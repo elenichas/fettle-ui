@@ -59,7 +59,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
     // the project's rulebook is a sheet down the side of the window, not a small menu: fifteen policies need the room
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="sm" tooltip="What the canvas fixes, and how this project fixes it">
+        <Button variant="ghost" size="toolbar" tooltip="What the canvas fixes, and how this project fixes it">
           <BookOpenCheck /> <span className="max-2xl:sr-only">Fix guide</span>
           {!!changed && <Badge variant="neutral" className="px-1.5 tabular-nums">{changed} set</Badge>}
         </Button>

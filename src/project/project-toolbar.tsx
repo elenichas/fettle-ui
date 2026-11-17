@@ -94,7 +94,7 @@ export function ProjectToolbar(p: Props) {
   const library = p.pages.filter((pg) => pg.kind !== "review")
   const review = p.pages.find((pg) => pg.kind === "review")
   const tab = (pg: Page, badge: ReactNode) => (
-    <Button variant="ghost" size="sm"
+    <Button variant="ghost" size="toolbar"
       key={pg.id}
       onClick={() => p.setPage(pg.id)}
       aria-current={pg.id === p.page.id ? "page" : undefined}
@@ -197,7 +197,7 @@ function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" tooltip="Theme, widths and what the frames show">
+        <Button variant="ghost" size="toolbar" tooltip="Theme, widths and what the frames show">
           {icon} <span className="max-2xl:sr-only">View</span>
         </Button>
       </PopoverTrigger>
@@ -237,7 +237,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" tooltip="Export the decisions, or clear them">
+        <Button variant="ghost" size="toolbar" tooltip="Export the decisions, or clear them">
           <ListChecks /> <span className="max-2xl:sr-only">Decisions</span>
           <Badge variant="neutral" className="px-1.5 tabular-nums">{n}</Badge>
         </Button>

@@ -54,11 +54,13 @@ What needs what:
 
 ```
 src/
-  canvas/canvas.tsx     the pan-and-zoom surface the project canvases are drawn on
+  canvas/               the pan-and-zoom surface, presence, selection sparks
+  components/ui/        shadcn/ui components, with Fettle UI's variants (docs/theme.md)
+  components/confirm    confirmation and question dialogs
   project/              the project canvas: routes, Overview, Components, User flows, Map, Audit
   projects/<id>/        each onboarded project's scan, flows and decisions
   preview/              the page each preview frame loads (a project's component or screen)
-  lib/                  a11y checks, utils
+  lib/                  a11y checks, theme (light/dark), tones, storage, utils
 scripts/                scanning and onboarding (scan-project, onboard/)
 tools/ui-lint/          the design-system linter
 ```
