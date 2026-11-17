@@ -86,7 +86,7 @@ offers *Copy a brief instead*, and visual edits go out with the decisions.
   on purpose; the rules do not run there.
 
 Every rule change is run against real files from four repos (`src/project/__fixtures__/autofix`,
-`npm run test:unit`), so a change in what Autofix produces is a diff to read before it reaches a repo.
+`npm test`), so a change in what Autofix produces is a diff to read before it reaches a repo.
 
 ## What Autofix will not do
 

@@ -68,11 +68,10 @@ export default defineConfig({
       // empty stand-in (vite.canvas.ts, "\0canvas-missing-repo"), and the names its drafts and sample content import
       // from it are undefined instead of a build error. Our own code is still type-checked by tsc -b before this.
       shimMissingExports: true,
-      // the canvas (every route), the frames' page, and the redirect for old project.html links
+      // the canvas (every route) and the page each preview frame loads
       input: {
         main: path.resolve(import.meta.dirname, "index.html"),
         preview: path.resolve(import.meta.dirname, "preview.html"),
-        project: path.resolve(import.meta.dirname, "project.html"),
       },
     },
   },

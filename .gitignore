@@ -1,12 +1,15 @@
+# dependencies and build output
 node_modules
 dist
 *.tsbuildinfo
-.vercel
-.netlify
+
+# local canvas state, per-project package bundles and agent exports
 .canvas
 .canvas-deps/
-# Export for agents (Audit canvas)
 exports
+
+# Claude Code worktrees
+.claude/worktrees/
 
 # macOS folder metadata
 .DS_Store

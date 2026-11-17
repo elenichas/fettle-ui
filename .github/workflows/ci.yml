@@ -18,4 +18,6 @@ jobs:
       # typecheck + build the site
       - run: npm run build
       # pure logic of the project canvas, on hand-written fixtures
-      - run: npm run test:unit
+      - run: npm test
+      # the app keeps to its own theme: no raw colours
+      - run: npm run lint:ui

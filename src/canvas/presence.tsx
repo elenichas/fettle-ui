@@ -1,6 +1,6 @@
 /**
  * Multiplayer presence on the canvases: who else is here, their pointers, and the frame each has selected, live.
- * Model and server: src/project/presence-model.ts, vite.presence.ts. Plan: docs/plans/proposed-features/06-multiplayer.md
+ * Model and server: src/project/presence-model.ts, vite.presence.ts. How to use it: docs/user-guide/sharing.md
  *
  * Works only with the dev server (the HMR socket carries it); a built canvas has no socket and shows nothing.
  */

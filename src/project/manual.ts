@@ -113,7 +113,7 @@ export function describeEdit(e: ManualEdit): string {
   return [...styles, ...(e.text !== undefined ? [`text “${e.text}”`] : [])].join("; ")
 }
 
-/* ─── several people editing one component (docs/plans/proposed-features/06-multiplayer.md, L2) ─── */
+/* ─── several people editing one component (docs/user-guide/sharing.md) ─── */
 
 /**
  * A change to one property of one element: a CSS property, or "#text" for its words. `was` is the value the person

@@ -5,7 +5,7 @@
  *   /p/<project>/<canvas>                → overview | components | audit | flows | map
  *   /p/<project>/components/<page>       → a page of the Components canvas
  * What is selected stays in the query (?e= component, ?s= screen, ?i= Audit issue, and the Audit's filters), so a
- * link opens the same view. Old links (project.html?p=…&c=…#page) are sent here by project.html.
+ * link opens the same view.
  */
 export const CANVAS_IDS = ["overview", "components", "audit", "flows", "map"] as const
 export type CanvasRoute = (typeof CANVAS_IDS)[number]
