@@ -3,7 +3,7 @@
  * - green  "No issues": nothing to fix;
  * - red    "2 a11y" / "Broken": the rendered component fails accessibility checks, or does not render;
  * - blue   "3 lint": its code breaks design-system rules;
- * - purple the state of a fix or decision: Draft, Approved, In branch, Merged, New, Proposal, To remove…;
+ * - purple where a change stands: Changed, Sent, Merged, New, To remove…;
  * - grey   "Not checked": nothing could be measured.
  * The explanation is on hover. Red and blue can show together, and with purple while a fix still has issues.
  */
@@ -37,38 +37,26 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
       return { tone: "green", text: "No issues", hint: "Fixed: the fix is merged in main, main was rescanned, and every check passes." }
     case "incoming":
       return purple("New", "Arrived with a commit on main and not reviewed yet.")
-    case "proposal":
-      return purple("Proposal", "Drawn on the canvas from existing parts; there is no code in the repo yet.")
-    case "dropped":
-      return purple("Dropped", "A proposal you decided not to build.")
-    case "fix-drafted":
-      return purple("Draft", "A fix is drafted on the canvas and not approved. The repo is unchanged.")
-    case "sketch":
-      return purple("Draft", "Visual edits made in the Edit tab: they go out with the decisions, not into the code.")
-    case "approved":
-      return purple("Approved", "You approved the fix. The repo does not have it yet: apply it (Actions, step 2).")
-    case "needs-code":
-      return purple("Approved", "Approved, but there is no code yet: draft it with AI fix, then apply it.")
+    case "changed":
+      return purple("Changed", "Changed on the canvas (a fix, the Edit tab, or a decision). The repo does not have it yet: it goes with your next Send to repo.")
     case "applying":
-      return purple("Applying", "Claude is writing the fix on a branch of the repo.")
+      return purple("Sending", "Being written onto the branch you are sending.")
     case "apply-failed":
-      return purple("Apply failed", "The last attempt to change the repo did not finish: see Actions, then apply again.")
+      return purple("Not sent", "The last send left it out: Actions says why. Send it again.")
     case "in-branch":
-      return purple("In branch", "Committed on a local branch. Push it and merge it; the canvas notices the merge.")
+      return purple("Sent", "On a branch you sent. Merge its pull request; the canvas notices the merge.")
     case "merged":
       return purple("Merged", "Main has the fix; the canvas is rescanning main.")
     case "removal":
-      return purple("To remove", "You decided it should go. The repo still has it: apply the removal (Actions).")
+      return purple("To remove", "You decided it should go. The repo still has it: your next Send to repo removes it.")
     case "removed":
       return purple("Removed", "You decided to remove it, and main no longer has it.")
-    case "flagged":
-      return purple("Flagged", "Sent back to its author; not fixed on the canvas.")
     case "checking":
       return grey("Its checks have not reported yet (the preview is loading or off screen).")
     case "not-on-canvas":
       return grey("The canvas cannot render it, so its accessibility was not checked.")
     case "kept":
-      return grey("Approved as it is, but the canvas cannot render it, so its accessibility was not checked.")
+      return grey("Kept as it is, but the canvas cannot render it, so its accessibility was not checked.")
     case "unseen":
       return grey("It lives inside a screen, and none of the traced flows reaches it at this width.")
     // needs-fix, regressed, merged-failing: the red and blue badges say what is open; a decision still shows
@@ -128,9 +116,9 @@ export function badgesFor(status: Status, decision: { status?: string | null; no
   const issues = issueBadges(notes, status)
   // purple and grey say where it stands; they show with what is open (a component not checked can still have lint)
   const list: Badge[] = state && state.tone !== "green" ? [state] : []
-  // a decision to merge it or keep it as a variant always shows, next to where its fix stands (Draft, Approved…)
+  // a decision to merge it or keep it as a variant always shows, next to where its change stands (Changed, Sent…)
   const d = decision?.status
-  const decided = d === "merge" ? purple("Merge", `To be merged${decision?.note ? `: ${decision.note}` : " into another component"}. Apply it in Actions.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}. Apply it in Actions.`) : null
+  const decided = d === "merge" ? purple("Merge", `To be merged${decision?.note ? `: ${decision.note}` : " into another component"}. It goes with your next Send to repo.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}. It goes with your next Send to repo.`) : null
   if (decided && !list.some((b) => b.text === decided.text)) list.push(decided)
   if (issues.length) list.push(...issues)
   else if (state?.tone === "grey") return list

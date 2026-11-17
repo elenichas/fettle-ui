@@ -4,7 +4,7 @@
  *
  * Works only with the dev server (the HMR socket carries it); a built canvas has no socket and shows nothing.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react"
+import { useEffect, useState, useSyncExternalStore, type RefObject } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { byPerson, colorFor, initials, projectOf, roomLabel, toScreen, toWorld, type Point, type Presence, type PresenceUpdate } from "@/project/presence-model"
 import { cn } from "@/lib/utils"
@@ -94,16 +94,20 @@ export function setMyName(name: string) {
 /* ─── the layer drawn over a canvas ─── */
 
 type View = { x: number; y: number; z: number }
+/** The canvas's view store, as far as this layer needs it. */
+type ViewSource = { get: () => View; subscribe: (l: () => void) => () => void }
+const idle = () => () => {}
 
 /**
  * Tracks this tab's pointer and selection on the canvas, and draws everyone else's on the same page. Rendered by
  * Canvas, over its world layer, so it follows pan and zoom without scaling.
  */
-export function PresenceLayer({ view, rootRef }: { view: View; rootRef: RefObject<HTMLDivElement | null> }) {
+export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; rootRef: RefObject<HTMLDivElement | null> }) {
   const room = useLocation().pathname
   const all = usePeople()
-  const viewRef = useRef(view)
-  viewRef.current = view
+  const here = all.filter((p) => p.session !== session && p.room === room)
+  // The canvas pans and zooms without rendering; this layer follows the view only while someone else is on the page.
+  const view = useSyncExternalStore(here.length ? store.subscribe : idle, store.get)
 
   // the page this tab shows
   useEffect(() => {
@@ -126,7 +130,7 @@ export function PresenceLayer({ view, rootRef }: { view: View; rootRef: RefObjec
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return
       const r = el.getBoundingClientRect()
-      pending = toWorld(viewRef.current, e.clientX - r.left, e.clientY - r.top)
+      pending = toWorld(store.get(), e.clientX - r.left, e.clientY - r.top)
       const wait = 40 - (performance.now() - last)
       if (wait <= 0) flush()
       else timer ??= setTimeout(flush, wait)
@@ -151,9 +155,8 @@ export function PresenceLayer({ view, rootRef }: { view: View; rootRef: RefObjec
       el.removeEventListener("pointerleave", leave)
       el.removeEventListener("pointerdown", down, true)
     }
-  }, [rootRef])
+  }, [rootRef, store])
 
-  const here = all.filter((p) => p.session !== session && p.room === room)
   const root = rootRef.current
   const rootRect = root?.getBoundingClientRect()
   return (

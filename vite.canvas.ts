@@ -11,6 +11,7 @@ import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
 import { applyOps as applyRepoOps, type Op } from "./vite.ops.ts"
+import { applyMergeVariant, countUses, type MergeVariantOp } from "./vite.merge.ts"
 import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
 import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
 import { repoDeps } from "./vite.repodeps.ts"
@@ -129,7 +130,7 @@ export function canvasSwap(projects: LoadedProject[]): Plugin {
     transform(code, id) {
       const file = id.split("?")[0]
       if (!/\.(tsx|jsx)$/.test(file) || !projects.some((p) => inRepo(file, p.abs)) || file.includes("node_modules")) return null
-      return swapTransform(code, swap)
+      return swapTransform(code, swap, file)
     },
   }
 }
@@ -142,7 +143,7 @@ export function canvasSwap(projects: LoadedProject[]): Plugin {
  * Every line stays where it was. The module also declares the names it made replaceable, so a preview frame can
  * tell which approved fixes it could not install.
  */
-export function swapTransform(code: string, swapModule: string): { code: string; map: null } | null {
+export function swapTransform(code: string, swapModule: string, file?: string): { code: string; map: null } | null {
   const names: string[] = []
   const wrap = (name: string) =>
     `function ${name}(props, ...rest) { return rest.some((x) => x !== undefined) ? ${name}__orig(props, ...rest) : __canvasRender(${JSON.stringify(name)}, ${name}__orig, props) }`
@@ -162,7 +163,8 @@ export function swapTransform(code: string, swapModule: string): { code: string;
   )
   if (!names.length) return null
   return {
-    code: `${out}\n${tail.join("\n")}\nimport { __canvasRender, __canvasDeclare } from ${JSON.stringify(swapModule)}\n__canvasDeclare(${JSON.stringify(names)})\n`,
+    // the components themselves too, by file, so a frame can render a local one on its own (merging duplicates)
+    code: `${out}\n${tail.join("\n")}\nimport { __canvasRender, __canvasDeclare } from ${JSON.stringify(swapModule)}\n__canvasDeclare(${JSON.stringify(names)}${file ? `, ${JSON.stringify(file)}, { ${names.map((n) => `${n}: ${n}__orig`).join(", ")} }` : ""})\n`,
     map: null,
   }
 }
@@ -906,7 +908,7 @@ export type AppliedRecord = {
   entry: string
   /** Whether Claude wrote the change (false: the approved fix was written in as it is). */
   ai?: boolean
-  /** The branch was pushed from the canvas (Push branch): where, at which commit, and its pull request when one was opened. */
+  /** The branch it was sent on was pushed (Send to repo): where, at which commit, and its pull request when one was opened. */
   pushed?: Pushed
   /** The canvas entry id (decisions are keyed by it). */
   id?: string
@@ -925,8 +927,8 @@ export type AppliedRecord = {
   /** Merged into main and rescanned: the draft was retired. */
   retired?: string
   removes?: boolean
-  /** The request, so the canvas can make the same change again on another base (Combine resolving a conflict). */
-  request?: ApplyRequest
+  /** What was sent for it. */
+  request?: SendItem
 }
 /**
  * What Apply asks of the repo:
@@ -936,6 +938,72 @@ export type AppliedRecord = {
  */
 export type ApplyKind = "fix" | "new" | "brief"
 type ApplyRequest = { project: string; entry: string; id?: string; title?: string; where?: string; note?: string; kind: ApplyKind; brief?: string; /** It deletes the component: once merged there is nothing left to check. */ removes?: boolean; /** changes written in without AI (vite.ops.ts): when given, they are the whole change */ ops?: Op[] }
+/** One change in a send: what Apply asked before, or only the Edit tab's changes (edits), or a fix with them on top. */
+type SendItem = Omit<ApplyRequest, "kind"> & { kind: ApplyKind | "edits"; /** the Edit tab's changes go too (read from drafts/<entry>.manual.json) */ edits?: boolean }
+/** A send, as the canvas shows it: the branch, each change and how it went, the checks, the push and its pull request. */
+export type SendRecord = {
+  id: string
+  branch: string
+  title: string
+  at: string
+  state: "running" | "done" | "error"
+  /** what it is doing now, while it runs */
+  step?: string
+  worktree: string
+  items: Array<{ entry: string; title: string; /** in a few words, for the overview and the pull request */ what: string; state: "waiting" | "writing" | "done" | "skipped"; ai?: boolean; files?: string[]; sha?: string; summary?: string; error?: string }>
+  sha?: string
+  files?: string[]
+  checks?: RepoChecks
+  /** Claude fixed what the checks reported, in a commit of its own */
+  repaired?: boolean
+  pushed?: Pushed
+  note?: string
+  error?: string
+}
+
+/** Changes waiting for Send to repo that are not a drafted fix (instructions, decisions, plans): .canvas/outbox/<project>.json. */
+const outboxFile = (id: string) => path.join(stateDir, "outbox", `${id}.json`)
+function readOutbox(id: string): Record<string, ApplyRequest & { at: string }> {
+  try {
+    return JSON.parse(fs.readFileSync(outboxFile(id), "utf8"))
+  } catch {
+    return {}
+  }
+}
+function writeOutbox(id: string, box: Record<string, ApplyRequest & { at: string }>) {
+  fs.mkdirSync(path.dirname(outboxFile(id)), { recursive: true })
+  fs.writeFileSync(outboxFile(id), JSON.stringify(box, null, 2))
+}
+
+/** Why a change cannot go to the repo as it is asked, or null: the server's own limits on what the canvas may change. */
+function itemProblem(p: LoadedProject, body: SendItem | ApplyRequest): string | null {
+  const draft = fs.existsSync(draftPath(p.id, body.entry))
+  if ((body.kind === "fix" || body.kind === "new") && !draft) return "there is no fix to send: draft one on the canvas first (Autofix or AI fix)."
+  if ((body.kind === "edits" || ("edits" in body && body.edits)) && !readManual(p.id, body.entry).length) return "it has no visual edits any more."
+  const ops = Array.isArray(body.ops) ? body.ops : []
+  if (body.kind === "brief" && !body.brief?.trim() && !ops.length) return "the decision has no instructions."
+  // a removal may only take what the scan found unused
+  if (ops.some((o) => o.op === "remove" && o.path !== (readScan(p.id) as { unusedKit?: { dir?: string } }).unusedKit?.dir)) return "only the files the scan found unused can be removed this way."
+  // a swap may only change what the scan found off the theme, into what it found the theme calls it (or a colour chosen)
+  const drift = ((readScan(p.id) as { themeDrift?: Array<{ items?: Array<{ value: string; files: string[] }> }> }).themeDrift ?? []).flatMap((n) => n.items ?? [])
+  if (ops.some((o) => o.op === "swap-classes" && o.swaps.some((w) => !drift.some((d) => d.value === w.from && d.files.includes(o.file)) || !/^[a-z]+(?:-[\w-]+)+(?:\/\d+)?$/.test(w.to)))) return "only what the scan found off the theme can be aligned this way. Rescan, then try again."
+  if (ops.some((o) => o.op === "add-token" && o.file !== p.css)) return "a colour can only be added to the app's stylesheet."
+  // a merge may only join two values the scan found on that component
+  const lib = (readScan(p.id) as { libraryButtons?: Array<{ name: string; file: string; props?: Record<string, Record<string, unknown>> }> }).libraryButtons ?? []
+  if (ops.some((o) => o.op === "merge-variant" && !lib.some((b) => b.name === o.component && b.file === o.file && !!b.props?.[o.prop]?.[o.from] && !!b.props?.[o.prop]?.[o.into] && o.from !== o.into && (o.classes === undefined || /^[\w:/.\-[\]#()%! ]*$/.test(o.classes)))))
+    return "only two values the scan found on that component can be merged this way. Rescan, then try again."
+  return null
+}
+
+/** A pull request's state on GitHub (OPEN, MERGED, CLOSED), asked at most once a minute. */
+const prStates = new Map<string, { at: number; state: Promise<string> }>()
+function prState(url: string): Promise<string> {
+  const known = prStates.get(url)
+  if (known && Date.now() - known.at < 60_000) return known.state
+  const state = run("gh", ["pr", "view", url, "--json", "state", "-q", ".state"], { timeout: 20_000 }).then((o) => o.stdout.trim(), () => "")
+  prStates.set(url, { at: Date.now(), state })
+  return state
+}
 const appliedFile = (id: string) => path.join(stateDir, "applied", `${id}.json`)
 function readApplied(id: string): Record<string, AppliedRecord> {
   try {
@@ -1013,7 +1081,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   const status: Record<string, RepoStatus> = {}
   const scanning = new Set<string>()
   // AI fix jobs are kept on disk: a dev server restart (editing its config, say) kills the Claude process, and the
-  // canvas must say so instead of waiting for a result that will never come. The same goes for Apply in repo.
+  // canvas must say so instead of waiting for a result that will never come. The same goes for Send to repo.
   const jobsFile = path.join(stateDir, "jobs.json")
   const interrupted = "The dev server restarted while this was running, so it stopped. Run it again."
   // Vite restarts the server inside the same process (config edits), and Claude keeps running through that: the
@@ -1163,7 +1231,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
       : { ok: true }
   }
 
-  function applyPrompt(p: LoadedProject, body: ApplyRequest, branch: string, draft: string | null) {
+  function applyPrompt(p: LoadedProject, body: SendItem, branch: string, draft: string | null) {
     const library = projectConfig(p).library?.[0] ?? "the component library"
     const title = body.title ?? body.entry
     const lines = [`Apply an approved design change to this repository (a working copy on branch ${branch}).`]
@@ -1189,81 +1257,208 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
     return lines.join("\n")
   }
 
-  /** Claude edits a fresh branch from main in its own worktree; the canvas commits, runs the repo's checks, and gives Claude one go at fixing what they report. */
-  /** `base`: where the branch starts. Main normally; the combined branch when Combine rebuilds a branch that conflicted. */
-  async function applyInRepo(p: LoadedProject, body: ApplyRequest, bin: string, branch: string, worktree: string, draft: string | null, base?: string) {
-    const update = (patch: Partial<AppliedRecord>) => {
-      const recs = readApplied(p.id)
-      recs[body.entry] = { ...recs[body.entry], ...patch }
-      writeApplied(p.id, recs)
-    }
-    const claude = (prompt: string, kind: AiCall["kind"] = base ? "combine" : "apply") =>
-      loggedAi(p.id, kind, `${kind === "combine" ? "Rebuild on the combined branch" : kind === "repair" ? "Fix the repo's checks" : "Write the fix into the code"}: ${body.title ?? body.entry}`, () =>
+  /**
+   * The Edit tab's changes as an instruction: the element (its label and where it sits in the rendered component) and
+   * what changed. They are CSS values and text measured on the canvas; turning them into the component's code takes
+   * judgment (which class, which prop), so Claude writes them.
+   */
+  function editsPrompt(edits: ManualEdit[]) {
+    return [
+      "Visual changes the reviewer made on the canvas, element by element (the selector is the element's path in the rendered component, from its root; the values are CSS):",
+      ...edits.map((e) => `${editLine(e)}  [${e.selector}]`),
+      "Make the component's code produce exactly these values: use the repo's own classes and the theme's tokens where one has the value, and keep everything else as it is.",
+    ].join("\n")
+  }
+
+  /**
+   * Writes one change into a worktree, and says whether AI did it. What the canvas can write by itself is written in
+   * as it is (changes it proved, a fix that only changes code its file already declares, a page's own files); the rest
+   * (instructions, visual edits, a fix that adds an import) is Claude's, and needs the Claude Code CLI.
+   */
+  async function writeChange(p: LoadedProject, body: SendItem, bin: string | null, worktree: string, branch: string): Promise<{ summary: string; ai: boolean }> {
+    const draft = body.kind === "fix" || body.kind === "new" ? (fs.existsSync(draftPath(p.id, body.entry)) ? draftPath(p.id, body.entry) : null) : null
+    const edits = body.edits ? readManual(p.id, body.entry) : []
+    const claude = async (prompt: string) => {
+      if (!bin) throw new Error("needs AI, and the Claude Code CLI is not installed")
+      const { stdout } = await loggedAi(p.id, "apply", `Write the change into the code: ${body.title ?? body.entry}`, () =>
         run(bin, ["-p", prompt, ...(draft ? ["--add-dir", path.dirname(draft)] : []), "--allowedTools", "Read", "Glob", "Grep", "Edit(**)", "Write(**)", "Bash(git rm:*)"], { cwd: worktree, timeout: 900_000, maxBuffer: 10 * 1024 * 1024 }),
       )
+      return { summary: stdout.trim().split("\n").pop() ?? "", ai: true }
+    }
+    // two values of a prop become one: written in by the canvas; what it cannot read from the code goes to Claude
+    const merge = body.ops?.find((o): o is MergeVariantOp => o.op === "merge-variant")
+    if (merge) {
+      let done: { summary: string; left: string[] }
+      try {
+        done = applyMergeVariant(merge, worktree, p.aliasRoot)
+      } catch (e) {
+        // not written the plain way (cva, a map of classes): Claude makes the same merge
+        return claude(`Apply an approved design change to this repository (a working copy on branch ${branch}).\n${body.brief ?? ""}\n${(e as Error).message}. Make the merge by hand: remove the value "${merge.from}" of ${merge.component}'s ${merge.prop} prop from its definition and type${merge.classes !== undefined ? `, give "${merge.into}" exactly these classes: ${merge.classes}` : ""}, and change every use of "${merge.from}" to "${merge.into}". Change nothing else. When done, reply with one sentence listing what you changed.`)
+      }
+      if (!done.left.length) return { summary: `${done.summary} No AI was used.`, ai: false }
+      if (!bin) return { summary: `${done.summary} ${done.left.length} use${done.left.length === 1 ? "" : "s"} with a computed value ${done.left.length === 1 ? "was" : "were"} left as ${done.left.length === 1 ? "it is" : "they are"} (the code does not say which value): ${done.left.join(", ")}. Check ${done.left.length === 1 ? "it" : "them"}. No AI was used.`, ai: false }
+      const more = await claude(`${merge.component}'s ${merge.prop} value "${merge.from}" was merged into "${merge.into}" on this branch, and "${merge.from}" no longer exists. These uses compute the ${merge.prop} instead of naming it, so they could not be changed by rule: ${done.left.join(", ")}. Make each of them never produce "${merge.from}" (use "${merge.into}" where it did), and change nothing else. When done, reply with one sentence listing what you changed.`)
+      return { summary: `${done.summary} ${more.summary}`, ai: true }
+    }
+    if (Array.isArray(body.ops) && body.ops.length) return { summary: applyRepoOps(body.ops, worktree, p.aliasRoot), ai: false }
+    // only the Edit tab's changes: Claude makes the component's code match them
+    if (body.kind === "edits") {
+      if (!edits.length) throw new Error("its visual edits were discarded")
+      return claude([`Apply an approved design change to this repository (a working copy on branch ${branch}).`, `The component "${body.title ?? body.entry}"${body.where ? ` lives at ${body.where.split(":")[0]} (line ${body.where.split(":")[1]})` : ""}.`, editsPrompt(edits), ...policyBrief(readPolicies(p.id)), "Change only what this requires. Follow the repo's code style. Do not add dependencies.", "When done, reply with one sentence listing what you changed."].join("\n"))
+    }
+    if (body.kind === "fix" && !draft) throw new Error("its drafted fix is gone")
+    // a fix and visual edits on top: Claude writes both, so the edits are not lost
+    if (edits.length) return claude(`${applyPrompt(p, body, branch, draft)}\n\nOn top of the approved version:\n${editsPrompt(edits)}`)
+    if (isPage(p) && body.kind === "fix" && draft) {
+      const merged = await applyPageDraft(p, body.entry, worktree)
+      if (merged.conflicts.length) throw new Error(`it no longer merges cleanly into ${merged.conflicts.join(", ")}: main changed the same lines since it was drafted`)
+      return { summary: `Merged the approved fix into ${merged.files.join(", ")}.`, ai: false }
+    }
+    const plan = body.kind === "fix" && draft ? directPlan(p, draft, worktree) : null
+    if (plan && "edits" in plan) {
+      applyDirect(plan, worktree)
+      return { summary: `Wrote the approved fix into ${plan.file} as it is (${plan.names.join(", ")}).`, ai: false }
+    }
+    return claude(applyPrompt(p, body, branch, draft))
+  }
+
+  const sentFile = (id: string) => path.join(stateDir, "sent", `${id}.json`)
+  function readSent(id: string): SendRecord[] {
     try {
-      const watch = p.watch?.branch ?? "main"
+      return JSON.parse(fs.readFileSync(sentFile(id), "utf8"))
+    } catch {
+      return []
+    }
+  }
+  function saveSend(server: ViteDevServer, p: LoadedProject, rec: SendRecord) {
+    const all = readSent(p.id).filter((r) => r.id !== rec.id)
+    fs.mkdirSync(path.dirname(sentFile(p.id)), { recursive: true })
+    fs.writeFileSync(sentFile(p.id), JSON.stringify([rec, ...all].slice(0, 30), null, 2))
+    live(server).ws.send({ type: "custom", event: "canvas:send", data: { project: p.id } })
+  }
+
+  /**
+   * Send to repo: the one place the canvas writes to the repo. Every change the reviewer ticked goes onto one new
+   * branch (named by them) from the watched branch, one commit each, in a worktree of its own; the repo's checks run
+   * once on the result; then the branch is pushed and its pull request opened, with an overview of what it carries.
+   * A change that cannot be written is left out and said so; the others still go.
+   */
+  async function sendToRepo(server: ViteDevServer, p: LoadedProject, rec: SendRecord, items: SendItem[]) {
+    const bin = findClaude()
+    const watch = p.watch?.branch ?? "main"
+    const notify = (patch: Partial<SendRecord> = {}) => (Object.assign(rec, patch), saveSend(server, p, rec))
+    const mark = (entry: string, patch: Partial<AppliedRecord> | null) => {
+      const recs = readApplied(p.id)
+      if (patch) recs[entry] = { ...recs[entry], ...patch } as AppliedRecord
+      else delete recs[entry]
+      writeApplied(p.id, recs)
+      live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry } })
+    }
+    const before = readApplied(p.id)
+    for (const it of items) mark(it.entry, { entry: it.entry, id: it.id, title: it.title, kind: it.kind === "edits" ? "fix" : it.kind, removes: it.removes, request: it, branch: rec.branch, sha: "", worktree: rec.worktree, at: rec.at, files: [], state: "running", retired: undefined, error: undefined, pushed: undefined })
+    try {
+      notify({ step: `Making ${rec.branch} from ${watch}` })
       await git(p.abs, "fetch", "--quiet", "origin", watch)
-      const from = base ?? `origin/${watch}`
-      // Every Apply starts fresh from its base: applying again replaces the branch with a new attempt.
-      // Setting up worktrees writes to the repo's shared git files, so several Applies at once take turns here.
       await repoLock(p.abs, async () => {
-        if (fs.existsSync(worktree)) {
-          await git(worktree, "checkout", "--quiet", "--no-track", "-B", branch, from)
-          await git(worktree, "reset", "--quiet", "--hard", from)
-          await git(worktree, "clean", "-fdq", "-e", "node_modules")
-        } else {
-          fs.mkdirSync(path.dirname(worktree), { recursive: true })
-          await git(p.abs, "worktree", "add", "--quiet", "--no-track", "-B", branch, worktree, from)
-        }
+        fs.mkdirSync(path.dirname(rec.worktree), { recursive: true })
+        await git(p.abs, "worktree", "add", "--quiet", "--no-track", "-b", rec.branch, rec.worktree, `origin/${watch}`)
       })
-      // A page project's fix is its files: merged in as approved, no model involved. Instructions still go to Claude.
-      const direct = isPage(p) && body.kind === "fix" && !!draft
-      // A React fix that only changes code inside declarations the file already has is written in as it is, too.
-      const plan = !isPage(p) && body.kind === "fix" && draft ? directPlan(p, draft, worktree) : null
-      // a change the canvas can write by itself (a proven replacement, files nothing uses): vite.ops.ts
-      const ops = Array.isArray(body.ops) && body.ops.length ? body.ops : null
-      const written = (!!plan && "edits" in plan) || !!ops
-      let stdout = ""
-      if (ops) stdout = applyRepoOps(ops, worktree, p.aliasRoot)
-      else if (direct) {
-        const merged = await applyPageDraft(p, body.entry, worktree)
-        if (merged.conflicts.length) throw new Error(`The fix no longer merges cleanly into ${merged.conflicts.join(", ")}: main changed the same lines since it was drafted. Open the fix and run it again on the current code.`)
-        stdout = `Merged the approved fix into ${merged.files.join(", ")}.`
-      } else if (plan && "edits" in plan) {
-        applyDirect(plan, worktree)
-        stdout = `Wrote the approved fix into ${plan.file} as it is (${plan.names.join(", ")}). No AI was used: the fix changes nothing outside ${plan.names.length > 1 ? "them" : "it"}.`
-      } else if (!bin) throw new Error(`This fix cannot be written into the repo without AI (${plan && "reason" in plan ? plan.reason : "it is an instruction, not code"}), and the Claude Code CLI is not installed. Install it, or use Copy brief.`)
-      else stdout = (await claude(applyPrompt(p, body, branch, draft))).stdout
-      const changed = async () => {
-        // node_modules is linked in for the checks; the repo's .gitignore keeps it out of the commit
-        await git(worktree, "add", "-A")
-        return (await git(worktree, "diff", "--cached", "--name-only")).split("\n").filter(Boolean)
+      const base = await git(rec.worktree, "rev-parse", "HEAD")
+      for (const it of items) {
+        const row = rec.items.find((r) => r.entry === it.entry)!
+        notify({ step: `Writing ${it.title ?? it.entry}` })
+        row.state = "writing"
+        try {
+          const done = await writeChange(p, it, bin, rec.worktree, rec.branch)
+          await git(rec.worktree, "add", "-A")
+          const files = (await git(rec.worktree, "diff", "--cached", "--name-only")).split("\n").filter(Boolean)
+          if (!files.length) throw new Error(done.ai ? `Claude changed nothing. ${done.summary.slice(0, 200)}` : "it changed nothing: main already has it")
+          const draft = it.kind === "fix" && !it.edits && fs.existsSync(draftPath(p.id, it.entry)) ? draftPath(p.id, it.entry) : null
+          const fidelity = draft ? (isPage(p) ? await pageMatchesDraft(p, it.entry, rec.worktree) : matchesDraft(draft, rec.worktree, files)) : null
+          await git(rec.worktree, "commit", "--quiet", "-m", `${it.title ?? it.entry}`, "-m", `Approved on the motioncn canvas.${it.note ? `\n\n${it.note}` : ""}`)
+          const sha = await git(rec.worktree, "rev-parse", "--short", "HEAD")
+          Object.assign(row, { state: "done", ai: done.ai, files, sha, summary: done.summary, error: fidelity && !fidelity.ok ? fidelity.output : undefined })
+          mark(it.entry, { sha, files, state: "done", summary: done.summary, ai: done.ai })
+        } catch (e) {
+          // left out: the branch goes back to where it was before this change, and the next one is written
+          await git(rec.worktree, "reset", "--quiet", "--hard", "HEAD").catch(() => {})
+          await git(rec.worktree, "clean", "-fdq", "-e", "node_modules").catch(() => {})
+          const err = e as { stderr?: string; message: string }
+          Object.assign(row, { state: "skipped", error: String(err.stderr || err.message).trim().slice(0, 400) })
+          // it never reached a branch: the component is as it was before this send
+          mark(it.entry, before[it.entry] ?? null)
+        }
+        notify()
       }
-      let files = await changed()
-      if (!files.length) throw new Error(written || direct ? "The fix changed nothing in the repo: main already has it." : `Claude made no changes in the repo. ${stdout.trim().slice(0, 300)}`)
-      const fidelity = async () => (draft && body.kind === "fix" ? (isPage(p) ? await pageMatchesDraft(p, body.entry, worktree) : matchesDraft(draft, worktree, files)) : null)
-      const withFidelity = async (c: RepoChecks): Promise<RepoChecks> => {
-        const f = await fidelity()
-        return f ? { ok: c.ok && f.ok, ran: [...c.ran, "Matches the approved fix"], output: [c.output, f.output].filter(Boolean).join("\n\n") || undefined } : c
+      const files = (await git(rec.worktree, "diff", "--name-only", base, "HEAD")).split("\n").filter(Boolean)
+      if (!files.length) {
+        await repoLock(p.abs, async () => {
+          await git(p.abs, "worktree", "remove", "--force", rec.worktree).catch(() => {})
+          await git(p.abs, "branch", "-D", rec.branch).catch(() => {})
+        })
+        return notify({ state: "error", step: undefined, error: "None of the changes could be written, so no branch was made." })
       }
-      let checks = await withFidelity(await repoChecks(p, worktree, files))
-      let summary = stdout.trim().split("\n").pop()
-      // a fix written in without AI stays without AI: failing checks are reported, not handed to Claude
-      if (!checks.ok && checks.ran.length && bin && !written) {
-        // one repair round with what the checks said
-        const fix = await claude(`You applied a change on this branch, and the repo's checks now fail. Fix the errors without undoing the change, and change nothing else.\n\n${checks.output}`, "repair")
-        files = [...new Set([...files, ...(await changed())])]
-        checks = await withFidelity(await repoChecks(p, worktree, files))
-        summary = `${summary} ${fix.stdout.trim().split("\n").pop() ?? ""}`.trim()
+      notify({ step: "Running the repo's checks" })
+      let checks = await repoChecks(p, rec.worktree, files)
+      // what failed the fidelity check counts as a failing check too
+      const off = rec.items.filter((r) => r.state === "done" && r.error)
+      if (off.length) checks = { ok: false, ran: [...checks.ran, "Matches the approved fix"], output: [checks.output, ...off.map((r) => `${r.title}: ${r.error}`)].filter(Boolean).join("\n\n") }
+      // Claude gets one go at what the checks report, but only on a branch it already wrote part of
+      if (!checks.ok && checks.ran.length && bin && rec.items.some((r) => r.state === "done" && r.ai)) {
+        notify({ step: "The checks fail: Claude is fixing what they report" })
+        await loggedAi(p.id, "repair", `Fix the repo's checks on ${rec.branch}`, () =>
+          run(bin, ["-p", `Changes were applied on this branch, and the repo's checks now fail. Fix the errors without undoing the changes, and change nothing else.\n\n${checks.output}`, "--allowedTools", "Read", "Glob", "Grep", "Edit(**)", "Write(**)"], { cwd: rec.worktree, timeout: 900_000, maxBuffer: 10 * 1024 * 1024 }),
+        ).catch(() => null)
+        await git(rec.worktree, "add", "-A")
+        if ((await git(rec.worktree, "diff", "--cached", "--name-only")).trim()) {
+          await git(rec.worktree, "commit", "--quiet", "-m", "Fix what the repo's checks reported", "-m", "Written by Claude Code from the checks' output.")
+          rec.repaired = true
+        }
+        checks = await repoChecks(p, rec.worktree, (await git(rec.worktree, "diff", "--name-only", base, "HEAD")).split("\n").filter(Boolean))
       }
-      await git(worktree, "commit", "--quiet", "-m", `Apply canvas ${body.kind === "brief" ? "decision" : "fix"}: ${body.title ?? body.entry}`, "-m", `Approved on the motioncn project canvas.${body.note ? `\n\n${body.note}` : ""}`)
-      const sha = await git(worktree, "rev-parse", "--short", "HEAD")
-      update({ sha, files, state: "done", summary, checks, error: undefined, retired: undefined, ai: !(written || direct) })
+      const sha = await git(rec.worktree, "rev-parse", "--short", "HEAD")
+      notify({ sha, files: (await git(rec.worktree, "diff", "--name-only", base, "HEAD")).split("\n").filter(Boolean), checks })
+      for (const r of rec.items) if (r.state === "done") mark(r.entry, { checks })
+      // the push and the pull request
+      const remote = await git(p.abs, "remote", "get-url", "origin").catch(() => "")
+      if (!remote) return notify({ state: "done", step: undefined, note: "The repo has no remote called origin: the branch is local only." })
+      notify({ step: `Pushing to ${remote}` })
+      await run("git", ["push", "-u", "origin", rec.branch], { cwd: rec.worktree, timeout: 120_000 })
+      const pushed: Pushed = { at: new Date().toISOString(), remote, sha }
+      const github = /github\.com[:/]/.test(remote)
+      const gh = github && (await run("gh", ["--version"], { timeout: 10_000 }).then(() => true, () => false))
+      if (gh) {
+        notify({ step: "Opening the pull request" })
+        const made = await run("gh", ["pr", "create", "--head", rec.branch, "--base", watch, "--title", rec.title, "--body", prBody(rec)], { cwd: rec.worktree, timeout: 60_000 }).then(
+          (o) => o.stdout,
+          (e: { stderr?: string; message: string }) => String(e.stderr || e.message),
+        )
+        const link = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(made)?.[0]
+        if (link) pushed.pr = link
+        else pushed.note = `Pushed, but no pull request was opened: ${made.trim().split("\n").pop()?.slice(0, 200)}`
+      } else pushed.note = github ? "Pushed. The GitHub CLI (gh) is not installed, so open the pull request on GitHub." : "Pushed. Open the pull request where the repo is hosted."
+      for (const r of rec.items) if (r.state === "done") mark(r.entry, { pushed })
+      notify({ state: "done", step: undefined, pushed })
     } catch (e) {
       const err = e as { stderr?: string; message: string }
-      update({ state: "error", error: String(err.stderr || err.message).slice(0, 600) })
+      for (const r of rec.items) if (r.state === "waiting" || r.state === "writing") (r.state = "skipped"), mark(r.entry, before[r.entry] ?? null)
+      notify({ state: "error", step: undefined, error: String(err.stderr || err.message).trim().split("\n").slice(-3).join(" ").slice(0, 500) })
     }
+  }
+
+  /** The pull request's description: what it carries, in a line each, and what the checks said. */
+  function prBody(rec: SendRecord) {
+    const done = rec.items.filter((r) => r.state === "done")
+    const left = rec.items.filter((r) => r.state !== "done")
+    return [
+      `Sent from the motioncn canvas: ${done.length} change${done.length === 1 ? "" : "s"}, each approved there and in its own commit.`,
+      "",
+      ...done.map((r) => `- **${r.title}**: ${r.what}${r.ai ? " _(written by Claude Code)_" : ""}`),
+      ...(left.length ? ["", "Not included (could not be written):", ...left.map((r) => `- ${r.title}: ${r.error ?? "skipped"}`)] : []),
+      "",
+      rec.checks ? (rec.checks.ok ? `Repo checks pass${rec.checks.ran.length ? `: ${rec.checks.ran.join(", ")}` : ""}.` : `Repo checks fail on this branch:\n\n\`\`\`\n${(rec.checks.output ?? "").slice(0, 3000)}\n\`\`\``) : "",
+      ...(rec.repaired ? ["", "The last commit was written by Claude Code to fix what the checks reported."] : []),
+    ].join("\n")
   }
 
   /** Each branch with whether main has it (merged) and whether the canvas has rescanned since (scanned). */
@@ -1828,157 +2023,94 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
           if (url.pathname === "/applied") {
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
             if (!p) return send(400, { error: "unknown project" })
-            if (req.method === "DELETE") {
-              // Discard a canvas branch: only branches this canvas made (canvas/<entry>) in its own worktrees.
-              const records = readApplied(p.id)
-              const entry = url.searchParams.get("entry") ?? ""
-              const r = records[entry]
-              if (!r) return send(404, { error: "no branch for this entry" })
-              await git(p.abs, "worktree", "remove", "--force", r.worktree).catch(() => {})
-              await git(p.abs, "branch", "-D", r.branch).catch(() => {})
-              delete records[entry]
-              writeApplied(p.id, records)
-              live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry } })
-              return send(200, { ok: true })
-            }
             return send(200, await appliedList(server, p))
           }
-          if (url.pathname === "/publish") {
-            // Push a canvas branch to the repo's remote and, when the GitHub CLI can, open a pull request for it. Only
-            // ever done because a person pressed the button, which names the remote first: the canvas never pushes by itself.
-            const p = projects.find((x) => x.id === (url.searchParams.get("project") ?? ""))
-            if (!p) return send(400, { error: "unknown project" })
-            const remote = await git(p.abs, "remote", "get-url", "origin").catch(() => "")
-            const github = /github\.com[:/]/.test(remote)
-            const gh = github && (await run("gh", ["--version"], { timeout: 10_000 }).then(() => true, () => false))
-            if (req.method === "GET") return send(200, { remote, gh })
-            if (req.method !== "POST") return send(405, { error: "GET or POST" })
-            if (!remote) return send(400, { error: "The repo has no remote called origin to push to." })
-            const entry = url.searchParams.get("entry") ?? ""
-            const combinedFile = path.join(stateDir, "applied", `${p.id}.combined.json`)
-            const records = readApplied(p.id)
-            const combined = entry ? null : fs.existsSync(combinedFile) ? (JSON.parse(fs.readFileSync(combinedFile, "utf8")) as { branch: string; worktree: string; sha: string; pushed?: Pushed }) : null
-            const r = entry ? records[entry] : combined
-            if (!r?.sha || !fs.existsSync(r.worktree)) return send(404, { error: "There is no finished canvas branch to push." })
-            try {
-              // the canvas rebuilds its branches from main on Apply again and Combine, so a push may replace what it pushed before
-              await run("git", ["push", "-u", "--force-with-lease", "origin", r.branch], { cwd: r.worktree, timeout: 120_000 })
-              const pushed: Pushed = { at: new Date().toISOString(), remote, sha: r.sha }
-              if (gh) {
-                const made = await run("gh", ["pr", "create", "--fill", "--head", r.branch], { cwd: r.worktree, timeout: 60_000 }).then(
-                  (o) => ({ out: o.stdout }),
-                  (e: { stderr?: string; message: string }) => ({ out: String(e.stderr || e.message) }),
-                )
-                const link = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(made.out)?.[0]
-                if (link) pushed.pr = link
-                else pushed.note = `Pushed, but no pull request was opened: ${made.out.trim().split("\n").pop()?.slice(0, 200)}`
-              } else pushed.note = github ? "Pushed. The GitHub CLI (gh) is not installed, so open the pull request on GitHub." : "Pushed. Open the pull request where the repo is hosted."
-              if (entry) {
-                const now = readApplied(p.id)
-                if (now[entry]) ((now[entry].pushed = pushed), writeApplied(p.id, now))
-                live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry } })
-              } else {
-                fs.writeFileSync(combinedFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(combinedFile, "utf8")), pushed }, null, 2))
-                live(server).ws.send({ type: "custom", event: "canvas:combined", data: { project: p.id } })
-              }
-              return send(200, pushed)
-            } catch (e) {
-              const err = e as { stderr?: string; message: string }
-              return send(502, { error: `The push did not go through: ${String(err.stderr || err.message).trim().split("\n").slice(-2).join(" ").slice(0, 300)}` })
-            }
+          if (url.pathname === "/variant-uses") {
+            // how many uses each value of a component's prop has in the repo (merges show what moves)
+            const p = projects.find((x) => x.id === url.searchParams.get("project"))
+            const component = url.searchParams.get("component") ?? ""
+            const prop = url.searchParams.get("prop") ?? ""
+            const lib = p && ((readScan(p.id) as { libraryButtons?: Array<{ name: string; file: string }> }).libraryButtons ?? []).find((b) => b.name === component)
+            if (!p || !lib || !/^\w+$/.test(prop)) return send(400, { error: "unknown project, component or prop" })
+            const c = countUses(p.abs, lib.file, component, prop, p.aliasRoot)
+            return send(200, { ...c, unknown: c.unknown.map((u) => ({ file: u.file, line: u.line, expr: u.expr })) })
           }
-          if (url.pathname === "/combined") {
-            // One branch with every unmerged canvas branch merged in, for a single pull request.
+          if (url.pathname === "/outbox") {
+            // Changes waiting for Send to repo that are not a drafted fix: instructions, decisions, consolidation plans,
+            // a folder to remove. Adding one touches nothing in the repo.
+            const body = req.method === "PUT" ? ((await readBody(req)) as unknown as { project: string; item: ApplyRequest }) : { project: url.searchParams.get("project") ?? "", item: null }
+            const p = projects.find((x) => x.id === body.project)
+            if (!p) return send(400, { error: "unknown project" })
+            const box = readOutbox(p.id)
+            if (req.method === "GET") return send(200, box)
+            if (req.method === "PUT") {
+              const item = body.item
+              if (!item || !/^[\w-]+$/.test(item.entry ?? "")) return send(400, { error: "unknown entry" })
+              const bad = itemProblem(p, item)
+              if (bad) return send(400, { error: bad })
+              box[item.entry] = { ...item, project: p.id, at: new Date().toISOString() }
+            } else if (req.method === "DELETE") delete box[url.searchParams.get("entry") ?? ""]
+            else return send(405, { error: "GET, PUT or DELETE" })
+            writeOutbox(p.id, box)
+            live(server).ws.send({ type: "custom", event: "canvas:outbox", data: { project: p.id } })
+            return send(200, box)
+          }
+          if (url.pathname === "/send") {
             const p = projects.find((x) => x.id === (url.searchParams.get("project") ?? ""))
             if (!p) return send(400, { error: "unknown project" })
-            const file = path.join(stateDir, "applied", `${p.id}.combined.json`)
-            const read = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null)
             if (req.method === "GET") {
-              const c = read()
-              if (c?.sha) c.merged = await git(p.abs, "merge-base", "--is-ancestor", c.sha, `origin/${p.watch?.branch ?? "main"}`).then(() => true, () => false)
-              return send(200, c)
+              const remote = await git(p.abs, "remote", "get-url", "origin").catch(() => "")
+              const github = /github\.com[:/]/.test(remote)
+              const gh = github && (await run("gh", ["--version"], { timeout: 10_000 }).then(() => true, () => false))
+              const watchRef = `origin/${p.watch?.branch ?? "main"}`
+              // sent and since merged: every commit it carries is in main (a squash merge is seen by its pull request)
+              const sends = await Promise.all(
+                readSent(p.id).map(async (r) => {
+                  if (r.state !== "done" || !r.sha) return r
+                  const merged = await git(p.abs, "merge-base", "--is-ancestor", r.sha, watchRef).then(() => true, () => false)
+                  if (merged || !r.pushed?.pr || !gh) return { ...r, merged }
+                  const state = await prState(r.pushed.pr)
+                  return { ...r, merged: state === "MERGED", closed: state === "CLOSED" }
+                }),
+              )
+              return send(200, { remote, gh, claude: !!findClaude(), watch: p.watch?.branch ?? "main", sends })
             }
-            if (req.method === "POST") {
-              const watch = p.watch?.branch ?? "main"
-              const branch = "canvas/combined"
-              const worktree = path.join(stateDir, "worktrees", `${p.id}-combined`)
-              const list = (await appliedList(server, p)).filter((r) => r.state === "done" && !r.merged && r.sha)
-              if (!list.length) return send(400, { error: "There are no unmerged canvas branches to combine." })
-              await git(p.abs, "fetch", "--quiet", "origin", watch)
-              await repoLock(p.abs, async () => {
-                if (fs.existsSync(worktree)) {
-                  await git(worktree, "merge", "--abort").catch(() => {})
-                  await git(worktree, "checkout", "--quiet", "--no-track", "-B", branch, `origin/${watch}`)
-                  await git(worktree, "reset", "--quiet", "--hard", `origin/${watch}`)
-                } else {
-                  fs.mkdirSync(path.dirname(worktree), { recursive: true })
-                  await git(p.abs, "worktree", "add", "--quiet", "--no-track", "-B", branch, worktree, `origin/${watch}`)
-                }
-              })
-              const included: string[] = []
-              const conflicts: Array<{ branch: string; files: string[] }> = []
-              for (const r of list) {
-                try {
-                  await git(worktree, "merge", "--no-ff", "--no-edit", "-m", `Combine ${r.branch}`, r.branch)
-                  included.push(r.branch)
-                } catch {
-                  const files = (await git(worktree, "diff", "--name-only", "--diff-filter=U").catch(() => "")).split("\n").filter(Boolean)
-                  await git(worktree, "merge", "--abort").catch(() => {})
-                  conflicts.push({ branch: r.branch, files })
-                }
-              }
-              const save = (c: Record<string, unknown>) => {
-                fs.mkdirSync(path.dirname(file), { recursive: true })
-                fs.writeFileSync(file, JSON.stringify(c, null, 2))
-                live(server).ws.send({ type: "custom", event: "canvas:combined", data: { project: p.id } })
-              }
-              const finish = async (extra: Record<string, unknown> = {}) => {
-                const files = included.length ? (await git(worktree, "diff", "--name-only", `origin/${watch}`, "HEAD")).split("\n").filter(Boolean) : []
-                const checks = included.length ? await repoChecks(p, worktree, files) : undefined
-                const c = { branch, worktree, sha: included.length ? await git(worktree, "rev-parse", "--short", "HEAD") : "", at: new Date().toISOString(), included, conflicts, files, checks, state: "done", ...extra }
-                save(c)
-                return c
-              }
-              // A branch that conflicts was made from an older main than the others. Make the same change again on
-              // top of what is combined so far (Claude sees the other fixes), then merge it in. One at a time.
-              const records = readApplied(p.id)
-              const bin = findClaude()
-              const rebuildable = conflicts.filter((c) => records[c.branch.replace(/^canvas\//, "")]?.request)
-              // rebuilding uses AI: only when the person asked for it (?ai=1), after seeing which branches conflict
-              if (!rebuildable.length || !bin || url.searchParams.get("ai") !== "1") return send(200, await finish({ canRebuild: !!bin && rebuildable.length > 0 }))
-              save({ branch, worktree, sha: await git(worktree, "rev-parse", "--short", "HEAD"), at: new Date().toISOString(), included, conflicts, state: "resolving", resolving: rebuildable.map((c) => c.branch) })
-              send(202, read())
-              void (async () => {
-                for (const c of rebuildable) {
-                  const entry = c.branch.replace(/^canvas\//, "")
-                  const rec = readApplied(p.id)[entry]
-                  const request = rec.request!
-                  const wt = path.join(stateDir, "worktrees", `${p.id}-${entry}`)
-                  const draft = fs.existsSync(draftPath(p.id, entry)) ? draftPath(p.id, entry) : null
-                  const recs = readApplied(p.id)
-                  recs[entry] = { ...recs[entry], state: "running" }
-                  writeApplied(p.id, recs)
-                  live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry } })
-                  await applyInRepo(p, request, bin, c.branch, wt, draft, branch)
-                  live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry } })
-                  const after = readApplied(p.id)[entry]
-                  if (after.state !== "done") {
-                    c.files = [`could not be rebuilt: ${after.error ?? "unknown error"}`]
-                    continue
-                  }
-                  try {
-                    await git(worktree, "merge", "--no-ff", "--no-edit", "-m", `Combine ${c.branch}`, c.branch)
-                    included.push(c.branch)
-                    conflicts.splice(conflicts.indexOf(c), 1)
-                  } catch {
-                    await git(worktree, "merge", "--abort").catch(() => {})
-                  }
-                  save({ ...read(), included, conflicts, sha: await git(worktree, "rev-parse", "--short", "HEAD") })
-                }
-                await finish({ rebuilt: rebuildable.map((c) => c.branch).filter((b) => included.includes(b)) })
-              })().catch(async (e) => save({ ...read(), state: "done", error: String((e as Error).message ?? e).slice(0, 400) }))
-              return
+            if (req.method !== "POST") return send(405, { error: "GET or POST" })
+            const body = (await readBody(req)) as unknown as { branch: string; title?: string; items: Array<SendItem & { what: string }> }
+            const branch = String(body.branch ?? "").trim()
+            if (!branch || !(await run("git", ["check-ref-format", "--branch", branch]).then(() => true, () => false)) || branch.startsWith("-")) return send(400, { error: `“${branch}” cannot be a branch name: use letters, numbers, - and /, without spaces.` })
+            if (await git(p.abs, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).then(() => true, () => false)) return send(409, { error: `${p.repo} already has a branch called ${branch}: choose another name.` })
+            if (readSent(p.id).some((r) => r.state === "running")) return send(409, { error: "A send is still running: wait for it to finish." })
+            const items = (Array.isArray(body.items) ? body.items : []).filter((it) => it && /^[\w-]+$/.test(it.entry ?? ""))
+            if (!items.length) return send(400, { error: "Nothing is ticked to send." })
+            for (const it of items) {
+              const bad = itemProblem(p, it)
+              if (bad) return send(400, { error: `${it.title ?? it.entry}: ${bad}` })
+              if (readApplied(p.id)[it.entry]?.state === "running") return send(409, { error: `${it.title ?? it.entry} is being written already.` })
             }
+            // what the canvas can write by itself first, then Claude's, which then sees the others
+            const order = (it: SendItem) => (it.ops?.length ? 0 : it.kind === "fix" && !it.edits ? 1 : 2)
+            items.sort((a, b) => order(a) - order(b))
+            const at = new Date().toISOString()
+            const rec: SendRecord = {
+              id: Date.now().toString(36),
+              branch,
+              title: String(body.title ?? "").trim() || `Canvas: ${items.length === 1 ? (items[0].title ?? items[0].entry) : `${items.length} changes`}`,
+              at,
+              state: "running",
+              worktree: path.join(stateDir, "worktrees", `${p.id}-send-${branch.replace(/[^\w-]+/g, "-")}`),
+              items: items.map((it) => ({ entry: it.entry, title: it.title ?? it.entry, what: String(it.what ?? "").slice(0, 200), state: "waiting" })),
+            }
+            if (fs.existsSync(rec.worktree)) return send(409, { error: `A worktree for ${branch} is left from before (${rec.worktree}): choose another name.` })
+            saveSend(server, p, rec)
+            void sendToRepo(server, p, rec, items).then(() => {
+              // what was sent is no longer waiting
+              const box = readOutbox(p.id)
+              for (const r of rec.items) if (r.state === "done") delete box[r.entry]
+              writeOutbox(p.id, box)
+              live(server).ws.send({ type: "custom", event: "canvas:outbox", data: { project: p.id } })
+            })
+            return send(202, rec)
           }
           if (url.pathname === "/apply-plan") {
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
@@ -1987,40 +2119,6 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const draft = draftPath(p.id, entry)
             const plan = !isPage(p) && fs.existsSync(draft) ? directPlan(p, draft, p.abs) : null
             return send(200, { direct: isPage(p) || (!!plan && "edits" in plan), reason: plan && "reason" in plan ? plan.reason : undefined, names: plan && "edits" in plan ? plan.names : undefined, file: plan && "edits" in plan ? plan.file : undefined, claude: !!findClaude() })
-          }
-          if (url.pathname === "/apply" && req.method === "POST") {
-            const body = (await readBody(req)) as unknown as ApplyRequest
-            const p = projects.find((x) => x.id === body.project)
-            if (!p || !/^[\w-]+$/.test(body.entry ?? "")) return send(400, { error: "unknown project or entry" })
-            const draft = draftPath(p.id, body.entry)
-            const hasDraft = fs.existsSync(draft)
-            if ((body.kind === "fix" || body.kind === "new") && !hasDraft) return send(400, { error: "There is no fix to apply: draft one on the canvas first (Autofix or AI fix)." })
-            if (readManual(p.id, body.entry).length) return send(400, { error: "This component has visual edits (Edit tab), which Apply in repo does not take: they go out with the decisions. Discard them in the Edit tab to apply the drafted code." })
-            const hasOps = Array.isArray(body.ops) && body.ops.length > 0
-            if (body.kind === "brief" && !body.brief?.trim() && !hasOps) return send(400, { error: "Nothing to apply: the decision has no instructions." })
-            // a removal may only take what the scan found unused
-            if (hasOps && body.ops!.some((o) => o.op === "remove" && o.path !== (readScan(p.id) as { unusedKit?: { dir?: string } }).unusedKit?.dir)) return send(400, { error: "Only the files the scan found unused can be removed this way." })
-            // a swap may only change what the scan found off the theme, into what it found the theme calls it
-            const drift = ((readScan(p.id) as { themeDrift?: Array<{ items?: Array<{ value: string; to?: string; files: string[] }> }> }).themeDrift ?? []).flatMap((n) => n.items ?? [])
-            // (to the theme's value the scan named, or one the reviewer chose: another theme colour, or one added to the theme)
-            if (hasOps && body.ops!.some((o) => o.op === "swap-classes" && o.swaps.some((w) => !drift.some((d) => d.value === w.from && d.files.includes(o.file)) || !/^[a-z]+(?:-[\w-]+)+(?:\/\d+)?$/.test(w.to)))) return send(400, { error: "Only what the scan found off the theme can be aligned this way. Rescan, then try again." })
-            // a colour may only be added to the app's own stylesheet
-            if (hasOps && body.ops!.some((o) => o.op === "add-token" && o.file !== p.css)) return send(400, { error: "A colour can only be added to the app's stylesheet." })
-            if (isPage(p) && body.kind === "fix" && !(await pageDraftHash(p, body.entry))) return send(400, { error: "The fix changes nothing in the app's files yet." })
-            // a page project's fix is merged as it is: Claude is only needed if the repo's checks fail and want a repair
-            const simple = !isPage(p) && body.kind === "fix" && hasDraft ? directPlan(p, draft, p.abs) : null
-            const bin = findClaude() ?? ((isPage(p) && body.kind === "fix") || (simple && "edits" in simple) || hasOps ? "" : null)
-            if (bin === null) return send(501, { error: "claude-cli-missing", reason: simple && "reason" in simple ? simple.reason : undefined })
-            const records = readApplied(p.id)
-            if (records[body.entry]?.state === "running") return send(409, { error: "already applying" })
-            const branch = `canvas/${body.entry}`
-            const worktree = path.join(stateDir, "worktrees", `${p.id}-${body.entry}`)
-            records[body.entry] = { entry: body.entry, id: body.id, title: body.title, kind: body.kind, removes: !!body.removes, request: body, branch, sha: "", worktree, at: new Date().toISOString(), files: [], state: "running" }
-            writeApplied(p.id, records)
-            const notify = () => live(server).ws.send({ type: "custom", event: "canvas:applied", data: { project: p.id, entry: body.entry } })
-            notify()
-            void applyInRepo(p, body, bin, branch, worktree, hasDraft ? draft : null).finally(notify)
-            return send(202, records[body.entry])
           }
           if (url.pathname === "/draft-versions") {
             // A short hash of each draft's code: an approval is for one version, and a changed draft needs approving again.

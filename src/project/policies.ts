@@ -4,7 +4,7 @@
  * Many problems have several valid fixes (darken the text or the surface? grow the button or only its hit area?
  * a variant or a new component?). A policy names the options, says which one the project uses, and why.
  * - Autofix applies the policies its rules can carry out (`autofix: true`), and every change it reports names its policy.
- * - AI fix and Apply in repo get every policy's rule in their instructions, so Claude fixes things the same way.
+ * - AI fix and Send to repo get every policy's rule in their instructions, so Claude fixes things the same way.
  * - The reviewer sees and changes them in the canvas (Policies); choices are saved in src/projects/<id>/review/policies.json.
  *
  * Plain data, shared by the dev server (vite.canvas.ts, vite.autofix.ts) and the canvas.
@@ -236,7 +236,7 @@ export const chosen = (choices: PolicyChoices, id: string) => {
   return choices[id] && p.options.some((o) => o.id === choices[id]) ? choices[id] : p.default
 }
 
-/** The policies as instructions for Claude (AI fix, Apply in repo). */
+/** The policies as instructions for Claude (AI fix, Send to repo). */
 export function policyBrief(choices: PolicyChoices, styling: Styling = "tailwind"): string[] {
   return [
     "Follow this project's fix policies (chosen by the reviewer; they decide between fixes that would all be valid):",

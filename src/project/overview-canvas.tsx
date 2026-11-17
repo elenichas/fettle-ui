@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitMerge, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
 import { buttonGroups } from "./consolidate"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -18,6 +18,8 @@ import { useAudit } from "./audit-data"
 import { PRIORITY_STYLE, type Priority } from "./audit"
 import { HealthList, healthOf, lintStatus } from "./project-health"
 import { listDrafts, repoApi } from "./draft-api"
+import { useOutbox } from "./outbox"
+import { duplicatePairs } from "./merges"
 import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
 
@@ -47,8 +49,8 @@ export function libraryHealth(scan: { rawButtons?: unknown[]; libraryButtons?: A
 /** The one thing to do next, from where the work stands. */
 export function nextStep(o: { setup: number; open: number; fixable: number; drafts: number; branches: number; unmerged: number; waiting: number }): { title: string; detail: string; to: "audit" | "components" | "branches" | "setup" | "none" } {
   if (o.setup) return { title: "Finish the setup", detail: "Until it is done, some of the numbers below describe the setup, not the app.", to: "setup" }
-  if (o.unmerged) return { title: `Push and merge ${o.unmerged} branch${o.unmerged === 1 ? "" : "es"}`, detail: "They are committed locally and pass the repo's checks or say why not. The canvas sees the merge by itself.", to: "branches" }
-  if (o.drafts) return { title: `Review ${o.drafts} drafted fix${o.drafts === 1 ? "" : "es"}`, detail: "Compare each with the original, then apply it. Applying is approving.", to: "components" }
+  if (o.unmerged) return { title: `Merge what you sent`, detail: `${o.unmerged} change${o.unmerged === 1 ? " is" : "s are"} on branches you sent, with the repo's checks run. Merge the pull request (Send to repo has the link); the canvas sees the merge by itself.`, to: "branches" }
+  if (o.drafts) return { title: `Send ${o.drafts} change${o.drafts === 1 ? "" : "s"} to the repo`, detail: "Changed on the canvas, not in the repo yet. Send to repo puts them on one branch and pull request when you are ready.", to: "components" }
   if (o.fixable) return { title: `Fix ${o.fixable} issue${o.fixable === 1 ? "" : "s"} with the rules`, detail: "Autofix follows the project's fix policies, with no AI, and every change can be undone.", to: "audit" }
   if (o.open) return { title: `Decide ${o.open} open issue${o.open === 1 ? "" : "s"}`, detail: "The rules cannot fix these: use AI fix, change them by hand, or settle what is intended.", to: "audit" }
   if (o.waiting) return { title: "Wait for the checks to finish", detail: `${o.waiting} component${o.waiting === 1 ? " has" : "s have"} not been measured yet. They are checked in the background.`, to: "none" }
@@ -84,21 +86,19 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const widths = [...new Set(coverage.flatMap((c) => c.widths))]
   const themes = [...new Set(coverage.flatMap((c) => c.themes))]
   const next = nextStep({ setup: problems.length, open: open.length, fixable, drafts: drafts.length, branches: live.length, unmerged, waiting: count("waiting") })
-  const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=draft`) : next.to === "branches" ? setCanvas("components") : undefined)
+  const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=changed`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
   const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
   const review = `${projectPath(manifest.id, "components", "review")}`
   const cleanup = applied.find((a) => a.entry === "unused-kit" && !a.retired)
   const [removing, setRemoving] = useState<string | null>(null)
+  const outbox = useOutbox(manifest.id)
   const removeUnused = () => {
-    if (!health.unused || !confirm(`Make a branch that deletes ${health.unused.dir} (${health.unused.files} files nothing imports)? The repo's checks run on it, and nothing is pushed.`)) return
+    if (!health.unused) return
     setRemoving("")
     repoApi
-      .apply({ project: manifest.id, entry: "unused-kit", id: "unused-kit", title: `Remove unused ${health.unused.dir}`, kind: "brief", brief: `Remove ${health.unused.dir}: nothing imports it.`, ops: [{ op: "remove", path: health.unused.dir }] })
-      .then(() => {
-        const poll = () => void repoApi.list(manifest.id).then((l) => (setApplied(l), l.find((a) => a.entry === "unused-kit")?.state === "running" ? setTimeout(poll, 2500) : setRemoving(null)))
-        poll()
-      }, (e) => setRemoving(String((e as Error).message)))
+      .queue(manifest.id, { entry: "unused-kit", id: "unused-kit", title: `Remove unused ${health.unused.dir}`, kind: "brief", brief: `Remove ${health.unused.dir}: nothing imports it.`, note: `${health.unused.files} files nothing imports`, ops: [{ op: "remove", path: health.unused.dir }] })
+      .then(() => setRemoving(null), (e: Error) => setRemoving(String(e.message)))
   }
   const rows = gapsOnly ? coverage.filter((c) => c.state !== "checked") : coverage
   const STATE: Record<Coverage["state"], { label: string; className: string; why: string }> = {
@@ -140,7 +140,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
             <span className="min-w-0 flex-1">
               <span className="text-muted-foreground block text-[12px] font-semibold tracking-wide uppercase">Next</span>
               <span className="block text-[15px] font-semibold">{next.title}</span>
-              <span className="text-muted-foreground block text-[13px] leading-snug">{next.detail}{next.to === "branches" ? " Open Branches on the Components canvas." : ""}</span>
+              <span className="text-muted-foreground block text-[13px] leading-snug">{next.detail}</span>
             </span>
             {next.to !== "none" && next.to !== "setup" && (
               <button onClick={go} className="bg-foreground text-background flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
@@ -159,8 +159,8 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               </span>
             </Stat>
             <Stat icon={<Wand2 className="size-4" />} n={fixable} label="the rules can fix" onClick={() => setCanvas("audit")}>no AI</Stat>
-            <Stat icon={<PenLine className="size-4" />} n={drafts.length} label={`draft${drafts.length === 1 ? "" : "s"} to review`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=draft`)}>not in the repo yet</Stat>
-            <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`branch${unmerged === 1 ? "" : "es"} to merge`} onClick={() => setCanvas("components")}>committed locally</Stat>
+            <Stat icon={<PenLine className="size-4" />} n={drafts.length} label={`change${drafts.length === 1 ? "" : "s"} not sent`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=changed`)}>not in the repo yet</Stat>
+            <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`sent, not merged`} onClick={() => setCanvas("components")}>in a pull request</Stat>
             <Stat icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
           </section>
 
@@ -198,9 +198,13 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
                       <b className="tabular-nums">{health.duplicates}</b> component{health.duplicates === 1 ? "" : "s"} written twice under two names.
-                      <span className="text-muted-foreground"> Shift-click both on the Components canvas to compare, then keep one.</span>
+                      <span className="text-muted-foreground"> Merge them: keep one, or pick and choose from both.</span>
                     </span>
-                    <button onClick={() => setCanvas("audit")} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">See in the Audit <ArrowRight className="size-3.5" /></button>
+                    {duplicatePairs(project).map((x) => (
+                      <a key={x.id} href={`${projectPath(manifest.id, "components")}?merge=${x.id}`} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">
+                        <GitMerge className="size-3.5" /> Merge {x.a.name} and {x.b.name}
+                      </a>
+                    ))}
                   </li>
                 )}
                 {health.unused && (
@@ -211,20 +215,24 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                       {cleanup && (
                         <span className={cn("mt-1 block text-[12.5px]", cleanup.state === "error" || (cleanup.checks && !cleanup.checks.ok) ? "text-red-700" : "text-emerald-700")}>
                           {cleanup.state === "running"
-                            ? "Removing them on a branch…"
+                            ? "Removing them on the branch being sent…"
                             : cleanup.state === "error"
                               ? `The removal did not finish: ${cleanup.error}`
                               : cleanup.merged
                                 ? `Removed: ${cleanup.branch} is merged.`
-                                : `${cleanup.branch} @ ${cleanup.sha} removes them. ${cleanup.checks?.ok ? `The repo's checks pass (${cleanup.checks.ran.join(", ")}): push and merge it from Branches.` : "The repo's checks fail without them, so something does use them: do not merge it."}`}
+                                : `Sent on ${cleanup.branch}. ${cleanup.checks?.ok ? `The repo's checks pass (${cleanup.checks.ran.join(", ")}): merge its pull request.` : "The repo's checks fail without them, so something does use them: do not merge it."}`}
                         </span>
                       )}
                       {removing && <span className="mt-1 block text-[12.5px] text-red-700">{removing}</span>}
                     </span>
-                    {(!cleanup || cleanup.state === "error") && (
-                      <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Makes a local branch that deletes the folder, with no AI, then the repo's checks run. Nothing is pushed.">
-                        <Trash2 className="size-3.5" /> Remove on a branch
-                      </button>
+                    {outbox["unused-kit"] ? (
+                      <span className="text-muted-foreground shrink-0 text-[12.5px]">Waiting in Send to repo (Components canvas)</span>
+                    ) : (
+                      (!cleanup || cleanup.state === "error") && (
+                        <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
+                          <Trash2 className="size-3.5" /> Add removal to Send to repo
+                        </button>
+                      )
                     )}
                   </li>
                 )}

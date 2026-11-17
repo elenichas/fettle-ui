@@ -1,7 +1,7 @@
 /**
  * Fixing a pattern at once: the same check in many components, fixed the same way everywhere. Autofix all or AI fix
  * all drafts a fix for each component that has none yet (following the project's policies); each fix is then checked
- * live on the canvas and approved there, one by one, like any other fix, and applied together (Branches › Apply all).
+ * live on the canvas, like any other fix, and go to the repo together with your next Send to repo.
  * A draft counts as a fix for the pattern only when the rules changed what the pattern is about.
  */
 import { useRef, useState } from "react"
@@ -83,7 +83,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
         onClick={(e) => (e.stopPropagation(), void start(route === "autofix" ? "autofix" : "ai"))}
         disabled={running || !todo.length}
         className="flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 font-medium hover:bg-zinc-50 disabled:opacity-50"
-        title={route === "autofix" ? "The rules fix each one the same way, following the project's policies. Nothing is approved for you." : "Claude drafts a fix for each one, two at a time, following the project's policies. Nothing is approved for you."}
+        title={route === "autofix" ? "The rules fix each one the same way, following the project's policies. Each one waits in Send to repo, where you can discard it." : "Claude drafts a fix for each one, two at a time, following the project's policies. Each one waits in Send to repo, where you can discard it."}
       >
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Icon className="size-3.5" />}
         {running ? `${by === "autofix" ? "Autofixing" : "AI fixing"} ${Math.min(outcomes.length + 1, (aiList.current ?? todo).length)} of ${(aiList.current ?? todo).length}…` : `${route === "autofix" ? "Autofix" : "AI fix"}${issues.length > 1 ? ` all ${todo.length}` : ""}`}
@@ -92,7 +92,7 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
         <button
           onClick={(e) => (e.stopPropagation(), (aiList.current = left), void start("ai"))}
           className="flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 font-medium hover:bg-zinc-50"
-          title="Claude drafts a fix for each component the rules could not change, two at a time. Nothing is approved for you."
+          title="Claude drafts a fix for each component the rules could not change, two at a time. Each one waits in Send to repo, where you can discard it."
         >
           <Sparkles className="size-3.5" /> AI fix the {left.length} left
         </button>

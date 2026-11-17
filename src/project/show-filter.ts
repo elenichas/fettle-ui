@@ -1,19 +1,18 @@
 /**
- * "Show" on the Components canvas: only the components at one stage (needing a fix, drafted, approved, in the repo…),
+ * "Show" on the Components canvas: only the components at one stage (needing a fix, changed, sent…),
  * so what is waiting on you is one choice away instead of a walk across every frame.
  */
 import type { Status } from "./review-model"
 
-export type Show = "all" | "open" | "draft" | "approved" | "repo" | "unchecked" | "clean"
+export type Show = "all" | "open" | "changed" | "sent" | "unchecked" | "clean"
 
 export const SHOWS: Array<{ id: Show; label: string; hint: string; has: Status[] }> = [
   { id: "all", label: "All", hint: "Every component on this page.", has: [] },
-  { id: "open", label: "Needs a fix", hint: "Open issues and no fix yet, or broken again after a merge.", has: ["needs-fix", "regressed", "merged-failing", "apply-failed", "incoming", "proposal"] },
-  { id: "draft", label: "Draft", hint: "A fix is drafted and waits for you to compare and approve it.", has: ["fix-drafted", "sketch"] },
-  { id: "approved", label: "Approved", hint: "Approved; the repo does not have it yet.", has: ["approved", "needs-code", "removal"] },
-  { id: "repo", label: "In the repo", hint: "On a branch, or merged and being verified.", has: ["applying", "in-branch", "merged"] },
+  { id: "open", label: "Needs a fix", hint: "Open issues and no fix yet, or broken again after a merge.", has: ["needs-fix", "regressed", "merged-failing", "apply-failed", "incoming"] },
+  { id: "changed", label: "Changed", hint: "Changed on the canvas, not sent to the repo yet.", has: ["changed", "removal"] },
+  { id: "sent", label: "Sent", hint: "On a branch you sent, or merged and being re-checked.", has: ["applying", "in-branch", "merged"] },
   { id: "unchecked", label: "Not checked", hint: "Nothing could be measured for it.", has: ["checking", "not-on-canvas", "kept", "unseen"] },
-  { id: "clean", label: "No issues", hint: "Checked, and nothing is open.", has: ["ok", "local-ok", "verified", "removed", "dropped", "flagged"] },
+  { id: "clean", label: "No issues", hint: "Checked, and nothing is open.", has: ["ok", "local-ok", "verified", "removed"] },
 ]
 
 export const showsStatus = (show: Show, status: Status) => show === "all" || !!SHOWS.find((s) => s.id === show)?.has.includes(status)

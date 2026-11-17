@@ -10,7 +10,7 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { chosen } from "./policies"
 import { usePolicies } from "./policies-panel"
-import { openChanges } from "./changes-menu"
+import { openSend } from "./outbox"
 import { useWorkspace, workspaceApi, workspaceOf, type WorkspaceChange } from "./workspace"
 import { closest, colourIn, hueName, rgbOf } from "./colour"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote, type SwapOp } from "./theme-align"
@@ -28,7 +28,7 @@ const WHAT: Record<string, string> = {
 
 /**
  * Autofix for what breaks the theme (all of it, or one part): it happens on the canvas at once, in the workspace
- * (workspace.ts), and can be undone; nothing goes to the repo until it is sent from Changes. Each part is its own
+ * (workspace.ts), and can be undone; nothing goes to the repo until it is sent (Send to repo). Each part is its own
  * change, so one can be undone without the others.
  */
 export function AutofixTheme({ project, only, label = "Autofix" }: { project: Project; only?: string[]; label?: string }) {
@@ -66,7 +66,7 @@ export function AutofixTheme({ project, only, label = "Autofix" }: { project: Pr
   return (
     <span className="contents">
       {todo.length > 0 && (
-        <button onClick={fix} disabled={busy} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700 disabled:opacity-50" title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it from Changes.">
+        <button onClick={fix} disabled={busy} className="flex h-7 items-center gap-1 rounded-md bg-sky-500/10 px-2 text-[12px] font-medium text-sky-700 disabled:opacity-50" title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it (Send to repo).">
           <Wand2 className="size-3.5" /> {busy ? "Fixing…" : label}
         </button>
       )}
@@ -161,8 +161,8 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
         {fixedHere > 0 && (
           <p className="mt-1.5 text-[12.5px] text-emerald-700">
             <b className="tabular-nums">{fixedHere}</b> fixed on the canvas, not in the repo yet.{" "}
-            <button onClick={openChanges} className="font-medium underline underline-offset-2">
-              Send them from Changes
+            <button onClick={openSend} className="font-medium underline underline-offset-2">
+              Send them with Send to repo
             </button>{" "}
             when you are ready.
           </p>

@@ -351,7 +351,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
                 <b className="text-foreground tabular-nums">{g.places}</b> place{g.places === 1 ? "" : "s"} in <b className="text-foreground tabular-nums">{g.components}</b> component{g.components === 1 ? "" : "s"}
               </span>
               {!g.consolidation && <span className={cn("rounded-full px-1.5 text-[12px] font-medium", R.className)} title={R.hint}>{R.label}</span>}
-              {underway > 0 && <BadgeView b={{ tone: "purple", text: `${underway} in progress`, hint: "Components where a fix is drafted, approved, or on its way to the repo." }} />}
+              {underway > 0 && <BadgeView b={{ tone: "purple", text: `${underway} in progress`, hint: "Components changed on the canvas, sent, or being re-checked after a merge." }} />}
             </span>
           </span>
         </button>
@@ -380,7 +380,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
   )
 }
 
-const FIX_PROGRESS = new Set<string>(["fix-drafted", "sketch", "approved", "needs-code", "applying", "apply-failed", "in-branch", "merged", "merged-failing", "removal", "flagged"])
+const FIX_PROGRESS = new Set<string>(["changed", "applying", "apply-failed", "in-branch", "merged", "merged-failing", "removal"])
 
 function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, openOnMap }: { issue: AuditIssue } & RowContext) {
   const expanded = openId === x.id

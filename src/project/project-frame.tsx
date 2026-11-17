@@ -7,6 +7,7 @@ import type { LayoutMetrics, LiveFinding } from "./types"
 import { CircleCheck, CircleX, EyeOff, Info, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
+import { labelScaleCss, useViewValue, type ViewStore } from "@/canvas/canvas"
 import { PENDING, openFindings, type Status } from "./review-model"
 import { KINDS, kindOf, KIND_ORDER } from "./finding-kinds"
 import { Badges } from "./badges"
@@ -16,7 +17,8 @@ import type { Plan } from "./consolidate"
 
 /** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
 export const SELECT = "#0d99ff"
-const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
+/** A card's label keeps a readable size when the canvas is zoomed out (never more than twice its size). */
+const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
@@ -50,7 +52,8 @@ type Props = {
   entry: Entry
   widths: Viewport[]
   theme: ProjectTheme
-  zoom: number
+  /** Where the canvas is looking: read only by what needs the zoom (a frame with a tool on), never rendered from. */
+  view: ViewStore
   selected: boolean
   showA11y: boolean
   decision?: Decision | null
@@ -79,11 +82,13 @@ type Props = {
   pick?: { selector: string; n: number }
   /** For a group of hand-written buttons: the reviewer's plan, shown as the "after" column. */
   plan?: Plan
-  /** Draft keys of fixes approved on the canvas: screens of the real app render with them swapped in. */
+  /** Draft keys of fixes made on the canvas: screens of the real app render with them swapped in. */
   fixes?: string[]
   onA11y: (id: string, r: FrameA11y) => void
   /** A fix for it is merged in main: the review's notes describe code that no longer exists. */
   reviewClosed?: string
+  /** Merges made on the canvas: the frames render with them (key: their fingerprint), the card names them. */
+  merges?: { key: string; /** this card is the component whose variants were merged: its frame shows them */ view?: string; labels: Array<{ text: string; hint: string }>; /** this card's component was merged into another */ into?: string }
   /** The responsiveness verdict, when the component is shown at two or more widths. */
   onResponsive?: (id: string, r: ResponsiveResult | null) => void
 }
@@ -161,7 +166,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -212,14 +217,14 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
     if (cloud && !fixing && fixEnded.current) setTimeout(() => setCloud(null), 350)
   }
 
-  /** Approved fixes the running app could not swap in: this frame does not show them. */
+  /** Canvas fixes the running app could not swap in: this frame does not show them. */
   const [notShown, setNotShown] = useState<string[]>([])
   return (
     <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width }} onPointerDown={onSelect}>
       {/* Label: counter-scaled so it stays readable when zoomed out (capped, so it never outgrows the frame) */}
       <div
         className="absolute bottom-full left-0 z-20 flex focus-within:z-40 hover:z-40 origin-bottom-left flex-wrap items-center gap-1.5 pb-2"
-        style={{ width: width / labelScale(zoom), transform: `scale(${labelScale(zoom)})` }}
+        style={{ width: `calc(${width}px / ${LABEL_SCALE})`, transform: `scale(${LABEL_SCALE})` }}
         onDoubleClick={onFocus}
         title="Double-click to zoom to this frame"
       >
@@ -249,7 +254,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
             lines={[
               ...(entry.findings ?? []).filter((n) => n.level === "info").map((n) => n.text),
               ...(entry.confidence === "assumed" ? [`Rendered with assumptions: ${(entry.assumptions ?? ["sample props"]).join("; ")}`] : []),
-              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} you approved; the repo does not have them yet.`] : []),
+              ...(entry.inApp && fixes?.length && kind === "current" ? [`Shown with ${fixes.length} fix${fixes.length > 1 ? "es" : ""} made on the canvas; the repo does not have them yet.`] : []),
               ...(notShown.length ? [`The running app could not take these fixes, so this shows the repo's version of them: ${notShown.join(", ")}.`] : []),
             ]}
           />
@@ -261,7 +266,14 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           checked={showA11y && !!(kind === "draft" ? shown : (shown ?? saved))}
           notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
         />
+        {/* what was merged into what, said in full on hover */}
+        {merges?.labels.map((l) => (
+          <span key={l.text} title={l.hint} className="shrink-0 rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-violet-700">
+            {l.text}
+          </span>
+        ))}
       </div>
+      {merges?.into && <p className="mb-2 -mt-1 text-[12.5px] font-medium text-violet-700">Merged into {merges.into} on the canvas: its uses will use {merges.into}.</p>}
 
       {entry.confidence === "not-rendered" ? (
         <div className="bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center" style={{ boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
@@ -269,7 +281,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
       ) : (
-        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed")} title={PENDING.includes(status) ? "Decided on the canvas; the repo has not caught up yet" : undefined}>
+        <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-2 outline-offset-8 outline-amber-400 outline-dashed", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
               <div key={v}>
@@ -283,9 +295,11 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
                       draft={v === "draft"}
                       fixes={entry.inApp ? fixes : undefined}
                       plan={plan}
+                      merges={compare && v === "current" ? undefined : merges?.key || undefined}
+                      mergeView={merges?.view}
                       manual={v === "draft" ? manual : undefined}
                       tool={v === "draft" ? tool : tool === "measure" ? "measure" : "off"}
-                      zoom={zoom}
+                      view={view}
                       onPicked={v === "draft" ? onPicked : undefined}
                       onEdit={v === "draft" ? onEdit : undefined}
                       pick={v === "draft" ? pick : undefined}
@@ -321,7 +335,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -339,7 +353,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
   const at = place?.screens[attempt]
   // The theme in the URL is only the starting one; later changes are posted, so frames keep their state.
   const [startTheme] = useState(theme.id)
-  const applied = fixes?.length ? `&fixes=${fixes.join(",")}` : ""
+  const applied = (fixes?.length ? `&fixes=${fixes.join(",")}` : "") + (merges ? `&merges=${merges}${mergeView ? `&mergeview=${encodeURIComponent(mergeView)}` : ""}` : "")
   const src = at
     ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
     : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
@@ -453,10 +467,13 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
     const edits = JSON.stringify(manual ?? [])
     if (draft && manual && (again || edits !== sentEdits.current)) win.postMessage({ type: "manual", edits: manual }, location.origin)
     sentEdits.current = edits
-    win.postMessage({ type: "tool", tool, zoom, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
+    win.postMessage({ type: "tool", tool, zoom: view.get().z, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
   }
+  // the zoom matters only to a frame with a tool on (its labels keep their size): the others do not follow it, so
+  // zooming a page of sixty frames is not sixty messages a step
+  const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => sendFix(), [manual, tool, Math.round(zoom * 20)])
+  useEffect(() => sendFix(), [manual, tool, zoomStep])
   useEffect(() => {
     if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector }, location.origin)
   }, [pick])

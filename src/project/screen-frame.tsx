@@ -3,19 +3,22 @@
  * Map canvases share. Select it and point at anything in it to see which component it is; click to pin the trail.
  */
 import { takeScreenSlot } from "./frame-queue"
+import { labelScaleCss } from "@/canvas/canvas"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowUpRight, CircleCheck, CircleX, MousePointerClick, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, Viewport } from "./types"
 import { SELECT } from "./project-frame"
-import { useDecisions, useDispositions } from "./decisions"
-import { draftVersions, listDrafts } from "./draft-api"
+import { useDispositions } from "./decisions"
+import { listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
 
 export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
 export type Pinned = { key: string; chain: Located[]; label: string }
 export const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
+/** The same in CSS, from the zoom the canvas keeps on its world: a label follows the zoom without rendering again. */
+const LABEL_SCALE = labelScaleCss(2.4)
 
 /** Screens load a few at a time (each is a whole copy of the app, driven through its presses): see frame-queue. */
 const takeSlot = takeScreenSlot
@@ -40,7 +43,6 @@ export type ScreenFrameProps = {
   chips?: ReactNode
   vp: Viewport
   theme: ProjectTheme
-  zoom: number
   selected: boolean
   showA11y: boolean
   state: ScreenState
@@ -55,7 +57,7 @@ export type ScreenFrameProps = {
   canMount?: boolean
 }
 
-export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, zoom, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true }: ScreenFrameProps) {
+export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true }: ScreenFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const ref = useRef<HTMLIFrameElement>(null)
   // Screens load when they come near the viewport, a few at a time: thirty copies of the app at once is a lot.
@@ -111,10 +113,9 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   const failed = state.driven && !state.driven.ok
   const ready = !!state.driven
   const a = state.a11y
-  const k = labelScale(zoom)
   return (
     <div data-frame={frameKey} data-fit={frameKey} className="relative" style={{ width: vp.w }} onPointerDown={onSelect}>
-      <div className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2" style={{ width: Math.max(vp.w / k, 640), transform: `scale(${k})` }} onDoubleClick={onFocus} title="Double-click to zoom to this screen">
+      <div className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2" style={{ width: `max(calc(${vp.w}px / ${LABEL_SCALE}), 640px)`, transform: `scale(${LABEL_SCALE})` }} onDoubleClick={onFocus} title="Double-click to zoom to this screen">
         {selected && (
           <div className="mb-1.5 w-full" onPointerDown={(e) => e.stopPropagation()}>
             <div className="bg-background inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-md">
@@ -160,14 +161,14 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
             {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
           </span>
         )}
-        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
+        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
         {component && <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{component}</span>}
       </div>
       <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out
-          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")} style={mounted ? { fontSize: Math.min(20 * k, 56) } : undefined}>
+          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")} style={mounted ? { fontSize: `min(calc(20px * ${LABEL_SCALE}), 56px)` } : undefined}>
             {mounted ? (
               drive.length ? (
                 <span className="flex w-full max-w-xs flex-col items-center gap-3">
@@ -188,18 +189,15 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   )
 }
 
-/** Fixes approved on the Components canvas (with draft code), swapped into every screen; and the switch to hide them. */
+/** Fixes made on the Components canvas (draft code), swapped into every screen; and the switch to hide them. */
 export function useApprovedFixes(project: Project, pages: Page[]) {
   const id = project.manifest.id
-  const decisions = useDecisions(id)
   const [drafts, setDrafts] = useState<Set<string>>(new Set())
-  const [versions, setVersions] = useState<Record<string, string>>({})
-  useEffect(() => void (listDrafts(id).then((d) => setDrafts(new Set(d))), draftVersions(id).then(setVersions)), [id])
+  useEffect(() => void listDrafts(id).then((d) => setDrafts(new Set(d))), [id])
   const [withFixes, setWithFixes] = useState(true)
   const approved = useMemo(
-    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => ["apply-fix", "approved"].includes(decisions.get(e.id)?.status ?? "") && drafts.has(draftKey(e.id)) && decisions.get(e.id)?.version === versions[draftKey(e.id)]).map((e) => draftKey(e.id)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, decisions.map, drafts, versions],
+    () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id)),
+    [pages, drafts],
   )
   return { approved, withFixes, setWithFixes, fixes: withFixes ? approved.join(",") : "" }
 }

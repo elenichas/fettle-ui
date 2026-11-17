@@ -103,8 +103,8 @@ describe("what the canvas says when a detector did not run", () => {
 
 describe("badges, duplicates and the Show filter", () => {
   it("shows a decision to keep a variant next to where the fix stands", () => {
-    expect(badgesFor("approved", { status: "variant", note: "Keep as a variant of OptionRow" }, [], true).map((b) => b.text)).toEqual(["Approved", "Variant", "No issues"])
-    expect(badgesFor("fix-drafted", { status: "merge" }, [], true).map((b) => b.text)).toEqual(["Draft", "Merge", "No issues"])
+    expect(badgesFor("changed", { status: "variant", note: "Keep as a variant of OptionRow" }, [], true).map((b) => b.text)).toEqual(["Changed", "Variant", "No issues"])
+    expect(badgesFor("changed", { status: "merge" }, [], true).map((b) => b.text)).toEqual(["Changed", "Merge", "No issues"])
   })
   it("puts a note on each of two components written twice, naming the other", () => {
     const groups = [[{ name: "Row", file: "a.tsx", line: 10, props: "{ label: string }" }, { name: "Line", file: "b.tsx", line: 20, props: "{ label: string }" }]]
@@ -115,10 +115,10 @@ describe("badges, duplicates and the Show filter", () => {
     expect(duplicateNotes(groups, { where: "b.tsx:1", title: "Line", inPlace: { component: "Line", screens: [] } })).toHaveLength(1)
   })
   it("filters by where a component stands, and counts each choice", () => {
-    expect(showsStatus("draft", "fix-drafted")).toBe(true)
-    expect(showsStatus("draft", "needs-fix")).toBe(false)
+    expect(showsStatus("changed", "changed")).toBe(true)
+    expect(showsStatus("changed", "needs-fix")).toBe(false)
     expect(showsStatus("all", "needs-fix")).toBe(true)
-    expect(showCounts(["needs-fix", "fix-drafted", "fix-drafted", "ok", "checking"])).toMatchObject({ all: 5, open: 1, draft: 2, clean: 1, unchecked: 1, approved: 0 })
+    expect(showCounts(["needs-fix", "changed", "changed", "ok", "checking"])).toMatchObject({ all: 5, open: 1, changed: 2, clean: 1, unchecked: 1, sent: 0 })
   })
 })
 

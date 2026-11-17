@@ -1,6 +1,6 @@
 /**
  * The project's fix policies, readable and choosable: how each kind of problem gets fixed when several fixes
- * would be valid. Autofix applies the ones its rules can carry out; AI fix and Apply in repo follow all of them.
+ * would be valid. Autofix applies the ones its rules can carry out; AI fix and Send to repo follow all of them.
  */
 import { useEffect, useRef, useState } from "react"
 import { BookOpenCheck, Sparkles, Wand2 } from "lucide-react"
@@ -93,7 +93,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">Fix policies</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">
-              Many problems have more than one valid fix. Each policy says which one this project uses. <Wand2 className="inline size-3" /> Autofix applies it with its rules; <Sparkles className="inline size-3" /> AI fix and Apply in repo follow every policy. Saved in the project, so everyone fixes the same way.
+              Many problems have more than one valid fix. Each policy says which one this project uses. <Wand2 className="inline size-3" /> Autofix applies it with its rules; <Sparkles className="inline size-3" /> AI fix and Send to repo follow every policy. Saved in the project, so everyone fixes the same way.
             </p>
             {themes.length > 1 && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" role="radiogroup" aria-label="Which theme's policies">

@@ -13,6 +13,7 @@ import { ownerIn, useDecisions, useDispositions } from "./decisions"
 import { useStored } from "./store"
 import { draftVersions, listDrafts, repoApi } from "./draft-api"
 import { manualApi } from "./manual"
+import { useOutbox } from "./outbox"
 import { statusOf, type Applied } from "./review-model"
 import { issuesOf, patternsOf, reconcileTriage, type Triage } from "./audit"
 import type { FamilyChoice, FamilyChoices } from "./families"
@@ -31,6 +32,7 @@ export function useAudit(project: Project) {
   const [versions, setVersions] = useState<Record<string, string>>({})
   const [applied, setApplied] = useState<Record<string, Applied>>({})
   const [manual, setManual] = useState<Set<string>>(new Set())
+  const outbox = useOutbox(id)
   const reload = useCallback(() => {
     fetch(`/__canvas/results?project=${encodeURIComponent(id)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -110,11 +112,12 @@ export function useAudit(project: Project) {
       a11y: saved.results[e.id] ? { current: saved.results[e.id] } : undefined,
       applied: applied[draftKey(e.id)],
       disposition: (text) => dispositions.get(e.id, text, ownerIn(saved.results[e.id]?.findings, text, e.inPlace?.component ?? e.title)),
+      queued: !!outbox[draftKey(e.id)],
     })
   const issues = useMemo(
     () => issuesOf({ project, entries, results: Object.fromEntries(Object.entries(saved.results).filter(([, r]) => !(r as { unseen?: boolean }).unseen)), settled: (e, text, owner) => dispositions.get(e, text, owner), triage, families, reviewClosed: closed, statusOf: entryStatus }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [project, entries, saved, dispositions, triage, families, applied, drafts, versions, manual, decisions.map, incoming],
+    [project, entries, saved, dispositions, triage, families, applied, drafts, versions, manual, decisions.map, incoming, outbox],
   )
   const patterns = useMemo(() => patternsOf(issues), [issues])
   // decisions saved under an earlier id: moved to their issue's own id while the match is certain (so adding a

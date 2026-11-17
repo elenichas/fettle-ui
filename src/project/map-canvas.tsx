@@ -8,7 +8,7 @@ import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
-import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { Canvas, labelScaleCss, useViewStore, useViewValue, zoomAt, type View, type ViewStore } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Page, type Viewport } from "./types"
@@ -49,8 +49,12 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const { manifest } = project
   const key = `motioncn:project:${manifest.id}`
   const worldRef = useRef<HTMLDivElement>(null)
-  const [view, setViewState] = useState<View>({ x: 320, y: 140, z: 0.12 })
-  const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
+  // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
+  const view = useViewStore({ x: 320, y: 140, z: 0.12 })
+  const setView = view.set
+  const setViewState = (v: View | ((v: View) => View)) => view.set(typeof v === "function" ? v : () => v)
+  /** Zoomed in far enough for live screens (below it they are title cards): the one thing of the view this page shows. */
+  const live = useViewValue(view, (v) => v.z >= LIVE_ZOOM)
   const [themeId, setThemeId] = useState(() => localStorage.getItem(`${key}:theme`)?.replace(/"/g, "") ?? manifest.themes[0].id)
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
@@ -152,7 +156,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
 
   return (
     <div className="relative h-full w-full">
-      <Canvas view={view} setView={setView} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
+      <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="relative" style={{ width: laid.width + 200, height: laid.height + 600 }}>
           <header className="absolute max-w-6xl" style={{ left: HEADER.x, top: HEADER.y }}>
             <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
@@ -161,7 +165,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
               {screens.length} screens from {project.flows.length} flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo.
             </p>
           </header>
-          <Edges edges={laid.edges} zoom={view.z} dim={(e) => (!!kindFilter && !matches(graph, e, kindFilter)) || (!!focusId && e.from !== focusId && e.to !== focusId)} />
+          <Edges edges={laid.edges} view={view} dim={(e) => (!!kindFilter && !matches(graph, e, kindFilter)) || (!!focusId && e.from !== focusId && e.to !== focusId)} />
           {graph.nodes.map((n) => {
             const b = laid.boxes[n.id]
             const faded = (!!kindFilter && n.kind !== kindFilter) || (!!focusId && !near.has(n.id))
@@ -174,10 +178,10 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                 onPointerLeave={() => setHovered((h) => (h === n.id ? null : h))}
               >
                 {n.terminal ? (
-                  <EndNode node={n} box={b} zoom={view.z} selected={selected === n.id} onSelect={() => select(n.id)} />
+                  <EndNode node={n} box={b} selected={selected === n.id} onSelect={() => select(n.id)} />
                 ) : (
                   <ScreenFrame
-                    {...{ project, vp, theme, zoom: view.z, showA11y, fixes, entries, open }}
+                    {...{ project, vp, theme, showA11y, fixes, entries, open }}
                     frameKey={n.id}
                     title={n.title}
                     label={`Map: ${n.title}`}
@@ -185,7 +189,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                     drive={n.drive}
                     component={n.component}
                     chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}</>}
-                    canMount={view.z >= LIVE_ZOOM}
+                    canMount={live}
                     selected={selected === n.id}
                     state={shown[n.id] ?? {}}
                     report={(st) => report(n.id, st)}
@@ -231,8 +235,8 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
           ))}
           <span className="bg-border mx-0.5 h-5 w-px" />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you approved. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your approved fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
-              <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} approved fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
+            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
+              <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
           <ChecksSwitch on={showA11y} set={setShowA11y} />
@@ -242,15 +246,13 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         </div>
       </div>
       <ZoomWidget
-        zoom={view.z}
-        zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))}
-        zoomIn={() => setView((v) => zoomAt(v, 1.2, innerWidth / 2, innerHeight / 2))}
+        view={view}
         fit={() => fit()}
         fitLabel="Fit the map (F)"
         left={sidebarOpen ? 284 : 12}
         extra={selected && <button aria-label="Centre the selected screen (C)" title="Centre the selected screen (C)" onClick={() => centre(selected)} className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md [&_svg]:size-4"><LocateFixed /></button>}
       />
-      {view.z < LIVE_ZOOM && (
+      {!live && (
         <p className="bg-background/90 text-muted-foreground pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1.5 text-[12px] shadow-sm backdrop-blur">Zoom in to see the live screens</p>
       )}
 
@@ -298,7 +300,9 @@ function KindChip({ node }: { node: MapNode }) {
 
 /* ───────────────────────── arrows ───────────────────────── */
 
-function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]; zoom: number; dim: (e: MapEdge) => boolean }) {
+function Edges({ edges, view, dim }: { edges: ReturnType<typeof layout>["edges"]; view: ViewStore; dim: (e: MapEdge) => boolean }) {
+  // the arrows' weight follows the zoom: they read it themselves, so zooming draws the arrows again and nothing else
+  const zoom = useViewValue(view, (v) => v.z)
   const k = labelScale(zoom)
   const focusing = edges.some((l) => dim(l.edge))
   return (
@@ -344,10 +348,10 @@ function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]
 }
 
 /** Somewhere a flow leads that the canvas cannot show. */
-function EndNode({ node, box, zoom, selected, onSelect }: { node: MapNode; box: Box; zoom: number; selected: boolean; onSelect: () => void }) {
+function EndNode({ node, box, selected, onSelect }: { node: MapNode; box: Box; selected: boolean; onSelect: () => void }) {
   return (
     <div data-frame={node.id} onPointerDown={onSelect} className={cn("text-muted-foreground grid place-items-center rounded-xl border-4 border-dashed bg-zinc-50 p-6 text-center", selected && "border-[#0d99ff]")} style={{ height: box.h }}>
-      <div style={{ transform: `scale(${Math.min(labelScale(zoom) / 1.6, 1.8)})` }}>
+      <div style={{ transform: `scale(min(calc(${labelScaleCss(2.4)} / 1.6), 1.8))` }}>
         <div className="text-[22px] leading-snug font-semibold text-zinc-700">{node.title}</div>
         <div className="mt-1 text-[15px]">Not on the canvas</div>
       </div>

@@ -9,12 +9,12 @@ import { agentBrief, collectDrafts, decisionsFile, type Decisions } from "./deci
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
 import type { Row } from "./work-list"
-import { BranchesMenu } from "./branches-menu"
-import { ChangesMenu } from "./changes-menu"
+import { SendMenu, type SendCandidate } from "./send-menu"
 import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
 import type { Applied } from "./review-model"
 import { ZoomWidget } from "./zoom-widget"
+import type { ViewStore } from "@/canvas/canvas"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -40,9 +40,7 @@ type Props = {
   show: Show
   setShow: (s: Show) => void
   showCounts: Record<Show, number>
-  zoom: number
-  zoomIn: () => void
-  zoomOut: () => void
+  view: ViewStore
   fit: () => void
   decisions: Decisions
   entries: Entry[]
@@ -52,8 +50,8 @@ type Props = {
   openEntry: (id: string) => void
   openEntryByKey: (draftKey: string) => void
   applied: Applied[]
-  /** Approved entries Apply in repo can take now. */
-  ready: Array<{ title: string; apply: () => Promise<void> }>
+  /** The components' changes waiting for Send to repo. */
+  sendable: SendCandidate[]
 }
 
 const bar = "bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur"
@@ -173,14 +171,13 @@ export function ProjectToolbar(p: Props) {
             styling={(p.project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}
             themes={(p.project.scan as unknown as { themes?: Array<{ id: string; name: string }> }).themes}
           />
-          <ChangesMenu project={p.project} applied={p.applied} ready={p.ready.length} />
-          <BranchesMenu project={p.project} applied={p.applied} openEntry={(k) => p.openEntryByKey(k)} ready={p.ready} />
           <DecisionsMenu {...p} />
           <AiActivity project={p.project.manifest.id} />
+          <SendMenu project={p.project} candidates={p.sendable} openEntryByKey={p.openEntryByKey} />
         </div>
       </div>
     </div>
-    <ZoomWidget zoom={p.zoom} zoomIn={p.zoomIn} zoomOut={p.zoomOut} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
+    <ZoomWidget view={p.view} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
     </>
   )
 }

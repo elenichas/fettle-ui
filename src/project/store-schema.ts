@@ -44,6 +44,15 @@ export const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
   families: (value) => eachRecord(value, (_k, c) => (!isObj(c) ? "must be an object" : !["align", "keep", "variant"].includes(c.choice as string) ? "choice must be align, keep or variant" : !optStr(c.note) || !optStr(c.variant) || !str(c.at) ? "note and variant must be text, at a time" : null)),
   /** policy (or "policy@theme") → option id */
   policies: (value) => eachRecord(value, (_k, v) => (str(v) ? null : "must be an option id")),
+  /** merge id → a variant merge { kind, component, file, prop, from, into, mode, … } or a component merge { kind, keep, drop, mode, … } (merges.ts) */
+  merges: (value) =>
+    eachRecord(value, (_k, m) => {
+      if (!isObj(m)) return "must be an object"
+      if (!["use", "pick"].includes(m.mode as string)) return "mode must be use or pick"
+      if (m.kind === "variant") return [m.component, m.file, m.prop, m.from, m.into].every(str) && m.from !== m.into ? null : "component, file, prop, from and into must be text, from and into different"
+      if (m.kind === "component") return isObj(m.keep) && isObj(m.drop) && str(m.keep.name) && str(m.drop.name) && str(m.keep.file) && str(m.drop.file) ? null : "keep and drop must name a component and its file"
+      return "kind must be variant or component"
+    }),
 }
 
 /** Problems with a value for a key; [] when it is fine. Keys without a schema only need to be JSON objects or arrays. */

@@ -5,7 +5,7 @@ import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
 import { componentPages, newFromMain } from "./pages"
@@ -16,15 +16,20 @@ import { ownerIn, useDecisions, useDispositions } from "./decisions"
 import { Sidebar } from "./sidebar"
 import { UpdateBanner } from "./update-banner"
 import { useRepoStatus } from "./repo-status"
-import { draftVersions, listDrafts, repoApi } from "./draft-api"
+import { draftApi, draftVersions, listDrafts, repoApi } from "./draft-api"
 import { CanvasActions } from "./canvas-actions"
+import { BadgeLegend } from "./badge-legend"
 import { applyPlan } from "./panel-actions"
 import { usePlacements } from "./placements"
 import type { ResponsiveResult } from "./responsive"
 import { PENDING, WAITING, statusOf, type Applied, type FixType, type Status } from "./review-model"
-import { applyEdit, applyManualOps, describeOps, manualApi, manualOps, type ManualEdit, type ManualOp, type Picked } from "./manual"
+import { applyEdit, applyManualOps, describeEdit, describeOps, manualApi, manualOps, type ManualEdit, type ManualOp, type Picked } from "./manual"
 import { myName, presenceSession } from "@/canvas/presence"
 import { notify } from "@/canvas/notice"
+import { useOutbox } from "./outbox"
+import { componentBrief, duplicatePairs, entryMerges, mergeLabel, mergesKey, mergeSentence, useMerges, type ComponentMerge, type VariantMerge } from "./merges"
+import { DuplicateMerge, OPEN_MERGE } from "./duplicate-merge"
+import type { SendCandidate } from "./send-menu"
 import type { Tool } from "@/preview/measure"
 import { componentOf, entriesByComponent, reachOf } from "./flows"
 import type { CanvasId } from "./canvas-switch"
@@ -79,8 +84,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const { manifest } = project
   const key = `motioncn:project:${manifest.id}`
   const worldRef = useRef<HTMLDivElement>(null)
-  const [view, setViewState] = useState<View>({ x: 80, y: 120, z: 0.5 })
-  const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
+  // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
+  const view = useViewStore({ x: 80, y: 120, z: 0.5 })
+  const setView = view.set
+  const setViewState = view.set
 
   const placements = usePlacements(manifest.id)
   // what was fixed on the canvas is not open any more (workspace.ts)
@@ -141,6 +148,17 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const consolidation = useConsolidation(manifest.id)
   const groups = useMemo(() => buttonGroups(project), [project])
   const repo = useRepoStatus()
+  const outbox = useOutbox(manifest.id)
+  // merges made on the canvas (variants of a component, duplicate components), and the merge view for duplicates
+  const { merges, set: setMerge } = useMerges(manifest.id)
+  const mKey = mergesKey(merges)
+  const pairs = useMemo(() => duplicatePairs(project), [project])
+  const [mergePair, setMergePair] = useState<string | null>(() => urlParam("merge"))
+  useEffect(() => {
+    const on = (e: Event) => setMergePair((e as CustomEvent<{ pair: string }>).detail.pair)
+    window.addEventListener(OPEN_MERGE, on)
+    return () => window.removeEventListener(OPEN_MERGE, on)
+  }, [])
 
   const [versions, setVersions] = useState<Record<string, string>>({})
   const refreshDrafts = useCallback(
@@ -303,15 +321,73 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       library: !!e.where && libraryFiles.some((f) => e.where!.startsWith(f + ":")),
       decision: decisions.get(e.id),
       a11y: a11y[e.id],
-      applied: applied[draftKey(e.id)],
+      // a card whose only change is a merge that was sent shows where that send stands
+      // (a merge not sent yet is a new change: the card is Changed again, whatever was sent before)
+      applied: mergeWaiting(e) ? undefined : (applied[draftKey(e.id)] ?? mergeSent(e)),
       disposition: (text) => dispositions.get(e.id, text, ownerIn(a11y[e.id]?.current?.findings, text, e.inPlace?.component ?? e.title)),
+      queued: !!outbox[draftKey(e.id)] || mergeWaiting(e),
     })
-  /** Apply in repo for one approved entry, the same request its Actions tab would send; null when it cannot be applied. */
-  const applyFor = (e: Entry) => {
+  /** A merge on this card that is not sent yet. */
+  const mergeWaiting = (e: Entry) => entryMerges(project, merges, e).ids.some((id) => !applied[id] || applied[id].state === "error" || !!applied[id].retired)
+  /** The send of this card's merges, when all of them were sent. */
+  const mergeSent = (e: Entry) => {
+    const ids = entryMerges(project, merges, e).ids
+    return ids.length && ids.every((id) => applied[id] && applied[id].state !== "error" && !applied[id].retired) ? applied[ids[0]] : undefined
+  }
+  /** Merges, as Send to repo offers them: one line each, the canvas's own writing for variants, Claude's for duplicates. */
+  const mergeCandidates: SendCandidate[] = Object.entries(merges).flatMap(([id, m]): SendCandidate[] => {
+    const a = applied[id]
+    if (a && (a.state === "running" || (a.state === "done" && !a.retired))) return []
+    const discard = async () => setMerge(id, null)
+    if (m.kind === "variant") {
+      const vm = m as VariantMerge
+      return [{ key: id, title: `${vm.component} · ${mergeLabel(vm)}`, group: "merges", what: mergeSentence(vm), on: true, discard, change: { entry: id, id, title: `${vm.component}: merge ${vm.prop} ${mergeLabel(vm)}`, kind: "brief", brief: mergeSentence(vm), ops: [{ op: "merge-variant", file: vm.file, component: vm.component, prop: vm.prop, from: vm.from, into: vm.into, ...(vm.mode === "pick" && vm.classes !== undefined ? { classes: vm.classes } : {}) }] } }]
+    }
+    const cm = m as ComponentMerge
+    return [{ key: id, title: `${cm.keep.name} ← ${cm.drop.name}`, group: "merges", what: mergeSentence(cm), on: true, ai: true, discard, change: { entry: id, id, title: `Merge ${cm.drop.name} into ${cm.keep.name}`, kind: "brief", brief: componentBrief(cm) } }]
+  })
+  // a merge whose send is merged in main, and rescanned, is done: it leaves the canvas
+  useEffect(() => {
+    for (const id of Object.keys(merges)) if (applied[id]?.merged && applied[id]?.scanned) setMerge(id, null)
+  }, [applied, merges, setMerge])
+  /** What a card shows of the merges: its frames render with them, chips say what went into what. */
+  const frameMerges = (e: Entry) => {
+    const em = entryMerges(project, merges, e)
+    const labels = [
+      ...em.variant.map((m) => ({ text: mergeLabel(m), hint: `${mergeSentence(m)}. Made on the canvas; it goes with your next Send to repo.` })),
+      ...(em.component ? [{ text: em.role === "keep" ? `${em.component.keep.name} ← ${em.component.drop.name}` : `${em.component.drop.name} → ${em.component.keep.name}`, hint: `${mergeSentence(em.component)}.` }] : []),
+    ]
+    return { key: onlyMain ? "" : mKey, view: em.view, labels, into: em.role === "drop" ? em.component!.keep.name : undefined }
+  }
+  /**
+   * What one component has waiting for Send to repo: a fix, its visual edits, a decision. Everything is ticked to
+   * start with, except a fix that still fails its checks. Null when it has nothing, or it is sent already.
+   */
+  const sendFor = (e: Entry): SendCandidate | null => {
     const k = draftKey(e.id)
-    const plan = applyPlan({ entry: e, decision: decisions.get(e.id), hasCode: drafts.has(k), manual: manual[k] ?? [], status: statusFor(e) })
-    if ("blocked" in plan || applied[k]?.state === "running" || (applied[k]?.state === "done" && !applied[k]?.retired)) return null
-    return () => repoApi.apply({ project: manifest.id, entry: k, id: e.id, title: e.title, where: e.where, note: decisions.get(e.id)?.note || undefined, kind: plan.kind, brief: plan.brief, removes: plan.removes }).then(refreshApplied)
+    const a = applied[k]
+    if (isGroup(e.id) || outbox[k] || a?.state === "running" || (a?.state === "done" && !a.retired)) return null
+    const d = decisions.get(e.id)
+    const edits = manual[k] ?? []
+    const hasDraft = drafts.has(k)
+    const plan = applyPlan({ entry: e, decision: d, hasCode: hasDraft, manual: edits, status: statusFor(e) })
+    const base = { entry: k, id: e.id, title: e.title, where: e.where, note: d?.note || undefined }
+    const n = edits.length
+    const editLine = n ? `${n} visual edit${n === 1 ? "" : "s"}: ${edits.slice(0, 2).map((m) => `${m.label} (${describeEdit(m)})`).join("; ")}${n > 2 ? "…" : ""}` : ""
+    // putting it back as the repo has it: the fix, the edits and the decision go
+    const discard = async () => {
+      if (hasDraft) await draftApi(manifest.id, k).remove()
+      if (n) setManual(k, [])
+      if (d?.status && ["merge", "variant", "deprecate"].includes(d.status)) decisions.set(e.id, null)
+      await refreshDrafts()
+    }
+    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, change: { ...base, kind: "edits", edits: true }, on: true, discard } : null
+    const change = { ...base, kind: plan.kind, brief: plan.brief, removes: plan.removes, ...(n ? { edits: true } : {}) }
+    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), change, on: true, discard }
+    const file = e.where?.split(":")[0]
+    const failing = a11y[e.id]?.draft?.issues ?? 0
+    const what = [plan.kind === "new" ? "New library component" : `Fix${file ? ` in ${file}` : ""}`, n ? `with ${editLine}` : ""].filter(Boolean).join(" · ")
+    return { key: k, title: e.title, group: "fixes", what, change, on: !failing, failing, discard }
   }
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
@@ -587,13 +663,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setPageId(target.id)
     } else setTimeout(() => fit([id]), 120)
   }
-  // Fixes approved on the canvas that have draft code: screens of the real app show them swapped in.
-  const approvedFixes = onlyMain ? [] : all.filter((e) => statusFor(e) === "approved" && drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
+  // Fixes on the canvas (draft code): screens of the real app show them swapped in.
+  const approvedFixes = onlyMain ? [] : all.filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
   const fixesKey = approvedFixes.join(",")
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixes = useMemo(() => approvedFixes, [fixesKey])
   const isoEntry = isolated ? all.find((e) => e.id === isolated) : undefined
-  const visible = (e: Entry) => (!onlyMain || ![...PENDING, "proposal"].includes(statusFor(e))) && showsStatus(show, statusFor(e))
+  const visible = (e: Entry) => (!onlyMain || !PENDING.includes(statusFor(e))) && showsStatus(show, statusFor(e))
   const shownSections: Section[] = isoEntry ? [{ title: "", entries: [isoEntry] }] : page.sections.map((s) => ({ ...s, entries: s.entries.filter(visible) })).filter((s) => s.entries.length)
   const pageStatuses = page.sections.flatMap((s) => s.entries).map(statusFor)
   // A long page is laid out wider, so it is not a thin column that "Fit page" shrinks until nothing can be read:
@@ -612,7 +688,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 
   return (
     <div className="relative h-full w-full">
-      <Canvas view={view} setView={setView} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
+      <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="flex flex-col gap-28 p-10" style={{ width: "max-content" }}>
           {!isoEntry && (
             <header data-fit="__header" className="max-w-6xl">
@@ -645,7 +721,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     entry={e}
                     widths={widths}
                     theme={theme}
-                    zoom={view.z}
+                    view={view}
                     selected={selection.includes(e.id)}
                     showA11y={showA11y}
                     saved={a11y[e.id]?.current}
@@ -662,12 +738,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     pick={selected === e.id ? pick : undefined}
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
-                    onSelect={(ev) => select(e.id, ev.shiftKey || ev.metaKey)}
-                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, entries: all, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", sketch: !!manual[draftKey(e.id)]?.length, version: versions[draftKey(e.id)], apply: applyFor(e) ?? undefined, failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
+                    onSelect={() => select(e.id, false)}
+                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
                     onResponsive={onResponsive}
                     reviewClosed={applied[draftKey(e.id)]?.merged && applied[draftKey(e.id)]?.retired ? applied[draftKey(e.id)].sha : undefined}
+                    merges={frameMerges(e)}
                   />
                 ))}
               </div>
@@ -699,9 +776,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         show={show}
         setShow={(s) => (setShow(s), setTimeout(() => fit(), 120))}
         showCounts={showCounts(pageStatuses)}
-        zoom={view.z}
-        zoomIn={() => setView((v) => zoomAt(v, 1.2, window.innerWidth / 2, window.innerHeight / 2))}
-        zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, window.innerWidth / 2, window.innerHeight / 2))}
+        view={view}
         fit={() => fit()}
         decisions={decisions}
         entries={all}
@@ -714,10 +789,13 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           if (e) (setIsolate([]), openEntry(e.id))
         }}
         applied={Object.values(applied)}
-        ready={all.filter((e) => !isGroup(e.id) && ["approved", "removal"].includes(statusFor(e))).map((e) => ({ title: e.title, apply: applyFor(e) })).filter((x): x is { title: string; apply: () => Promise<void> } => !!x.apply)}
+        sendable={[...all.map(sendFor).filter((c): c is SendCandidate => !!c), ...mergeCandidates]}
       />
 
       {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}
+
+      {/* what the badges mean; it moves left of a component's panel while one is open */}
+      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend right={selectedEntry ? 444 : 12} />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
       {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
@@ -746,8 +824,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               )
             })}
             <span className="bg-border mx-1 h-5 w-px" />
-            {focusFrom && ["apply-fix", "approved"].includes(decisions.get(isolate[0])?.status ?? "") && (
-              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 font-medium text-white" title="The screen now renders with the approved fix">
+            {focusFrom && drafts.has(draftKey(isolate[0])) && (
+              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 font-medium text-white" title="The screen renders with the fix">
                 See it on the screen <ArrowUpRight className="size-4" />
               </button>
             )}
@@ -800,6 +878,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             onClose={() => setSelected(null)}
             panelTab={panelTab}
             setPanelTab={setPanelTab}
+            merges={merges}
+            setMerge={setMerge}
             responsive={responsive[selectedEntry.id] ?? null}
             allWidths={viewport === "all"}
             showAllWidths={() => setViewport("all")}
@@ -810,6 +890,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           />
         )}
       </AnimatePresence>
+      {mergePair && pairs.find((x) => x.id === mergePair) && (
+        <DuplicateMerge project={project} pair={pairs.find((x) => x.id === mergePair)!} merges={merges} setMerge={setMerge} onClose={() => (setMergePair(null), setUrlParams({ merge: null }))} />
+      )}
     </div>
   )
 }

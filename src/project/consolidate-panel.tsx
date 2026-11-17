@@ -5,9 +5,10 @@
  */
 import { useEffect, useState } from "react"
 import { motion } from "motion/react"
-import { Check, ClipboardCopy, Combine, Eraser, GitBranch, LoaderCircle, Sparkles, X } from "lucide-react"
+import { Check, ClipboardCopy, Combine, Eraser, GitBranch, LoaderCircle, Send, Sparkles, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { repoApi } from "./draft-api"
+import { openSend, useOutbox } from "./outbox"
 import { chosen } from "./policies"
 import { usePolicies } from "./policies-panel"
 import type { Applied } from "./review-model"
@@ -106,6 +107,7 @@ function ProofLine({ proof, states }: { proof?: Proof; states: number }) {
 
 export function ConsolidatePanel({ project, entry, group: g, consolidation, confirmed, setConfirmed, onClose, applied, onAppliedChanged }: Props) {
   const [applyErr, setApplyErr] = useState<string | null>(null)
+  const queued = !!useOutbox(project.manifest.id)[draftKey(entry.id)]
   const policies = usePolicies(project.manifest.id)
   const { plan, choose, setRule } = consolidation
   const { proofs, closest } = useProofs(entry.id)
@@ -151,7 +153,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
           return { op: "replace-button" as const, file: b.file, line: b.line, component: c.component, props: c.props, from: libraryFile(c.component)! }
         })
       : undefined
-    repoApi.apply({ project: project.manifest.id, entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText(), ops }).then(onAppliedChanged, (e) => setApplyErr(String((e as Error).message)))
+    repoApi.queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: `${g.kind}s · consolidation`, kind: "brief", brief: briefText(), note: summary, ops }).then(() => (onAppliedChanged(), openSend()), (e: Error) => setApplyErr(String(e.message)))
   }
   const copy = async () => {
     await navigator.clipboard.writeText(briefText())
@@ -289,7 +291,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
             disabled={!o.decided}
             onClick={() => setConfirmed(!confirmed, summary, !o.targets.length && !o.removed)}
             className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium disabled:opacity-40", confirmed ? "bg-emerald-600 text-white" : "bg-foreground text-background")}
-            title="Marks the group as decided. The plan goes to the repo with the other decisions (Decisions menu), or copy it here."
+            title="Marks the group as decided. Then add the plan to Send to repo, or copy it here."
           >
             <Check className="size-3.5" /> {confirmed ? "Plan confirmed" : "Confirm plan"}
           </button>
@@ -307,28 +309,44 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                 <p className="flex items-center gap-1.5 font-medium">
                   {applied.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />}
                   <span className="font-mono">{applied.branch}</span> {applied.sha && <span className="text-muted-foreground font-mono">@ {applied.sha}</span>}
-                  <span className="ml-auto">{applied.state === "running" ? "Applying…" : applied.merged ? "In main" : "Not merged"}</span>
+                  <span className="ml-auto">{applied.state === "running" ? "Sending…" : applied.merged ? "In main" : "Sent · not merged"}</span>
                 </p>
                 {applied.summary && <p className="text-muted-foreground mt-1">{applied.summary}</p>}
                 {applied.checks && <p className={cn("mt-1 font-medium", applied.checks.ok ? "text-emerald-700" : "text-red-700")}>{applied.checks.ok ? "Repo checks pass" : "Repo checks fail on this branch"}</p>}
                 {applied.state === "done" && !applied.merged && (
                   <>
-                    <p className="text-muted-foreground mt-1">Merge it from the Branches menu (or push it and open a pull request). The canvas notices the merge by itself.</p>
-                    <button onClick={() => confirm(`Apply again? The branch ${applied.branch} is rebuilt from main with the current plan; its current commit is replaced.`) && applyPlan()} className={cn(btn, "mt-2")}>
-                      <GitBranch className="size-3.5" /> Apply again
-                    </button>
+                    <p className="text-muted-foreground mt-1">
+                      {applied.pushed?.pr ? (
+                        <a href={applied.pushed.pr} target="_blank" rel="noreferrer" className="text-foreground font-medium underline underline-offset-2">
+                          Merge its pull request
+                        </a>
+                      ) : (
+                        "Merge its pull request"
+                      )}
+                      : the canvas notices the merge by itself.
+                    </p>
                   </>
                 )}
               </>
+            ) : queued ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1">The plan waits in Send to repo, with your other changes.</span>
+                <button onClick={openSend} className={btn}>
+                  <Send className="size-3.5" /> Open Send to repo
+                </button>
+                <button onClick={() => void repoApi.unqueue(project.manifest.id, draftKey(entry.id))} className={btn}>
+                  Take it out
+                </button>
+              </div>
             ) : (
               <>
                 <button onClick={applyPlan} className="bg-primary text-primary-foreground flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium">
-                  <GitBranch className="size-3.5" /> Apply the plan in the repo
+                  <Send className="size-3.5" /> Add the plan to Send to repo
                 </button>
                 {direct ? (
                   <p className="text-muted-foreground mt-1">
                     <span className="mr-1 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>
-                    {changing.length === 1 ? "This button is" : `These ${changing.length} buttons are`} replaced by an edit to branch canvas/{draftKey(entry.id)}: the tag, its props and the import; classes that say where it sits are kept. Then the repo&apos;s checks run.{" "}
+                    {changing.length === 1 ? "This button is" : `These ${changing.length} buttons are`} replaced by an edit when you send: the tag, its props and the import; classes that say where it sits are kept. Then the repo&apos;s checks run.{" "}
                     {(() => {
                       const differ = changing.filter((b) => proven(b) && !proven(b)!.identical).length
                       const same = changing.filter((b) => proven(b)?.identical).length
@@ -338,10 +356,10 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                 ) : (
                   <p className="text-muted-foreground mt-1">
                     <span className="mr-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">Uses AI</span>
-                    Claude makes branch canvas/{draftKey(entry.id)} from main with every button changed as planned, then the repo&apos;s checks run. {byHand.length} of {changing.length} cannot be done by an edit alone: {byHand.length === 1 ? "it has" : "they have"} states in code, could not be measured, {byHand.length === 1 ? "is" : "are"} removed, or {byHand.length === 1 ? "needs" : "need"} something new in the library.
+                    When you send, Claude changes every button as planned on your branch, then the repo&apos;s checks run. {byHand.length} of {changing.length} cannot be done by an edit alone: {byHand.length === 1 ? "it has" : "they have"} states in code, could not be measured, {byHand.length === 1 ? "is" : "are"} removed, or {byHand.length === 1 ? "needs" : "need"} something new in the library.
                   </p>
                 )}
-                {applied?.state === "error" && <p className="mt-1 text-red-600">Last attempt failed: {applied.error}</p>}
+                {applied?.state === "error" && <p className="mt-1 text-red-600">The last send left it out: {applied.error}</p>}
               </>
             )}
             {applyErr && <p className="mt-1 text-red-600">{applyErr}</p>}
