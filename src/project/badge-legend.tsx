@@ -68,7 +68,7 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
   return (
     <div className={cn("absolute bottom-3 z-10 transition-[right] duration-200", clearOfPanel ? "right-panel" : "right-3")}>
       {open ? (
-        <section aria-label="What the badges mean" className="bg-background/95 w-[min(300px,calc(100vw-24px))] rounded-xl border p-2.5 shadow-lg backdrop-blur">
+        <section aria-label="What the badges mean" className="bg-background/95 w-75 max-w-viewport rounded-xl border p-2.5 shadow-lg backdrop-blur">
           <header className="mb-1.5 flex items-center gap-1.5">
             <Info className="text-muted-foreground size-3.5" />
             <h2 className="text-xs font-semibold">Badges</h2>

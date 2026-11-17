@@ -163,7 +163,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
   const btn = "flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium hover:bg-accent disabled:opacity-40"
 
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="top-canvas bg-background absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">Consolidate</p>

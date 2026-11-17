@@ -344,7 +344,7 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[400px] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="top-canvas bg-background absolute right-3 bottom-3 z-10 flex w-100 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">{flow.title}</p>

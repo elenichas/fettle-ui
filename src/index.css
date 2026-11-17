@@ -137,6 +137,10 @@
 @utility right-panel {
   right: calc(var(--panel-width) + 2 * var(--chrome-gap));
 }
+/* A popover or panel never wider than the window, less the chrome's gap on each side. */
+@utility max-w-viewport {
+  max-width: calc(100vw - 2 * var(--chrome-gap));
+}
 /* Below the toolbar, whose height project-toolbar publishes as --canvas-top. */
 @utility top-canvas {
   top: var(--canvas-top, 4rem);

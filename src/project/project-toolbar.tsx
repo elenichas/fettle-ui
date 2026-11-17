@@ -193,7 +193,7 @@ function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) 
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
         {icon} View
       </button>
-      {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
+      {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-viewport flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
     </div>
   )
 }
@@ -231,7 +231,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
         <span className="bg-muted rounded px-1 text-xs tabular-nums">{n}</span>
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(20rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-2 shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-80 max-w-viewport whitespace-normal rounded-xl border p-2 shadow-lg">
           <p className="text-muted-foreground px-2 py-1.5 text-xs">
             {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
           </p>

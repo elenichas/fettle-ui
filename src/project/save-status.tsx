@@ -22,9 +22,9 @@ export function Notice({ order, children }: { order: number; children: ReactNode
 export function SaveStatus() {
   const { saving, problems } = useStoreStatus()
   return (
-    <div id={HOST} className="pointer-events-none fixed inset-x-0 bottom-[62px] z-50 flex flex-col items-center gap-2 px-3">
+    <div id={HOST} className="pointer-events-none fixed inset-x-0 bottom-15.5 z-50 flex flex-col items-center gap-2 px-3">
       {problems.map((p) => (
-        <div key={`${p.id}/${p.kind}`} role="alert" style={{ order: 40 }} className="pointer-events-auto flex max-w-xl items-start gap-2 rounded-lg border border-danger/40 bg-danger/5 p-2.5 text-ui text-danger shadow-md">
+        <div key={`${p.id}/${p.kind}`} role="alert" className="order-40 pointer-events-auto flex max-w-xl items-start gap-2 rounded-lg border border-danger/40 bg-danger/5 p-2.5 text-ui text-danger shadow-md">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 flex-1 leading-snug">{p.error}</span>
           <button onClick={p.retry} className="flex shrink-0 items-center gap-1 rounded-md border border-danger/40 bg-card px-2 py-0.5 font-medium hover:bg-danger/10">
@@ -38,7 +38,7 @@ export function SaveStatus() {
         </div>
       ))}
       {!!saving && !problems.length && (
-        <div role="status" style={{ order: 30 }} className="bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs shadow-sm">
+        <div role="status" className="order-30 bg-background/95 text-muted-foreground flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs shadow-sm">
           <LoaderCircle className="size-3 animate-spin" /> Saving…
         </div>
       )}

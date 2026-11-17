@@ -3,6 +3,8 @@ import { Component, StrictMode, type ReactNode } from "react"
 import { createBrowserRouter, Navigate, RouterProvider, useLocation, useNavigate, useParams } from "react-router"
 import { createRoot } from "react-dom/client"
 import "@/index.css"
+import { migrateStorage } from "@/lib/storage"
+import { APP_NAME } from "./logo"
 import { projects } from "@/projects"
 import { useEffect, useState } from "react"
 import { ProjectCanvas } from "./project-canvas"
@@ -19,6 +21,9 @@ import { AddProject } from "./add-project"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./types"
+
+// the app was called motioncn: its saved settings move to the new name once, before anything reads them
+migrateStorage()
 
 // A new or changed draft makes Tailwind ask Vite for a full reload of every page. The preview frames
 // reload themselves; the canvas has nothing to reload for, and would lose your place. Vite skips the reload
@@ -121,7 +126,7 @@ function ProjectRoute() {
   const { project: id = "" } = useParams()
   const project = projects[id]
   useEffect(() => {
-    document.title = project ? `${project.manifest.name} · motioncn` : "motioncn"
+    document.title = project ? `${project.manifest.name} · ${APP_NAME}` : APP_NAME
   }, [project])
   return project ? <Workspace key={id} project={project} /> : <NoProject id={id} />
 }

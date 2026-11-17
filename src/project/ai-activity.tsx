@@ -38,7 +38,7 @@ export function AiActivity({ project }: { project: string }) {
         <span className="text-muted-foreground tabular-nums">{n}</span>
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-[min(26rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 text-sm shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-104 max-w-viewport whitespace-normal rounded-xl border p-3 text-sm shadow-lg">
           <p className="font-medium">AI activity</p>
           <p className="text-muted-foreground mt-1 text-xs leading-snug">
             {data.available

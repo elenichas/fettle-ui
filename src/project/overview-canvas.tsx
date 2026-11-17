@@ -260,7 +260,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               <span className={cn("ml-auto", lint.state === "missing" || lint.state === "failed" ? "font-medium text-warning" : "text-muted-foreground")}>{lint.text}</span>
             </div>
             {rows.length ? (
-              <div className="max-h-[420px] overflow-y-auto">
+              <div className="max-h-105 overflow-y-auto">
                 <table className="w-full text-left text-ui">
                   <thead className="bg-background text-muted-foreground sticky top-0 text-xs">
                     <tr>

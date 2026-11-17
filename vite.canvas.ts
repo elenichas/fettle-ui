@@ -66,7 +66,7 @@ export type ProjectConfig = {
   watch?: { branch?: string; intervalSec?: number }
   /**
    * "own" (the default for a React project with its own node_modules): its packages are pre-bundled from them
-   * (vite.repodeps.ts), so its versions are the ones it renders with, in a few files. "shared": motioncn's packages.
+   * (vite.repodeps.ts), so its versions are the ones it renders with, in a few files. "shared": Fettle UI's packages.
    */
   deps?: "own" | "shared"
   /** In a monorepo: the app's folder in the repo (paths in the config are from the repo root). */
@@ -92,7 +92,7 @@ export function loadProjects(): LoadedProject[] {
     .map((p) => ({ ...p, abs: path.resolve(root, process.env[`CANVAS_REPO_${p.id.toUpperCase()}`] || p.repo) }))
     .filter((p) => fs.existsSync(p.abs))
     // A React project with its own node_modules gets its own package bundle unless it says "shared": served as loose
-    // files, one icon library alone is some 1,700 requests per frame (and its versions may not be motioncn's)
+    // files, one icon library alone is some 1,700 requests per frame (and its versions may not be Fettle UI's)
     .map((p): LoadedProject => (!isPage(p) && p.deps === undefined && fs.existsSync(path.join(p.abs, p.appDir ?? "", "node_modules")) ? { ...p, deps: "own" } : p))
     .map((p) => (isPage(p) && pageProjects.set(p.id, p), p))
 }
@@ -1375,7 +1375,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
           if (!files.length) throw new Error(done.ai ? `Claude changed nothing. ${done.summary.slice(0, 200)}` : "it changed nothing: main already has it")
           const draft = it.kind === "fix" && !it.edits && fs.existsSync(draftPath(p.id, it.entry)) ? draftPath(p.id, it.entry) : null
           const fidelity = draft ? (isPage(p) ? await pageMatchesDraft(p, it.entry, rec.worktree) : matchesDraft(draft, rec.worktree, files)) : null
-          await git(rec.worktree, "commit", "--quiet", "-m", `${it.title ?? it.entry}`, "-m", `Approved on the motioncn canvas.${it.note ? `\n\n${it.note}` : ""}`)
+          await git(rec.worktree, "commit", "--quiet", "-m", `${it.title ?? it.entry}`, "-m", `Approved on the Fettle UI canvas.${it.note ? `\n\n${it.note}` : ""}`)
           const sha = await git(rec.worktree, "rev-parse", "--short", "HEAD")
           Object.assign(row, { state: "done", ai: done.ai, files, sha, summary: done.summary, error: fidelity && !fidelity.ok ? fidelity.output : undefined })
           mark(it.entry, { sha, files, state: "done", summary: done.summary, ai: done.ai })
@@ -1451,7 +1451,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
     const done = rec.items.filter((r) => r.state === "done")
     const left = rec.items.filter((r) => r.state !== "done")
     return [
-      `Sent from the motioncn canvas: ${done.length} change${done.length === 1 ? "" : "s"}, each approved there and in its own commit.`,
+      `Sent from the Fettle UI canvas: ${done.length} change${done.length === 1 ? "" : "s"}, each approved there and in its own commit.`,
       "",
       ...done.map((r) => `- **${r.title}**: ${r.what}${r.ai ? " _(written by Claude Code)_" : ""}`),
       ...(left.length ? ["", "Not included (could not be written):", ...left.map((r) => `- ${r.title}: ${r.error ?? "skipped"}`)] : []),

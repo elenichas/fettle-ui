@@ -62,7 +62,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
       </button>
       {open && (
         // the project's rulebook is a panel down the side of the window, not a small menu: fifteen policies need the room
-        <div role="dialog" aria-label="Fix guide" className="bg-popover text-popover-foreground fixed top-3 right-3 bottom-3 z-40 flex w-[min(38rem,calc(100vw-24px))] flex-col rounded-xl border whitespace-normal shadow-xl">
+        <div role="dialog" aria-label="Fix guide" className="bg-popover text-popover-foreground fixed top-3 right-3 bottom-3 z-40 flex w-152 max-w-viewport flex-col rounded-xl border whitespace-normal shadow-xl">
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
@@ -134,7 +134,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                           {p.options.map((o) => (
                             <label key={o.id} className={cn("flex cursor-pointer gap-2 rounded-md p-1.5", now === o.id ? "bg-accent" : "hover:bg-accent/60")}>
                               <input type="radio" name={`${p.id}@${theme}`} checked={now === o.id} onChange={() => choose(p.id, o.id)} className="mt-0.5 accent-primary" />
-                              <span className="min-w-0 [overflow-wrap:anywhere]">
+                              <span className="min-w-0 wrap-anywhere">
                                 <span className="block text-xs font-medium">
                                   {o.label}
                                   {o.id === p.default && <span className="text-muted-foreground font-normal"> · default</span>}

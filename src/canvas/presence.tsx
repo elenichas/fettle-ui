@@ -187,7 +187,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
           return (
             <div key={`cur-${p.session}`} className="absolute top-0 left-0 transition-transform duration-75 ease-linear" style={{ transform: `translate(${s.x}px, ${s.y}px)` }}>
               <svg width="18" height="20" viewBox="0 0 18 20" className="drop-shadow-sm">
-                <path d="M1 1l6.5 17 2.6-7.1L17 8.2z" fill={p.color} stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
+                <path d="M1 1l6.5 17 2.6-7.1L17 8.2z" fill={p.color} className="stroke-card" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
               <span className="absolute top-4 left-3 rounded-md px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-on-status shadow-sm" style={{ background: p.color }}>
                 {p.name}

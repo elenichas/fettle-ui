@@ -1,5 +1,5 @@
 {
-  "name": "motioncn",
+  "name": "fettle-ui",
   "version": "1.0.0",
   "description": "Animated extensions for shadcn/ui, on an infinite canvas. Installable with the shadcn CLI.",
   "scripts": {
@@ -16,7 +16,8 @@
     "onboard": "node scripts/onboard/onboard.mjs",
     "test:unit": "vitest run",
     "setup:ui-lint": "npm --prefix tools/ui-lint install --no-audit --no-fund",
-    "postinstall": "npm run setup:ui-lint || echo \"The design-system linter was not installed (npm run setup:ui-lint): the canvas will say lint did not run.\""
+    "postinstall": "npm run setup:ui-lint || echo \"The design-system linter was not installed (npm run setup:ui-lint): the canvas will say lint did not run.\"",
+    "lint:ui": "node scripts/lint-ui.mjs"
   },
   "keywords": [],
   "author": "",

@@ -168,8 +168,7 @@ export function DetailPanel(p: Props) {
       exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.2 }}
       // on a phone it is a sheet from the bottom, the full width, the component it is about still in view above it
-      className="bg-background absolute right-3 bottom-3 z-10 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
-      style={{ top: "var(--canvas-top, 64px)" }}
+      className="bg-background top-canvas absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
       aria-label={`${entry.title} details`}
     >
       <header className="p-4 pb-0">

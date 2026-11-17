@@ -57,7 +57,7 @@ export function healthOf(project: Project, status?: RepoStatus): HealthProblem[]
         ? `Lint findings (hard-coded values, raw colours, inline styles) are from an older scan, at ${lint.stale.commit}: fixes merged since then still show as open, and new problems are missing.`
         : "No lint findings are shown (hard-coded values, raw colours, inline styles): the Audit is missing a whole kind of problem, not clean of it.",
       command: s.state === "missing" ? "npm run setup:ui-lint" : undefined,
-      where: s.state === "missing" ? "motioncn, then rescan (Check now)" : lint.reason,
+      where: s.state === "missing" ? "Fettle UI's folder, then rescan (Check now)" : lint.reason,
     })
   return out
 }

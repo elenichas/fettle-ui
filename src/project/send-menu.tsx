@@ -173,7 +173,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
         {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-below-toolbar w-[min(30rem,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-below-toolbar w-120 max-w-viewport flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
           <header className="border-b px-3.5 py-3">
             <p className="text-sm font-semibold">Send to repo</p>
             <p className="text-muted-foreground text-xs">

@@ -56,7 +56,7 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
         <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", todo.length ? "bg-danger text-on-status" : "bg-muted text-muted-foreground")}>{todo.length}</span>
       </button>
       {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[70vh] w-[min(30rem,calc(100vw-24px))] whitespace-normal flex-col rounded-xl border shadow-lg">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[70vh] w-120 max-w-viewport whitespace-normal flex-col rounded-xl border shadow-lg">
           <div className="flex items-center gap-2 border-b p-2">
             <Search className="text-muted-foreground size-4" />
             <input

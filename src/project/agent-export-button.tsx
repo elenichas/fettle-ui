@@ -68,7 +68,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
         {state?.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />} Export for agents
       </button>
       {state && !state.busy && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-[min(24rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
+        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-96 max-w-viewport whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
           {state.unsaved ? (
             <div>
               <p className="font-medium">Some review changes are not saved</p>

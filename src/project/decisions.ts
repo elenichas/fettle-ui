@@ -175,8 +175,8 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
   const lines = [
     `# Design system changes for ${project.manifest.name}`,
     "",
-    `Repo: ${project.config.repo} (scanned at commit ${file.commit}). Decisions were made on the motioncn project canvas.`,
-    "Apply each decision below, keep the brand tokens, then rerun `npm run scan " + project.manifest.id + "` in motioncn and report what changed on the canvas.",
+    `Repo: ${project.config.repo} (scanned at commit ${file.commit}). Decisions were made on the Fettle UI project canvas.`,
+    "Apply each decision below, keep the brand tokens, then rerun `npm run scan " + project.manifest.id + "` in Fettle UI and report what changed on the canvas.",
     "",
     ...policyBrief(readStored<PolicyChoices>(project.manifest.id, "policies", {})),
     "",
