@@ -27,7 +27,6 @@ Amplitude experiments: "which screens changed against control, metrics and when 
   can stand in for a flag module.
 - **Aspra has no feature flags and no analytics.** A grep for `useFlag`, `experiment`, `posthog`, `amplitude`
   and `track(` in `components/` found nothing relevant.
-- `src/components/motion/timeline-scrubber.tsx` exists (a motioncn component) and can drive the history panel.
 
 **Not established by inspection:**
 - Whether the preview module can render a second copy of the repo, from a worktree at an older commit, in

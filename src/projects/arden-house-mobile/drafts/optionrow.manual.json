@@ -1,0 +1,24 @@
+[
+  {
+    "selector": "#root > div:nth-child(1) > div:nth-child(1) > section:nth-child(2) > h2:nth-child(1)",
+    "label": "<h2> “Filled: your pace”",
+    "styles": {
+      "color": "var(--foreground)"
+    }
+  },
+  {
+    "selector": "#root > div:nth-child(1) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > button:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+    "label": "<span> “Unhurried”",
+    "styles": {
+      "color": "var(--ink-2)",
+      "background": "var(--accent)"
+    }
+  },
+  {
+    "selector": "#root > div:nth-child(1) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > button:nth-child(2)",
+    "label": "<button> “SteadyA morning and an afternoon pl…”",
+    "styles": {
+      "translate": "-12px -38px"
+    }
+  }
+]

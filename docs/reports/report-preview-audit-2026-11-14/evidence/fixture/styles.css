@@ -1,3 +1,0 @@
-:root { --ink: #111; --paper: #fff; --accent: #0055aa; }
-body { color: var(--ink); background: var(--paper); font: 16px Arial; }
-button { padding: 12px; }
