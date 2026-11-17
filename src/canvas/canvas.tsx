@@ -7,8 +7,8 @@ import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
 
 export type View = { x: number; y: number; z: number }
-export const MIN_Z = 0.06
-export const MAX_Z = 3
+const MIN_Z = 0.06
+const MAX_Z = 3
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z))
 
 /**
@@ -18,7 +18,7 @@ const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z))
  * of the view (the zoom level, a label's size) reads it, with useViewValue.
  */
 export type ViewStore = { get: () => View; set: (fn: (v: View) => View) => void; subscribe: (l: () => void) => () => void }
-export function createViewStore(initial: View): ViewStore {
+function createViewStore(initial: View): ViewStore {
   let view = initial
   const listeners = new Set<() => void>()
   return {
@@ -51,23 +51,6 @@ export function zoomAt(v: View, factor: number, cx: number, cy: number): View {
   return { z, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }
 }
 
-/** Fit every [data-frame] in the world layer into the viewport. */
-export function fitView(world: HTMLElement | null, vw: number, vh: number, ids?: string[]): View | null {
-  if (!world) return null
-  const els = [...world.querySelectorAll<HTMLElement>("[data-frame]")].filter((el) => !ids || ids.includes(el.dataset.frame!))
-  if (!els.length) return null
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const el of els) {
-    x0 = Math.min(x0, el.offsetLeft)
-    y0 = Math.min(y0, el.offsetTop - 28)
-    x1 = Math.max(x1, el.offsetLeft + el.offsetWidth)
-    y1 = Math.max(y1, el.offsetTop + el.offsetHeight)
-  }
-  const pad = 80
-  const z = clampZ(Math.min((vw - pad * 2) / (x1 - x0), (vh - pad * 2 - 60) / (y1 - y0), 1.2))
-  return { z, x: (vw - (x1 - x0) * z) / 2 - x0 * z, y: (vh - (y1 - y0) * z) / 2 - y0 * z + 24 }
-}
-
 /**
  * What scrolling does on the canvases: zoom at the cursor (the default, for a mouse wheel) or pan (for a trackpad).
  * Browsers cannot reliably tell a mouse wheel from a trackpad (macOS sends both as small, accelerated steps), so it
@@ -83,7 +66,7 @@ let wheelMode: WheelMode = (() => {
     return "zoom"
   }
 })()
-export function setWheelMode(m: WheelMode) {
+function setWheelMode(m: WheelMode) {
   wheelMode = m
   try {
     localStorage.setItem(WHEEL_KEY, m)
@@ -93,7 +76,7 @@ export function setWheelMode(m: WheelMode) {
   wheelListeners.forEach((l) => l())
 }
 const subscribeWheel = (l: () => void) => (wheelListeners.add(l), () => void wheelListeners.delete(l))
-export const useWheelMode = () => useSyncExternalStore(subscribeWheel, () => wheelMode)
+const useWheelMode = () => useSyncExternalStore(subscribeWheel, () => wheelMode)
 
 /** The zoom bar's switch between scrolling to zoom and scrolling to pan. */
 export function WheelModeButton() {
@@ -112,7 +95,7 @@ export function WheelModeButton() {
 }
 
 /** How much one wheel event zooms: a notch of any size is capped, so a 100px notch and a 4px step both feel right. */
-export const wheelFactor = (deltaY: number, deltaMode: number) => Math.exp(-Math.max(-60, Math.min(60, deltaMode === 1 ? deltaY * 20 : deltaY)) * 0.004)
+const wheelFactor = (deltaY: number, deltaMode: number) => Math.exp(-Math.max(-60, Math.min(60, deltaMode === 1 ? deltaY * 20 : deltaY)) * 0.004)
 
 type Props = {
   view: ViewStore

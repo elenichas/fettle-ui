@@ -7,7 +7,7 @@ import type { LoadedProject } from "./projects.ts"
 
 export type Decl = { names: string[]; start: number; end: number; code: string }
 /** A file's imports and top-level declarations. A declaration's code is without its export keywords, so a draft's copy compares with the source's. */
-export function topLevel(text: string, file: string): { imports: string[]; decls: Decl[] } {
+function topLevel(text: string, file: string): { imports: string[]; decls: Decl[] } {
   type Node = { type: string; start: number; end: number; declaration?: Node | null; id?: { name?: string } | null; declarations?: Array<{ id?: { name?: string } }> }
   const body = (parseAst(text, { lang: /x$/.test(file) ? "tsx" : "ts" } as never) as unknown as { body: Node[] }).body
   const namesOf = (n: Node): string[] => {

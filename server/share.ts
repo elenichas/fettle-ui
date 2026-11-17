@@ -23,7 +23,7 @@ import { stateDir } from "./paths.ts"
 const COOKIE = "motioncn_share"
 
 /** The share key: from the environment, or made once and kept with the canvas's state. */
-export function shareKey(): string {
+function shareKey(): string {
   if (process.env.CANVAS_SHARE_KEY) return process.env.CANVAS_SHARE_KEY
   const file = path.join(stateDir, "share-key")
   try {
@@ -40,7 +40,7 @@ export function shareKey(): string {
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"])
 /** A request from someone else: from another address, or forwarded by a proxy or tunnel (cloudflared connects from localhost). */
-export function isRemote(req: Pick<IncomingMessage, "headers"> & { socket: { remoteAddress?: string } }): boolean {
+function isRemote(req: Pick<IncomingMessage, "headers"> & { socket: { remoteAddress?: string } }): boolean {
   const h = req.headers
   if (h["cf-connecting-ip"] || h["cf-ray"] || h["x-forwarded-for"] || h["forwarded"]) return true
   return !LOOPBACK.has(req.socket.remoteAddress ?? "")
@@ -54,7 +54,7 @@ const cookieOf = (header: string | undefined, name: string) =>
     .find(([k]) => k === name)?.[1]
 
 /** The email Cloudflare Access signed in, when the request came through Cloudflare. */
-export function accessEmail(req: Pick<IncomingMessage, "headers">): string | null {
+function accessEmail(req: Pick<IncomingMessage, "headers">): string | null {
   const e = req.headers["cf-access-authenticated-user-email"]
   return req.headers["cf-ray"] && typeof e === "string" && /^[^\s@]{1,64}@[^\s@]{1,190}$/.test(e) ? e : null
 }

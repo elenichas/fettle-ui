@@ -23,7 +23,7 @@ export function usePolicies(project: string) {
  * mouse, say): its choices are saved as "<policy>@<theme>" and apply to that theme's components.
  */
 /** Opens the Fix guide from anywhere (the Actions tab's results), scrolled to these policies and highlighting them. */
-export const OPEN_FIX_GUIDE = "canvas:open-fix-guide"
+const OPEN_FIX_GUIDE = "canvas:open-fix-guide"
 export function openFixGuide(policies: string[] = []) {
   window.dispatchEvent(new CustomEvent(OPEN_FIX_GUIDE, { detail: { policies } }))
 }

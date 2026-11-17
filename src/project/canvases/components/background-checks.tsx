@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button"
 
 const AT_ONCE = 4
 const PHONE = { w: 390, h: 844 }
-export const RESULTS_EVENT = "canvas:results"
+const RESULTS_EVENT = "canvas:results"
 
 export function srcOf(project: Project, e: Entry, screen = 0) {
   const theme = project.manifest.themes[0]?.id ?? ""

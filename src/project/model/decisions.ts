@@ -55,7 +55,7 @@ export const DISPOSITION_LABEL: Record<Disposition["state"], string> = {
   "not-an-issue": "Not an issue",
 }
 /** The stable part of a finding: what was checked and on which element, without a value that drifts between scans. */
-export const findingKey = (text: string) =>
+const findingKey = (text: string) =>
   text
     .replace(/^Accessibility: /, "")
     .replace(/ \d+(\.\d+)?(:1|px| ?×\d+px)/g, "")

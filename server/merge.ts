@@ -20,7 +20,7 @@ const SKIP = /(^|\/)(node_modules|\.git|dist|build|\.next|out|coverage)(\/|$)/
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 /** The repo's source files, relative to it. */
-export function sourceFiles(repoDir: string): string[] {
+function sourceFiles(repoDir: string): string[] {
   const out: string[] = []
   const walk = (dir: string) => {
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -38,7 +38,7 @@ export function sourceFiles(repoDir: string): string[] {
  * Whether a file uses this component: it is the file the component is written in, or it imports the component from
  * there ("@/components/ui", "./ui", "../ui/index"). Another component with the same name (a kit's Button) is not it.
  */
-export function usesComponentFrom(text: string, file: string, component: string, from: string, aliasRoot = ""): boolean {
+function usesComponentFrom(text: string, file: string, component: string, from: string, aliasRoot = ""): boolean {
   const bare = (f: string) => f.replace(/\.(tsx?|jsx?)$/, "").replace(/\/index$/, "")
   if (bare(file) === bare(from)) return true
   for (const m of text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g)) {
@@ -51,7 +51,7 @@ export function usesComponentFrom(text: string, file: string, component: string,
 }
 
 /** Where each `<Component …>` opening tag starts and ends (its `>`), skipping strings and {expressions}. */
-export function openings(text: string, component: string): Array<{ start: number; end: number }> {
+function openings(text: string, component: string): Array<{ start: number; end: number }> {
   const out: Array<{ start: number; end: number }> = []
   const re = new RegExp(`<${esc(component)}(?=[\\s/>])`, "g")
   for (let m = re.exec(text); m; m = re.exec(text)) {
@@ -92,7 +92,7 @@ function propOf(tag: string, prop: string): { kind: "string"; value: string; at:
 const plainChoice = (expr: string) => /["']/.test(expr) && !/[`(]/.test(expr.replace(/\([^()]*\)/g, ""))
 
 /** Every use of the component in the repo, with the prop's value (null: not given, so the default). */
-export function usesOf(repoDir: string, component: string, prop: string, from: string, aliasRoot = ""): Use[] {
+function usesOf(repoDir: string, component: string, prop: string, from: string, aliasRoot = ""): Use[] {
   const out: Use[] = []
   for (const file of sourceFiles(repoDir)) {
     const text = fs.readFileSync(path.join(repoDir, file), "utf8")
@@ -108,7 +108,7 @@ export function usesOf(repoDir: string, component: string, prop: string, from: s
 }
 
 /** The component's default for the prop (`{ variant = "primary"`), when it has one. */
-export function defaultOf(text: string, prop: string): string | null {
+function defaultOf(text: string, prop: string): string | null {
   return new RegExp(`[{,]\\s*${esc(prop)}\\s*=\\s*["']([\\w-]+)["']`).exec(text)?.[1] ?? null
 }
 

@@ -163,6 +163,6 @@ export function useAudit(project: Project) {
 }
 export type Audit = ReturnType<typeof useAudit>
 /** Coverage of results saved before the width or theme was recorded. */
-export const UNKNOWN_WIDTH = "width not recorded"
-export const UNKNOWN_THEME = "theme not recorded"
+const UNKNOWN_WIDTH = "width not recorded"
+const UNKNOWN_THEME = "theme not recorded"
 

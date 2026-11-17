@@ -9,12 +9,12 @@ import { useSyncExternalStore } from "react"
 import { storageKey } from "./storage"
 
 export type ThemeChoice = "light" | "dark" | "system"
-export const THEME_KEY = storageKey("theme")
+const THEME_KEY = storageKey("theme")
 
 const listeners = new Set<() => void>()
 const media = () => (typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null)
 
-export function readChoice(): ThemeChoice {
+function readChoice(): ThemeChoice {
   try {
     const v = localStorage.getItem(THEME_KEY)
     return v === "light" || v === "dark" ? v : "system"
@@ -24,13 +24,13 @@ export function readChoice(): ThemeChoice {
 }
 
 /** Whether the chrome is dark for a choice, on this system. */
-export const isDark = (choice: ThemeChoice) => choice === "dark" || (choice === "system" && !!media()?.matches)
+const isDark = (choice: ThemeChoice) => choice === "dark" || (choice === "system" && !!media()?.matches)
 
 function apply(choice: ThemeChoice) {
   document.documentElement.classList.toggle("dark", isDark(choice))
 }
 
-export function setThemeChoice(choice: ThemeChoice) {
+function setThemeChoice(choice: ThemeChoice) {
   try {
     if (choice === "system") localStorage.removeItem(THEME_KEY)
     else localStorage.setItem(THEME_KEY, choice)

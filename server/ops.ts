@@ -32,8 +32,8 @@ export type Op =
   | MergeVariantOp
 
 /** A token name and a colour value the canvas may write into a stylesheet by itself. */
-export const TOKEN_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
-export const TOKEN_COLOUR = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([\d\s.,%/+-]+\))$/
+const TOKEN_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const TOKEN_COLOUR = /^(#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\([\d\s.,%/+-]+\))$/
 
 /**
  * The stylesheet with a colour added to the theme: `--<name>: <value>` at the end of the first :root block, and
@@ -94,7 +94,7 @@ export function swapClasses(text: string, op: Extract<Op, { op: "swap-classes" }
  * Classes that say where an element sits in its parent, not what it looks like: they stay on a replaced button (the
  * library component takes them through className), with or without a breakpoint in front.
  */
-export const PLACEMENT = /^(?:[\w-]+:)*-?(?:absolute|fixed|sticky|relative|static|inset-|top-|bottom-|left-|right-|start-|end-|z-|m[trblxyse]?-|w-full|h-full|min-w-0|flex-1|flex-none|grow|shrink|basis-|self-|justify-self-|place-self-|order-|col-|row-|mx-auto|ml-auto|mr-auto|hidden$|block$|inline-flex$)/
+const PLACEMENT = /^(?:[\w-]+:)*-?(?:absolute|fixed|sticky|relative|static|inset-|top-|bottom-|left-|right-|start-|end-|z-|m[trblxyse]?-|w-full|h-full|min-w-0|flex-1|flex-none|grow|shrink|basis-|self-|justify-self-|place-self-|order-|col-|row-|mx-auto|ml-auto|mr-auto|hidden$|block$|inline-flex$)/
 export const placementOnly = (cls: string) => cls.split(/\s+/).filter((c) => PLACEMENT.test(c) && !/^(?:[\w-]+:)*(?:hidden|block|inline-flex)$/.test(c)).join(" ")
 
 const inside = (root: string, rel: string) => {

@@ -21,3 +21,5 @@ jobs:
       - run: npm test
       # the app keeps to its own theme: no raw colours
       - run: npm run lint:ui
+      # unused files, exports and dependencies
+      - run: npm run knip

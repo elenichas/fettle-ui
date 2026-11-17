@@ -225,7 +225,7 @@ function AiChoice({ available, on, set }: { available: boolean | null; on: boole
 }
 
 /** A failed step's raw output (git, npm, the network) in plain words, when it is one we know; its output stays behind "What it said". */
-export function plainFailure(detail: string): string | null {
+function plainFailure(detail: string): string | null {
   if (/repository not found|not found.*\.git|404/i.test(detail)) return "GitHub says this repo does not exist, or it is private. Check the link; for a private repo, sign in first (gh auth login)."
   if (/authentication failed|could not read username|permission denied \(publickey\)|terminal prompts disabled/i.test(detail)) return "The repo needs a sign-in this machine does not have. Sign in (gh auth login), then try again."
   if (/could not resolve host|unable to access|failed to connect|network is unreachable|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN/i.test(detail)) return "Could not reach the internet (or GitHub, or the package registry). Check the connection, then try again."

@@ -19,8 +19,8 @@ import { serverActionStub } from "./stubs.ts"
  * The rewrite keeps every line where it was, so source locations still match the repo.
  */
 /** Whether a file is inside a repo. A repo linked into place (a symlink) is reached by both paths, and Vite may hand over either. */
-export const realDirs = new Map<string, string>()
-export function inRepo(file: string, dir: string) {
+const realDirs = new Map<string, string>()
+function inRepo(file: string, dir: string) {
   if (!realDirs.has(dir)) {
     let real = dir
     try {
@@ -112,7 +112,7 @@ export function repoJsx(projects: LoadedProject[]): Plugin {
  * repo this app's pre-bundled copy (the optimizer keys packages by name), and an icon the repo's older version
  * exports would be missing. null when the versions match (the shared copy is fine) or it cannot be worked out.
  */
-export function ownPackage(repo: string, source: string, appDir = ""): string | null {
+function ownPackage(repo: string, source: string, appDir = ""): string | null {
   const name = source.startsWith("@") ? source.split("/").slice(0, 2).join("/") : source.split("/")[0]
   if (/^(react|react-dom|scheduler)$/.test(name)) return null
   const dir = [path.join(repo, appDir, "node_modules", name), path.join(repo, "node_modules", name)].find((d) => fs.existsSync(path.join(d, "package.json"))) ?? path.join(repo, "node_modules", name)

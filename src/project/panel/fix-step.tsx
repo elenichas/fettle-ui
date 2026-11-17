@@ -1,11 +1,10 @@
 /**
- * The fix tools used by the Actions tab: the Autofix report and AI fix (Claude, re-checked by the canvas). Both change
+ * AI fix for the Actions tab (Claude, re-checked by the canvas), and the shape of an Autofix report. Both fixes change
  * the component on the canvas, never the repo. Changing it yourself is the Editor (editor-panel.tsx), a tool of its own.
  */
 import { useEffect, useRef, useState } from "react"
-import { ChevronDown, LoaderCircle, Sparkles, Wand2 } from "lucide-react"
+import { LoaderCircle, Sparkles } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
-import { cn } from "@/lib/utils"
 import type { Decision, Entry } from "../model/types"
 import type { FrameA11y } from "../frames/project-frame"
 import type { DecisionRecord } from "../model/decisions"
@@ -13,10 +12,9 @@ import { autofix, type AutofixJob } from "../model/draft-api"
 import { needsRedesign, openFindings, type FixType, type Status } from "../model/review-model"
 import type { ManualEdit } from "../model/manual"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Textarea } from "@/components/ui/textarea"
 
-export const MAX_ATTEMPTS = 3
+const MAX_ATTEMPTS = 3
 
 export type FixProps = {
   project: Project
@@ -150,45 +148,6 @@ export function openNow(p: Pick<FixProps, "entry" | "a11y" | "hasDraft">) {
 
 export type AutofixReport = { created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; /** raw palette colours the rules left: hues the theme has no token for */ left?: string[] }
 
-export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: boolean; autofixReport: AutofixReport | null; autofixError: string | null }) {
-  const { autofixReport: r, autofixBusy, autofixError } = p
-  const left = p.a11y?.draft
-  const byRule = r ? [...new Set(r.changes.map((c) => c.rule))].map((rule) => ({ rule, items: r.changes.filter((c) => c.rule === rule) })) : []
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={autofixBusy || !p.entry.where} onClick={p.runAutofix}>
-          {autofixBusy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} {p.hasDraft ? "Run autofix on the draft" : "Run autofix"}
-        </Button>
-        <span className="text-muted-foreground text-xs">{p.entry.where ? "Instant. No AI." : "Needs a source file to work on."}</span>
-      </div>
-      {autofixError && <p className="text-xs text-danger">{autofixError}</p>}
-      {r && (
-        <div className="rounded-lg border p-3 text-xs">
-          <div className="mb-2 font-medium">{r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}${r.created ? " (draft created from the source)" : ""}` : "Nothing left that the rules can fix."}</div>
-          {byRule.map((g) => (
-            <Collapsible key={g.rule} className="group mb-1.5">
-              <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 font-medium">
-                <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
-              </CollapsibleTrigger><CollapsibleContent>
-              <ul className="text-muted-foreground mt-1 space-y-0.5 pl-5">
-                {g.items.map((c, i) => (
-                  <li key={i}>{c.detail}</li>
-                ))}
-              </ul>
-            </CollapsibleContent></Collapsible>
-          ))}
-          {left && (
-            <p className={cn("mt-2 font-medium", left.issues ? "text-warning" : "text-success")}>
-              {left.issues ? `Still ${left.issues} accessibility issue${left.issues > 1 ? "s" : ""} after the rules: finish with Manual or AI fix.` : "The fix now passes the live checks."}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
 /* ── AI ── */
 
 export function AiTab(p: FixProps & { fixer: AiFixer }) {
@@ -235,7 +194,7 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
 }
 
 /** What the AI fix is doing (and did), shown wherever it was started. */
-export function FixerLog({ fixer }: { fixer: AiFixer }) {
+function FixerLog({ fixer }: { fixer: AiFixer }) {
   return (
     <>
       {(!!fixer.log.length || fixer.busy) && (

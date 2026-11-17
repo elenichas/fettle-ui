@@ -36,7 +36,7 @@ export type AutofixConfig = {
 export type Change = { rule: string; detail: string; /** The fix policy it followed (src/project/fixes/policies.ts). */ policy?: string }
 
 /** A library component to use for a role, e.g. { component: "Button", from: "components/aspra/ui", props: "block" }. */
-export type ComponentRecipe = { component: string; from: string; props?: string; className?: string }
+type ComponentRecipe = { component: string; from: string; props?: string; className?: string }
 /**
  * How the app styles each role, copied from its own components: the card surface, heading, body and caption
  * text, form fields, repeated choices (and their selected state), the main action and images.
@@ -63,7 +63,7 @@ const hexToRgb = (h: string): RGB => {
 }
 const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const luminance = ([r, g, b]: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
-export const contrast = (a: RGB, b: RGB) => {
+const contrast = (a: RGB, b: RGB) => {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
   return (x + 0.05) / (y + 0.05)
 }
@@ -661,7 +661,7 @@ export function autofixCssInJs(code: string, tokens: Array<{ name: string; value
 type Theme = { id: string; name: string; scope: string; appearances: Array<{ id: string; name: string; selector: string; tokens: Array<{ name: string; value: string }> }> }
 
 /** A colour as "r,g,b,a" (hex or rgb()/rgba()), or null for anything else (variables, keywords, gradients). */
-export function colourKey(v: string): string | null {
+function colourKey(v: string): string | null {
   const s = v.trim().toLowerCase()
   let m = s.match(/^#([0-9a-f]{3,8})$/)
   if (m) {
@@ -694,16 +694,16 @@ export function cssRules(css: string): Array<{ selector: string; body: string; s
 }
 
 /** The class names a component is made of: those in its selector (".stat-card" → stat-card). */
-export const classesOf = (selector: string) => [...new Set([...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]))]
+const classesOf = (selector: string) => [...new Set([...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]))]
 /** Does a rule style the component: its selector names one of the component's classes. */
-export const stylesComponent = (ruleSelector: string, classes: string[]) => classes.some((c) => new RegExp(`\\.${c.replace(/[-]/g, "\\-")}(?![\\w-])`).test(ruleSelector))
+const stylesComponent = (ruleSelector: string, classes: string[]) => classes.some((c) => new RegExp(`\\.${c.replace(/[-]/g, "\\-")}(?![\\w-])`).test(ruleSelector))
 
 /**
  * Is a component inside its theme's scope on the page, so the theme's variables reach it? Its root is the scope
  * itself or written inside it (".developer-panel .inspector-card"). A root named on its own (".developer-peek") is
  * taken to be outside: the canvas checks that on the running page and says so when it is.
  */
-export function inScope(rootSelector: string, theme: Theme) {
+function inScope(rootSelector: string, theme: Theme) {
   if (/^:root\b|^html\b/.test(theme.scope)) return true
   const scopes = theme.scope.split(",").map((s) => s.trim())
   return rootSelector.split(",").every((part) => scopes.some((sc) => part.trim() === sc || part.trim().startsWith(`${sc} `) || part.includes(` ${sc} `)))

@@ -8,7 +8,7 @@ import { stateDir } from "./paths.ts"
  * it worked. One line per call in <state>/ai-log/<project>.jsonl (onboarding writes the same file); the canvas shows it.
  */
 export type AiCall = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine" | "review"; what: string; ok: boolean; ms: number; error?: string }
-export function logAi(project: string, call: Omit<AiCall, "at" | "ms"> & { started: number }) {
+function logAi(project: string, call: Omit<AiCall, "at" | "ms"> & { started: number }) {
   const { started, ...rest } = call
   const line: AiCall = { at: new Date(started).toISOString(), ms: Date.now() - started, ...rest }
   fs.mkdirSync(path.join(stateDir, "ai-log"), { recursive: true })
@@ -27,7 +27,7 @@ export function loggedAi<T>(project: string, kind: AiCall["kind"], what: string,
 }
 
 /** The Claude Code binary bundled with the Claude desktop app on macOS (newest version; the path changes on update). */
-export function desktopAppClaude(home: string): string[] {
+function desktopAppClaude(home: string): string[] {
   const base = path.join(home, "Library/Application Support/Claude/claude-code")
   try {
     return fs

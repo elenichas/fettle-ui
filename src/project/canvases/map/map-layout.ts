@@ -8,7 +8,7 @@ import type { MapEdge, ScreenGraph } from "./map"
 
 export type Box = { x: number; y: number; w: number; h: number }
 export type Point = { x: number; y: number }
-export type LaidEdge = { edge: MapEdge; d: string; from: Point; to: Point; label: Point; back: boolean }
+type LaidEdge = { edge: MapEdge; d: string; from: Point; to: Point; label: Point; back: boolean }
 export type Layout = { boxes: Record<string, Box>; edges: LaidEdge[]; width: number; height: number }
 /** `moved`: screens moved by hand, as offsets from where the layout puts them; their arrows follow. */
 export type LayoutOptions = { w: number; h: number; gapX?: number; gapY?: number; moved?: Record<string, Point> }

@@ -40,8 +40,8 @@ let people: Presence[] = []
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l))
-export const usePeople = () => useSyncExternalStore(subscribe, () => people)
-export const useMe = () => useSyncExternalStore(subscribe, () => me)
+const usePeople = () => useSyncExternalStore(subscribe, () => people)
+const useMe = () => useSyncExternalStore(subscribe, () => me)
 
 const hot = import.meta.hot
 /**
@@ -82,7 +82,7 @@ if (hot)
     })
     .catch(() => {})
 
-export function setMyName(name: string) {
+function setMyName(name: string) {
   if (me.signedIn) return
   me = { ...me, name: name.trim().slice(0, 40) || me.name }
   try {

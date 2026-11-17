@@ -3,7 +3,7 @@
  * relative, plain names (letters, digits, _ . -) that do not start with a dot, at most four deep. Kept free of imports
  * so the dev server (server/canvas-api.ts) and the tests load it as it is.
  */
-export const EXPORT_LIMITS = { files: 2000, bytes: 20 * 1024 * 1024 }
+const EXPORT_LIMITS = { files: 2000, bytes: 20 * 1024 * 1024 }
 
 export function safeExportPath(p: unknown): p is string {
   if (typeof p !== "string" || !p || p.length > 200) return false

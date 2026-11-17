@@ -7,7 +7,7 @@ import type { Project } from "@/projects"
 
 /** The canvases nested in a project. */
 export type CanvasId = "overview" | "components" | "audit" | "flows" | "map"
-export const CANVASES = [
+const CANVASES = [
   { id: "overview" as const, label: "Overview", hint: "The project's home: setup, where the work stands, what was checked, and what to do next", icon: LayoutDashboard, needsFlows: false },
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
   { id: "audit" as const, label: "Audit", hint: "Each kind of problem across all components, how many places it is in, and fixing it everywhere at once", icon: ClipboardList, needsFlows: false },

@@ -104,10 +104,8 @@ export function useMerges(project: string) {
   return { merges, set }
 }
 
-/** Merges that touch a component (by its name), and duplicates that touch an entry. */
-export const variantMergesOf = (merges: Merges, component: string) => Object.values(merges).filter((m): m is VariantMerge => m.kind === "variant" && m.component === component)
-export const componentMergeOf = (merges: Merges, side: { name: string; file: string }) =>
-  Object.values(merges).find((m): m is ComponentMerge => m.kind === "component" && [m.keep, m.drop].some((s) => s.name === side.name && s.file === side.file))
+/** Merges that touch a component (by its name). */
+const variantMergesOf = (merges: Merges, component: string) => Object.values(merges).filter((m): m is VariantMerge => m.kind === "variant" && m.component === component)
 
 /** A short fingerprint of the merges, so frames reload when they change. */
 export const mergesKey = (merges: Merges) => {

@@ -9,7 +9,7 @@ import { IMPACT_LABEL, type AuditIssue, type Pattern, type Triage } from "./audi
 import { SCREEN_KIND_LABEL, type ScreenGraph } from "../map/map"
 import type { FamilyChoices } from "./families"
 
-export const EXPORT_SCHEMA = 1
+const EXPORT_SCHEMA = 1
 
 export type ExportInput = {
   project: Project
@@ -175,7 +175,7 @@ export function buildAgentExport(o: ExportInput): Record<string, string> {
 }
 
 /** One issue as a ticket to file: what, where, how to see it, how to fix it, when it is done. */
-export function ticket(x: AuditIssue, graph?: ScreenGraph): string {
+function ticket(x: AuditIssue, graph?: ScreenGraph): string {
   const kind = (key: string) => {
     const n = graph?.nodes.find((n) => n.id === graph.byScreen[key])
     return n ? ` (${SCREEN_KIND_LABEL[n.kind].toLowerCase()})` : ""

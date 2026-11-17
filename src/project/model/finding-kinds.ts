@@ -42,6 +42,3 @@ export function countKinds(notes: Note[]): Array<{ kind: FindingKind; n: number 
   for (const x of notes) counts.set(kindOf(x), (counts.get(kindOf(x)) ?? 0) + 1)
   return KIND_ORDER.filter((k) => counts.get(k)).map((kind) => ({ kind, n: counts.get(kind)! }))
 }
-
-/** "2 accessibility issues", "3 code lint", "doesn't render". */
-export const kindLabel = (kind: FindingKind, n: number) => (kind === "render" ? KINDS.render.one : `${n} ${n === 1 ? KINDS[kind].one : KINDS[kind].many}`)

@@ -32,7 +32,7 @@ export type PageConfig = {
 type P = { id: string; abs: string; kind?: string; page?: PageConfig }
 
 export const isPage = (p: { kind?: string } | undefined) => p?.kind === "page"
-export const pageDraftDir = (id: string, entry: string) => path.join(root, "src/projects", id, "drafts", entry)
+const pageDraftDir = (id: string, entry: string) => path.join(root, "src/projects", id, "drafts", entry)
 const metaOf = (dir: string): { base: string } | null => {
   try {
     return JSON.parse(fs.readFileSync(path.join(dir, "draft.json"), "utf8"))
@@ -157,7 +157,7 @@ async function merge3(current: string, base: string | null, draft: string): Prom
 }
 
 /** A repo file with the named drafts merged in, in order. Drafts that conflict with what is there are listed. */
-export async function pageFile(p: P, file: string, keys: string[], repoDir = p.abs): Promise<{ content: string; conflicts: string[] } | null> {
+async function pageFile(p: P, file: string, keys: string[], repoDir = p.abs): Promise<{ content: string; conflicts: string[] } | null> {
   const abs = path.join(repoDir, file)
   if (!abs.startsWith(repoDir + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return null
   let content = fs.readFileSync(abs, "utf8")
@@ -217,7 +217,7 @@ export function recordingName(method: string, rest: string, search?: URLSearchPa
 }
 
 /** A short, stable hash (FNV-1a, 8 hex digits). The recorder uses the same one. */
-export function shortHash(text: string) {
+function shortHash(text: string) {
   let h = 0x811c9dc5
   for (const b of new TextEncoder().encode(text)) h = Math.imul(h ^ b, 0x01000193) >>> 0
   return h.toString(16).padStart(8, "0")

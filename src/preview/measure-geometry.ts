@@ -10,13 +10,13 @@ export type Segment = { x1: number; y1: number; x2: number; y2: number; value: n
 
 export const width = (b: Box) => b.right - b.left
 export const height = (b: Box) => b.bottom - b.top
-export const round = (n: number) => Math.round(n * 10) / 10
+const round = (n: number) => Math.round(n * 10) / 10
 /** "32", "12.5": sizes as a person reads them. */
 export const px = (n: number) => String(round(n))
 
 export const intersects = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-export const contains = (outer: Box, inner: Box) => outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom
-export const same = (a: Box, b: Box) => a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom
+const contains = (outer: Box, inner: Box) => outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom
+const same = (a: Box, b: Box) => a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom
 
 /** The box spanned by two corners, in any order (a drag from bottom right to top left is the same area). */
 export const fromPoints = (x1: number, y1: number, x2: number, y2: number): Box => ({ left: Math.min(x1, x2), top: Math.min(y1, y2), right: Math.max(x1, x2), bottom: Math.max(y1, y2) })

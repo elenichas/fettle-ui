@@ -35,7 +35,7 @@ export function packagesOfRepo(p: LoadedProject): RepoStatus["packages"] {
 }
 
 /** One git setup at a time per repo (worktrees and branches share the repo's config and index locks). */
-export const locks = new Map<string, Promise<unknown>>()
+const locks = new Map<string, Promise<unknown>>()
 export function repoLock<T>(repo: string, fn: () => Promise<T>): Promise<T> {
   const next = (locks.get(repo) ?? Promise.resolve()).then(fn, fn)
   locks.set(repo, next.catch(() => {}))

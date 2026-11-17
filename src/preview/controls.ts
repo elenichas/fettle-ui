@@ -9,9 +9,9 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim()
 const CONTROL = "button, a[href], a[role='button'], [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='switch'], [role='checkbox'], summary, input[type='submit'], input[type='button']"
 const FIELD = "input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='tel'], input[type='number'], input[type='url'], input[type='date'], textarea"
 /** Names of controls that take the user back, or close what is open. */
-export const BACK = /^(back|go back|close|cancel|dismiss|done|not now|no thanks|maybe later|got it|ok|okay|x|home|skip|exit|return|previous|prev)\b|^[×✕←‹<]|\b(close|go back|back to|dismiss|cancel)\b/i
+const BACK = /^(back|go back|close|cancel|dismiss|done|not now|no thanks|maybe later|got it|ok|okay|x|home|skip|exit|return|previous|prev)\b|^[×✕←‹<]|\b(close|go back|back to|dismiss|cancel)\b/i
 /** Names that submit what was filled in. */
-export const SUBMIT = /\b(save|submit|send|continue|next|create|add|sign ?in|log ?in|sign ?up|register|join|confirm|apply|done|search|find|update|book|reserve|pay|post|finish|go|start|get started|request|subscribe)\b/i
+const SUBMIT = /\b(save|submit|send|continue|next|create|add|sign ?in|log ?in|sign ?up|register|join|confirm|apply|done|search|find|update|book|reserve|pay|post|finish|go|start|get started|request|subscribe)\b/i
 /** Icons that mean back or close (lucide, and the usual icon names). */
 const BACK_ICON = /(^|[\s-])(x|close|chevron-left|arrow-left|move-left|undo-2|corner-up-left|circle-x|square-x)(\s|$)/i
 const CLICKY = ["onClick", "onClickCapture", "onPointerDown", "onPointerUp", "onMouseDown", "onMouseUp", "onTouchStart", "onTouchEnd", "onChange", "onCheckedChange", "onSelect", "onPress"]

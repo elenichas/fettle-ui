@@ -158,7 +158,7 @@ export function byPriority(a: AuditIssue, b: AuditIssue) {
 /* ───────────────────────── reproduce ───────────────────────── */
 
 /** One press of a flow's drive, as a person would do it. */
-export function pressStep(p: string): string {
+function pressStep(p: string): string {
   const [verb, ...rest] = p.split(":")
   const what = rest.join(":")
   if (verb === "see") return `Wait until “${what.replace(/^tab:/, "")}” shows`

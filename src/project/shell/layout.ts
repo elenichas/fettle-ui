@@ -5,8 +5,6 @@
 export const SIDEBAR_WIDTH = 260
 /** The gap the floating chrome keeps from the window's edges and from each other. */
 export const CHROME_GAP = 12
-/** Where the canvas is clear of the open sidebar. */
-export const SIDEBAR_EDGE = SIDEBAR_WIDTH + 2 * CHROME_GAP
 /** The details panel on the right of the Components canvas. */
 export const PANEL_WIDTH = 420
 /** Where the canvas is clear of the open details panel. */

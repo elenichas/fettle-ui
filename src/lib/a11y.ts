@@ -10,7 +10,7 @@
  */
 
 export type RGBA = [number, number, number, number]
-export type Level = "pass" | "warn" | "fail" | "info"
+type Level = "pass" | "warn" | "fail" | "info"
 export type Check = { id: string; label: string; value: string; level: Level; note?: string }
 export type Report = {
   tag: string
@@ -60,7 +60,7 @@ const lum = ([r, g, b]: RGBA) => {
   }
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
 }
-export const contrast = (a: RGBA, b: RGBA) => {
+const contrast = (a: RGBA, b: RGBA) => {
   const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x)
   return (l1 + 0.05) / (l2 + 0.05)
 }
@@ -165,7 +165,7 @@ function effectiveOpacity(el: Element) {
 
 const INTERACTIVE = 'button, a[href], input, select, textarea, [role="button"], [role="slider"], [role="radio"], [role="switch"], [role="checkbox"], [role="tab"], [role="link"], [tabindex]:not([tabindex="-1"]):not([role="tablist"]):not([role="radiogroup"])'
 
-export const interactiveOf = (el: Element) => el.closest(INTERACTIVE) as HTMLElement | null
+const interactiveOf = (el: Element) => el.closest(INTERACTIVE) as HTMLElement | null
 
 function isDisabled(el: Element) {
   return !!el.closest(':disabled, [aria-disabled="true"], [data-disabled]')
@@ -201,7 +201,7 @@ function accessibleName(el: HTMLElement): string {
 const hasOwnText = (el: Element) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim().length > 0)
 
 /** The element whose text colour we should test for a hovered node. */
-export function textHost(el: Element): Element | null {
+function textHost(el: Element): Element | null {
   if (hasOwnText(el)) return el
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent!.trim() ? 1 : 2) })
   const t = walker.nextNode()
@@ -228,7 +228,7 @@ function hasSpacing(el: HTMLElement) {
 }
 
 /** Elements faded out (e.g. a stamp at opacity 0 waiting to appear) aren't visible content. */
-export const isInvisible = (el: Element) => effectiveOpacity(el) < 0.15 || visuallyHidden(el) || inClosedDetails(el)
+const isInvisible = (el: Element) => effectiveOpacity(el) < 0.15 || visuallyHidden(el) || inClosedDetails(el)
 /** Content of a closed <details> is not shown (only its summary is), though the browser may still give it a box. */
 const inClosedDetails = (el: Element) => {
   const d = el.closest("details:not([open])")
@@ -377,7 +377,7 @@ const painted = (cs: CSSStyleDeclaration) => toRGBA(cs.backgroundColor)[3] > 0.0
  * WCAG failure. A button filled by what it holds (a photo, a filled inner box over most of it) counts as filled.
  * Links, tabs, switches and the like are not buttons here.
  */
-export function buttonFill(el: HTMLElement, disabled = false): Check | null {
+function buttonFill(el: HTMLElement, disabled = false): Check | null {
   if (!el.matches(BUTTON) || el.matches('[role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="link"]')) return null
   const cs = getComputedStyle(el)
   if (painted(cs)) return { id: "fill", label: "Button fill", value: "filled", level: "pass", note: "Has a background of its own" }
@@ -408,7 +408,7 @@ export function buttonFill(el: HTMLElement, disabled = false): Check | null {
 export type Finding = { what: string; check: string; value: string; level: Level }
 /** `describe` adds fields to each finding from the element it is about (e.g. which component owns it). */
 /** Marks a caption the canvas adds around a component (a sample state's title): the checks leave it out. */
-export const CANVAS_LABEL = "data-canvas-label"
+const CANVAS_LABEL = "data-canvas-label"
 
 export function scan<X extends object = object>(root: Element, describe?: (el: Element, check: Check) => X): { issues: number; warnings: number; checked: number; findings: Array<Finding & Partial<X>> } {
   let issues = 0
@@ -457,7 +457,7 @@ const visible = (el: Element) => {
 }
 
 /** The open modal dialog inside `root`, if any. */
-export function openModal(root: Element): Element | null {
+function openModal(root: Element): Element | null {
   return [...root.querySelectorAll("[aria-modal='true'], dialog[open]")].find((d) => visible(d) && !d.closest("[inert], [aria-hidden='true']")) ?? null
 }
 

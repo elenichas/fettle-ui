@@ -8,7 +8,7 @@
  */
 
 /** The properties measured, grouped under the word a person would use for them. */
-export const LOOK_GROUPS: Array<{ label: string; props: string[] }> = [
+const LOOK_GROUPS: Array<{ label: string; props: string[] }> = [
   { label: "size", props: ["width", "height"] },
   { label: "padding", props: ["padding-top", "padding-right", "padding-bottom", "padding-left"] },
   { label: "corners", props: ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"] },

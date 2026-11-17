@@ -13,7 +13,6 @@ import type { Entry, Note, Page } from "../model/types"
 import { storageKey } from "@/lib/storage"
 
 export type RawButton = Project["scan"]["rawButtons"][number]
-export type LibraryButton = Project["scan"]["libraryButtons"][number]
 type Look = RawButton["looks"][number]
 
 /** A match's props as plain strings (the scan's JSON types them per button). */
@@ -148,7 +147,7 @@ export function outcome(g: ButtonGroup, plan: Plan) {
 
 /* ───────────────────────── canvas entries ───────────────────────── */
 
-export const GROUPS_SECTION = "Hand-written buttons · by type"
+const GROUPS_SECTION = "Hand-written buttons · by type"
 
 /** One Review entry per button type, in place of a single wall of every button. */
 export function withButtonGroups(project: Project, pages: Page[]): Page[] {

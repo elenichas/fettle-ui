@@ -1,7 +1,7 @@
 /** Shared shapes for project canvases (a scanned repo shown on its own canvas). */
 
 /** How sure the canvas is that a preview looks like the real thing. */
-export type Confidence = "rendered" | "assumed" | "not-rendered"
+type Confidence = "rendered" | "assumed" | "not-rendered"
 export type Level = "issue" | "warn" | "info"
 export type Note = { level: Level; text: string; where?: string; /** A stable id for what was checked ("hard-coded-colours"), when the source gives one. */ check?: string; /** each value behind it and where it is (what is off the theme: scripts/theme.mjs) */ items?: import("../fixes/theme-align").DriftItem[] }
 

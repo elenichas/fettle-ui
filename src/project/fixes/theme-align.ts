@@ -33,8 +33,8 @@ export type DriftNote = Note & { items?: DriftItem[] }
 export type AddTokenOp = { op: "add-token"; file: string; name: string; value: string }
 export type SwapOp = { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; /** only in the tag that starts on this line */ line?: number; /** add `to` when no `from` is there */ add?: boolean }
 
-export type Swap = { check: string; from: string; to: string; how: NonNullable<DriftItem["how"]>; count: number; files: string[]; label?: string; line?: number; add?: boolean }
-export type Left = { check: string; value: string; count: number; why: string; files: string[] }
+type Swap = { check: string; from: string; to: string; how: NonNullable<DriftItem["how"]>; count: number; files: string[]; label?: string; line?: number; add?: boolean }
+type Left = { check: string; value: string; count: number; why: string; files: string[] }
 export type AlignPlan = { swaps: Swap[]; left: Left[]; ops: SwapOp[]; uses: number; files: string[] }
 
 /** Which policy decides each check, and which choice lets the rules move a value to a step it is not (nearest). */
@@ -43,13 +43,6 @@ const POLICY: Record<string, { policy: string; moves: (choice: string) => boolea
   "theme-radii": { policy: "shape", moves: (c) => c === "snap" },
   "theme-colours": { policy: "colour-tokens", moves: (c) => c === "nearest" },
   "theme-button-corners": { policy: "shape", moves: (c) => c === "snap" },
-}
-
-export const HOW: Record<NonNullable<DriftItem["how"]>, string> = {
-  same: "the same value, by its theme name",
-  nearest: "the theme's nearest step",
-  close: "the theme colour it is (too close to tell apart)",
-  library: "the library's corners",
 }
 
 export function planThemeAlign(drift: DriftNote[], choice: (policy: string) => string, only?: string[]): AlignPlan {

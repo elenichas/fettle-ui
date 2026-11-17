@@ -15,7 +15,7 @@ const APP = "src/app.tsx"
 const HOME = "src/screens/home.tsx"
 const DETAILS = "src/screens/details.tsx"
 
-export const flows: Flow[] = [
+const flows: Flow[] = [
   {
     id: "browse",
     title: "Browse and share",

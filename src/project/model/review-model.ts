@@ -5,7 +5,6 @@
 import type { Entry, Note } from "./types"
 import type { FrameA11y } from "../frames/project-frame"
 import type { DecisionRecord } from "./decisions"
-import { SOFT, SOLID } from "@/lib/tones"
 
 /* ───────────────────────── fix types ───────────────────────── */
 
@@ -27,16 +26,6 @@ export const KIND_LABEL: Record<FindingKind, string> = {
   structure: "Library use",
   other: "Other notes",
 }
-/** Which fix handles each kind of finding best. Manual can touch any of them. */
-export const KIND_FIX: Record<FindingKind, FixType | null> = {
-  layout: "autofix",
-  a11y: "autofix",
-  tokens: "autofix",
-  states: "ai",
-  duplicate: "ai",
-  structure: "ai",
-  other: null,
-}
 
 /** Sort a finding into a kind by what it talks about. */
 export function kindOf(n: Note): FindingKind {
@@ -52,16 +41,8 @@ export function kindOf(n: Note): FindingKind {
   return "other"
 }
 
-export type Grouped = Array<{ kind: FindingKind; notes: Note[] }>
-export function groupFindings(notes: Note[]): Grouped {
-  const map = new Map<FindingKind, Note[]>()
-  for (const n of notes) map.set(kindOf(n), [...(map.get(kindOf(n)) ?? []), n])
-  const order: FindingKind[] = ["layout", "a11y", "tokens", "states", "duplicate", "structure", "other"]
-  return order.filter((k) => map.has(k)).map((k) => ({ kind: k, notes: map.get(k)! }))
-}
-
 /** Findings worth fixing: issues and warnings from the review, plus failed checks from the live scan. */
-export function actionable(entry: Entry, a11y?: FrameA11y): Note[] {
+function actionable(entry: Entry, a11y?: FrameA11y): Note[] {
   const review = (entry.findings ?? []).filter((f) => f.level !== "info")
   // The same failure at phone, tablet and desktop is one finding, not three.
   const byIssue = new Map<string, string[]>()
@@ -79,7 +60,7 @@ export function actionable(entry: Entry, a11y?: FrameA11y): Note[] {
  * The one component file and line an entry points to, or null (several places, a CSS file, a description).
  * A part of a page app (shown in place, found by its selector) points at its stylesheet: that is its source.
  */
-export function sourceOf(entry: Entry): { file: string; line: number } | null {
+function sourceOf(entry: Entry): { file: string; line: number } | null {
   const m = entry.where?.match(entry.inPlace ? /^([\w./-]+\.(?:tsx|jsx|css|js|html)):(\d+)$/ : /^([\w./-]+\.(?:tsx|jsx)):(\d+)$/)
   return m ? { file: m[1], line: Number(m[2]) } : null
 }
@@ -104,7 +85,7 @@ export function needsRedesign(entry: Entry, a11y?: FrameA11y) {
  * Findings Autofix's rules can act on: hard-coded values, inline styles, sizes off the scale, clickable divs,
  * missing labels and alt text. Contrast on token classes, keyboard behaviour and missing states are not among them.
  */
-export const autofixable = (n: Note) => /hard-coded colou?r|inline style|sets its own font|12px minimum|type scale|clickable div|without alt text|none of the theme'?s tokens/i.test(n.text)
+const autofixable = (n: Note) => /hard-coded colou?r|inline style|sets its own font|12px minimum|type scale|clickable div|without alt text|none of the theme'?s tokens/i.test(n.text)
 
 /** Where to start: Autofix when its rules can act on something open, else AI fix. */
 export function recommendedFix(entry: Entry, a11y?: FrameA11y): FixType | null {
@@ -112,24 +93,6 @@ export function recommendedFix(entry: Entry, a11y?: FrameA11y): FixType | null {
   if (!notes.length) return null
   if (!autofixBlocked(entry) && notes.some(autofixable)) return "autofix"
   return "ai"
-}
-
-export const FIX_INFO: Record<FixType, { label: string; short: string; how: string }> = {
-  manual: {
-    label: "Edit",
-    short: "Edit",
-    how: "Change it yourself in the Edit tab: select an element, then its size, position, text, fill, border, corners and opacity. The edits are checked as you go.",
-  },
-  autofix: {
-    label: "Autofix",
-    short: "Autofix",
-    how: "Standard code rules, no AI: hard-coded colours snap to tokens, sizes to the type scale, clickable divs become buttons, fields get labels, images get alt text. It does not change layout or classes computed in code, and it cannot fix contrast on token classes. Every change is listed; a result with more failures is undone.",
-  },
-  ai: {
-    label: "AI fix",
-    short: "AI fix",
-    how: "Claude rewrites the draft for anything that needs judgment: missing states, merging duplicates, a redesign. Tell it what you want. Your Edit-tab changes stay a visual layer here; they are written into the code when you send them. The canvas re-checks and sends failures back, up to 3 attempts.",
-  },
 }
 
 /* ───────────────────────── open findings ───────────────────────── */
@@ -180,27 +143,6 @@ export type Status =
   | "regressed"
   | "unseen"
 
-type StatusInfo = { label: string; hint: string; next: string; className: string }
-export const STATUS: Record<Status, StatusInfo> = {
-  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: SOFT.incoming },
-  "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: SOFT.neutral },
-  "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: SOFT.danger },
-  ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: SOFT.success },
-  "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: SOFT.success },
-  changed: { label: "Changed on the canvas", hint: "Fixed, edited or decided on the canvas. The repo does not have it yet: it goes with your next Send to repo.", next: "Send it with Send to repo (toolbar), with your other changes. Compare it with the original any time.", className: SOFT.brand },
-  applying: { label: "Sending…", hint: "Being written onto the branch you are sending, in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: SOFT.warning },
-  "apply-failed": { label: "Not sent", hint: "The last send left it out.", next: "Read the error in Actions, then send it again.", className: SOFT.danger },
-  "in-branch": { label: "Sent · not merged", hint: "On a branch you sent. Main does not have it yet.", next: "Merge its pull request (Send to repo has the link). The canvas notices the merge by itself.", className: SOFT.warning },
-  merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: SOFT.warning },
-  "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: SOFT.danger },
-  verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: SOFT.success },
-  unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: SOFT.neutral },
-  regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: SOLID.danger },
-  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: SOFT.danger },
-  kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: SOFT.neutral },
-  checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: SOFT.neutral },
-  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: SOFT.danger },
-}
 
 export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks; /** false: written in as it is, no AI */ ai?: boolean; pushed?: Pushed }
 /** A canvas branch pushed from the canvas: where, at which commit, and its pull request when one was opened. */
@@ -257,15 +199,6 @@ export function statusOf(o: {
   // no live result yet: "nothing open" would be a guess
   if (!o.a11y?.current) return o.a11y?.unseen ? "unseen" : "checking"
   return o.library ? "ok" : "local-ok"
-}
-
-/** The next step for one entry: the status's, unless the entry is a group of hand-written buttons, which is consolidated rather than fixed. */
-export function nextStep(entry: Entry, status: Status): string {
-  if (entry.id.startsWith("buttons~")) {
-    if (status === "needs-fix") return "Select it and choose what each button becomes, then confirm the plan and add it to Send to repo."
-    if (status === "changed") return "Send it with Send to repo (toolbar)."
-  }
-  return STATUS[status].next
 }
 
 /** Changed on the canvas, but main does not have it yet. */

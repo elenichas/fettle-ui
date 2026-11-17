@@ -74,7 +74,7 @@ type Props = {
 
 /** Any CSS colour → "#rrggbb" (null when see-through). Hex and rgb are read directly; anything else (oklch, a name) is painted once to find out. */
 const hexCache = new Map<string, string | null>()
-export function toHex(css: string | undefined): string | null {
+function toHex(css: string | undefined): string | null {
   if (!css) return null
   const plain = plainHex(css)
   if (plain || /^(transparent|#[0-9a-f]{8}|rgba?\(.*)$/i.test(css.trim())) return plain
@@ -94,7 +94,7 @@ export function toHex(css: string | undefined): string | null {
   return out
 }
 
-export function useSwatches(project: Project) {
+function useSwatches(project: Project) {
   const cfg = (project.config as { autofix?: { text: string[]; surface: string[]; border: string[]; typeScale: number[]; radius: number[] } }).autofix
   return useMemo(() => {
     const tokens = new Map(project.scan.tokens.map((t) => [t.name, t.value]))

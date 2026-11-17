@@ -12,18 +12,18 @@ import { stateDir } from "./paths.ts"
 export type History = { versions: Array<{ label: string; at: string; code: string | null }>; index: number }
 
 export const historyFile = (id: string, entry: string) => path.join(stateDir, "history", id, `${entry}.json`)
-export function readHistory(id: string, entry: string): History | null {
+function readHistory(id: string, entry: string): History | null {
   try {
     return JSON.parse(fs.readFileSync(historyFile(id, entry), "utf8"))
   } catch {
     return null
   }
 }
-export function writeHistory(id: string, entry: string, h: History) {
+function writeHistory(id: string, entry: string, h: History) {
   fs.mkdirSync(path.dirname(historyFile(id, entry)), { recursive: true })
   fs.writeFileSync(historyFile(id, entry), JSON.stringify(h))
 }
-export const draftNow = readDraft
+const draftNow = readDraft
 /** Call before a fix writes the draft: starts the history with the state before it. */
 export function beforeFix(id: string, entry: string) {
   if (readHistory(id, entry)) return

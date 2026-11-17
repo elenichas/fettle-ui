@@ -32,7 +32,7 @@ export type FlowScreen = {
   mapId?: string
 }
 /** A way out of the flow's main line: another flow, a sheet, or something the canvas cannot show. */
-export type FlowExit = { from: string; label: string; to: string; /** "<flow id>/<screen id>" */ toScreen?: string; via?: Via }
+type FlowExit = { from: string; label: string; to: string; /** "<flow id>/<screen id>" */ toScreen?: string; via?: Via }
 export type Flow = { id: string; title: string; goal: string; screens: FlowScreen[]; exits?: FlowExit[] }
 
 export const screenKey = (flow: string, screen: string) => `${flow}/${screen}`
@@ -125,7 +125,7 @@ export function reachOf(project: Project, name: string): Reach {
 
 /* ───────────── components the flows found that the canvas does not show ───────────── */
 
-export const FOUND_SECTION = "Found in screens · not exported"
+const FOUND_SECTION = "Found in screens · not exported"
 
 /**
  * Components that are on flow screens but have no entry: local helpers inside screen files (a card, a tab bar),

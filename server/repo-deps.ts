@@ -49,7 +49,7 @@ function installed(p: P, spec: string): string | null {
 
 /** The packages the project's code (and its canvas files: specimens, drafts) imports, that it has installed itself. */
 const seen = new Map<string, { at: number; specs: string[] }>()
-export function packagesOf(p: P): string[] {
+function packagesOf(p: P): string[] {
   // read at most every few seconds: resolving every import would otherwise walk the repo each time
   const s = seen.get(p.id)
   if (s && Date.now() - s.at < 4000) return s.specs

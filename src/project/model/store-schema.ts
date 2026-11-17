@@ -23,7 +23,7 @@ function eachRecord(value: unknown, check: (k: string, v: unknown) => Problem | 
 const DISPOSITION_STATES = ["checked", "accepted", "not-an-issue"]
 const DECISIONS = ["apply-fix", "approved", "variant", "merge", "deprecate", "needs-design", "flag", null]
 
-export const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
+const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
   /** entry (or "*" scope) → finding key → { state, note, at } */
   dispositions: (value) =>
     eachRecord(value, (_k, byFinding) => {

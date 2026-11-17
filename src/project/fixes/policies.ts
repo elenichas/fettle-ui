@@ -10,7 +10,7 @@
  * Plain data, shared by the dev server (server/canvas-api.ts, server/autofix.ts) and the canvas.
  */
 
-export type PolicyOption = { id: string; label: string; rule: string; /** The rule for a project styled with plain CSS, when it differs. */ css?: string }
+type PolicyOption = { id: string; label: string; rule: string; /** The rule for a project styled with plain CSS, when it differs. */ css?: string }
 export type Policy = {
   id: string
   area: "Accessibility" | "Theme" | "Consolidation" | "Behaviour"

@@ -301,7 +301,7 @@ type CheckGroup = { id: string; title: string; issues: AuditIssue[]; places: num
 /** Every element or line a finding is about counts as a place: the 3 small targets in one component are 3. */
 const placesOf = (x: AuditIssue) => Math.max(1, x.findings.filter((f) => !/^Decided for the whole family/.test(f)).length)
 
-export function checkGroups(issues: AuditIssue[], patterns: Pattern[], sort: "places" | "priority"): CheckGroup[] {
+function checkGroups(issues: AuditIssue[], patterns: Pattern[], sort: "places" | "priority"): CheckGroup[] {
   const out: CheckGroup[] = []
   const used = new Set<string>()
   for (const p of patterns.filter((p) => p.kind === "consolidation")) {

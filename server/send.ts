@@ -44,7 +44,7 @@ export type AppliedRecord = {
  * - new: add the drafted component to the library
  * - brief: follow written instructions (remove a component, merge duplicates, consolidate buttons, move a helper into the library)
  */
-export type ApplyKind = "fix" | "new" | "brief"
+type ApplyKind = "fix" | "new" | "brief"
 export type ApplyRequest = { project: string; entry: string; id?: string; title?: string; where?: string; note?: string; kind: ApplyKind; brief?: string; /** It deletes the component: once merged there is nothing left to check. */ removes?: boolean; /** changes written in without AI (server/ops.ts): when given, they are the whole change */ ops?: Op[] }
 /** One change in a send: what Apply asked before, or only the Edit tab's changes (edits), or a fix with them on top. */
 export type SendItem = Omit<ApplyRequest, "kind"> & { kind: ApplyKind | "edits"; /** the Edit tab's changes go too (read from drafts/<entry>.manual.json) */ edits?: boolean }
@@ -70,7 +70,7 @@ export type SendRecord = {
 }
 
 /** Changes waiting for Send to repo that are not a drafted fix (instructions, decisions, plans): .canvas/outbox/<project>.json. */
-export const outboxFile = (id: string) => path.join(stateDir, "outbox", `${id}.json`)
+const outboxFile = (id: string) => path.join(stateDir, "outbox", `${id}.json`)
 export function readOutbox(id: string): Record<string, ApplyRequest & { at: string }> {
   try {
     return JSON.parse(fs.readFileSync(outboxFile(id), "utf8"))
@@ -104,7 +104,7 @@ export function itemProblem(p: LoadedProject, body: SendItem | ApplyRequest): st
 }
 
 /** A pull request's state on GitHub (OPEN, MERGED, CLOSED), asked at most once a minute. */
-export const prStates = new Map<string, { at: number; state: Promise<string> }>()
+const prStates = new Map<string, { at: number; state: Promise<string> }>()
 export function prState(url: string): Promise<string> {
   const known = prStates.get(url)
   if (known && Date.now() - known.at < 60_000) return known.state
@@ -112,7 +112,7 @@ export function prState(url: string): Promise<string> {
   prStates.set(url, { at: Date.now(), state })
   return state
 }
-export const appliedFile = (id: string) => path.join(stateDir, "applied", `${id}.json`)
+const appliedFile = (id: string) => path.join(stateDir, "applied", `${id}.json`)
 export function readApplied(id: string): Record<string, AppliedRecord> {
   try {
     return JSON.parse(fs.readFileSync(appliedFile(id), "utf8"))

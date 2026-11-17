@@ -30,7 +30,7 @@ export const frameOutline = (selected: boolean, tone: FrameTone = "idle"): CSSPr
 /** A card's label keeps a readable size when the canvas is zoomed out (never more than twice its size). */
 const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "../model/types"
-import { SOFT, SOLID } from "@/lib/tones"
+import { SOFT } from "@/lib/tones"
 import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
 
@@ -38,26 +38,10 @@ import { Button } from "@/components/ui/button"
 /** `viewports`: the widths this result covers (a width with no findings passed there). */
 export type A11yResult = { issues: number; warnings: number; at?: number; findings: Array<LiveFinding & { viewport?: string }>; viewports?: string[] }
 
-export const CONFIDENCE = {
-  rendered: { label: "Rendered", className: SOFT.success },
-  assumed: { label: "With assumptions", className: SOFT.warning },
-  "not-rendered": { label: "Not rendered", className: SOFT.neutral },
-} as const
-
 export const LEVEL_ICON: Record<Level, { icon: typeof Info; className: string }> = {
   issue: { icon: CircleX, className: "text-danger" },
   warn: { icon: TriangleAlert, className: "text-warning" },
   info: { icon: Info, className: "text-info" },
-}
-
-export const DECISION_STYLE: Record<Decision, string> = {
-  flag: "bg-foreground text-background",
-  "apply-fix": SOLID.brand,
-  approved: SOLID.success,
-  variant: SOLID.info,
-  merge: SOLID.brand,
-  deprecate: SOLID.danger,
-  "needs-design": SOLID.warning,
 }
 
 type Props = {

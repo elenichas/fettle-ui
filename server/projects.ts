@@ -4,7 +4,7 @@ import path from "node:path"
 import { isPage, type PageConfig } from "./page-draft.ts"
 import { root } from "./paths.ts"
 
-export type ProjectConfig = {
+type ProjectConfig = {
   id: string
   name?: string
   repo: string

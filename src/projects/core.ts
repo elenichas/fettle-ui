@@ -8,7 +8,7 @@ import type schemaConfig from "@/project/model/schema/config.json"
 export type Scan = typeof schemaScan
 /** A project's config.json, with every field (src/project/model/schema/config.json); a project may leave optional ones out. */
 export type ProjectConfig = Partial<typeof schemaConfig> & { id: string; name: string; repo: string; library: string[]; aliasRoot?: string; jsxImportSource?: string; tokensFrom?: string; /** "page": plain HTML, CSS and scripts (see server/page-draft.ts) */ kind?: "page"; /** "next" for a Next.js app (its next/* modules get preview stand-ins) */ framework?: string }
-export type AddedComponent = { name: string; file: string; line: number; props: string; findings: Note[] }
+type AddedComponent = { name: string; file: string; line: number; props: string; findings: Note[] }
 /** What the last rescan found new since the scan before it (written by scripts/scan-project.mjs). */
 export type Changes = {
   from: string | null
@@ -37,7 +37,7 @@ export type PreviewModule = {
 export type DraftModule = { parts?: Record<string, AnyComponent>; default?: ComponentType }
 
 /** What a person decided when reviewing an onboarded project's setup (saved in its setup.json). */
-export type SetupReview = { reviewed?: boolean; hidden?: string[]; labels?: Record<string, string>; hiddenFlows?: string[]; flowTitles?: Record<string, string> }
+type SetupReview = { reviewed?: boolean; hidden?: string[]; labels?: Record<string, string>; hiddenFlows?: string[]; flowTitles?: Record<string, string> }
 /** setup.json, written by onboarding (scripts/onboard): what it set up, what it noted, and the person's review. */
 export type ProjectSetup = {
   entries?: Array<{ id: string; title: string }>

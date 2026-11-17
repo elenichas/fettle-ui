@@ -1,0 +1,30 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/**/*.mjs",
+    "src/projects/*/**/*.{ts,tsx}",
+    "src/preview/next/*.{ts,tsx}",
+    "src/preview/{swap,repo-page,router-screen}.{ts,tsx}",
+    "src/project/model/{page,react}-manifest.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "server/**/*.ts",
+    "scripts/**/*.mjs"
+  ],
+  "ignoreDependencies": [
+    "framer-motion"
+  ],
+  "rules": {
+    "duplicates": "off"
+  },
+  "ignoreBinaries": [
+    "cloudflared"
+  ],
+  "ignoreIssues": {
+    "src/components/ui/**": [
+      "exports",
+      "types"
+    ]
+  }
+}

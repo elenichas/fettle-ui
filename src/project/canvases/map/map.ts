@@ -21,7 +21,7 @@ export type MapNode = {
   /** A place a flow leads to that the canvas cannot show (an exit with no screen). */
   terminal?: boolean
 }
-export type EdgeState = "traced" | "changed" | "unchecked"
+type EdgeState = "traced" | "changed" | "unchecked"
 export type MapEdge = { id: string; from: string; to: string; action: string; vias: Via[]; state: EdgeState; flows: string[] }
 /** A transition the scanner found that no flow cites. `near` is the node whose component holds it. */
 export type Gap = { call: string; file: string; lines: number[]; inside: string | null; near?: string }

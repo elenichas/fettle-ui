@@ -8,19 +8,12 @@
  * - keeps adapting: desktop does not just reuse the tablet layout with empty space (a note: a design call)
  */
 import type { LayoutMetrics, Note } from "./types"
-import { SOFT } from "@/lib/tones"
 
-export type Verdict = "responsive" | "partly" | "not"
+type Verdict = "responsive" | "partly" | "not"
 export type ResponsiveResult = {
   verdict: Verdict
   notes: Note[]
   rows: Array<{ vp: string; vw: number; width: number; share: number; heading: number; body: number; maxLine: number; overflow: number }>
-}
-
-export const VERDICT: Record<Verdict, { label: string; className: string }> = {
-  responsive: { label: "Responsive", className: SOFT.success },
-  partly: { label: "Partly responsive", className: SOFT.warning },
-  not: { label: "Not responsive", className: SOFT.danger },
 }
 
 /** Same width, give or take padding changes: within 6% (at least 4px). */

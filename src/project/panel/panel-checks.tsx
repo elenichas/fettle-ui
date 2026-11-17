@@ -90,7 +90,7 @@ function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; 
 type NewSince = (text: string) => { commit: string; log: string[] } | undefined
 const NewCtx = createContext<NewSince>(() => undefined)
 
-export type Settler = { get: (text: string) => Disposition | undefined; set: (text: string, d: Omit<Disposition, "at"> | null) => void }
+type Settler = { get: (text: string) => Disposition | undefined; set: (text: string, d: Omit<Disposition, "at"> | null) => void }
 
 /** A finding in few words: the kind and type are already said by the card and row it is in. */
 function shortText(text: string): string {

@@ -7,7 +7,7 @@ import type { FamilyDeviation, LintFinding } from "./autofix.ts"
 import { root, stateDir } from "./paths.ts"
 
 /** The consistency check's differences for a project (scan.json), for Autofix's consistency policy. */
-export function familyDeviations(project: string): FamilyDeviation[] {
+function familyDeviations(project: string): FamilyDeviation[] {
   const file = path.join(root, "src/projects", project, "scan.json")
   return fs.existsSync(file) ? ((JSON.parse(fs.readFileSync(file, "utf8")) as { consistency?: { deviations: FamilyDeviation[] } }).consistency?.deviations ?? []) : []
 }
@@ -56,8 +56,8 @@ export function lintFor(project: string, where: string | undefined): LintFinding
   }
 }
 
-export type ScanTheme = { id: string; name: string; scope: string; appearances: Array<{ id: string; name: string; selector: string; tokens: Array<{ name: string; value: string }> }> }
-export type PageComponent = { name: string; selector: string; theme?: string; file: string; line: number; rules?: Array<{ file: string; line: number; selector: string }> }
+type ScanTheme = { id: string; name: string; scope: string; appearances: Array<{ id: string; name: string; selector: string; tokens: Array<{ name: string; value: string }> }> }
+type PageComponent = { name: string; selector: string; theme?: string; file: string; line: number; rules?: Array<{ file: string; line: number; selector: string }> }
 export const readScan = (id: string) => {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, "src/projects", id, "scan.json"), "utf8")) as { themes?: ScanTheme[]; components: PageComponent[] }
