@@ -9,8 +9,8 @@
  */
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import { animate } from "motion/react"
-import type { Merges, VariantMerge } from "@/project/merges"
-import { mergeLabel } from "@/project/merges"
+import type { Merges, VariantMerge } from "@/project/fixes/merges"
+import { mergeLabel } from "@/project/fixes/merges"
 
 /** The project's merges, as saved. */
 export async function loadMerges(project: string): Promise<Merges> {

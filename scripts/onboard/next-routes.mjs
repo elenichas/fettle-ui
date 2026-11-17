@@ -162,7 +162,7 @@ export function linkFlows(repo, config, routes, blocked = new Set()) {
 /** flows.ts from link flows (the links each screen came by are kept out of the file). */
 export function flowsModule(flows) {
   const clean = flows.map((f) => ({ ...f, screens: f.screens.map(({ edges: _e, ...s }) => s) }))
-  return `import type { Flow } from "@/project/flows"
+  return `import type { Flow } from "@/project/canvases/flows/flows"
 
 /** The app's flows between pages, from the links in its code (written by onboarding, no AI). */
 export const flows: Flow[] = ${JSON.stringify(clean, null, 2)}

@@ -1,8 +1,8 @@
 /** What the server reads from a project's folder (src/projects/<id>) and the canvas state: its scan, policies and checks. */
 import fs from "node:fs"
 import path from "node:path"
-import { toAlign, type FamilyChoices } from "../src/project/families.ts"
-import { chosen, forTheme, type PolicyChoices } from "../src/project/policies.ts"
+import { toAlign, type FamilyChoices } from "../src/project/canvases/audit/families.ts"
+import { chosen, forTheme, type PolicyChoices } from "../src/project/fixes/policies.ts"
 import type { FamilyDeviation, LintFinding } from "./autofix.ts"
 import { root, stateDir } from "./paths.ts"
 

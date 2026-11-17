@@ -5,8 +5,8 @@
  */
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react"
 import type { Project } from "@/projects"
-import { buttonGroups, buttonKey, describe, groupId, lookName, mainLook, type Choice, type Plan, type RawButton } from "@/project/consolidate"
-import { LOOK_PROPS, closestOf, combos, measurable, proofOf, type Closest, type Look, type Proof } from "@/project/look-proof"
+import { buttonGroups, buttonKey, describe, groupId, lookName, mainLook, type Choice, type Plan, type RawButton } from "@/project/fixes/consolidate"
+import { LOOK_PROPS, closestOf, combos, measurable, proofOf, type Closest, type Look, type Proof } from "@/project/fixes/look-proof"
 import { Component } from "react"
 
 // Positioning and outer spacing belong to where the button sits, not to what it looks like.

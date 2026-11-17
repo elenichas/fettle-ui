@@ -11,10 +11,10 @@
  *   (--color-<name> in @theme), in the app's stylesheet. Its uses are swapped to the new class (swap-classes).
  * - swap-classes: a value typed by hand becomes the theme's own class (text-[14px] → text-sm), in every place in a file,
  *   or in one element's tag (a hand-written button given the library's corners). The plan is the canvas's, by rules
- *   and the project's policies (src/project/theme-align.ts).
+ *   and the project's policies (src/project/fixes/theme-align.ts).
  *
  * The canvas sends replace-button for a plain <button> with no states in code, after measuring it next to its
- * replacement and showing the reviewer what changes, if anything (src/project/look-proof.ts): the decision is theirs,
+ * replacement and showing the reviewer what changes, if anything (src/project/fixes/look-proof.ts): the decision is theirs,
  * the edit is mechanical. A button whose classes depend on a condition, or that needs something new in the library,
  * goes to Claude as before.
  */

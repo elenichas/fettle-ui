@@ -36,7 +36,7 @@ Components canvas and the Audit cover that). **Logic** in the toolbar lists the 
 each one. **Checks** in the toolbar has two toggles, *Components* and *Logic*: turn on either, both or neither.
 *Components* shows each screen's accessibility chip; *Logic* shows its logic chip. The selected screen's panel shows
 the same sections (both when neither is on). The
-code lives in `src/project/flow-logic.ts` (pure, tested); the live screens report through `src/preview/controls.ts`.
+code lives in `src/project/canvases/flows/flow-logic.ts` (pure, tested); the live screens report through `src/preview/controls.ts`.
 
 Found by code, with no AI:
 

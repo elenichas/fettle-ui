@@ -1,0 +1,21 @@
+/**
+ * "Show" on the Components canvas: only the components at one stage (needing a fix, changed, sent…),
+ * so what is waiting on you is one choice away instead of a walk across every frame.
+ */
+import type { Status } from "../../model/review-model"
+
+export type Show = "all" | "open" | "changed" | "sent" | "unchecked" | "clean"
+
+export const SHOWS: Array<{ id: Show; label: string; hint: string; has: Status[] }> = [
+  { id: "all", label: "All", hint: "Every component on this page.", has: [] },
+  { id: "open", label: "Needs a fix", hint: "Open issues and no fix yet, or broken again after a merge.", has: ["needs-fix", "regressed", "merged-failing", "apply-failed", "incoming"] },
+  { id: "changed", label: "Changed", hint: "Changed on the canvas, not sent to the repo yet.", has: ["changed", "removal"] },
+  { id: "sent", label: "Sent", hint: "On a branch you sent, or merged and being re-checked.", has: ["applying", "in-branch", "merged"] },
+  { id: "unchecked", label: "Not checked", hint: "Nothing could be measured for it.", has: ["checking", "not-on-canvas", "kept", "unseen"] },
+  { id: "clean", label: "No issues", hint: "Checked, and nothing is open.", has: ["ok", "local-ok", "verified", "removed"] },
+]
+
+export const showsStatus = (show: Show, status: Status) => show === "all" || !!SHOWS.find((s) => s.id === show)?.has.includes(status)
+/** How many of these statuses each choice would show. */
+export const showCounts = (statuses: Status[]): Record<Show, number> =>
+  Object.fromEntries(SHOWS.map((s) => [s.id, s.id === "all" ? statuses.length : statuses.filter((x) => s.has.includes(x)).length])) as Record<Show, number>

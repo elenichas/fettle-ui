@@ -1,4 +1,4 @@
-import type { Flow } from "@/project/flows"
+import type { Flow } from "@/project/canvases/flows/flows"
 
 const B = "screen-app"
 const skip = "Skip intro"

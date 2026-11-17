@@ -1,0 +1,137 @@
+/**
+ * The badges on a component, in six colours and as few words as possible (docs/user-guide/badges.md):
+ * - green  "No issues": nothing to fix;
+ * - red    "2 a11y" / "Broken": the rendered component fails accessibility checks, or does not render; "Removed": gone from main;
+ * - blue   "3 lint": its code breaks design-system rules;
+ * - purple where a change stands: Changed, Sent, Merged, To remove…;
+ * - cyan   "New": arrived with a commit on main, not reviewed yet;
+ * - grey   "Not checked": nothing could be measured.
+ * The explanation is on hover. Red and blue can show together, and with purple while a fix still has issues.
+ */
+import { cn } from "@/lib/utils"
+import type { Note } from "../../model/types"
+import type { Status } from "../../model/review-model"
+import { kindOf } from "../../model/finding-kinds"
+import { Badge } from "@/components/ui/badge"
+
+export type Tone = "green" | "red" | "blue" | "purple" | "cyan" | "grey"
+export type BadgeInfo = { tone: Tone; text: string; hint: string }
+
+/** Each tone is one of the Badge's variants (components/ui/badge.tsx). */
+const VARIANT = { green: "success", red: "danger", blue: "info", purple: "brand", cyan: "incoming", grey: "neutral" } as const satisfies Record<Tone, string>
+
+const purple = (text: string, hint: string): BadgeInfo => ({ tone: "purple", text, hint })
+const grey = (hint: string): BadgeInfo => ({ tone: "grey", text: "Not checked", hint: `${hint} Lint (read from the code) still shows.` })
+
+/** The state badge for a status (and the decision taken on it), or null when the issue badges say it all. */
+export function stateBadge(status: Status, decision?: { status?: string | null; note?: string }): BadgeInfo | null {
+  const d = decision?.status
+  switch (status) {
+    case "ok":
+    case "local-ok":
+      return { tone: "green", text: "No issues", hint: "Every check passes, or what was found was settled. Nothing to fix." }
+    case "verified":
+      return { tone: "green", text: "No issues", hint: "Fixed: the fix is merged in main, main was rescanned, and every check passes." }
+    case "incoming":
+      return { tone: "cyan", text: "New", hint: "Arrived with a commit on main and not reviewed yet." }
+    case "changed":
+      return purple("Changed", "Changed on the canvas (a fix, the Edit tab, or a decision). The repo does not have it yet: it goes with your next Send to repo.")
+    case "applying":
+      return purple("Sending", "Being written onto the branch you are sending.")
+    case "apply-failed":
+      return purple("Not sent", "The last send left it out: Actions says why. Send it again.")
+    case "in-branch":
+      return purple("Sent", "On a branch you sent. Merge its pull request; the canvas notices the merge.")
+    case "merged":
+      return purple("Merged", "Main has the fix; the canvas is rescanning main.")
+    case "removal":
+      return purple("To remove", "You decided it should go. The repo still has it: your next Send to repo removes it.")
+    case "removed":
+      return { tone: "red", text: "Removed", hint: "You decided to remove it, and main no longer has it." }
+    case "checking":
+      return grey("Its checks have not reported yet (the preview is loading or off screen).")
+    case "not-on-canvas":
+      return grey("The canvas cannot render it, so its accessibility was not checked.")
+    case "kept":
+      return grey("Kept as it is, but the canvas cannot render it, so its accessibility was not checked.")
+    case "unseen":
+      return grey("It lives inside a screen, and none of the traced flows reaches it at this width.")
+    // needs-fix, regressed, merged-failing: the red and blue badges say what is open; a decision still shows
+    default:
+      return d === "merge" ? purple("Merge", `To be merged${decision?.note ? ` into ${decision.note}` : ""}.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}.`) : null
+  }
+}
+
+const AFTER: Partial<Record<Status, string>> = {
+  regressed: " It passed before: a change merged into main broke it (Checks says which).",
+  "merged-failing": " Your fix is merged, but main still fails these.",
+}
+
+/** The red and blue badges for what is open. */
+export function issueBadges(notes: Note[], status?: Status): BadgeInfo[] {
+  const n = { render: 0, fail: 0, eye: 0, lint: 0, theme: 0 }
+  for (const x of notes) {
+    const k = kindOf(x)
+    if (k === "render") n.render++
+    else if (k === "a11y") n.fail++
+    else if (k === "eye") n.eye++
+    // what breaks the theme counts the places in the code, not its kinds
+    else if (k === "theme") n.theme += x.items?.reduce((c, i) => c + i.count, 0) || 1
+    else if (k === "code" || k === "review") n.lint++
+  }
+  const after = (status && AFTER[status]) ?? ""
+  const out: BadgeInfo[] = []
+  if (n.render) out.push({ tone: "red", text: "Broken", hint: `The preview throws an error, so nothing else about it could be checked.${after}` })
+  else if (n.fail + n.eye)
+    out.push({
+      tone: "red",
+      text: `${n.fail + n.eye} a11y`,
+      hint: `Accessibility, checked on the rendered component: ${[n.fail && `${n.fail} failing`, n.eye && `${n.eye} to check by eye`].filter(Boolean).join(", ")}.${after} See Checks.`,
+    })
+  if (n.theme) out.push({ tone: "red", text: `${n.theme} off the theme`, hint: `${n.theme} places in the code use values the theme does not have (sizes, radii, colours typed by hand, buttons shaped unlike the library's). Checks shows which parts of the theme, and who.` })
+  if (n.lint) out.push({ tone: "blue", text: `${n.lint} lint`, hint: `Design-system rules its code breaks (values off the theme, raw colours, inconsistent with its family).${n.fail + n.eye + n.render ? "" : after} See Checks.` })
+  return out
+}
+
+export function BadgeView({ b, className }: { b: BadgeInfo; className?: string }) {
+  return (
+    <Badge variant={VARIANT[b.tone]} className={cn("shrink-0", className)} title={b.hint}>
+      {b.text}
+    </Badge>
+  )
+}
+
+const NO_ISSUES: BadgeInfo = { tone: "green", text: "No issues", hint: "Every check passes, or what was found was settled. Nothing to fix." }
+
+/**
+ * Every badge that applies, side by side: the state (purple), then what is open (red, blue), or No issues (green)
+ * when it was checked and nothing is open, or Not checked (grey) when nothing could be measured.
+ * checked: a check result exists for what is shown (the fix, when there is one).
+ */
+export function badgesFor(status: Status, decision: { status?: string | null; note?: string } | undefined, notes: Note[], checked: boolean): BadgeInfo[] {
+  const state = stateBadge(status, decision)
+  const issues = issueBadges(notes, status)
+  // purple and grey say where it stands; they show with what is open (a component not checked can still have lint)
+  const list: BadgeInfo[] = state && state.tone !== "green" ? [state] : []
+  // a decision to merge it or keep it as a variant always shows, next to where its change stands (Changed, Sent…)
+  const d = decision?.status
+  const decided = d === "merge" ? purple("Merge", `To be merged${decision?.note ? `: ${decision.note}` : " into another component"}. It goes with your next Send to repo.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}. It goes with your next Send to repo.`) : null
+  if (decided && !list.some((b) => b.text === decided.text)) list.push(decided)
+  if (issues.length) list.push(...issues)
+  else if (state?.tone === "grey") return list
+  else if (state?.tone === "green") list.push(state)
+  else if (checked) list.push(NO_ISSUES)
+  else list.push(grey("Its checks have not reported here yet."))
+  return list
+}
+
+/** A component's badges (badgesFor), as chips. */
+export function Badges({ status, decision, notes, checked }: { status: Status; decision?: { status?: string | null; note?: string }; notes: Note[]; checked: boolean }) {
+  return (
+    <>
+      {badgesFor(status, decision, notes, checked).map((b) => (
+        <BadgeView key={`${b.tone}-${b.text}`} b={b} />
+      ))}
+    </>
+  )
+}

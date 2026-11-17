@@ -9,7 +9,7 @@
  * Preview frames open their own HMR socket too, but never send presence, so they are not counted.
  */
 import type { Plugin } from "vite"
-import { PresenceRoom } from "../src/project/presence-model.ts"
+import { PresenceRoom } from "../src/project/model/presence-model.ts"
 
 /** How often everyone is told about changes, at most (pointer moves arrive faster than this). */
 const TICK_MS = 50

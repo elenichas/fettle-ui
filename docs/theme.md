@@ -10,11 +10,11 @@ Where they live:
 | `src/index.css` | every token (light and `.dark`), the type scale, the layout variables and the few utilities built on them |
 | `src/components/ui/` | the shadcn/ui components the chrome is built from, with Fettle UI's variants (below) |
 | `src/components/confirm.tsx` | `confirmDialog()` and `promptDialog()`: confirmations and short questions |
-| `src/lib/theme.ts`, `src/project/theme-menu.tsx` | light, dark or as the system is |
+| `src/lib/theme.ts`, `src/project/shell/theme-menu.tsx` | light, dark or as the system is |
 | `src/lib/tones.ts` | the class names for a status: `SOFT` and `SOLID` by tone (the Badge's tone variants are `SOFT`) |
-| `src/project/layout.ts` | the layout values in px, for code that measures (fitting frames, panning clear of a panel) |
-| `src/project/chrome.tsx` | the shell, toolbar and navigation every canvas shares |
-| `src/project/logo.tsx`, `public/favicon.svg` | the mark |
+| `src/project/shell/layout.ts` | the layout values in px, for code that measures (fitting frames, panning clear of a panel) |
+| `src/project/shell/chrome.tsx` | the shell, toolbar and navigation every canvas shares |
+| `src/project/shell/logo.tsx`, `public/favicon.svg` | the mark |
 
 ## Colour
 

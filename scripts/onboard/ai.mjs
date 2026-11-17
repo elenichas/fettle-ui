@@ -132,7 +132,7 @@ export function writeFlows({ root, repo, config, base, components, navigation, f
     `You are setting up a design canvas for the app at ${repo}. Write ${file}: the app's main user flows (2 to 5), each a list of screens reached by pressing controls, starting from its first screen.`,
     "",
     "Format (TypeScript):",
-    'import type { Flow } from "@/project/flows"',
+    'import type { Flow } from "@/project/canvases/flows/flows"',
     "export const flows: Flow[] = [{ id, title, goal, screens: [{ id, title, base, drive, component?, action?, via?, note? }], exits?: [{ from, label, to }] }]",
     `- base: always "${base}" (the first screen). drive: every control pressed from the first screen to this one, in order (the full list for each screen, not only the new step).`,
     ...(base === "screen-app"

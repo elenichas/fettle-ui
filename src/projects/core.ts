@@ -1,12 +1,12 @@
 import type { ComponentType, ReactNode, Context } from "react"
-import type { Manifest, Note } from "@/project/types"
-import type { Flow } from "@/project/flows"
-import type schemaScan from "@/project/schema/scan.json"
-import type schemaConfig from "@/project/schema/config.json"
+import type { Manifest, Note } from "@/project/model/types"
+import type { Flow } from "@/project/canvases/flows/flows"
+import type schemaScan from "@/project/model/schema/scan.json"
+import type schemaConfig from "@/project/model/schema/config.json"
 
-/** The shape of a scan (scripts/scan-project.mjs writes the same shape for every project); src/project/schema has it, no data. */
+/** The shape of a scan (scripts/scan-project.mjs writes the same shape for every project); src/project/model/schema has it, no data. */
 export type Scan = typeof schemaScan
-/** A project's config.json, with every field (src/project/schema/config.json); a project may leave optional ones out. */
+/** A project's config.json, with every field (src/project/model/schema/config.json); a project may leave optional ones out. */
 export type ProjectConfig = Partial<typeof schemaConfig> & { id: string; name: string; repo: string; library: string[]; aliasRoot?: string; jsxImportSource?: string; tokensFrom?: string; /** "page": plain HTML, CSS and scripts (see server/page-draft.ts) */ kind?: "page"; /** "next" for a Next.js app (its next/* modules get preview stand-ins) */ framework?: string }
 export type AddedComponent = { name: string; file: string; line: number; props: string; findings: Note[] }
 /** What the last rescan found new since the scan before it (written by scripts/scan-project.mjs). */

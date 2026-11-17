@@ -6,7 +6,7 @@
  * knows each element's ancestors: the background a text sits on, and which closing tag belongs to a renamed element.
  */
 
-import { chosen, type PolicyChoices } from "../src/project/policies.ts"
+import { chosen, type PolicyChoices } from "../src/project/fixes/policies.ts"
 
 export type AutofixConfig = {
   /**
@@ -33,7 +33,7 @@ export type AutofixConfig = {
   /** How the app styles each role; when set, autofix restyles elements by role (see restyleByRole). */
   recipes?: Recipes
 }
-export type Change = { rule: string; detail: string; /** The fix policy it followed (src/project/policies.ts). */ policy?: string }
+export type Change = { rule: string; detail: string; /** The fix policy it followed (src/project/fixes/policies.ts). */ policy?: string }
 
 /** A library component to use for a role, e.g. { component: "Button", from: "components/aspra/ui", props: "block" }. */
 export type ComponentRecipe = { component: string; from: string; props?: string; className?: string }

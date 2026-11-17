@@ -1,9 +1,9 @@
 /**
  * What a user can do on the screen a flow reached: the controls on top (not under a sheet's backdrop), whether one
  * of them leads back or closes, the fields and whether anything submits them. Read from the DOM after the presses,
- * with no AI; the Map and User flows canvases turn it into logic findings (src/project/flow-logic.ts).
+ * with no AI; the Map and User flows canvases turn it into logic findings (src/project/canvases/flows/flow-logic.ts).
  */
-import type { ScreenControl, ScreenControls } from "@/project/types"
+import type { ScreenControl, ScreenControls } from "@/project/model/types"
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim()
 const CONTROL = "button, a[href], a[role='button'], [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='switch'], [role='checkbox'], summary, input[type='submit'], input[type='button']"

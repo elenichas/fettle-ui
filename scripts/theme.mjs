@@ -168,7 +168,7 @@ export const classToken = (cls) => new RegExp(`(?<![\\w\\-\\[\\]#./])${esc(cls)}
  * Where the code departs from the theme: one finding per kind, on the Theme entry. Each of its `items` is one value
  * typed in the code: how often, every file it is in (`files`), a few places (`at`), and what aligning it with the
  * theme writes instead (`to`, `how`), or why the rules cannot say (`why`). Autofix follows the project's policies
- * from these (src/project/theme-align.ts); nothing here changes code.
+ * from these (src/project/fixes/theme-align.ts); nothing here changes code.
  *
  * how: "same" the theme has this exact value under a name; "nearest" the theme's nearest step; "close" a theme
  * colour close enough to be the one meant; "library" the library component's shape.

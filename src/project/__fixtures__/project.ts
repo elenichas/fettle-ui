@@ -8,8 +8,8 @@
  *           exits: Share sheet → browse/details (on the canvas), Share sheet → "Print dialog" (not on the canvas)
  */
 import type { Project } from "@/projects"
-import type { Flow } from "../flows"
-import type { Page } from "../types"
+import type { Flow } from "../canvases/flows/flows"
+import type { Page } from "../model/types"
 
 const APP = "src/app.tsx"
 const HOME = "src/screens/home.tsx"

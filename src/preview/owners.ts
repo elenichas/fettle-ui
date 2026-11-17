@@ -4,7 +4,7 @@
  * - locating: click something in a flow screen and get the trail of components around it
  * - ownership: deciding where the fix for a finding belongs (the primitive, or the composite using it)
  */
-import type { Located, Ownership } from "@/project/types"
+import type { Located, Ownership } from "@/project/model/types"
 
 type Fiber = { type: unknown; return: Fiber | null; alternate?: Fiber | null; _debugOwner?: Fiber | null; memoizedProps?: Record<string, unknown> | null }
 type Author = { loc: Located; fiber: Fiber }

@@ -6,10 +6,10 @@ import fs from "node:fs"
 import path from "node:path"
 import zlib from "node:zlib"
 import type { Plugin, ViteDevServer } from "vite"
-import { checkExport, isVersionName, tarOf, versionName } from "../src/project/export-paths.ts"
-import { applyManualOps, type ManualOp } from "../src/project/manual.ts"
-import { chosen, policyBrief } from "../src/project/policies.ts"
-import { applyOps, problemsOf, type StoreOp } from "../src/project/store-schema.ts"
+import { checkExport, isVersionName, tarOf, versionName } from "../src/project/canvases/audit/export-paths.ts"
+import { applyManualOps, type ManualOp } from "../src/project/model/manual.ts"
+import { chosen, policyBrief } from "../src/project/fixes/policies.ts"
+import { applyOps, problemsOf, type StoreOp } from "../src/project/model/store-schema.ts"
 import { type AiCall, type AutofixJob, findClaude, loggedAi } from "./ai.ts"
 import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "./autofix.ts"
 import { applyDirect, directPlan } from "./direct-fix.ts"
@@ -730,7 +730,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
           if (url.pathname === "/export") {
             // Export for agents (Audit canvas). The browser builds the files, since only it has the live checks. Each
             // export is kept as its own version (exports/<id>/versions/<when>/, the last ten), and exports/<id>/agent/
-            // is always the latest, for agents pointed at it. Every path is checked first (src/project/export-paths.ts).
+            // is always the latest, for agents pointed at it. Every path is checked first (src/project/canvases/audit/export-paths.ts).
             // GET lists the versions; GET with ?version= downloads one as a .tar.gz.
             const p = projects.find((x) => x.id === url.searchParams.get("project"))
             if (!p || !/^[\w-]+$/.test(p.id)) return send(400, { error: "unknown project" })

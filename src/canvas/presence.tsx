@@ -1,12 +1,12 @@
 /**
  * Multiplayer presence on the canvases: who else is here, their pointers, and the frame each has selected, live.
- * Model and server: src/project/presence-model.ts, server/presence.ts. How to use it: docs/user-guide/sharing.md
+ * Model and server: src/project/model/presence-model.ts, server/presence.ts. How to use it: docs/user-guide/sharing.md
  *
  * Works only with the dev server (the HMR socket carries it); a built canvas has no socket and shows nothing.
  */
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react"
 import { useLocation, useNavigate } from "react-router"
-import { byPerson, colorFor, initials, projectOf, roomLabel, toScreen, toWorld, type Point, type Presence, type PresenceUpdate } from "@/project/presence-model"
+import { byPerson, colorFor, initials, projectOf, roomLabel, toScreen, toWorld, type Point, type Presence, type PresenceUpdate } from "@/project/model/presence-model"
 import { cn } from "@/lib/utils"
 import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"

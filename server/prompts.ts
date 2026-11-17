@@ -1,7 +1,7 @@
 /** The prompts the canvas gives Claude: an AI fix (component or page), and a review of the flows. */
 import fs from "node:fs"
 import path from "node:path"
-import { policyBrief } from "../src/project/policies.ts"
+import { policyBrief } from "../src/project/fixes/policies.ts"
 import type { ManualEdit } from "./drafts.ts"
 import { root } from "./paths.ts"
 import { pageComponent, readPolicies, readScan } from "./project-files.ts"

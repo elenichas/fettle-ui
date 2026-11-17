@@ -1,5 +1,5 @@
-import type { Manifest } from "@/project/types"
-import type { Flow } from "@/project/flows"
+import type { Manifest } from "@/project/model/types"
+import type { Flow } from "@/project/canvases/flows/flows"
 import type { ProjectConfig, Scan, Changes, ProjectSetup, PreviewModule, Project } from "./core"
 import { buildProject } from "./core"
 export * from "./core"

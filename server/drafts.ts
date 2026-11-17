@@ -141,7 +141,7 @@ export function draftTemplate(title: string): string {
   ].join("\n")
 }
 
-/** A manual style edit made on the canvas (see src/project/manual.ts). */
+/** A manual style edit made on the canvas (see src/project/model/manual.ts). */
 export type ManualEdit = { selector: string; label: string; styles: Record<string, string>; text?: string }
 
 /** Why a draft's code cannot be used (it does not parse), or null. Every fix is checked before it is kept. */
