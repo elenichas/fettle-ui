@@ -48,7 +48,7 @@ function ruleOf(text: string): string | null {
 /** WCAG failures and the product's own rules (PRODUCT.md) are different things: a product rule can fail while AA passes. */
 function ruleSource(text: string): "WCAG" | "Product rule" | null {
   // 44px targets and the 12px text minimum are PRODUCT.md's rules; WCAG AA asks for 24px targets and sets no font size
-  if (/44px|touch target|12px minimum|^Accessibility: Font /i.test(text)) return "Product rule"
+  if (/44px|touch target|12px minimum|^Accessibility: (Font|Button fill) /i.test(text)) return "Product rule"
   if (/^Accessibility: (Text contrast|Graphic contrast|Target size|Accessible name|Keyboard|Focus|ARIA structure)/.test(text)) return "WCAG"
   return null
 }

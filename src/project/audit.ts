@@ -117,6 +117,7 @@ const PROBLEM: Record<string, string> = {
   Focus: "Focus not moved into the dialog",
   "ARIA structure": "Broken tab or list structure",
   Font: "Font off the theme",
+  "Button fill": "Button has no fill",
 }
 /** An issue's title, for people: the problem, then the component it is in. */
 export function issueTitle(check: string, component: string, entryId: string) {

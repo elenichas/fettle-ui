@@ -6,7 +6,7 @@ a longer explanation; the Checks tab of the component lists every issue behind t
 | Colour | Badge | Means | What to do |
 |---|---|---|---|
 | Green | **No issues** | Every check passes, or what was found was settled. | Nothing. |
-| Red | **2 a11y** | Accessibility problems in the rendered component: low contrast, small tap targets, missing names, focus, text too small. The count includes what only a person can judge ("to check by eye"); the hover says how many are which. | Open Checks; fix with Autofix or AI fix, or Settle what is not real. |
+| Red | **2 a11y** | Accessibility problems in the rendered component: low contrast, small tap targets, missing names, focus, text too small, and buttons with no fill of their own (a product rule, not WCAG: the button shows whatever is behind it; settle it when it is meant to be bare). The count includes what only a person can judge ("to check by eye"); the hover says how many are which. | Open Checks; fix with Autofix or AI fix, or Settle what is not real. |
 | Red | **Broken** | The component throws an error, or its sample content did not load, so nothing else about it could be checked. | Fix the error. When every component is Broken, the project's packages are probably not installed: the canvas says so in a notice. |
 | Blue | **3 lint** | Its code breaks the design system's rules: one-off values like `text-[15px]`, raw palette colours, inconsistent with its family. Found by reading the code, not by rendering it. | Usually Autofix. |
 | Purple | the state | Where a fix or a decision stands (below). | What the hover says. |
