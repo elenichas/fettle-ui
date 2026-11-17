@@ -48,6 +48,8 @@ import { parseTranslate } from "@/preview/measure-geometry"
 import { colourState, plainHex, themeColours, type ThemeColour } from "./colour-tokens"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
 
 type Props = {
   project: Project
@@ -403,14 +405,19 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
           <Num icon={<RotateCw className="size-3" />} title="Rotation (degrees)" suffix="°" value={rotate} onCommit={(n) => set({ rotate: n ? `${n}deg` : null })} />
           <Num icon={<Scaling className="size-3" />} title="Scale (%)" suffix="%" value={Math.round(scale * 100)} min={1} onCommit={(n) => set({ scale: n === 100 ? null : String(n / 100) })} />
           <Num icon={<Radius className="size-3" />} title="Corner radius (px; 999 is full)" value={radius !== null && radius >= 999 ? 999 : radius} min={0} onCommit={(n) => set({ "border-radius": `${n}px` })} />
-          <select aria-label="Corner radius from the theme" value="" onChange={(e) => e.target.value && set({ "border-radius": `${e.target.value}px` })} className={cn(field, "text-muted-foreground text-xs outline-none")} title="The theme's radii">
-            <option value="">Theme radii…</option>
-            {[0, ...sw.radius, 999].map((r) => (
-              <option key={r} value={r}>
-                {r === 999 ? "Full" : `${r}px`}
-              </option>
-            ))}
-          </select>
+          <Select value="" onValueChange={(v) => fromSelect(v) && set({ "border-radius": `${fromSelect(v)}px` })}>
+            <SelectTrigger size="sm" aria-label="Corner radius from the theme" title="The theme's radii" className={cn(field, "text-muted-foreground text-xs outline-none", "data-[size=sm]:h-7")}>
+              <SelectValue placeholder="Theme radii…" />
+            </SelectTrigger>
+            <SelectContent>
+              
+              {[0, ...sw.radius, 999].map((r) => (
+                <SelectItem key={r} value={String(r)}>
+                  {r === 999 ? "Full" : `${r}px`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </Section>
 
@@ -486,23 +493,33 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
             </Button>
           )}
           <div className="grid grid-cols-2 gap-1.5">
-            <select aria-label="Weight" value={cs["font-weight"]} onChange={(e) => set({ "font-weight": e.target.value })} className={cn(field, "text-xs outline-none")}>
-              {[300, 400, 500, 600, 700, 800].map((w) => (
-                <option key={w} value={String(w)}>
-                  {{ 300: "Light", 400: "Regular", 500: "Medium", 600: "Semi bold", 700: "Bold", 800: "Extra bold" }[w]}
-                </option>
-              ))}
-            </select>
+            <Select value={toSelect(cs["font-weight"])} onValueChange={(v) => set({ "font-weight": fromSelect(v) })}>
+              <SelectTrigger size="sm" aria-label="Weight" className={cn(field, "text-xs outline-none", "data-[size=sm]:h-7")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[300, 400, 500, 600, 700, 800].map((w) => (
+                  <SelectItem key={w} value={String(String(w))}>
+                    {{ 300: "Light", 400: "Regular", 500: "Medium", 600: "Semi bold", 700: "Bold", 800: "Extra bold" }[w]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <div className="flex gap-1">
               <Num label="Aa" title="Font size (px)" value={num(cs["font-size"])} min={1} onCommit={(n) => set({ "font-size": `${n}px` })} className="flex-1" />
-              <select aria-label="Font size from the type scale" value="" onChange={(e) => e.target.value && set({ "font-size": `${e.target.value}px` })} className={cn(field, "w-7 px-0 text-transparent outline-none")} title="The type scale">
-                <option value="">Scale</option>
-                {sw.type.map((s) => (
-                  <option key={s} value={s} className="text-foreground">
-                    {s}px
-                  </option>
-                ))}
-              </select>
+              <Select value="" onValueChange={(v) => fromSelect(v) && set({ "font-size": `${fromSelect(v)}px` })}>
+                <SelectTrigger size="sm" aria-label="Font size from the type scale" title="The type scale" className={cn(field, "w-7 px-0 text-transparent outline-none", "data-[size=sm]:h-7")}>
+                  <SelectValue placeholder="Scale" />
+                </SelectTrigger>
+                <SelectContent>
+                  
+                  {sw.type.map((s) => (
+                    <SelectItem key={s} value={String(s)} className="text-foreground">
+                      {s}px
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <Num label="↨" title="Line height (px)" value={num(cs["line-height"])} min={0} onCommit={(n) => set({ "line-height": `${n}px` })} />
             <Num label="|A|" title="Letter spacing (px)" value={num(cs["letter-spacing"]) ?? 0} step={0.1} onCommit={(n) => set({ "letter-spacing": n ? `${n}px` : null })} />

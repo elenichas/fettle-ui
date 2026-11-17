@@ -27,6 +27,8 @@ import { HealthList, healthOf, lintStatus } from "./project-health"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
 import { Button } from "@/components/ui/button"
 import { promptDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ANY, toSelect, fromSelect } from "@/lib/select"
 
 type Props = {
   project: Project
@@ -149,14 +151,24 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               })}
             </div>
             <span className="bg-border h-6 w-px" />
-            <select aria-label="Impact" value={filter.impact} onChange={(e) => set({ impact: e.target.value as Impact | "" })} className="hover:bg-accent h-7 rounded-md bg-transparent px-1 text-ui font-medium outline-none">
-              <option value="">Any impact</option>
-              {impacts.map((i) => <option key={i} value={i}>{IMPACT_LABEL[i]}</option>)}
-            </select>
-            <select aria-label="Kind" value={filter.kind} onChange={(e) => set({ kind: e.target.value as FindingKind | "" })} className="hover:bg-accent h-7 rounded-md bg-transparent px-1 text-ui font-medium outline-none">
-              <option value="">Any kind</option>
-              {kinds.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-            </select>
+            <Select value={toSelect(filter.impact)} onValueChange={(v) => set({ impact: fromSelect(v) as Impact | "" })}>
+              <SelectTrigger size="sm" aria-label="Impact" className="text-ui data-[size=sm]:h-7 border-0 shadow-none hover:bg-accent dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Any impact</SelectItem>
+                {impacts.map((i) => <SelectItem key={i} value={String(i)}>{IMPACT_LABEL[i]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={toSelect(filter.kind)} onValueChange={(v) => set({ kind: fromSelect(v) as FindingKind | "" })}>
+              <SelectTrigger size="sm" aria-label="Kind" className="text-ui data-[size=sm]:h-7 border-0 shadow-none hover:bg-accent dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Any kind</SelectItem>
+                {kinds.map((k) => <SelectItem key={k} value={String(k)}>{KIND_LABEL[k]}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <label className="ml-auto flex h-7 items-center gap-1.5 rounded-md border px-2">
               <Search className="text-muted-foreground size-3.5" />
               <input value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 bg-transparent text-ui outline-none" />
@@ -194,10 +206,15 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
               </span>
               <label className="ml-auto flex items-center gap-1.5">
                 <span className="text-muted-foreground">Sort by</span>
-                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as "places" | "priority")} className="hover:bg-accent h-7 rounded-md border bg-transparent px-1.5 text-ui font-medium outline-none">
-                  <option value="places">Most places</option>
-                  <option value="priority">Priority</option>
-                </select>
+                <Select value={toSelect(sort)} onValueChange={(v) => setSort(fromSelect(v) as "places" | "priority")}>
+                  <SelectTrigger size="sm" aria-label="Sort by" className="text-ui data-[size=sm]:h-7">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="places">Most places</SelectItem>
+                    <SelectItem value="priority">Priority</SelectItem>
+                  </SelectContent>
+                </Select>
               </label>
             </div>
           )}

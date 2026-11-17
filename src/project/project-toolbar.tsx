@@ -20,6 +20,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
 import { confirmDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -126,11 +128,16 @@ export function ProjectToolbar(p: Props) {
           <ViewMenu icon={<current.icon className="size-4" />}>
             <label className="flex items-center justify-between gap-3 text-ui">
               <span className="text-muted-foreground">Theme</span>
-              <select aria-label="Theme" value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 max-w-48 min-w-0 rounded-md border bg-transparent px-1.5 text-ui font-medium outline-none" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`}>
-                {p.themes.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
+              <Select value={toSelect(p.theme.id)} onValueChange={(v) => p.setTheme(fromSelect(v))}>
+                <SelectTrigger size="sm" aria-label="Theme" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`} className="max-w-48 min-w-0 text-ui">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {p.themes.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
             <div>
               <p className="text-muted-foreground mb-1 text-ui">Width of screens and sheets</p>
@@ -152,13 +159,18 @@ export function ProjectToolbar(p: Props) {
           <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-primary/10 text-primary" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
             <ListFilter className="size-4 shrink-0" />
             <span className="sr-only">Show</span>
-            <select aria-label="Show components by where they stand" value={p.show} onChange={(e) => p.setShow(e.target.value as Show)} className="h-7 max-w-40 cursor-pointer rounded bg-transparent text-ui font-medium outline-none">
-              {SHOWS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.id === "all" ? "Show all" : s.label} ({p.showCounts[s.id]})
-                </option>
-              ))}
-            </select>
+            <Select value={toSelect(p.show)} onValueChange={(v) => p.setShow(fromSelect(v) as Show)}>
+              <SelectTrigger size="sm" aria-label="Show components by where they stand" className="max-w-40 text-ui data-[size=sm]:h-7 border-0 shadow-none hover:bg-accent dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SHOWS.map((s) => (
+                  <SelectItem key={s.id} value={String(s.id)}>
+                    {s.id === "all" ? "Show all" : s.label} ({p.showCounts[s.id]})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
         </div>
         {sep}

@@ -28,6 +28,8 @@ import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ANY, toSelect, fromSelect } from "@/lib/select"
 
 const PANEL = 400
 /** Room between columns for the arrow and its label. */
@@ -212,20 +214,30 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
           <ToolbarDivider />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
           {kinds.length > 1 && (
-            <select aria-label="Show a kind of screen" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as ScreenKind | "")} className="hover:bg-accent h-8 max-w-44 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-              <option value="">Show: all screens</option>
-              {kinds.map((k) => (
-                <option key={k} value={k}>{SCREEN_KIND_LABEL[k]} · {screens.filter((n) => n.kind === k).length}</option>
-              ))}
-            </select>
+            <Select value={toSelect(kindFilter)} onValueChange={(v) => setKindFilter(fromSelect(v) as ScreenKind | "")}>
+              <SelectTrigger size="sm" aria-label="Show a kind of screen" className="max-w-44 min-w-0 text-sm border-0 shadow-none hover:bg-accent dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Show: all screens</SelectItem>
+                {kinds.map((k) => (
+                  <SelectItem key={k} value={String(k)}>{SCREEN_KIND_LABEL[k]} · {screens.filter((n) => n.kind === k).length}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
         </ToolbarGroup>
         <ToolbarGroup>
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
-            <select value={theme.id} onChange={(e) => (localStorage.setItem(`${key}:theme`, JSON.stringify(e.target.value)), setThemeId(e.target.value))} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-              {manifest.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+            <Select value={toSelect(theme.id)} onValueChange={(v) => (localStorage.setItem(`${key}:theme`, JSON.stringify(fromSelect(v))), setThemeId(fromSelect(v)))}>
+              <SelectTrigger size="sm" className="text-sm border-0 shadow-none hover:bg-accent dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {manifest.themes.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
           <ToolbarDivider />
           <ViewportSwitch value={vpId} onChange={setVpId} options={[["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const} />

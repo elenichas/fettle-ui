@@ -26,6 +26,8 @@ import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, Toolb
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
 
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
@@ -179,19 +181,29 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         <ToolbarGroup>
           <CanvasNav project={project} current="flows" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
           <ToolbarDivider />
-          <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-            <option value="" disabled>Jump to a flow…</option>
-            {flows.map((f, i) => (
-              <option key={f.id} value={f.id}>{i + 1}. {f.title}</option>
-            ))}
-          </select>
+          <Select value="" onValueChange={(v) => (setSelected(null), fit([`flow:${fromSelect(v)}`]))}>
+            <SelectTrigger size="sm" aria-label="Jump to a flow" className="max-w-56 min-w-0 text-sm border-0 shadow-none hover:bg-accent dark:bg-transparent">
+              <SelectValue placeholder="Jump to a flow…" />
+            </SelectTrigger>
+            <SelectContent>
+              
+              {flows.map((f, i) => (
+                <SelectItem key={f.id} value={String(f.id)}>{i + 1}. {f.title}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </ToolbarGroup>
         <ToolbarGroup>
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
-            <select value={theme.id} onChange={(e) => (localStorage.setItem(`${key}:theme`, JSON.stringify(e.target.value)), setThemeId(e.target.value))} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-              {manifest.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+            <Select value={toSelect(theme.id)} onValueChange={(v) => (localStorage.setItem(`${key}:theme`, JSON.stringify(fromSelect(v))), setThemeId(fromSelect(v)))}>
+              <SelectTrigger size="sm" className="text-sm border-0 shadow-none hover:bg-accent dark:bg-transparent">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {manifest.themes.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
           <ToolbarDivider />
           <ViewportSwitch value={vpId} onChange={setVpId} options={[["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const} />

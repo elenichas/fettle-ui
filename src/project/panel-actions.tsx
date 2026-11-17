@@ -16,6 +16,8 @@ import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./re
 import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -470,11 +472,16 @@ function Promote(p: Props & { live: boolean }) {
           </p>
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground shrink-0">Into</span>
-            <select value={to} onChange={(e) => setTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border bg-transparent px-2 font-mono text-xs" aria-label="The library file it moves into">
-              {library.map((f) => (
-                <option key={f} value={f}>{f}</option>
-              ))}
-            </select>
+            <Select value={toSelect(to)} onValueChange={(v) => setTo(fromSelect(v))}>
+              <SelectTrigger size="sm" aria-label="The library file it moves into" className="min-w-0 flex-1 font-mono text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {library.map((f) => (
+                  <SelectItem key={f} value={String(f)}>{f}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
           <p className="text-muted-foreground text-xs">
             <span className="mr-1 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">Uses AI</span>

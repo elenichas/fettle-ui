@@ -17,6 +17,8 @@ import type { Entry } from "./types"
 import { CLOSE, NEAR, describeDiffs, measurable, type Closest, type Proof } from "./look-proof"
 import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook, outcome, primitiveName, suggest, type ButtonGroup, type Choice, type Consolidation, type RawButton } from "./consolidate"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ANY, toSelect, fromSelect } from "@/lib/select"
 
 type Props = {
   project: Project
@@ -60,21 +62,21 @@ function optionsFor(project: Project, b: RawButton, g: ButtonGroup, name: string
 function Pick({ value, options, onChange, label }: { value?: Choice; options: Choice[]; onChange: (c: Choice | null) => void; label: string }) {
   const i = options.findIndex((o) => same(o, value))
   return (
-    <select
-      aria-label={label}
-      value={value ? (i >= 0 ? i : "custom") : ""}
-      onChange={(e) => onChange(e.target.value === "" ? null : options[Number(e.target.value)])}
-      className={cn("h-8 w-full rounded-md border bg-transparent px-1.5 text-xs", value ? "border-success/60 font-medium" : "text-muted-foreground")}
-    >
-      <option value="">Not decided</option>
-      {value && i < 0 && <option value="custom">{describe(value)}</option>}
-      {options.map((o, n) => (
-        <option key={n} value={n}>
-          {n === 0 ? "Suggested: " : ""}
-          {describe(o)}
-        </option>
-      ))}
-    </select>
+    <Select value={toSelect(value ? (i >= 0 ? i : "custom") : "")} onValueChange={(v) => onChange(fromSelect(v) === "" ? null : options[Number(fromSelect(v))])}>
+      <SelectTrigger size="sm" aria-label={label} className={cn("h-8 w-full rounded-md border bg-transparent px-1.5 text-xs", value ? "border-success/60 font-medium" : "text-muted-foreground")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ANY}>Not decided</SelectItem>
+        {value && i < 0 && <SelectItem value="custom">{describe(value)}</SelectItem>}
+        {options.map((o, n) => (
+          <SelectItem key={n} value={String(n)}>
+            {n === 0 ? "Suggested: " : ""}
+            {describe(o)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

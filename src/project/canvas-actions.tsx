@@ -14,6 +14,8 @@ import type { FixType } from "./review-model"
 import type { PanelTab } from "./detail-panel"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
 
 type Props = {
   project: Project
@@ -59,13 +61,18 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
       return bar(
         <>
           <span className="px-1.5 text-xs font-semibold">Add to</span>
-          <select value={placing} onChange={(e) => setPlacing(e.target.value)} className="h-7 rounded-full border bg-transparent px-2 text-xs" aria-label="Where it goes in the library">
-            {options.map((o) => (
-              <option key={value(o)} value={value(o)}>
-                {o.pageTitle} › {o.section}
-              </option>
-            ))}
-          </select>
+          <Select value={toSelect(placing)} onValueChange={(v) => setPlacing(fromSelect(v))}>
+            <SelectTrigger size="sm" aria-label="Where it goes in the library" className="text-xs data-[size=sm]:h-7">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((o) => (
+                <SelectItem key={value(o)} value={String(value(o))}>
+                  {o.pageTitle} › {o.section}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button variant="ghost" size="compact" onClick={confirmPlace} className={cn("gap-1 rounded-full px-2.5 text-xs", "bg-success text-on-status")}>
             <Check className="size-3.5" /> Approve and add
           </Button>
@@ -100,22 +107,21 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
           </Button>
         )}
         {placement && (
-          <select
-            value={value(placement)}
-            onChange={(e) => {
-              const [page, section] = e.target.value.split("::")
+          <Select value={toSelect(value(placement))} onValueChange={(v) => {
+              const [page, section] = fromSelect(v).split("::")
               placements.place({ ...placement, page, section })
-            }}
-            className="text-muted-foreground h-7 max-w-44 rounded-full border bg-transparent px-2 text-xs"
-            aria-label="Move to"
-            title="Move to another page or section"
-          >
-            {options.map((o) => (
-              <option key={value(o)} value={value(o)}>
-                {o.pageTitle} › {o.section}
-              </option>
-            ))}
-          </select>
+            }}>
+            <SelectTrigger size="sm" aria-label="Move to" title="Move to another page or section" className="text-muted-foreground max-w-44 text-xs data-[size=sm]:h-7">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((o) => (
+                <SelectItem key={value(o)} value={String(value(o))}>
+                  {o.pageTitle} › {o.section}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
         {placement && (
           <Button variant="ghost" size="compact" onClick={() => (placements.unplace(entry.id), decisions.set(entry.id, null))} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent")} title="Un-approve and move it back to Review">
