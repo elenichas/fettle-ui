@@ -7,6 +7,7 @@ import type { LayoutMetrics, LiveFinding } from "./types"
 import { CircleCheck, CircleX, EyeOff, Info, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
+import { labelScaleCss, useViewValue, type ViewStore } from "@/canvas/canvas"
 import { PENDING, openFindings, type Status } from "./review-model"
 import { KINDS, kindOf, KIND_ORDER } from "./finding-kinds"
 import { Badges } from "./badges"
@@ -16,7 +17,8 @@ import type { Plan } from "./consolidate"
 
 /** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
 export const SELECT = "#0d99ff"
-const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
+/** A card's label keeps a readable size when the canvas is zoomed out (never more than twice its size). */
+const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
@@ -50,7 +52,8 @@ type Props = {
   entry: Entry
   widths: Viewport[]
   theme: ProjectTheme
-  zoom: number
+  /** Where the canvas is looking: read only by what needs the zoom (a frame with a tool on), never rendered from. */
+  view: ViewStore
   selected: boolean
   showA11y: boolean
   decision?: Decision | null
@@ -161,7 +164,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -219,7 +222,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
       {/* Label: counter-scaled so it stays readable when zoomed out (capped, so it never outgrows the frame) */}
       <div
         className="absolute bottom-full left-0 z-20 flex focus-within:z-40 hover:z-40 origin-bottom-left flex-wrap items-center gap-1.5 pb-2"
-        style={{ width: width / labelScale(zoom), transform: `scale(${labelScale(zoom)})` }}
+        style={{ width: `calc(${width}px / ${LABEL_SCALE})`, transform: `scale(${LABEL_SCALE})` }}
         onDoubleClick={onFocus}
         title="Double-click to zoom to this frame"
       >
@@ -285,7 +288,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
                       plan={plan}
                       manual={v === "draft" ? manual : undefined}
                       tool={v === "draft" ? tool : tool === "measure" ? "measure" : "off"}
-                      zoom={zoom}
+                      view={view}
                       onPicked={v === "draft" ? onPicked : undefined}
                       onEdit={v === "draft" ? onEdit : undefined}
                       pick={v === "draft" ? pick : undefined}
@@ -321,7 +324,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -453,10 +456,13 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
     const edits = JSON.stringify(manual ?? [])
     if (draft && manual && (again || edits !== sentEdits.current)) win.postMessage({ type: "manual", edits: manual }, location.origin)
     sentEdits.current = edits
-    win.postMessage({ type: "tool", tool, zoom, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
+    win.postMessage({ type: "tool", tool, zoom: view.get().z, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
   }
+  // the zoom matters only to a frame with a tool on (its labels keep their size): the others do not follow it, so
+  // zooming a page of sixty frames is not sixty messages a step
+  const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => sendFix(), [manual, tool, Math.round(zoom * 20)])
+  useEffect(() => sendFix(), [manual, tool, zoomStep])
   useEffect(() => {
     if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector }, location.origin)
   }, [pick])

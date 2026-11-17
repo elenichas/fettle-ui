@@ -93,6 +93,8 @@ export type FromPreview =
   /** Driving to a flow screen: pressing step `at` (from 0) of `of`. */
   | { type: "step"; at: number; of: number }
   | { type: "focus"; found: boolean }
+  /** Which of the components asked about (probe=…) are on the screen the frame was driven to. */
+  | { type: "probe"; found: string[] }
   | { type: "located"; chain: Located[]; label: string; open: boolean }
   | { type: "error"; message: string }
   | ({ type: "picked" } & import("./manual").Picked)
