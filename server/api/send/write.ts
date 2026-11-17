@@ -15,7 +15,7 @@ import { editLine } from "../../prompts.ts"
 import { projectConfig } from "./checks.ts"
 import type { SendItem } from "./state.ts"
 
-export function applyPrompt(p: LoadedProject, body: SendItem, branch: string, draft: string | null) {
+function applyPrompt(p: LoadedProject, body: SendItem, branch: string, draft: string | null) {
   const library = projectConfig(p).library?.[0] ?? "the component library"
   const title = body.title ?? body.entry
   const lines = [`Apply an approved design change to this repository (a working copy on branch ${branch}).`]
@@ -46,7 +46,7 @@ export function applyPrompt(p: LoadedProject, body: SendItem, branch: string, dr
  * what changed. They are CSS values and text measured on the canvas; turning them into the component's code takes
  * judgment (which class, which prop), so Claude writes them.
  */
-export function editsPrompt(edits: ManualEdit[]) {
+function editsPrompt(edits: ManualEdit[]) {
   return [
     "Visual changes the reviewer made on the canvas, element by element (the selector is the element's path in the rendered component, from its root; the values are CSS):",
     ...edits.map((e) => `${editLine(e)}  [${e.selector}]`),

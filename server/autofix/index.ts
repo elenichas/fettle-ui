@@ -2,10 +2,10 @@
  * Autofix: standard, rule-based code fixes for a component draft. No AI: every change follows a rule, so the same
  * input always gives the same output, and each change is reported.
  */
-export { type AutofixConfig, type Change, type Recipes } from "./types.ts"
+export type { AutofixConfig } from "./types.ts"
 export { addClassTo, tagEnd } from "./jsx.ts"
 export { growTargets } from "./touch-targets.ts"
-export { autofixCode } from "./code.ts"
+export { autofixCode } from "./code/index.ts"
 export { restyleByRole } from "./restyle.ts"
 export { autofixCssInJs } from "./css-in-js.ts"
 export { autofixCss, autofixMarkup, cssControl, cssRules, cssTokenRole } from "./css.ts"

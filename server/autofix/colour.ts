@@ -6,14 +6,14 @@ export const hexToRgb = (h: string): RGB => {
   if (x.length === 3) x = [...x].map((c) => c + c).join("")
   return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)) as RGB
 }
-export const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-export const luminance = ([r, g, b]: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const luminance = ([r, g, b]: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 export const contrast = (a: RGB, b: RGB) => {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
   return (x + 0.05) / (y + 0.05)
 }
 /** OKLab, for "nearest colour" that matches what people see. */
-export const oklab = ([r, g, b]: RGB) => {
+const oklab = ([r, g, b]: RGB) => {
   const [R, G, B] = [lin(r), lin(g), lin(b)]
   const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B)
   const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B)

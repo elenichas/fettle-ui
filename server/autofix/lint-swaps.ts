@@ -6,9 +6,9 @@ import { Change } from "./types.ts"
 /** A shadcn lint finding (scripts/ui-lint.mjs), as the scan saves it. */
 export type LintFinding = { file: string; line: number; rule: string; message: string }
 
-export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 /** The policy a class's value is governed by: text sizes by type-size, the rest (radii, sizes, spacing) by shape. */
-export const lintPolicy = (cls: string) => (/(^|:)text-\[/.test(cls) ? "type-size" : "shape")
+const lintPolicy = (cls: string) => (/(^|:)text-\[/.test(cls) ? "type-size" : "shape")
 
 /**
  * The linter's own replacements for arbitrary values (no-arbitrary-values):
@@ -17,15 +17,15 @@ export const lintPolicy = (cls: string) => (/(^|:)text-\[/.test(cls) ? "type-siz
  *   the policy for that value (type-size, shape) is "snap"; left as it is under "keep".
  * Values with no step on the scale (z-[var(--z-nav)], calc and env values) are left for a person to settle.
  */
-export const PALETTE_HUE: Record<string, number> = { red: 0, orange: 25, amber: 38, yellow: 48, lime: 85, green: 142, emerald: 160, teal: 173, cyan: 190, sky: 200, blue: 217, indigo: 239, violet: 258, purple: 270, fuchsia: 292, pink: 330, rose: 350 }
+const PALETTE_HUE: Record<string, number> = { red: 0, orange: 25, amber: 38, yellow: 48, lime: 85, green: 142, emerald: 160, teal: 173, cyan: 190, sky: 200, blue: 217, indigo: 239, violet: 258, purple: 270, fuchsia: 292, pink: 330, rose: 350 }
 /** What a hue says when it is used for meaning, and the token names themes give that meaning. */
-export const MEANING: Array<{ hues: string[]; tokens: string[] }> = [
+const MEANING: Array<{ hues: string[]; tokens: string[] }> = [
   { hues: ["red", "rose"], tokens: ["destructive", "danger", "error"] },
   { hues: ["green", "emerald"], tokens: ["success", "positive"] },
   { hues: ["amber", "yellow"], tokens: ["warning", "caution"] },
   { hues: ["blue", "sky"], tokens: ["info"] },
 ]
-export const BRAND = ["primary", "accent", "brand"]
+const BRAND = ["primary", "accent", "brand"]
 /** A token's hue in degrees and how colourful it is (0 to 1), from hex, hsl() or shadcn's bare "H S% L%"; null otherwise. */
 export function hueOf(value: string): { h: number; s: number } | null {
   const v = value.trim().toLowerCase()
@@ -41,7 +41,7 @@ export function hueOf(value: string): { h: number; s: number } | null {
   const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) * 60 : max === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60
   return { h, s: d / (1 - Math.abs(2 * l - 1)) }
 }
-export const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
 /**
  * The theme's token for a raw hue class (text-red-500, bg-green-100), or null. A hue is only replaced by a token
  * that means the same thing:

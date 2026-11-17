@@ -9,7 +9,7 @@ import { live } from "./http.ts"
 import { appliedList } from "./send/records.ts"
 
 /** Rescans a project (scripts/scan-project.mjs). */
-export const scan = (id: string) => run(process.execPath, [path.join(root, "scripts/scan-project.mjs"), id], { cwd: root, timeout: 60_000 })
+const scan = (id: string) => run(process.execPath, [path.join(root, "scripts/scan-project.mjs"), id], { cwd: root, timeout: 60_000 })
 /** The commit the project's scan.json was made at. */
 export const scannedCommit = (id: string) => {
   try {

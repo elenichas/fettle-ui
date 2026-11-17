@@ -57,10 +57,13 @@ CI runs the build, the tests, the theme check and knip on every push and pull re
 ```
 index.html, preview.html   the canvas, and the page each preview frame loads
 server/                    the dev server: the /__canvas API, running a repo's code, drafts, Autofix, sending to a repo
-  canvas-api.ts            the API routes
+  canvas-api.ts            the API plugin: watchers, timers, and the route table
+  api/routes/              the routes, by area: project, fixes, drafts, review, send
+  api/send/                Send to repo: the repo's checks, writing each change, the push, what each send did
+  api/watcher.ts           follows each repo's main branch, pulls and rescans
+  autofix/                 rule-based fixes, one file per kind (React code in code/, CSS, lint swaps…)
   repo-code.ts             runs a scanned repo's code inside the canvas, with its components swappable
-  autofix.ts, ops.ts       rule-based fixes, and edits written into a repo without AI
-  merge.ts, send.ts        merging duplicates and variants; what waits to be sent, and each send
+  ops.ts, merge.ts         edits written into a repo without AI; merging duplicates and variants
   presence.ts, share.ts    who else is on the canvas; share links and tunnels
 src/
   project/                 the canvas app

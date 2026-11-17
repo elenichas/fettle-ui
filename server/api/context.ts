@@ -16,6 +16,6 @@ export type ApiContext = {
   checkAll: (server: ViteDevServer) => Promise<unknown>
 }
 
-export type ApiRequest = { req: IncomingMessage; res: ServerResponse; url: URL; server: ViteDevServer; send: (code: number, body: unknown) => void }
+type ApiRequest = { req: IncomingMessage; res: ServerResponse; url: URL; server: ViteDevServer; send: (code: number, body: unknown) => void }
 /** Routes by path (under /__canvas). A route that does not answer (another method) ends in a 404. */
 export type Routes = Record<string, (r: ApiRequest) => unknown>

@@ -1,7 +1,7 @@
 /**
  * Which files the agent export may write. The dev server writes what the browser sends, so every path is checked:
  * relative, plain names (letters, digits, _ . -) that do not start with a dot, at most four deep. Kept free of imports
- * so the dev server (server/canvas-api.ts) and the tests load it as it is.
+ * so the dev server (server/api/routes/review.ts) and the tests load it as it is.
  */
 const EXPORT_LIMITS = { files: 2000, bytes: 20 * 1024 * 1024 }
 

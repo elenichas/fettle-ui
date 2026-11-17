@@ -13,7 +13,7 @@ import { live } from "../http.ts"
 import { scannedCommit } from "../watcher.ts"
 import { type AppliedRecord, type SendRecord, readApplied, writeApplied } from "./state.ts"
 
-export const sentFile = (id: string) => path.join(stateDir, "sent", `${id}.json`)
+const sentFile = (id: string) => path.join(stateDir, "sent", `${id}.json`)
 export function readSent(id: string): SendRecord[] {
   try {
     return JSON.parse(fs.readFileSync(sentFile(id), "utf8"))
@@ -30,7 +30,7 @@ export function saveSend(server: ViteDevServer, p: LoadedProject, rec: SendRecor
 
 /** Each branch with whether main has it (merged) and whether the canvas has rescanned since (scanned). */
 /** "Is commit a in commit b?" never changes for the same two commits: asked of git once, then remembered. */
-export const ancestry = new Map<string, Promise<boolean>>()
+const ancestry = new Map<string, Promise<boolean>>()
 export async function appliedList(server: ViteDevServer, p: LoadedProject) {
   // the watched branch as a commit, so the answers can be remembered (one git call per list, not two per branch)
   const watchRef = (await git(p.abs, "rev-parse", "--verify", "--quiet", `origin/${p.watch?.branch ?? "main"}`).then((o) => String(o).trim(), () => "")) || `origin/${p.watch?.branch ?? "main"}`
@@ -55,7 +55,7 @@ export async function appliedList(server: ViteDevServer, p: LoadedProject) {
  * A fix that main now has is done: its draft and manual edits leave the canvas (kept in the state folder), so the
  * component shows main's code again, and its approval is cleared so a later fix starts a new round.
  */
-export function retire(server: ViteDevServer, p: LoadedProject, r: AppliedRecord) {
+function retire(server: ViteDevServer, p: LoadedProject, r: AppliedRecord) {
   const dir = path.join(stateDir, "retired", p.id)
   fs.mkdirSync(dir, { recursive: true })
   for (const f of [draftPath(p.id, r.entry), manualPath(p.id, r.entry)])

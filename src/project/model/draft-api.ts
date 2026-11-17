@@ -1,6 +1,6 @@
 import type { Applied, Pushed, RepoChecks } from "./review-model"
 
-/** Client for the dev server's draft endpoints (server/canvas-api.ts). Drafts only exist while running `npm run dev`. */
+/** Client for the dev server's draft endpoints (server/api/routes). Drafts only exist while running `npm run dev`. */
 export type DraftFile = { file: string; abs: string; code: string }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -24,7 +24,7 @@ export const autofix = {
 export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string }) =>
   call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; left?: string[] }>("POST", "/__canvas/autofix-code", body)
 
-/** One change for the repo, as the canvas asks for it (server/canvas-api.ts › SendItem). */
+/** One change for the repo, as the canvas asks for it (server/api/send/state.ts › SendItem). */
 export type RepoChange = {
   entry: string
   id?: string
@@ -41,7 +41,7 @@ export type RepoChange = {
   ops?: Array<{ op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; from: string } | { op: "remove"; path: string } | import("../fixes/theme-align").SwapOp | import("../fixes/theme-align").AddTokenOp | { op: "merge-variant"; file: string; component: string; prop: string; from: string; into: string; classes?: string }>
 }
 
-/** A send (server/canvas-api.ts › SendRecord): one branch with every change ticked, pushed, and its pull request. */
+/** A send (server/api/send/state.ts › SendRecord): one branch with every change ticked, pushed, and its pull request. */
 export type SendRecord = {
   id: string
   branch: string

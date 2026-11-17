@@ -46,7 +46,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     // "@/" is resolved by externalRepos() so it can mean a different root inside a scanned repo
     alias: [
-      // a package that calls next/font/local (geist's fonts): pre-bundled, so the per-file rewrite in server/canvas-api.ts
+      // a package that calls next/font/local (geist's fonts): pre-bundled, so the per-file rewrite in server/repo-code.ts
       // never sees it, and Next's real module does not bundle (it stopped the dev server)
       { find: /^next\/font\/local$/, replacement: path.resolve(import.meta.dirname, "src/preview/next/font-local.ts") },
       ...projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
@@ -67,7 +67,7 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       // A project whose repo is not checked out here (CI, a fresh clone) still builds: its repo imports resolve to an
-      // empty stand-in (server/canvas-api.ts, "\0canvas-missing-repo"), and the names its drafts and sample content import
+      // empty stand-in (server/repo-code.ts, "\0canvas-missing-repo"), and the names its drafts and sample content import
       // from it are undefined instead of a build error. Our own code is still type-checked by tsc -b before this.
       shimMissingExports: true,
       // the canvas (every route) and the page each preview frame loads

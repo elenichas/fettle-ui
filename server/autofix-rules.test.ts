@@ -1,4 +1,4 @@
-/** Autofix rules (autofix.ts): what each may and may not change, in Tailwind classes and in plain CSS. */
+/** Autofix rules (server/autofix): what each may and may not change, in Tailwind classes and in plain CSS. */
 import { describe, expect, it } from "vitest"
 import { autofixCode, autofixCss, cssControl, cssTokenRole, growTargets, hueOf, hueToken, lintSwaps, type AutofixConfig } from "./autofix/index.ts"
 import { SHOWCASE } from "./drafts.ts"

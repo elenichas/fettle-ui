@@ -90,7 +90,7 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       const file = draftPath(p.id, body.entry)
       const created = !fs.existsSync(file)
       if (isPage(p)) {
-        // plain CSS: the component's own rules, within its theme (server/autofix.ts autofixCss)
+        // plain CSS: the component's own rules, within its theme (server/autofix/css.ts)
         const c = pageComponent(p.id, body.where, body.title)
         if (!c) return send(400, { error: "Autofix needs the component's selector (it is not in the scan)." })
         const scanned = readScan(p.id)

@@ -6,7 +6,7 @@ import { Change } from "./types.ts"
 export type Theme = { id: string; name: string; scope: string; appearances: Array<{ id: string; name: string; selector: string; tokens: Array<{ name: string; value: string }> }> }
 
 /** A colour as "r,g,b,a" (hex or rgb()/rgba()), or null for anything else (variables, keywords, gradients). */
-export function colourKey(v: string): string | null {
+function colourKey(v: string): string | null {
   const s = v.trim().toLowerCase()
   let m = s.match(/^#([0-9a-f]{3,8})$/)
   if (m) {
@@ -23,7 +23,7 @@ export function colourKey(v: string): string | null {
   }
   return null
 }
-export const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g
+const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g
 
 /** Every rule in a stylesheet (innermost blocks, so rules inside @media count), with where it is. */
 export function cssRules(css: string): Array<{ selector: string; body: string; start: number; bodyStart: number; line: number }> {
@@ -39,16 +39,16 @@ export function cssRules(css: string): Array<{ selector: string; body: string; s
 }
 
 /** The class names a component is made of: those in its selector (".stat-card" → stat-card). */
-export const classesOf = (selector: string) => [...new Set([...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]))]
+const classesOf = (selector: string) => [...new Set([...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]))]
 /** Does a rule style the component: its selector names one of the component's classes. */
-export const stylesComponent = (ruleSelector: string, classes: string[]) => classes.some((c) => new RegExp(`\\.${c.replace(/[-]/g, "\\-")}(?![\\w-])`).test(ruleSelector))
+const stylesComponent = (ruleSelector: string, classes: string[]) => classes.some((c) => new RegExp(`\\.${c.replace(/[-]/g, "\\-")}(?![\\w-])`).test(ruleSelector))
 
 /**
  * Is a component inside its theme's scope on the page, so the theme's variables reach it? Its root is the scope
  * itself or written inside it (".developer-panel .inspector-card"). A root named on its own (".developer-peek") is
  * taken to be outside: the canvas checks that on the running page and says so when it is.
  */
-export function inScope(rootSelector: string, theme: Theme) {
+function inScope(rootSelector: string, theme: Theme) {
   if (/^:root\b|^html\b/.test(theme.scope)) return true
   const scopes = theme.scope.split(",").map((s) => s.trim())
   return rootSelector.split(",").every((part) => scopes.some((sc) => part.trim() === sc || part.trim().startsWith(`${sc} `) || part.includes(` ${sc} `)))

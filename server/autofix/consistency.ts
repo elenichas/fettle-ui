@@ -2,7 +2,7 @@
 import { Change } from "./types.ts"
 
 export type FamilyDeviation = { family: string; label: string; prop: "border" | "shadow" | "ring"; value: string; majority: string; agree: number; of: number; file: string; line: number; cls: string }
-export const PROP_TOKEN: Record<FamilyDeviation["prop"], RegExp> = {
+const PROP_TOKEN: Record<FamilyDeviation["prop"], RegExp> = {
   border: /^(border(-(?:[trblxy]|[0-9]+|\[[^\]]+\]|[trblxy]-[0-9]+|0|none|solid|dashed|dotted))?|border-(?![trblxy]$|[0-9]+$|collapse$|separate$|spacing)[\w-]+(\/\d+)?)$/,
   shadow: /^shadow(-[\w[\]./-]+)?$/,
   ring: /^ring(-[\w[\]./-]+)?$/,

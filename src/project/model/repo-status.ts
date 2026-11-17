@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-/** What the dev server's watcher knows about each repo (see canvasApi in server/canvas-api.ts). */
+/** What the dev server's watcher knows about each repo (server/api/watcher.ts). */
 export type RepoStatus = {
   branch: string
   watch: string

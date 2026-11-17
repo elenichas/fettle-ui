@@ -24,7 +24,7 @@ export function deviationsToAlign(project: string, policies: PolicyChoices): Fam
 
 /**
  * The controls the last live check of an entry measured as too small to tap, by the name it read for each: what the
- * touch-target rule may change (server/autofix.ts growTargets). Read from the saved measurements, so the rule acts on
+ * touch-target rule may change (server/autofix/touch-targets.ts). Read from the saved measurements, so the rule acts on
  * evidence and not on a guess from class names.
  */
 export function smallTargets(project: string, entries: Array<string | undefined>, code: string): string[] {

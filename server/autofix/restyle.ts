@@ -3,7 +3,7 @@ import { TAG, tagEnd } from "./jsx.ts"
 import { Change, ComponentRecipe, Recipes } from "./types.ts"
 
 /** The `style={{ … }}` attribute: its text and where it sits in the attribute string. */
-export function styleAttr(attrs: string): { start: number; end: number; body: string } | null {
+function styleAttr(attrs: string): { start: number; end: number; body: string } | null {
   const at = attrs.search(/\bstyle=\{\{/)
   if (at < 0) return null
   let depth = 0

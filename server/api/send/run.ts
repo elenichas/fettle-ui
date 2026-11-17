@@ -124,7 +124,7 @@ export async function sendToRepo(server: ViteDevServer, p: LoadedProject, rec: S
 }
 
 /** The pull request's description: what it carries, in a line each, and what the checks said. */
-export function prBody(rec: SendRecord) {
+function prBody(rec: SendRecord) {
   const done = rec.items.filter((r) => r.state === "done")
   const left = rec.items.filter((r) => r.state !== "done")
   return [
