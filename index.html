@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Fettle UI</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The appearance chosen in the app (src/lib/theme.ts), applied before it loads so a dark page never flashes white -->
+    <script>
+      ;(() => {
+        let t = null
+        try { t = localStorage.getItem("fettle:theme") } catch {}
+        if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark")
+      })()
+    </script>
+    <style>
+      html.dark { color-scheme: dark; }
+    </style>
   </head>
   <body>
     <!-- Before the app runs: a placeholder, and a way back if the dev server was restarting (the app never loaded).
@@ -34,7 +45,7 @@
         addEventListener("canvas:started", () => { try { sessionStorage.removeItem(KEY) } catch {} })
       })()
     </script>
-    <div id="root"><p id="canvas-boot" style="font: 14px system-ui, sans-serif; color: #71717a; padding: 24px">Loading the canvas…</p></div>
+    <div id="root"><p id="canvas-boot" style="font: 14px system-ui, sans-serif; color: GrayText; padding: 24px">Loading the canvas…</p></div>
     <script type="module" src="/src/project/main.tsx"></script>
   </body>
 </html>

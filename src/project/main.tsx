@@ -4,6 +4,8 @@ import { createBrowserRouter, Navigate, RouterProvider, useLocation, useNavigate
 import { createRoot } from "react-dom/client"
 import "@/index.css"
 import { migrateStorage } from "@/lib/storage"
+import { followSystemTheme } from "@/lib/theme"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { APP_NAME } from "./logo"
 import { projects } from "@/projects"
 import { useEffect, useState } from "react"
@@ -24,6 +26,7 @@ import type { Page } from "./types"
 
 // the app was called motioncn: its saved settings move to the new name once, before anything reads them
 migrateStorage()
+followSystemTheme()
 
 // A new or changed draft makes Tailwind ask Vite for a full reload of every page. The preview frames
 // reload themselves; the canvas has nothing to reload for, and would lose your place. Vite skips the reload
@@ -170,6 +173,8 @@ const router = createBrowserRouter([
 dispatchEvent(new Event("canvas:started"))
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <TooltipProvider delayDuration={400}>
+      <RouterProvider router={router} />
+    </TooltipProvider>
   </StrictMode>,
 )

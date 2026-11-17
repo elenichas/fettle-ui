@@ -68,11 +68,53 @@
   --canvas-dot: oklch(0.82 0.01 330);
   /* the outline of what is selected on the canvas */
   --selection: oklch(0.62 0.24 338);
+  /* behind a dialog or sheet */
+  --overlay: oklch(0.18 0.012 330 / 0.45);
 
   /* layout: the sidebar, and the gap the floating chrome keeps from the window's edges */
   --sidebar-width: 260px;
   --panel-width: 420px;
   --chrome-gap: 0.75rem;
+  color-scheme: light;
+}
+
+/*
+ * Dark: the same roles, on a near-black tinted toward the brand. Status colours are lighter, so on a status fill the
+ * text turns dark (--on-status, --primary-foreground). Every text pair here passes WCAG AA (docs/theme.md).
+ * Set by the theme switch (src/lib/theme.ts) as a class on <html>.
+ */
+.dark {
+  --background: oklch(0.17 0.008 330);
+  --foreground: oklch(0.95 0.005 330);
+  --card: oklch(0.205 0.01 330);
+  --card-foreground: oklch(0.95 0.005 330);
+  --popover: oklch(0.215 0.01 330);
+  --popover-foreground: oklch(0.95 0.005 330);
+  --primary: oklch(0.72 0.19 338);
+  --primary-foreground: oklch(0.17 0.02 338);
+  --secondary: oklch(0.25 0.01 330);
+  --secondary-foreground: oklch(0.95 0.005 330);
+  --muted: oklch(0.25 0.01 330);
+  --muted-foreground: oklch(0.72 0.012 330);
+  --accent: oklch(0.27 0.012 330);
+  --accent-foreground: oklch(0.95 0.005 330);
+  --border: oklch(0.32 0.012 330);
+  --input: oklch(0.38 0.012 330);
+  --ring: oklch(0.72 0.17 338);
+
+  --danger: oklch(0.7 0.17 25);
+  --warning: oklch(0.8 0.14 75);
+  --success: oklch(0.74 0.14 158);
+  --info: oklch(0.72 0.12 245);
+  --on-status: oklch(0.17 0.01 330);
+  --incoming: oklch(0.76 0.11 210);
+  --pending: oklch(0.82 0.15 92);
+
+  --canvas: oklch(0.145 0.006 330);
+  --canvas-dot: oklch(0.32 0.01 330);
+  --selection: oklch(0.72 0.2 338);
+  --overlay: oklch(0.08 0.01 330 / 0.6);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -120,6 +162,7 @@
   --color-canvas: var(--canvas);
   --color-canvas-dot: var(--canvas-dot);
   --color-selection: var(--selection);
+  --color-overlay: var(--overlay);
 
   --radius-xs: calc(var(--radius) - 6px);
   --radius-sm: calc(var(--radius) - 4px);
@@ -145,6 +188,11 @@
 /* A popover or panel never wider than the window, less the chrome's gap on each side. */
 @utility max-w-viewport {
   max-width: calc(100vw - 2 * var(--chrome-gap));
+}
+/* The canvas: its own ground and dot grid, in both themes. */
+@utility canvas-dots {
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
 }
 /* Below the toolbar, whose height project-toolbar publishes as --canvas-top. */
 @utility top-canvas {

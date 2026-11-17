@@ -257,9 +257,8 @@ export function Canvas({ view, onBackgroundClick, worldRef, children }: Props) {
   return (
     <div
       ref={rootRef}
-      className={cn("bg-muted relative h-full w-full touch-none overflow-hidden select-none", space && "cursor-grab", panning && "cursor-grabbing")}
-      // (its size and position follow the view: set above, not here)
-      style={{ backgroundImage: "radial-gradient(color-mix(in oklab, var(--muted-foreground) 35%, transparent) 1px, transparent 1px)" }}
+      // the dot grid (its size and position follow the view: set above, not here)
+      className={cn("canvas-dots relative h-full w-full touch-none overflow-hidden select-none", space && "cursor-grab", panning && "cursor-grabbing")}
       // The canvas pans, it never scrolls: content inside a frame calling scrollIntoView or focus() scrolls its
       // ancestors too, which would shift everything away from where the view state says it is.
       onScroll={(e) => {
