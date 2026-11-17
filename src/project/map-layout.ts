@@ -10,7 +10,8 @@ export type Box = { x: number; y: number; w: number; h: number }
 export type Point = { x: number; y: number }
 export type LaidEdge = { edge: MapEdge; d: string; from: Point; to: Point; label: Point; back: boolean }
 export type Layout = { boxes: Record<string, Box>; edges: LaidEdge[]; width: number; height: number }
-export type LayoutOptions = { w: number; h: number; gapX?: number; gapY?: number }
+/** `moved`: screens moved by hand, as offsets from where the layout puts them; their arrows follow. */
+export type LayoutOptions = { w: number; h: number; gapX?: number; gapY?: number; moved?: Record<string, Point> }
 
 export function layout(graph: ScreenGraph, o: LayoutOptions): Layout {
   const gapX = o.gapX ?? 320
@@ -58,7 +59,8 @@ export function layout(graph: ScreenGraph, o: LayoutOptions): Layout {
   const boxes: Record<string, Box> = {}
   for (const n of graph.nodes) {
     const h = n.terminal ? endH : o.h
-    boxes[n.id] = { x: col.get(n.id)! * (o.w + gapX), y: row.get(n.id)! * (o.h + gapY) + (n.terminal ? (o.h - h) / 2 : 0), w: o.w, h }
+    const m = o.moved?.[n.id]
+    boxes[n.id] = { x: col.get(n.id)! * (o.w + gapX) + (m?.x ?? 0), y: row.get(n.id)! * (o.h + gapY) + (n.terminal ? (o.h - h) / 2 : 0) + (m?.y ?? 0), w: o.w, h }
   }
 
   // 4. edges: forward ones leave the right side and enter the left, spread along the side so they do not overlap

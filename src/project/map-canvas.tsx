@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Page, type Viewport } from "./types"
@@ -67,8 +68,12 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const [showPriority, setShowPriority] = useState(false)
   const audit = useAudit(project)
   const graph = useMemo(() => screenGraph(project), [project])
-  const laid = useMemo(() => layout(graph, { w: vp.w, h: vp.h, gapX: GAP_X }), [graph, vp.w, vp.h])
+  // screens moved by hand: the layout moves their boxes, so their arrows follow
+  const moves = useOffsets(`${manifest.id}:map`)
+  const laid = useMemo(() => layout(graph, { w: vp.w, h: vp.h, gapX: GAP_X, moved: moves.offsets }), [graph, vp.w, vp.h, moves.offsets])
   const priorities = useMemo(() => nodePriorities(audit.issues, graph), [audit.issues, graph])
+  const overlapping = useOverlaps(worldRef, laid)
+  const titleOf = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const [selected, setSelected] = useState<string | null>(() => (focusScreen ? (graph.byScreen[focusScreen] ?? (graph.nodes.some((n) => n.id === focusScreen) ? focusScreen : null)) : null))
   // the selected screen is in the address, so a link (or a reload) opens it again
   useEffect(() => setUrlParams({ s: selected }), [selected])
@@ -178,11 +183,12 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                 key={`${n.id}-${vpId}-${fixes}`}
                 className={cn("absolute transition-opacity", faded && "opacity-25")}
                 style={{ left: b.x, top: b.y, width: b.w }}
+                onPointerDown={(e) => startDrag(e, view.z, moves.offsets[n.id], (o) => moves.set(n.id, o), moves.commit)}
                 onPointerEnter={() => setHovered(n.id)}
                 onPointerLeave={() => setHovered((h) => (h === n.id ? null : h))}
               >
                 {n.terminal ? (
-                  <EndNode node={n} box={b} zoom={view.z} selected={selected === n.id} onSelect={() => select(n.id)} />
+                  <EndNode node={n} box={b} zoom={view.z} selected={selected === n.id} overlap={overlapping.get(n.id)?.map(titleOf)} onSelect={() => select(n.id)} />
                 ) : (
                   <ScreenFrame
                     {...{ project, vp, theme, zoom: view.z, showA11y, fixes, entries, open }}
@@ -195,6 +201,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                     chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}</>}
                     canMount={view.z >= LIVE_ZOOM}
                     selected={selected === n.id}
+                    overlap={overlapping.get(n.id)?.map(titleOf)}
                     state={shown[n.id] ?? {}}
                     report={(st) => report(n.id, st)}
                     pinned={pinned?.key === n.id ? pinned : null}
@@ -209,6 +216,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         </div>
       </Canvas>
 
+      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? 284 : 12} />
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="map" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
@@ -356,9 +364,9 @@ function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]
 }
 
 /** Somewhere a flow leads that the canvas cannot show. */
-function EndNode({ node, box, zoom, selected, onSelect }: { node: MapNode; box: Box; zoom: number; selected: boolean; onSelect: () => void }) {
+function EndNode({ node, box, zoom, selected, overlap, onSelect }: { node: MapNode; box: Box; zoom: number; selected: boolean; overlap?: string[]; onSelect: () => void }) {
   return (
-    <div data-frame={node.id} onPointerDown={onSelect} className="text-muted-foreground grid place-items-center p-6 text-center" style={{ height: box.h, ...frameOutline(selected), outlineStyle: "dashed", outlineWidth: 2 }}>
+    <div data-frame={node.id} onPointerDown={onSelect} className="text-muted-foreground grid place-items-center p-6 text-center" style={{ height: box.h, ...frameOutline(selected, overlap?.length ? "overlap" : "idle"), outlineStyle: overlap?.length ? "solid" : "dashed", outlineWidth: overlap?.length ? 3 : 2 }} title={overlap?.length ? `On top of ${overlap.join(", ")}: move it apart` : undefined}>
       <div style={{ transform: `scale(${Math.min(labelScale(zoom) / 1.6, 1.8)})` }}>
         <div className="text-[22px] leading-snug font-semibold text-zinc-700">{node.title}</div>
         <div className="mt-1 text-[15px]">Not on the canvas</div>

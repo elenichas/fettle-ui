@@ -28,6 +28,16 @@ function check(g: ReturnType<typeof screenGraph>) {
 }
 
 describe("layout", () => {
+  it("moves a screen moved by hand, and its arrows with it", () => {
+    const id = graph.nodes.find((n) => n.title === "Details")!.id
+    const before = layout(graph, size)
+    const after = layout(graph, { ...size, moved: { [id]: { x: 40, y: -300 } } })
+    expect(after.boxes[id]).toEqual({ ...before.boxes[id], x: before.boxes[id].x + 40, y: before.boxes[id].y - 300 })
+    for (const e of after.edges.filter((x) => x.edge.to === id || x.edge.from === id)) {
+      const end = e.edge.to === id ? e.to : e.from
+      expect(onBorder(end, after.boxes[id])).toBe(true)
+    }
+  })
   it("places every screen without overlaps, and every edge from box to box", () => {
     const l = check(graph)
     const x = (title: string) => l.boxes[graph.nodes.find((n) => n.title === title)!.id].x

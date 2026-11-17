@@ -44,7 +44,7 @@ approved or on its way to the repo.
 The canvas draws its own frames as outlines, never as cards, so nothing it adds looks like part of the app: square
 corners, no shadow, no fill. A dark gray outline is a frame; blue is the one selected; magenta is a fix (its draft); yellow
 is something to look at (a screen the canvas could not reach, a preview that failed, a decision the repo has not
-caught up with). A dashed outline is a frame with nothing to show: a component that was not rendered, or an end of a
+caught up with); red is a frame on top of another. A dashed outline is a frame with nothing to show: a component that was not rendered, or an end of a
 flow the Map cannot show.
 
 Inside a component's frame you see the canvas: the canvas clears the app's page colour (its `html` and `body`
@@ -52,3 +52,9 @@ background), so only what the component draws itself shows. A card shows its car
 just the button. The contrast checks still measure against the app's page colour. Two exceptions keep it: screens
 (on User flows and the Map, and the app's first screen), since the page colour is part of the screen, and apps whose
 page is dark, whose components are made for it and could not be read on the light canvas.
+
+**Moving frames.** Drag a component (Components) or a screen (User flows, Map) to move it: press on its title or,
+when it is not selected, anywhere on it. A selected frame's preview is live, so drag it by its title. On the Map the
+arrows follow the screen. A frame on top of another turns red, both of them, and says which it covers; the bar at the
+bottom counts them. Moves are kept per canvas in this browser (not in the repo); *Put back* returns every frame to
+where the canvas laid it out.

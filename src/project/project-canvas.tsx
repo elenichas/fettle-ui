@@ -6,6 +6,7 @@ import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import { autoId, draftKey, type Project } from "@/projects"
 import { VIEWPORTS, type Decision, type Entry, type Page, type Section } from "./types"
 import { componentPages, newFromMain } from "./pages"
@@ -379,6 +380,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }, [fit, setView])
 
   const all = pages.flatMap((p) => p.sections.flatMap((s) => s.entries))
+  // components moved by hand, and which end up on top of another
+  const moves = useOffsets(`${manifest.id}:components`)
+  const overlapping = useOverlaps(worldRef, `${JSON.stringify(moves.offsets)}|${page.id}|${viewport}|${show}|${onlyMain}|${isolated}`)
+  const titleOf = (id: string) => all.find((e) => e.id === id)?.title ?? id
   // Waiting on you: anything incoming, needing a fix, or with a fix to look at, on any page.
   const reviewPage = pages.find((p) => p.kind === "review")
   const reviewCount = (reviewPage?.sections.flatMap((s) => s.entries) ?? []).filter((e) => WAITING.includes(statusFor(e))).length
@@ -615,6 +620,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
                     onSelect={(ev) => select(e.id, ev.shiftKey || ev.metaKey)}
+                    offset={moves.offsets[e.id]}
+                    onDrag={(ev) => startDrag(ev, view.z, moves.offsets[e.id], (o) => moves.set(e.id, o), moves.commit)}
+                    overlap={overlapping.get(e.id)?.map(titleOf)}
                     actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, entries: all, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", sketch: !!manual[draftKey(e.id)]?.length, version: versions[draftKey(e.id)], apply: applyFor(e) ?? undefined, failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
@@ -629,6 +637,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         </div>
       </Canvas>
 
+      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? 284 : 12} />
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="components" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
 
       <ProjectToolbar

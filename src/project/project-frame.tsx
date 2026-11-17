@@ -13,6 +13,7 @@ import { Badges } from "./badges"
 import type { EditChange, ManualEdit, Picked } from "./manual"
 import type { Tool } from "@/preview/measure"
 import type { Plan } from "./consolidate"
+import type { Offset } from "@/canvas/move"
 
 /** Canvas selection colour, independent of the previewed theme (same as the main canvas). */
 export const SELECT = "#0d99ff"
@@ -20,11 +21,11 @@ export const SELECT = "#0d99ff"
  * The canvas's own frames are outlines, never cards: no rounded corners, no shadow, so nothing we draw looks like UI
  * from the app. Dark gray by default, blue when selected, magenta for a fix, yellow for something to look at.
  */
-export const FRAME = { idle: "#52525b", select: SELECT, fix: "#d946ef", attention: "#eab308" } as const
-export type FrameTone = "idle" | "fix" | "attention"
-/** The outline of a frame (outside the box, so the preview inside keeps its size). Selection wins over the tone. */
+export const FRAME = { idle: "#52525b", select: SELECT, fix: "#d946ef", attention: "#eab308", overlap: "#ef4444" } as const
+export type FrameTone = "idle" | "fix" | "attention" | "overlap"
+/** The outline of a frame (outside the box, so the preview inside keeps its size). Red for an overlap wins over all; then selection. */
 export const frameOutline = (selected: boolean, tone: FrameTone = "idle"): CSSProperties =>
-  selected ? { outline: `2px solid ${FRAME.select}` } : tone === "idle" ? { outline: `1px solid ${FRAME.idle}` } : { outline: `2px solid ${FRAME[tone]}` }
+  tone === "overlap" ? { outline: `3px solid ${FRAME.overlap}` } : selected ? { outline: `2px solid ${FRAME.select}` } : tone === "idle" ? { outline: `1px solid ${FRAME.idle}` } : { outline: `2px solid ${FRAME[tone]}` }
 const labelScale = (zoom: number) => Math.min(1 / zoom, 2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 
@@ -66,6 +67,12 @@ type Props = {
   /** e.g. "Merge into Chip": shown instead of the bare decision when there is one */
   decisionNote?: string
   onSelect: (e: React.PointerEvent) => void
+  /** Where the frame was moved to, from where the canvas laid it out (src/canvas/move.tsx). */
+  offset?: Offset
+  /** Starts moving the frame (a press that moves). */
+  onDrag?: (e: React.PointerEvent) => void
+  /** The frames this one is on top of: drawn red. */
+  overlap?: string[]
   /** Decisions shown on the canvas above the frame (approve, remove, compare). */
   actions?: React.ReactNode
   onFocus: () => void
@@ -170,7 +177,7 @@ function CardNotes({ notes, maxWidth }: { notes: NonNullable<Entry["findings"]>;
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, zoom, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -224,7 +231,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   /** Approved fixes the running app could not swap in: this frame does not show them. */
   const [notShown, setNotShown] = useState<string[]>([])
   return (
-    <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width }} onPointerDown={onSelect}>
+    <div data-frame={entry.id} data-fit={entry.id} className="relative" style={{ width, left: offset?.x, top: offset?.y }} onPointerDown={(e) => (onSelect(e), onDrag?.(e))} title={overlap?.length ? `On top of ${overlap.join(", ")}: move it apart` : undefined}>
       {/* Label: counter-scaled so it stays readable when zoomed out (capped, so it never outgrows the frame) */}
       <div
         className="absolute bottom-full left-0 z-20 flex focus-within:z-40 hover:z-40 origin-bottom-left flex-wrap items-center gap-1.5 pb-2"
@@ -273,7 +280,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
       </div>
 
       {entry.confidence === "not-rendered" ? (
-        <div className="text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected), outlineStyle: "dashed" }}>
+        <div className="text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected, overlap?.length ? "overlap" : "idle"), outlineStyle: overlap?.length ? "solid" : "dashed" }}>
           <EyeOff className="size-7 opacity-60" />
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
@@ -303,6 +310,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
                       h={f.h}
                       theme={theme}
                       selected={selected}
+                      overlap={!!overlap?.length}
                       cloud={v === kind ? cloud : null}
                       onA11y={(r) => {
                         setResults((m) => ({ ...m, [v]: { ...m[v], [f.vp?.label ?? "Frame"]: { ...r, at: Date.now() } } }))
@@ -330,7 +338,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, zoom, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; zoom: number; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -485,7 +493,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       <div
         ref={boxRef}
         className="relative overflow-hidden"
-        style={{ width: w, height: h ?? autoH, ...frameOutline(selected, error ? "attention" : draft ? "fix" : "idle") }}
+        style={{ width: w, height: h ?? autoH, ...frameOutline(selected, overlap ? "overlap" : error ? "attention" : draft ? "fix" : "idle") }}
       >
         {mounted && <iframe
           key={reloads}

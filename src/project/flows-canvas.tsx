@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Wand2, ArrowUpRight, CornerDownRight, Flag, FileCode2, Monitor, Smartphone, Tablet, X } from "lucide-react"
 import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { MovedBar, startDrag, useOffsets, useOverlaps, type Offset } from "@/canvas/move"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
@@ -51,6 +52,16 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
+  // screens moved by hand, and which end up on top of another
+  const moves = useOffsets(`${project.manifest.id}:flows`)
+  const overlapping = useOverlaps(worldRef, `${JSON.stringify(moves.offsets)}|${vpId}`)
+  const drag = (k: string) => (e: React.PointerEvent) => startDrag(e, view.z, moves.offsets[k], (o) => moves.set(k, o), moves.commit)
+  const titleOfKey = (k: string) => {
+    const [fid, sid] = k.split("/")
+    const f = project.flows.find((x) => x.id === fid)
+    const sc = f?.screens.find((x) => x.id === sid)
+    return sc ? `${sc.title} (${f!.title})` : k
+  }
   const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
   const [checks, setChecks] = useChecksShown("flows")
   const showA11y = checks.components
@@ -165,7 +176,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               fixes={fixes}
               index={i + 1}
               flow={f}
-              {...{ project, vp, theme, zoom: view.z, selected, showA11y, showLogic: checks.logic, states: shownStates, report, pinned, entries, open, priorities, logicOf }}
+              {...{ project, vp, theme, zoom: view.z, selected, showA11y, showLogic: checks.logic, offsets: moves.offsets, drag, overlapOf: (k: string) => overlapping.get(k)?.map(titleOfKey), states: shownStates, report, pinned, entries, open, priorities, logicOf }}
               onSelect={setSelected}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
@@ -189,6 +200,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         </div>
       </Canvas>
 
+      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? 284 : 12} />
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="flows" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
 
       <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
@@ -275,6 +287,9 @@ type RowProps = {
   selected: string | null
   showA11y: boolean
   showLogic: boolean
+  offsets: Record<string, Offset>
+  drag: (k: string) => (e: React.PointerEvent) => void
+  overlapOf: (k: string) => string[] | undefined
   states: Record<string, ScreenState>
   report: (k: string, s: ScreenState) => void
   pinned: Pinned | null
@@ -288,7 +303,7 @@ type RowProps = {
   logicOf: (k: string) => LogicFinding[] | undefined
 }
 
-function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, showLogic, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
+function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, showLogic, offsets, drag, overlapOf, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
@@ -333,6 +348,9 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
                   step={i + 1}
                   chips={<><PriorityChip p={priorities[k]} />{showLogic && <LogicChip findings={logicOf(k)} />}</>}
                   selected={selected === k}
+                  offset={offsets[k]}
+                  onDrag={drag(k)}
+                  overlap={overlapOf(k)}
                   state={states[k] ?? {}}
                   report={(st) => report(k, st)}
                   pinned={pinned?.key === k ? pinned : null}

@@ -9,6 +9,7 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, ScreenControls, Viewport } from "./types"
 import { SELECT, frameOutline } from "./project-frame"
+import type { Offset } from "@/canvas/move"
 import { useDecisions, useDispositions } from "./decisions"
 import { draftVersions, listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
@@ -51,11 +52,16 @@ export type ScreenFrameProps = {
   onSelect: () => void
   onFocus: () => void
   onLocated: (d: { chain: Located[]; label: string; open: boolean }) => void
+  /** Where the screen was moved to, from where the canvas laid it out (User flows; the Map moves its boxes). */
+  offset?: Offset
+  onDrag?: (e: React.PointerEvent) => void
+  /** The frames this one is on top of: drawn red. */
+  overlap?: string[]
   /** False keeps the screen a title card (zoomed far out): it loads once this is true and it is near the view. */
   canMount?: boolean
 }
 
-export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, zoom, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true }: ScreenFrameProps) {
+export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, zoom, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true, offset, onDrag, overlap }: ScreenFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const ref = useRef<HTMLIFrameElement>(null)
   // Screens load when they come near the viewport, a few at a time: thirty copies of the app at once is a lot.
@@ -114,7 +120,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   const a = state.a11y
   const k = labelScale(zoom)
   return (
-    <div data-frame={frameKey} data-fit={frameKey} className="relative" style={{ width: vp.w }} onPointerDown={onSelect}>
+    <div data-frame={frameKey} data-fit={frameKey} className="relative" style={{ width: vp.w, left: offset?.x, top: offset?.y }} onPointerDown={(e) => (onSelect(), onDrag?.(e))} title={overlap?.length ? `On top of ${overlap.join(", ")}: move it apart` : undefined}>
       <div className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2" style={{ width: Math.max(vp.w / k, 640), transform: `scale(${k})` }} onDoubleClick={onFocus} title="Double-click to zoom to this screen">
         {selected && (
           <div className="mb-1.5 w-full" onPointerDown={(e) => e.stopPropagation()}>
@@ -164,7 +170,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these approved fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
         {component && <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{component}</span>}
       </div>
-      <div ref={box} className="relative overflow-hidden" style={{ width: vp.w, height: vp.h, ...frameOutline(selected, failed || state.error ? "attention" : "idle") }}>
+      <div ref={box} className="relative overflow-hidden" style={{ width: vp.w, height: vp.h, ...frameOutline(selected, overlap?.length ? "overlap" : failed || state.error ? "attention" : "idle") }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out
