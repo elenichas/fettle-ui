@@ -28,6 +28,8 @@ const buttonVariants = cva(
         "danger-ghost": "text-muted-foreground hover:bg-danger/10 hover:text-danger",
         /** something to look at (an export that is out of date) */
         attention: "border border-warning/40 bg-card hover:bg-warning/10",
+        /** a value field in the Edit tab, like a design tool's */
+        field: "rounded-xs border border-transparent bg-muted/70 font-normal hover:border-border aria-expanded:border-selection",
         /** done (approved) */
         success: "bg-success text-on-status hover:bg-success/90",
       },

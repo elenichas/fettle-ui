@@ -208,7 +208,7 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
   return (
     <div>
       <div className="flex items-center gap-1">
-        <Button variant="outline" size="compact" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("bg-muted/70 min-w-0 rounded-xs border-transparent px-1.5 hover:border-border focus-within:border-selection focus-within:bg-background", "flex-1 cursor-pointer text-left", open && "border-selection")} title={`${label}: choose a colour`}>
+        <Button variant="field" size="compact" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="min-w-0 flex-1 justify-start px-1.5" title={`${label}: choose a colour`}>
           <span className="size-4 shrink-0 rounded-xs border border-foreground/10" style={{ background: hex ?? checker }} />
           <span className="min-w-0 flex-1 truncate text-xs">{state.kind === "none" ? "None" : state.kind === "theme" ? state.name : hex?.slice(1).toUpperCase()}</span>
           <span
@@ -407,7 +407,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
           <Num icon={<Scaling className="size-3" />} title="Scale (%)" suffix="%" value={Math.round(scale * 100)} min={1} onCommit={(n) => set({ scale: n === 100 ? null : String(n / 100) })} />
           <Num icon={<Radius className="size-3" />} title="Corner radius (px; 999 is full)" value={radius !== null && radius >= 999 ? 999 : radius} min={0} onCommit={(n) => set({ "border-radius": `${n}px` })} />
           <Select value="" onValueChange={(v) => fromSelect(v) && set({ "border-radius": `${fromSelect(v)}px` })}>
-            <SelectTrigger size="sm" aria-label="Corner radius from the theme" title="The theme's radii" className={cn(field, "text-muted-foreground text-xs outline-none", "data-[size=sm]:h-7")}>
+            <SelectTrigger size="compact" variant="field" aria-label="Corner radius from the theme" title="The theme's radii" className="text-xs">
               <SelectValue placeholder="Theme radii…" />
             </SelectTrigger>
             <SelectContent>
@@ -495,7 +495,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
           )}
           <div className="grid grid-cols-2 gap-1.5">
             <Select value={toSelect(cs["font-weight"])} onValueChange={(v) => set({ "font-weight": fromSelect(v) })}>
-              <SelectTrigger size="sm" aria-label="Weight" className={cn(field, "text-xs outline-none", "data-[size=sm]:h-7")}>
+              <SelectTrigger size="compact" variant="field" aria-label="Weight" className="w-full text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -509,7 +509,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
             <div className="flex gap-1">
               <Num label="Aa" title="Font size (px)" value={num(cs["font-size"])} min={1} onCommit={(n) => set({ "font-size": `${n}px` })} className="flex-1" />
               <Select value="" onValueChange={(v) => fromSelect(v) && set({ "font-size": `${fromSelect(v)}px` })}>
-                <SelectTrigger size="sm" aria-label="Font size from the type scale" title="The type scale" className={cn(field, "w-7 px-0 text-transparent outline-none", "data-[size=sm]:h-7")}>
+                <SelectTrigger size="compact" variant="field" aria-label="Font size from the type scale" title="The type scale" className="w-7 justify-center px-0 *:data-[slot=select-value]:hidden">
                   <SelectValue placeholder="Scale" />
                 </SelectTrigger>
                 <SelectContent>

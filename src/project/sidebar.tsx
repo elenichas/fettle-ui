@@ -202,12 +202,12 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
 
 export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <Button variant="ghost" size="icon-sm"
+    <Button variant="quiet" size="icon-sm"
       aria-label="Canvases"
       aria-expanded={open}
+      aria-pressed={open}
       tooltip={open ? "Hide the canvases" : "Show the canvases"}
       onClick={onToggle}
-      className={cn("", open ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
     >
       <PanelLeft />
     </Button>

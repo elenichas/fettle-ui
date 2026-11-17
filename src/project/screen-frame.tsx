@@ -133,11 +133,11 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
                   return (
                     <span key={`${c.name}${i}`} className="flex items-center gap-1">
                       {i > 0 && <span className="text-muted-foreground text-xs">in</span>}
-                      <Button variant="ghost" size="compact"
+                      <Button variant={!has ? "outline" : i === 0 ? "default" : "secondary"} size="compact"
                         disabled={!has}
                         onClick={() => open(c.name)}
                         title={has ? `Open ${c.name} on the Components canvas` : `${c.file}:${c.line} · not on the Components canvas`}
-                        className={cn("rounded-full text-xs", has ? (i === 0 ? "bg-selection text-on-status" : "bg-accent hover:bg-muted") : "text-muted-foreground border border-dashed")}
+                        className={cn("rounded-full", !has && "border-dashed")}
                       >
                         {c.name}
                         {c.library && <span className="opacity-70">· library</span>}
