@@ -12,6 +12,7 @@ import { repoApi, type RepoChange, type SendInfo, type SendRecord } from "./draf
 import { OPEN_SEND, useOutbox } from "./outbox"
 import { useDecisions } from "./decisions"
 import { useWorkspace, workspaceApi } from "./workspace"
+import { Button } from "@/components/ui/button"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -168,10 +169,10 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", count ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("gap-1.5 px-2", count ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} <span className="max-xl:sr-only">Send to repo</span>
         {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
-      </button>
+      </Button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-below-toolbar w-120 max-w-viewport flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
           <header className="border-b px-3.5 py-3">
@@ -213,9 +214,9 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                         <span className="min-w-0 flex-1 truncate">
                                           {c.title} · {c.swapped} place{c.swapped === 1 ? "" : "s"}
                                         </span>
-                                        <button onClick={() => void workspaceApi.undo(id, c.id)} className="hover:bg-accent hover:text-foreground flex h-6 shrink-0 items-center gap-1 rounded px-1 text-xs" title="Undo this change on the canvas">
+                                        <Button variant="ghost" size="xs" onClick={() => void workspaceApi.undo(id, c.id)} className="gap-1 px-1 text-xs" title="Undo this change on the canvas">
                                           <Undo2 className="size-3" /> Undo
-                                        </button>
+                                        </Button>
                                       </li>
                                     ))}
                                   </ul>
@@ -226,9 +227,9 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                 {!usable(r) && <span className="block text-warning">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
                               </span>
                               {r.group !== "theme" && (
-                                <button onClick={() => void discard([r])} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs" title="Discard this change: it goes back to what the repo has">
+                                <Button variant="ghost" size="compact" onClick={() => void discard([r])} className="text-muted-foreground gap-1 px-1.5 text-xs" title="Discard this change: it goes back to what the repo has">
                                   <Trash2 className="size-3.5" /> Discard
-                                </button>
+                                </Button>
                               )}
                             </li>
                           ))}
@@ -263,9 +264,9 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                         className="focus-visible:ring-ring h-8 w-full rounded-md border bg-transparent px-2 font-mono text-xs outline-none focus-visible:ring-2"
                       />
                     </label>
-                    <button onClick={send} disabled={busy || !chosen.length} className="bg-primary text-primary-foreground flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-ui font-medium disabled:opacity-50">
+                    <Button onClick={send} disabled={busy || !chosen.length} className="w-full gap-1.5 text-ui">
                       {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitPullRequest className="size-3.5" />} Open branch and send {chosen.length} change{chosen.length === 1 ? "" : "s"}
-                    </button>
+                    </Button>
                     <p className="text-muted-foreground text-xs leading-snug">
                       Makes the branch from {info?.watch ?? "main"} in a worktree of its own (your clone is not touched), one commit per change, runs the repo&apos;s checks, then {info?.remote ? `pushes it to ${remote}${info.gh ? " and opens one pull request" : "; you open the pull request"}` : "keeps it local: the repo has no remote"}.
                       {chosen.some((r) => ai[r.key]) ? " Changes marked AI are written by Claude Code on this machine (listed under AI activity)." : ""}

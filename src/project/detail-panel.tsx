@@ -21,6 +21,7 @@ import type { RoutingInfo } from "./panel-checks"
 import { VariantsTab } from "./variants-panel"
 import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "./merges"
 import { openMerge } from "./duplicate-merge"
+import { Button } from "@/components/ui/button"
 
 /** The panel's tabs: what the canvas found, the fixes, and changing it yourself. */
 export type PanelTab = "checks" | "actions" | "edit" | "variants"
@@ -182,9 +183,9 @@ export function DetailPanel(p: Props) {
               </p>
             )}
           </div>
-          <button onClick={p.onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+          <Button variant="ghost" size="icon-sm" onClick={p.onClose} aria-label="Close details" className="text-muted-foreground">
             <X className="size-4" />
-          </button>
+          </Button>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} checked={!!(fixed ? a11y?.draft : a11y?.current)} />
@@ -226,9 +227,9 @@ export function DetailPanel(p: Props) {
               <span className="min-w-0 flex-1">
                 {p.merges[pair.id] ? <>Merged: <b>{mergeLabel(p.merges[pair.id])}</b>, waiting in Send to repo.</> : <>{pair.a.name} and {pair.b.name} are duplicates: the same props, written twice.</>}
               </span>
-              <button onClick={() => openMerge(pair.id)} className="hover:bg-accent flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 text-xs font-medium">
+              <Button variant="outline" size="compact" onClick={() => openMerge(pair.id)} className="gap-1.5 px-2 text-xs">
                 <Layers className="size-3.5" /> {p.merges[pair.id] ? "See the merge" : "Merge duplicates…"}
-              </button>
+              </Button>
             </div>
           )}
           <ChecksTab

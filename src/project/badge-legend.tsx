@@ -8,6 +8,7 @@ import { ChevronDown, Info } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BadgeView, type Badge, type Tone } from "./badges"
 import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 /** One badge: its chip, a few words, and the full meaning on hover. */
 type Row = { b: Badge; short: string; /** the merge chip: outlined, says what went into what */ merge?: boolean }
@@ -73,9 +74,9 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
             <Info className="text-muted-foreground size-4" />
             <h2 className="text-sm font-semibold">Badges</h2>
             <span className="text-muted-foreground text-xs">Hover one for the full meaning</span>
-            <button onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground hover:bg-accent hover:text-foreground ml-auto flex size-7 items-center justify-center rounded-md">
+            <Button variant="ghost" size="icon-compact" onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground ml-auto">
               <ChevronDown className="size-4" />
-            </button>
+            </Button>
           </header>
           <div className="divide-y">
             {GROUPS.map((g) => (
@@ -102,14 +103,14 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
           </div>
         </section>
       ) : (
-        <button onClick={() => setOpen(true)} className="bg-background/90 hover:bg-accent flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium shadow-sm backdrop-blur" title="What the badges mean">
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="bg-background/90 gap-1.5 rounded-xl px-2.5 text-xs backdrop-blur" title="What the badges mean">
           <span className="flex -space-x-0.5" aria-hidden>
             {(["bg-primary", "bg-success", "bg-danger", "bg-info", "bg-muted-foreground/40"] as const).map((c) => (
               <span key={c} className={cn("ring-background size-2.5 rounded-full ring-2", c)} />
             ))}
           </span>
           Badges
-        </button>
+        </Button>
       )}
     </div>
   )

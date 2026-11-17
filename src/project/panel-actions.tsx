@@ -14,6 +14,7 @@ import { openSend } from "./outbox"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
 import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
+import { Button } from "@/components/ui/button"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -99,9 +100,9 @@ export function ActionsTab(p: Props) {
             )}
             <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1 text-xs leading-snug">
               Rather change it yourself?
-              <button onClick={p.openEditor} className="text-foreground inline-flex items-center gap-1 font-medium underline underline-offset-2">
+              <Button variant="link" size="inline" onClick={p.openEditor} className="text-foreground gap-1 underline underline-offset-2">
                 <PenTool className="size-3" /> Use the Edit tab
-              </button>
+              </Button>
               <span>: size, text, colours, borders, checked as you go.</span>
             </p>
             {tool && tool !== "manual" && (
@@ -196,13 +197,13 @@ function AutofixResult(p: Props) {
       {!!left?.issues && <p className="mt-2 text-warning">Rules cannot fix the rest. Use AI fix, or change it yourself in the Edit tab.</p>}
       <div className="mt-2 flex items-start gap-2">
         <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
-        <button
+        <Button variant="outline" size="compact"
           onClick={() => openFixGuide([...new Set(r.changes.map((c) => c.policy).filter((x): x is string => !!x))])}
-          className="hover:bg-accent flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium"
+          className="gap-1 px-2 text-xs"
           title="Open the Fix guide at the policies these changes followed"
         >
           <BookOpenCheck className="size-3.5" /> Open policies
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -240,24 +241,24 @@ function Versions(p: Props) {
         {h.versions.map((v, i) => (
           <li key={i} className="flex items-center gap-1">
             {i > 0 && <span className="text-muted-foreground text-xs">→</span>}
-            <button
+            <Button variant="outline" size="xs"
               onClick={() => go({ action: "goto", to: i })}
               aria-current={i === h.index ? "step" : undefined}
               title={`${v.label} · ${new Date(v.at).toLocaleString()}`}
-              className={cn("rounded-full border px-2 py-0.5 text-xs", i === h.index ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent", i > h.index && "opacity-50")}
+              className={cn("rounded-full text-xs", i === h.index ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent", i > h.index && "opacity-50")}
             >
               {v.label}
-            </button>
+            </Button>
           </li>
         ))}
       </ol>
       <span className="ml-auto flex gap-1">
-        <button disabled={h.index <= 0} onClick={() => go({ action: "undo" })} title="Undo the last fix" aria-label="Undo" className="hover:bg-accent flex size-7 items-center justify-center rounded-md border disabled:opacity-40">
+        <Button variant="outline" size="icon-compact" disabled={h.index <= 0} onClick={() => go({ action: "undo" })} tooltip="Undo the last fix" aria-label="Undo">
           <Undo2 className="size-3.5" />
-        </button>
-        <button disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} title="Redo" aria-label="Redo" className="hover:bg-accent flex size-7 items-center justify-center rounded-md border disabled:opacity-40">
+        </Button>
+        <Button variant="outline" size="icon-compact" disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} tooltip="Redo" aria-label="Redo">
           <Redo2 className="size-3.5" />
-        </button>
+        </Button>
       </span>
     </div>
   )
@@ -384,9 +385,9 @@ function RepoSection(p: Props) {
             </Btn>
           </div>
           {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
-          <button onClick={copy} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs underline underline-offset-2">
+          <Button variant="link" size="inline" onClick={copy} className="text-muted-foreground gap-1 text-xs underline underline-offset-2">
             {copied ? <Check className="size-3" /> : <ClipboardCopy className="size-3" />} Copy a brief instead, for someone else to make the change
-          </button>
+          </Button>
         </>
       )}
     </section>
@@ -501,9 +502,9 @@ function Instruct(p: Props) {
   const findings = openNow(p)
   if (!open)
     return (
-      <button onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="text-muted-foreground hover:text-foreground mt-2 text-xs underline underline-offset-2">
+      <Button variant="link" size="inline" onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="text-muted-foreground mt-2 text-xs underline underline-offset-2">
         Or change it in the repo with written instructions
-      </button>
+      </Button>
     )
   const go = () => {
     setErr(null)

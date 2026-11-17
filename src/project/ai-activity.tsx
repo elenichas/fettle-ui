@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 type Call = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine"; what: string; ok: boolean; ms: number; error?: string }
 const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI fix", apply: "Send to repo", repair: "Repair after checks", combine: "Combine branches" }
@@ -33,10 +34,10 @@ export function AiActivity({ project }: { project: string }) {
   const n = data.calls.length
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="What AI did for this project">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("gap-1.5 px-2", open ? "bg-accent" : "hover:bg-accent")} title="What AI did for this project">
         <Sparkles className={cn("size-4", data.available ? "text-primary" : "text-muted-foreground")} /> <span className="max-2xl:sr-only">AI</span>
         <span className="text-muted-foreground tabular-nums">{n}</span>
-      </button>
+      </Button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-104 max-w-viewport whitespace-normal rounded-xl border p-3 text-sm shadow-lg">
           <p className="font-medium">AI activity</p>

@@ -38,6 +38,7 @@ import { storageKey } from "@/lib/storage"
 import { CanvasShell, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, PANEL_EDGE, PANEL_WIDTH, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
+import { Button } from "@/components/ui/button"
 
 /** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
 const NO_EDITS: ManualEdit[] = []
@@ -700,7 +701,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           {!isoEntry && !shownSections.length && (
             <p className="text-muted-foreground max-w-5xl text-4xl">
               Nothing on this page is “{SHOWS.find((s) => s.id === show)?.label}”{onlyMain ? " (showing only what is in main)" : ""}.{" "}
-              <button onClick={() => setShow("all")} className="underline underline-offset-4">Show all</button>
+              <Button variant="link" size="inline" onClick={() => setShow("all")} className="underline underline-offset-4">Show all</Button>
             </p>
           )}
           {/* sections flow like words: short ones (a file with two components) sit side by side, a long one takes a row */}
@@ -803,9 +804,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           <nav aria-label="Where you are" className="bg-background pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1.5 text-sm shadow-md">
             {focusFrom && (
               <>
-                <button onClick={() => openScreen(focusFrom.key)} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 font-medium" title="Back to this screen on the User flows canvas">
+                <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} className="gap-1.5 px-2" title="Back to this screen on the User flows canvas">
                   <ArrowLeft className="size-4" /> {focusFrom.title}
-                </button>
+                </Button>
                 <ChevronRight className="text-muted-foreground size-4" />
               </>
             )}
@@ -815,21 +816,21 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               return (
                 <span key={id} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight className="text-muted-foreground size-4" />}
-                  <button disabled={last} onClick={() => openEntry(id)} className={cn("h-8 rounded-md px-2 font-medium", last ? "bg-selection/10 text-selection" : "hover:bg-accent")}>
+                  <Button variant="ghost" size="sm" disabled={last} onClick={() => openEntry(id)} className={cn("px-2", last ? "bg-selection/10 text-selection" : "hover:bg-accent")}>
                     {e?.title ?? id}
-                  </button>
+                  </Button>
                 </span>
               )
             })}
             <span className="bg-border mx-1 h-5 w-px" />
             {focusFrom && drafts.has(draftKey(isolate[0])) && (
-              <button onClick={() => openScreen(focusFrom.key)} className="flex h-8 items-center gap-1.5 rounded-md bg-success px-2.5 font-medium text-on-status" title="The screen renders with the fix">
+              <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} className="gap-1.5 bg-success px-2.5 text-on-status" title="The screen renders with the fix">
                 See it on the screen <ArrowUpRight className="size-4" />
-              </button>
+              </Button>
             )}
-            <button onClick={showAll} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-8 items-center gap-1.5 rounded-md px-2" title="Leave this focused view">
+            <Button variant="ghost" size="sm" onClick={showAll} className="text-muted-foreground gap-1.5 px-2" title="Leave this focused view">
               <LayoutGrid className="size-4" /> Show all components
-            </button>
+            </Button>
           </nav>
         </div>
       )}
@@ -902,9 +903,9 @@ function ToolHint({ onExit }: { onExit: () => void }) {
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
         <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>
-        <button onClick={onExit} className="bg-background text-foreground hover:bg-accent shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium">
+        <Button variant="outline" size="xs" onClick={onExit} className="text-foreground rounded-full text-xs">
           Done
-        </button>
+        </Button>
       </div>
     </div>
   )

@@ -20,6 +20,7 @@ import { componentPages } from "./pages"
 import { canvasBusy, whenIdle } from "./frame-queue"
 import { foundOn, rememberFound } from "./project-frame"
 import { setPending } from "./pending"
+import { Button } from "@/components/ui/button"
 
 const AT_ONCE = 4
 const PHONE = { w: 390, h: 844 }
@@ -255,9 +256,9 @@ export function BackgroundChecks({ project }: { project: Project }) {
             <span title={progress.failed.join(", ")}>
               {progress.failed.length} background check{progress.failed.length === 1 ? "" : "s"} could not be saved, so {progress.failed.length === 1 ? "it does" : "they do"} not count yet
             </span>
-            <button onClick={() => setRound((n) => n + 1)} className="rounded-md border border-warning/40 bg-card px-1.5 font-medium hover:bg-warning/10">
+            <Button variant="outline" size="xs" onClick={() => setRound((n) => n + 1)} className="border-warning/40 hover:bg-warning/10">
               Retry
-            </button>
+            </Button>
           </div>
         </Notice>
       )}

@@ -8,6 +8,7 @@ import { ListTodo, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Entry } from "./types"
 import { PENDING, STATUS, WAITING, nextStep, type Status } from "./review-model"
+import { Button } from "@/components/ui/button"
 
 export type Row = { entry: Entry; status: Status; page: string }
 
@@ -51,10 +52,10 @@ export function WorkList({ rows, open: openEntry }: { rows: Row[]; open: (id: st
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Everything waiting on you, and search (press /)">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-1.5 px-2" title="Everything waiting on you, and search (press /)">
         <ListTodo className="size-4" /> To do
         <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", todo.length ? "bg-danger text-on-status" : "bg-muted text-muted-foreground")}>{todo.length}</span>
-      </button>
+      </Button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[70vh] w-120 max-w-viewport whitespace-normal flex-col rounded-xl border shadow-lg">
           <div className="flex items-center gap-2 border-b p-2">

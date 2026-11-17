@@ -5,6 +5,7 @@ import { useOnboarding } from "./onboarding-status"
 import { pendingFor, usePending } from "./pending"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 /** The canvases nested in a project. */
 export type CanvasId = "overview" | "components" | "audit" | "flows" | "map"
@@ -87,7 +88,7 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
   return (
     <div ref={own} role="tablist" aria-label="Canvas" onKeyDown={(e) => ((refocus = /^(Arrow|Home$|End$)/.test(e.key)), tabKeys(e))} className="bg-muted flex items-center rounded-lg p-0.5">
       {list.map((c) => (
-        <button
+        <Button variant="ghost" size="compact"
           key={c.id}
           role="tab"
           aria-selected={c.id === current}
@@ -96,7 +97,7 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
           onClick={() => !c.pending && set(c.id)}
           title={tabTitle(c)}
           className={cn(
-            "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+            "gap-1.5 px-2.5",
             c.pending ? "text-muted-foreground/60 cursor-default" : c.id === current ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -105,7 +106,7 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
           <span className="max-sm:sr-only">{c.label}</span>
           {c.pending && <span className="sr-only"> (not ready yet)</span>}
           <BusyMark c={c} />
-        </button>
+        </Button>
       ))}
     </div>
   )

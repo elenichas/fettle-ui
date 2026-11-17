@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 import { PresenceBar, PresenceLayer } from "./presence"
 import { Notices } from "./notice"
 import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 export type View = { x: number; y: number; z: number }
 export const MIN_Z = 0.06
@@ -99,14 +100,14 @@ export function WheelModeButton() {
   const mode = useWheelMode()
   const label = mode === "zoom" ? "Scrolling zooms (for a mouse wheel). Press to pan with scrolling instead (for a trackpad)." : "Scrolling pans (for a trackpad). Press to zoom with scrolling instead (for a mouse wheel)."
   return (
-    <button
+    <Button variant="ghost" size="icon-sm"
       aria-label={mode === "zoom" ? "Scroll to zoom" : "Scroll to pan"}
-      title={label}
+      tooltip={label}
       onClick={() => setWheelMode(mode === "zoom" ? "pan" : "zoom")}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4"
+      className="text-muted-foreground"
     >
       {mode === "zoom" ? <Mouse /> : <Hand />}
-    </button>
+    </Button>
   )
 }
 

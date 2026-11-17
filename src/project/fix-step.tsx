@@ -12,6 +12,7 @@ import type { DecisionRecord } from "./decisions"
 import { autofix, type AutofixJob } from "./draft-api"
 import { needsRedesign, openFindings, type FixType, type Status } from "./review-model"
 import type { ManualEdit } from "./manual"
+import { Button } from "@/components/ui/button"
 
 export const MAX_ATTEMPTS = 3
 
@@ -31,10 +32,10 @@ export type FixProps = {
 }
 
 export const Btn = ({ primary, danger, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; danger?: boolean }) => (
-  <button
+  <Button variant="ghost" size="sm"
     {...props}
     className={cn(
-      "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium transition-colors disabled:opacity-40",
+      "gap-1.5 px-2.5 text-ui",
       primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : danger ? "text-destructive hover:bg-destructive/10" : "hover:bg-accent border",
       className,
     )}

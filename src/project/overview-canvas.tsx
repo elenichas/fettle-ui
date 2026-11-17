@@ -20,6 +20,7 @@ import { duplicatePairs } from "./merges"
 import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
+import { Button } from "@/components/ui/button"
 
 type Props = { project: Project; setCanvas: (c: CanvasId) => void }
 type Result = { viewports?: string[]; themes?: string[]; issues?: number; unseen?: boolean; findings?: Array<{ check: string; level: string }> }
@@ -141,9 +142,9 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               <span className="text-muted-foreground block text-ui leading-snug">{next.detail}</span>
             </span>
             {next.to !== "none" && next.to !== "setup" && (
-              <button onClick={go} className="bg-primary text-primary-foreground flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
+              <Button onClick={go} className="gap-1.5 px-3">
                 {next.to === "audit" ? "Open the Audit" : next.to === "components" ? "Show the drafts" : "Open Components"} <ArrowRight className="size-4" />
-              </button>
+              </Button>
             )}
           </section>
 
@@ -227,9 +228,9 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                       <span className="text-muted-foreground shrink-0 text-xs">Waiting in Send to repo (Components canvas)</span>
                     ) : (
                       (!cleanup || cleanup.state === "error") && (
-                        <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
+                        <Button variant="outline" size="sm" onClick={removeUnused} disabled={removing === ""} className="gap-1.5 px-2.5" title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
                           <Trash2 className="size-3.5" /> Add removal to Send to repo
-                        </button>
+                        </Button>
                       )
                     )}
                   </li>

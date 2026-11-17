@@ -10,6 +10,7 @@ import { draftKey, type Project } from "@/projects"
 import type { AuditIssue } from "./audit"
 import { autofix, autofixCodeApi } from "./draft-api"
 import { AutofixTheme } from "./theme-align-panel"
+import { Button } from "@/components/ui/button"
 
 /** drafted: the rules changed what this pattern is about; other: they changed other things in it, not this; nothing: no change at all. */
 type Outcome = { entry: string; title: string; result: "drafted" | "other" | "nothing" | "skipped" | "failed"; why?: string }
@@ -79,23 +80,23 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const Icon = by === "autofix" ? Wand2 : Sparkles
   return (
     <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-xs">
-      {(todo.length > 0 || running) && <button
+      {(todo.length > 0 || running) && <Button variant="outline" size="compact"
         onClick={(e) => (e.stopPropagation(), void start(route === "autofix" ? "autofix" : "ai"))}
         disabled={running || !todo.length}
-        className="flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 font-medium hover:bg-muted/50 disabled:opacity-50"
+        className="gap-1.5 px-2 hover:bg-muted/50"
         title={route === "autofix" ? "The rules fix each one the same way, following the project's policies. Each one waits in Send to repo, where you can discard it." : "Claude drafts a fix for each one, two at a time, following the project's policies. Each one waits in Send to repo, where you can discard it."}
       >
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Icon className="size-3.5" />}
         {running ? `${by === "autofix" ? "Fettling" : "AI fixing"} ${Math.min(outcomes.length + 1, (aiList.current ?? todo).length)} of ${(aiList.current ?? todo).length}…` : `${route === "autofix" ? "Autofix" : "AI fix"}${issues.length > 1 ? ` all ${todo.length}` : ""}`}
-      </button>}
+      </Button>}
       {left.length > 0 && (
-        <button
+        <Button variant="outline" size="compact"
           onClick={(e) => (e.stopPropagation(), (aiList.current = left), void start("ai"))}
-          className="flex h-7 items-center gap-1.5 rounded-md border bg-card px-2 font-medium hover:bg-muted/50"
+          className="gap-1.5 px-2 hover:bg-muted/50"
           title="Claude drafts a fix for each component the rules could not change, two at a time. Each one waits in Send to repo, where you can discard it."
         >
           <Sparkles className="size-3.5" /> AI fix the {left.length} left
-        </button>
+        </Button>
       )}
       {!todo.length && !outcomes.length && issues.length > 1 && <span className="text-muted-foreground">Every component here has a fix under way.</span>}
 

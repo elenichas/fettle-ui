@@ -17,6 +17,14 @@ const badgeVariants = cva(
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
+        /* Fettle UI's tones (src/lib/tones.ts): a tint and coloured text */
+        danger: "bg-danger/10 text-danger",
+        warning: "bg-warning/12 text-warning",
+        success: "bg-success/10 text-success",
+        info: "bg-info/10 text-info",
+        brand: "bg-primary/10 text-primary",
+        incoming: "bg-incoming/10 text-incoming",
+        neutral: "bg-muted text-muted-foreground",
       },
     },
     defaultVariants: {

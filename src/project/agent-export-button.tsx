@@ -6,6 +6,7 @@ import { buildAgentExport } from "./agent-export"
 import { screenGraph } from "./map"
 import type { Audit } from "./audit-data"
 import { useStoreStatus, type StoreProblem } from "./store"
+import { Button } from "@/components/ui/button"
 
 /**
  * Export for agents: writes the audit as files (exports/<id>/agent/ is always the latest; each export is also kept as
@@ -64,9 +65,9 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   const when = (v: string) => new Date(v.replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, "T$1:$2:$3.$4Z")).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => void run()} disabled={state?.busy} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium disabled:opacity-50", "hover:bg-accent border")} title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
+      <Button variant="ghost" size="sm" onClick={() => void run()} disabled={state?.busy} className={cn("gap-1.5 px-2.5", "hover:bg-accent border")} title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
         {state?.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />} Export for agents
-      </button>
+      </Button>
       {state && !state.busy && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-96 max-w-viewport whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
           {state.unsaved ? (
@@ -78,13 +79,13 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
               <p className="text-muted-foreground mt-2 text-xs leading-snug">An export is what others act on, so it is made from what the project has saved. Retry the save (bottom of the screen), or export what this browser shows, marked as not saved.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {state.unsaved.map((p) => (
-                  <button key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="bg-primary text-primary-foreground h-8 rounded-md px-2.5 text-ui font-medium">
+                  <Button size="sm" key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="px-2.5 text-ui">
                     {state.unsaved!.length > 1 ? `Retry saving ${p.key}` : "Retry saving"}
-                  </button>
+                  </Button>
                 ))}
-                <button onClick={() => void run(true)} className="hover:bg-accent h-8 rounded-md border px-2.5 text-ui font-medium">
+                <Button variant="outline" size="sm" onClick={() => void run(true)} className="px-2.5 text-ui">
                   Export anyway, marked unsaved
-                </button>
+                </Button>
               </div>
             </div>
           ) : state.error ? (
@@ -116,16 +117,16 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
               })()}
               <div className="bg-muted mt-2 flex items-center gap-2 rounded-md px-2 py-1.5">
                 <code className="min-w-0 flex-1 truncate text-xs" title={state.dir}>{state.dir}</code>
-                <button
+                <Button variant="ghost" size="xs"
                   onClick={async () => {
                     await navigator.clipboard.writeText(state.dir ?? "")
                     setCopied(true)
                     setTimeout(() => setCopied(false), 1500)
                   }}
-                  className="hover:bg-background flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-xs font-medium"
+                  className="hover:bg-background gap-1 px-1.5 text-xs"
                 >
                   {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy"}
-                </button>
+                </Button>
               </div>
               {state.version && (
                 <a href={download(state.version)} download className="hover:bg-accent mt-2 flex h-8 items-center justify-center gap-1.5 rounded-md border text-ui font-medium">

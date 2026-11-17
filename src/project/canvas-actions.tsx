@@ -12,6 +12,7 @@ import { placeable, suggestPlacement, targets, type Placements } from "./placeme
 import type { Decisions } from "./decisions"
 import type { FixType } from "./review-model"
 import type { PanelTab } from "./detail-panel"
+import { Button } from "@/components/ui/button"
 
 type Props = {
   project: Project
@@ -32,7 +33,6 @@ type Props = {
   failing?: number
 }
 
-const pill = "flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
 
 export function CanvasActions({ entry, selection, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
   const d = decisions.get(entry.id)
@@ -65,19 +65,19 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               </option>
             ))}
           </select>
-          <button onClick={confirmPlace} className={cn(pill, "bg-success text-on-status")}>
+          <Button variant="ghost" size="compact" onClick={confirmPlace} className={cn("gap-1 rounded-full px-2.5 text-xs", "bg-success text-on-status")}>
             <Check className="size-3.5" /> Approve and add
-          </button>
-          <button onClick={() => setPlacing(null)} className={cn(pill, "text-muted-foreground hover:bg-accent")}>
+          </Button>
+          <Button variant="ghost" size="compact" onClick={() => setPlacing(null)} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent")}>
             Cancel
-          </button>
+          </Button>
         </>,
       )
     return bar(
       <>
         {/* on Review, approving accepts a new component into the library; elsewhere a change needs no approval: it waits in Send to repo */}
         {(inReview || !!placement) && (
-          <button
+          <Button variant="ghost" size="compact"
             onClick={() => {
               if (approved) {
                 decisions.set(entry.id, null)
@@ -87,16 +87,16 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
               } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
               else decisions.set(entry.id, approveAs, undefined, undefined, version)
             }}
-            className={cn(pill, "disabled:opacity-40", approved ? "bg-success text-on-status" : "hover:bg-success/5 hover:text-success")}
+            className={cn("gap-1 rounded-full px-2.5 text-xs", "disabled:opacity-40", approved ? "bg-success text-on-status" : "hover:bg-success/5 hover:text-success")}
             title={approved && placement ? "Undo: un-approve and move it back to Review" : approved ? "Approved into the library. Press to undo." : "Approve it into the library"}
           >
             <Check className="size-3.5" /> {approved ? "Approved" : "Approve"}
-          </button>
+          </Button>
         )}
         {approved && inReview && placeable(entry) && !placement && (
-          <button onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn(pill, "bg-primary text-primary-foreground")} title="Move it out of Review onto a library page">
+          <Button variant="ghost" size="compact" onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn("gap-1 rounded-full px-2.5 text-xs", "bg-primary text-primary-foreground")} title="Move it out of Review onto a library page">
             <Layers className="size-3.5" /> Add to library
-          </button>
+          </Button>
         )}
         {placement && (
           <select
@@ -117,21 +117,21 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
           </select>
         )}
         {placement && (
-          <button onClick={() => (placements.unplace(entry.id), decisions.set(entry.id, null))} className={cn(pill, "text-muted-foreground hover:bg-accent")} title="Un-approve and move it back to Review">
+          <Button variant="ghost" size="compact" onClick={() => (placements.unplace(entry.id), decisions.set(entry.id, null))} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent")} title="Un-approve and move it back to Review">
             <Undo2 className="size-3.5" /> Back to review
-          </button>
+          </Button>
         )}
-        <button onClick={() => setPanelTab("actions")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Fix it (Shift-click another component to compare the two)">
+        <Button variant="ghost" size="compact" onClick={() => setPanelTab("actions")} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Fix it (Shift-click another component to compare the two)">
           <Wrench className="size-3.5" /> Fix
-        </button>
-        <button onClick={() => setPanelTab("edit")} className={cn(pill, "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Change it yourself, and measure its spacing: the Edit tab">
+        </Button>
+        <Button variant="ghost" size="compact" onClick={() => setPanelTab("edit")} className={cn("gap-1 rounded-full px-2.5 text-xs", "text-muted-foreground hover:bg-accent hover:text-foreground")} title="Change it yourself, and measure its spacing: the Edit tab">
           <PenTool className="size-3.5" /> Edit
-        </button>
+        </Button>
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />
-        <button onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn(pill, removed ? "bg-danger text-on-status" : "text-muted-foreground hover:bg-danger/5 hover:text-danger")} title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
+        <Button variant="ghost" size="compact" onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className={cn("gap-1 rounded-full px-2.5 text-xs", removed ? "bg-danger text-on-status" : "text-muted-foreground hover:bg-danger/5 hover:text-danger")} title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>
           <Trash2 className="size-3.5" /> {removed ? "Marked for removal" : "Remove"}
-        </button>
+        </Button>
       </>,
     )
   }

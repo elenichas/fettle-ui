@@ -10,6 +10,7 @@ import type { Project } from "@/projects"
 import { Notice } from "./save-status"
 import { useRepoStatus, type RepoStatus } from "./repo-status"
 import { idiomCount, type ScanLint } from "./lint"
+import { Button } from "@/components/ui/button"
 
 export type HealthProblem = {
   id: "packages" | "lint"
@@ -65,13 +66,13 @@ export function healthOf(project: Project, status?: RepoStatus): HealthProblem[]
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button
+    <Button variant="outline" size="xs"
       onClick={() => void navigator.clipboard?.writeText(command).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
-      className="inline-flex items-center gap-1 rounded border border-warning/40 bg-card px-1.5 py-0.5 font-mono text-xs hover:bg-warning/10"
+      className="gap-1 border-warning/40 font-mono text-xs hover:bg-warning/10"
       title="Copy the command"
     >
       {command} {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-    </button>
+    </Button>
   )
 }
 
@@ -123,9 +124,9 @@ export function HealthNotice({ project }: { project: Project }) {
             </span>
           ))}
         </span>
-        <button onClick={() => setClosed(key)} aria-label="Dismiss" className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-warning/10">
+        <Button variant="ghost" size="icon-xs" onClick={() => setClosed(key)} aria-label="Dismiss" className="hover:bg-warning/10">
           <X className="size-4" />
-        </button>
+        </Button>
       </div>
     </Notice>
   )

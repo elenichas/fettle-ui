@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import type { Entry } from "./types"
 import { CLOSE, NEAR, describeDiffs, measurable, type Closest, type Proof } from "./look-proof"
 import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook, outcome, primitiveName, suggest, type ButtonGroup, type Choice, type Consolidation, type RawButton } from "./consolidate"
+import { Button } from "@/components/ui/button"
 
 type Props = {
   project: Project
@@ -160,7 +161,6 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
-  const btn = "flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium hover:bg-accent disabled:opacity-40"
 
   return (
     <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="top-canvas bg-background absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${entry.title} details`}>
@@ -172,9 +172,9 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
             {g.buttons.length} hand-written · {g.looks.length} look{g.looks.length > 1 ? "s" : ""} · {o.decided} decided
           </p>
         </div>
-        <button onClick={onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details" className="text-muted-foreground">
           <X className="size-4" />
-        </button>
+        </Button>
       </header>
 
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
@@ -196,15 +196,15 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
         <section>
           <h3 className={h}>Decide for the whole group</h3>
           <div className="flex flex-wrap gap-1.5">
-            <button className={btn} onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
+            <Button variant="outline" size="sm" className="gap-1.5 px-2.5 text-xs" onClick={() => all((b) => measured(b) ?? suggest(b, g, chosen(policies.choices, "consolidation")))} title="What the project's consolidation policy suggests (toolbar › Fix guide)">
               <Sparkles className="size-3.5" /> Use the suggestions{libMatches ? ` · ${libMatches} have a library match` : ""}
-            </button>
-            <button className={btn} onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1.5 px-2.5 text-xs" onClick={() => all((b) => ({ action: "new", name, variant: lookName(mainLook(b)) }))} title="One new library component; each distinct look becomes a variant, and buttons that look the same share one">
               <Combine className="size-3.5" /> Combine into one new component
-            </button>
-            <button className={btn} disabled={!o.decided} onClick={() => (all(() => null), setConfirmed(false, ""))}>
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1.5 px-2.5 text-xs" disabled={!o.decided} onClick={() => (all(() => null), setConfirmed(false, ""))}>
               <Eraser className="size-3.5" /> Clear
-            </button>
+            </Button>
           </div>
           <label className="mt-2 flex items-center gap-2 text-xs">
             <span className="text-muted-foreground shrink-0">New component name</span>
@@ -261,9 +261,9 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                           <span>
                             Closest in the library: <code className="font-mono">{c.target}</code>, {c.identical ? "identical" : `which changes its ${describeDiffs(c.diffs)}`}.
                           </span>
-                          <button onClick={() => choose({ [key]: { action: "replace", component: c.component, props: c.props } })} className="hover:bg-accent rounded border px-1.5 font-medium">
+                          <Button variant="outline" size="xs" onClick={() => choose({ [key]: { action: "replace", component: c.component, props: c.props } })}>
                             Use it
-                          </button>
+                          </Button>
                         </p>
                       ) : (
                         <p className="text-muted-foreground mt-1 text-xs leading-snug">
@@ -287,17 +287,17 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
           {summary ? `${g.buttons.length} hand-written buttons become: ${summary}.` : "Nothing changes in the repo until you send the plan."}
         </p>
         <div className="flex gap-1.5">
-          <button
+          <Button variant="ghost" size="sm"
             disabled={!o.decided}
             onClick={() => setConfirmed(!confirmed, summary, !o.targets.length && !o.removed)}
-            className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-xs font-medium disabled:opacity-40", confirmed ? "bg-success text-on-status" : "bg-primary text-primary-foreground")}
+            className={cn("flex-1 gap-1.5 text-xs", confirmed ? "bg-success text-on-status" : "bg-primary text-primary-foreground")}
             title="Marks the group as decided. Then add the plan to Send to repo, or copy it here."
           >
             <Check className="size-3.5" /> {confirmed ? "Plan confirmed" : "Confirm plan"}
-          </button>
-          <button disabled={!o.decided} onClick={copy} className={cn(btn, "h-8")}>
+          </Button>
+          <Button variant="outline" size="sm" disabled={!o.decided} onClick={copy} className={cn("gap-1.5 px-2.5 text-xs", "h-8")}>
             {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy brief"}
-          </button>
+          </Button>
         </div>
         {confirmed && !o.targets.length && !o.removed && (
           <p className="rounded-lg border p-2.5 text-xs">Every button stays as it is, so nothing changes in the repo. Problems the live checks find in them are fixed where each button lives.</p>
@@ -331,18 +331,18 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
             ) : queued ? (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1">The plan waits in Send to repo, with your other changes.</span>
-                <button onClick={openSend} className={btn}>
+                <Button variant="outline" size="sm" onClick={openSend} className="gap-1.5 px-2.5 text-xs">
                   <Send className="size-3.5" /> Open Send to repo
-                </button>
-                <button onClick={() => void repoApi.unqueue(project.manifest.id, draftKey(entry.id))} className={btn}>
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void repoApi.unqueue(project.manifest.id, draftKey(entry.id))} className="gap-1.5 px-2.5 text-xs">
                   Take it out
-                </button>
+                </Button>
               </div>
             ) : (
               <>
-                <button onClick={applyPlan} className="bg-primary text-primary-foreground flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-xs font-medium">
+                <Button size="sm" onClick={applyPlan} className="w-full gap-1.5 text-xs">
                   <Send className="size-3.5" /> Add the plan to Send to repo
-                </button>
+                </Button>
                 {direct ? (
                   <p className="text-muted-foreground mt-1">
                     <span className="mr-1 rounded bg-success/10 px-1 text-2xs font-semibold text-success">No AI</span>

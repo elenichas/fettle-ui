@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { chosen, forTheme, policiesFor, type PolicyChoices, type Styling } from "./policies"
 import { useStored } from "./store"
 import { ISSUES, ROUTE } from "./issues"
+import { Button } from "@/components/ui/button"
 
 export function usePolicies(project: string) {
   const [choices, setChoices] = useStored<PolicyChoices>(project, "policies", {})
@@ -58,10 +59,10 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="What the canvas fixes, and how this project fixes it">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-1.5 px-2" title="What the canvas fixes, and how this project fixes it">
         <BookOpenCheck className="size-4" /> <span className="max-2xl:sr-only">Fix guide</span>
         {!!changed && <span className="bg-muted rounded px-1 text-xs tabular-nums">{changed} set</span>}
-      </button>
+      </Button>
       {open &&
         // in the page's body, not the toolbar: the toolbar's blur would make it the frame of this fixed panel
         createPortal(
@@ -103,9 +104,9 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" role="radiogroup" aria-label="Which theme's policies">
                 <span className="text-muted-foreground">For</span>
                 {[{ id: "", name: "the whole app" }, ...themes.slice(1).map((t) => ({ id: t.id, name: `${t.name} theme` }))].map((t) => (
-                  <button key={t.id || "all"} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={cn("rounded-full border px-2 py-0.5", theme === t.id ? "border-primary/40 bg-primary/10 text-primary" : "hover:bg-accent")}>
+                  <Button variant="outline" size="xs" key={t.id || "all"} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={cn("rounded-full", theme === t.id ? "border-primary/40 bg-primary/10 text-primary" : "hover:bg-accent")}>
                     {t.name}
-                  </button>
+                  </Button>
                 ))}
                 {theme && <span className="text-muted-foreground w-full text-xs">Choices made here apply only to components of this theme; the rest follow the whole app.</span>}
               </div>

@@ -20,6 +20,7 @@ const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 import { SOFT, SOLID } from "@/lib/tones"
 import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
 /** `viewports`: the widths this result covers (a width with no findings passed there). */
@@ -511,9 +512,9 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
             {painted === null && slow ? (
               <span className="pointer-events-auto flex flex-col items-center gap-2">
                 Still loading after 20 seconds.
-                <button onClick={() => (setPainted(null), setReloads((n) => n + 1))} className="bg-background text-foreground hover:bg-accent rounded-md border px-2.5 py-1 font-medium">
+                <Button variant="outline" size="compact" onClick={() => (setPainted(null), setReloads((n) => n + 1))} className="text-foreground">
                   Reload this preview
-                </button>
+                </Button>
               </span>
             ) : painted === null ? (!mounted ? (near || keep ? "Waiting to load…" : "Loads when in view") : at ? `Opening ${at.title}…` : "Loading preview…") : "Rendered, but nothing on it is visible"}
           </div>

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { aspectClasses, combineClasses, mergeLabel, VARIANT_ASPECTS, variantMergeId, variantsOf, type Merges, type VariantAspect, type VariantInfo, type VariantMerge } from "./merges"
 import { openSend } from "./outbox"
 import type { VariantsState } from "@/preview/merges"
+import { Button } from "@/components/ui/button"
 
 type Uses = { default: string | null; counts: Record<string, number>; unknown: Array<{ file: string; line: number; expr?: string }> }
 
@@ -160,9 +161,9 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
                 ))}
                 <span className="text-muted-foreground">· the tile “{kept}” above shows the result</span>
               </div>
-              <button onClick={() => merge(other, kept, "pick")} className="bg-primary text-primary-foreground flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium">
+              <Button size="sm" onClick={() => merge(other, kept, "pick")} className="gap-1.5 px-2.5 text-xs">
                 <GitMerge className="size-3.5" /> Merge into “{kept}” with this look
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -176,15 +177,15 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
               <span className="text-muted-foreground min-w-0 flex-1 truncate">
                 {m.mode === "pick" ? "a look made of both" : `as “${m.into}” is`} · {n(m.from) ?? "…"} use{n(m.from) === 1 ? "" : "s"} move
               </span>
-              <button onClick={() => setMerge(variantMergeId(m), null)} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 items-center gap-1 rounded-md px-1.5 text-xs" title="Undo this merge">
+              <Button variant="ghost" size="compact" onClick={() => setMerge(variantMergeId(m), null)} className="text-muted-foreground gap-1 px-1.5 text-xs" title="Undo this merge">
                 <Undo2 className="size-3.5" /> Undo
-              </button>
+              </Button>
             </li>
           ))}
           <li className="px-2.5 py-2">
-            <button onClick={openSend} className="flex items-center gap-1.5 text-xs font-medium underline underline-offset-2">
+            <Button variant="link" size="inline" onClick={openSend} className="gap-1.5 text-xs underline underline-offset-2">
               <Send className="size-3.5" /> Waiting in Send to repo
-            </button>
+            </Button>
           </li>
         </ul>
       )}

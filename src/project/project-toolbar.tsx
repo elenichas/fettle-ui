@@ -16,6 +16,7 @@ import type { Applied } from "./review-model"
 import { ZoomWidget } from "./zoom-widget"
 import type { ViewStore } from "@/canvas/canvas"
 import { STORAGE_PREFIX } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -88,15 +89,15 @@ export function ProjectToolbar(p: Props) {
   const library = p.pages.filter((pg) => pg.kind !== "review")
   const review = p.pages.find((pg) => pg.kind === "review")
   const tab = (pg: Page, badge: ReactNode) => (
-    <button
+    <Button variant="ghost" size="sm"
       key={pg.id}
       onClick={() => p.setPage(pg.id)}
       aria-current={pg.id === p.page.id ? "page" : undefined}
-      className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors", pg.id === p.page.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
+      className={cn("gap-1.5 px-2.5", pg.id === p.page.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
     >
       {pg.title}
       {badge}
-    </button>
+    </Button>
   )
   const current = VIEWPORT_OPTIONS.find((v) => v.id === p.viewport) ?? VIEWPORT_OPTIONS[0]
   const sep = <ToolbarDivider />
@@ -133,9 +134,9 @@ export function ProjectToolbar(p: Props) {
               <p className="text-muted-foreground mb-1 text-ui">Width of screens and sheets</p>
               <div className="grid grid-cols-2 gap-1">
                 {VIEWPORT_OPTIONS.map((v) => (
-                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-ui", p.viewport === v.id ? "bg-primary/10 text-primary" : "hover:bg-accent")}>
+                  <Button variant="ghost" size="sm" key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("gap-1.5 px-2 text-ui", p.viewport === v.id ? "bg-primary/10 text-primary" : "hover:bg-accent")}>
                     <v.icon className="size-4" /> {v.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -190,9 +191,9 @@ function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) 
   }, [open])
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("gap-1.5 px-2", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
         {icon} <span className="max-2xl:sr-only">View</span>
-      </button>
+      </Button>
       {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-viewport flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
     </div>
   )
@@ -226,10 +227,10 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
   const n = decisions.count + Object.keys(readPlan(project.manifest.id).choices).length
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Export the decisions, or clear them">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-1.5 px-2" title="Export the decisions, or clear them">
         <ListChecks className="size-4" /> <span className="max-2xl:sr-only">Decisions</span>
         <span className="bg-muted rounded px-1 text-xs tabular-nums">{n}</span>
-      </button>
+      </Button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-80 max-w-viewport whitespace-normal rounded-xl border p-2 shadow-lg">
           <p className="text-muted-foreground px-2 py-1.5 text-xs">

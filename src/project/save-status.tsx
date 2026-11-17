@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { AlertTriangle, LoaderCircle, RotateCcw } from "lucide-react"
 import { useStoreStatus } from "./store"
+import { Button } from "@/components/ui/button"
 
 /**
  * Everything the canvas tells you at the bottom of the screen goes in one stack, so notices never cover each other:
@@ -27,13 +28,13 @@ export function SaveStatus() {
         <div key={`${p.id}/${p.kind}`} role="alert" className="order-40 pointer-events-auto flex max-w-xl items-start gap-2 rounded-lg border border-danger/40 bg-danger/5 p-2.5 text-ui text-danger shadow-md">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 flex-1 leading-snug">{p.error}</span>
-          <button onClick={p.retry} className="flex shrink-0 items-center gap-1 rounded-md border border-danger/40 bg-card px-2 py-0.5 font-medium hover:bg-danger/10">
+          <Button variant="outline" size="xs" onClick={p.retry} className="gap-1 border-danger/40 hover:bg-danger/10">
             <RotateCcw className="size-3.5" /> {p.kind === "load" ? "Try again" : "Retry"}
-          </button>
+          </Button>
           {p.discard && (
-            <button onClick={p.discard} className="shrink-0 rounded-md px-2 py-0.5 font-medium hover:bg-danger/10">
+            <Button variant="ghost" size="xs" onClick={p.discard} className="hover:bg-danger/10">
               Discard
-            </button>
+            </Button>
           )}
         </div>
       ))}

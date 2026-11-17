@@ -12,6 +12,7 @@ import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, View
 import { useDispositions } from "./decisions"
 import { listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
+import { Button } from "@/components/ui/button"
 
 export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
 export type Pinned = { key: string; chain: Located[]; label: string }
@@ -131,16 +132,16 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
                   return (
                     <span key={`${c.name}${i}`} className="flex items-center gap-1">
                       {i > 0 && <span className="text-muted-foreground text-xs">in</span>}
-                      <button
+                      <Button variant="ghost" size="compact"
                         disabled={!has}
                         onClick={() => open(c.name)}
                         title={has ? `Open ${c.name} on the Components canvas` : `${c.file}:${c.line} · not on the Components canvas`}
-                        className={cn("flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium", has ? (i === 0 ? "bg-selection text-on-status" : "bg-accent hover:bg-muted") : "text-muted-foreground border border-dashed")}
+                        className={cn("gap-1 rounded-full px-2.5 text-xs", has ? (i === 0 ? "bg-selection text-on-status" : "bg-accent hover:bg-muted") : "text-muted-foreground border border-dashed")}
                       >
                         {c.name}
                         {c.library && <span className="opacity-70">· library</span>}
                         {has && <ArrowUpRight className="size-3.5" />}
-                      </button>
+                      </Button>
                     </span>
                   )
                 })
@@ -247,9 +248,9 @@ export function ScreenChecks({ state, component, entries, uses, onOpen, settle }
             {byEye.map(([what, { text, owner }]) => (
               <li key={what} className="flex items-center gap-2 text-xs leading-snug">
                 <span className="min-w-0 flex-1 truncate">{what}</span>
-                <button onClick={() => settle(text, owner)} className="hover:bg-accent shrink-0 rounded border bg-card px-1.5 py-0.5 text-xs font-medium" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
+                <Button variant="outline" size="xs" onClick={() => settle(text, owner)} className="text-xs" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
                   Looks fine
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

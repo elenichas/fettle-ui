@@ -4,6 +4,7 @@ import { motion } from "motion/react"
 import { GitCommitHorizontal, LoaderCircle, X } from "lucide-react"
 import type { Changes } from "@/projects"
 import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 /**
  * Shown when the last rescan brought in commits from main that have not been looked at yet,
@@ -60,19 +61,19 @@ export function UpdateBanner({ project, changes, onReview }: { project: string; 
         <span className="text-muted-foreground"> · {n ? `${n} new component${n > 1 ? "s" : ""} to review` : `${changes.changedFiles.length} files changed`}</span>
       </span>
       {onReview && (
-        <button
+        <Button size="compact"
           onClick={() => {
             onReview()
             dismiss()
           }}
-          className="bg-primary text-primary-foreground ml-1 h-7 shrink-0 rounded-md px-2.5 text-xs font-medium"
+          className="ml-1 px-2.5 text-xs"
         >
           Review
-        </button>
+        </Button>
       )}
-      <button onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground hover:bg-accent flex size-7 shrink-0 items-center justify-center rounded-md">
+      <Button variant="ghost" size="icon-compact" onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground">
         <X className="size-4" />
-      </button>
+      </Button>
     </Shell>
   )
 }

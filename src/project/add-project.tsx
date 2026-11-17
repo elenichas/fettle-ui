@@ -8,6 +8,7 @@ import { Check, CircleAlert, LoaderCircle, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { projectPath } from "./routes"
 import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
@@ -104,18 +105,18 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     <div className="bg-muted/60 mx-2 rounded-lg p-3 text-xs">
       <div className="flex items-start justify-between gap-2">
         <p className="leading-snug">Paste a repo link. The canvas clones it, works out its stack, writes its setup, and checks every frame renders.</p>
-        <button onClick={onClose} aria-label="Close" className="hover:bg-background -m-1 rounded p-1">
+        <Button variant="ghost" size="xs" onClick={onClose} aria-label="Close" className="hover:bg-background -m-1">
           <X className="size-3.5" />
-        </button>
+        </Button>
       </div>
       {!id && (
         <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex flex-col gap-1.5">
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
           <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 rounded-md border px-2 py-1.5 font-mono text-xs" />
           <AiChoice available={aiAvailable} on={useAi} set={setUseAi} />
-          <button disabled={!url.trim() || starting} className="bg-primary text-primary-foreground flex h-8 items-center justify-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
+          <Button size="sm" disabled={!url.trim() || starting} className="gap-1 px-2.5">
             {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}
-          </button>
+          </Button>
         </form>
       )}
       <div aria-live="polite">
@@ -123,9 +124,9 @@ export function AddProject({ onClose }: { onClose: () => void }) {
         {unreachable && id && (
           <div className="mt-2 text-danger">
             <p>The dev server is not answering. It may be restarting; this keeps checking, and picks the setup up again when it is back.</p>
-            <button onClick={reset} className="text-foreground hover:bg-background mt-1.5 rounded-md border px-2 py-1 font-medium">
+            <Button variant="outline" size="compact" onClick={reset} className="text-foreground hover:bg-background mt-1.5">
               Stop waiting and start again
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -157,7 +158,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
           {st.state === "failed" && (
             <div className="text-danger">
               <p>{st.error}</p>
-              <button onClick={reset} className="mt-1 underline underline-offset-2">Start again</button>
+              <Button variant="link" size="inline" onClick={reset} className="mt-1 underline underline-offset-2">Start again</Button>
             </div>
           )}
           {st.state === "choose" && (

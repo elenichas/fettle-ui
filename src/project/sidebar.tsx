@@ -11,6 +11,7 @@ import { componentPages } from "./pages"
 import type { Project } from "@/projects"
 import { projectPath } from "./routes"
 import { APP_NAME, LogoMark } from "./logo"
+import { Button } from "@/components/ui/button"
 
 type Props = {
   current: string
@@ -106,9 +107,9 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <div className="flex items-center justify-between px-2 pt-2 pb-1">
           <span className="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">Projects</span>
-          <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" title="Add a project from a repo link" className={cn("flex size-6 items-center justify-center rounded-md", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <Button variant="ghost" size="icon-xs" onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-label="Add a project" tooltip="Add a project from a repo link" className={cn("", adding ? "bg-accent" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Plus className="size-4" />
-          </button>
+          </Button>
         </div>
         {adding && <AddProject onClose={() => setAdding(false)} />}
         {Object.entries(projects).map(([id, p]) => (
@@ -144,9 +145,9 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
           >
             <Dot s={s} busy={scanning === current} />
             <span className="min-w-0 flex-1 truncate font-medium">{s?.error ? "Not connected" : `Following ${s?.watch ?? "main"}`}</span>
-            <button onClick={checkNow} aria-label={s?.error ? "Retry" : "Check now"} title={s?.error ? "Retry" : "Check for new commits now"} className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
+            <Button variant="ghost" size="icon-compact" onClick={checkNow} aria-label={s?.error ? "Retry" : "Check now"} tooltip={s?.error ? "Retry" : "Check for new commits now"} className="text-muted-foreground">
               <RefreshCw className="size-3.5" />
-            </button>
+            </Button>
           </div>
           {s?.error && (
             <details className="text-muted-foreground px-2 pb-1">
@@ -196,14 +197,14 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
 
 export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <button
+    <Button variant="ghost" size="icon-sm"
       aria-label="Canvases"
       aria-expanded={open}
-      title={open ? "Hide the canvases" : "Show the canvases"}
+      tooltip={open ? "Hide the canvases" : "Show the canvases"}
       onClick={onToggle}
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-4", open ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
+      className={cn("", open ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
     >
       <PanelLeft />
-    </button>
+    </Button>
   )
 }

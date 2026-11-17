@@ -9,6 +9,7 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Audit } from "./audit-data"
 import { FAMILY_CHOICES, familyKey, familyOfCheck, type FamilyChoiceId } from "./families"
+import { Button } from "@/components/ui/button"
 
 type Deviation = { family: string; label: string; prop: string; value: string; majority: string; agree: number; of: number; file: string; line: number }
 
@@ -43,9 +44,9 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
           <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">Decided: {label(chosen.choice).label}</span>
           {chosen.variant && <span className="font-mono text-xs">{chosen.variant}</span>}
           {chosen.note && <span className="text-muted-foreground">“{chosen.note}”</span>}
-          <button onClick={() => audit.setFamily(key, null)} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md border bg-card px-2 text-xs font-medium" title="Undo the decision: the family follows the project's consistency policy again.">
+          <Button variant="outline" size="compact" onClick={() => audit.setFamily(key, null)} className="gap-1 px-2 text-xs" title="Undo the decision: the family follows the project's consistency policy again.">
             <RotateCcw className="size-3.5" /> Change
-          </button>
+          </Button>
           <span className="text-muted-foreground basis-full">For every member of the family. {label(chosen.choice).hint}</span>
         </div>
       ) : mode ? (
@@ -59,26 +60,26 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
             required
             className="bg-background h-8 min-w-56 flex-1 rounded-md border px-2 text-ui"
           />
-          <button type="submit" disabled={!text.trim()} className="bg-primary text-primary-foreground h-8 rounded-md px-3 text-ui font-medium disabled:opacity-50">
+          <Button size="sm" type="submit" disabled={!text.trim()} className="px-3 text-ui">
             {mode === "keep" ? "Keep for the family" : "Make it a variant"}
-          </button>
-          <button type="button" onClick={() => setMode(null)} className="text-muted-foreground hover:text-foreground h-8 px-2 text-ui">
+          </Button>
+          <Button variant="ghost" size="sm" type="button" onClick={() => setMode(null)} className="text-muted-foreground px-2 text-ui">
             Cancel
-          </button>
+          </Button>
         </form>
       ) : (
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground">Decide for the whole family:</span>
           {FAMILY_CHOICES.map((c) => (
-            <button
+            <Button variant="outline" size="compact"
               key={c.id}
               onClick={() => (c.id === "align" ? decide("align") : (setMode(c.id), setText("")))}
               title={c.hint}
-              className={cn("hover:bg-accent h-7 rounded-md border bg-card px-2 text-xs font-medium")}
+              className={cn("px-2 text-xs")}
             >
               {c.label}
               {c.id !== "align" && "…"}
-            </button>
+            </Button>
           ))}
         </div>
       )}

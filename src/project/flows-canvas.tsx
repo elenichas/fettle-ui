@@ -25,6 +25,7 @@ import { storageKey } from "@/lib/storage"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
+import { Button } from "@/components/ui/button"
 
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
@@ -318,9 +319,9 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
                         <span>
                           <span className="font-medium">{x.label}</span> <span className="text-muted-foreground">→</span>{" "}
                           {x.toScreen ? (
-                            <button onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)} className="text-info underline underline-offset-4">
+                            <Button variant="link" size="inline" onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)} className="text-info underline underline-offset-4">
                               {x.to}
-                            </button>
+                            </Button>
                           ) : (
                             <span className="text-muted-foreground">{x.to}</span>
                           )}
@@ -357,9 +358,9 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             </p>
           )}
         </div>
-        <button onClick={onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details" className="text-muted-foreground">
           <X className="size-4" />
-        </button>
+        </Button>
       </header>
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
         {pinned && !!pinned.chain.length && (
@@ -373,9 +374,9 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
                   <span className="font-medium">{c.name}</span>
                   <span className="text-muted-foreground text-xs">{c.library ? "library" : c.file.split("/").pop()}</span>
                   {entries[c.name] && (
-                    <button onClick={() => onOpen(entries[c.name])} className="ml-auto flex items-center gap-0.5 text-xs font-medium text-info hover:underline">
+                    <Button variant="link" size="inline" onClick={() => onOpen(entries[c.name])} className="ml-auto gap-0.5 text-xs text-info">
                       Open <ArrowUpRight className="size-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}

@@ -5,8 +5,8 @@
 import type { ReactNode } from "react"
 import { Maximize, Minus, Plus } from "lucide-react"
 import { WheelModeButton, useViewValue, zoomAt, type ViewStore } from "@/canvas/canvas"
+import { Button } from "@/components/ui/button"
 
-const btn = "text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md [&_svg]:size-4"
 
 export function ZoomWidget({ view, fit, fitLabel = "Fit (Shift+1)", extra }: { view: ViewStore; fit: () => void; fitLabel?: string; extra?: ReactNode }) {
   // only the number shown: the widget renders again when the percentage changes, not on every step of a pan
@@ -17,17 +17,17 @@ export function ZoomWidget({ view, fit, fitLabel = "Fit (Shift+1)", extra }: { v
   return (
     <div role="group" aria-label="Zoom" className="bg-background/90 left-chrome absolute bottom-3 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur transition-[left] duration-200">
       <WheelModeButton />
-      <button aria-label="Zoom out" title="Zoom out" onClick={zoomOut} className={btn}>
+      <Button variant="ghost" size="icon-sm" aria-label="Zoom out" tooltip="Zoom out" onClick={zoomOut} className="text-muted-foreground">
         <Minus />
-      </button>
+      </Button>
       <span className="text-muted-foreground w-11 text-center text-xs tabular-nums">{percent}%</span>
-      <button aria-label="Zoom in" title="Zoom in" onClick={zoomIn} className={btn}>
+      <Button variant="ghost" size="icon-sm" aria-label="Zoom in" tooltip="Zoom in" onClick={zoomIn} className="text-muted-foreground">
         <Plus />
-      </button>
+      </Button>
       {extra}
-      <button aria-label={fitLabel} title={fitLabel} onClick={fit} className={btn}>
+      <Button variant="ghost" size="icon-sm" aria-label={fitLabel} tooltip={fitLabel} onClick={fit} className="text-muted-foreground">
         <Maximize />
-      </button>
+      </Button>
     </div>
   )
 }

@@ -26,6 +26,7 @@ import { storageKey } from "@/lib/storage"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
+import { Button } from "@/components/ui/button"
 
 const PANEL = 400
 /** Room between columns for the arrow and its label. */
@@ -246,7 +247,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         fit={() => fit()}
         fitLabel="Fit the map (F)"
        
-        extra={selected && <button aria-label="Centre the selected screen (C)" title="Centre the selected screen (C)" onClick={() => centre(selected)} className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md [&_svg]:size-4"><LocateFixed /></button>}
+        extra={selected && <Button variant="ghost" size="icon-sm" aria-label="Centre the selected screen (C)" tooltip="Centre the selected screen (C)" onClick={() => centre(selected)} className="text-muted-foreground"><LocateFixed /></Button>}
       />
       {!live && (
         <p className="bg-background/90 text-muted-foreground pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur">Zoom in to see the live screens</p>
@@ -370,7 +371,7 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
   }
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-2 rounded-md px-2 text-sm font-medium" title="How much of the app's navigation the flows cover">
+      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-2 px-2" title="How much of the app's navigation the flows cover">
         <Route className="size-4" />
         {/* nothing to trace is not "all traced": no bar for it */}
         <span className="tabular-nums">{total ? `${traced} of ${total} transitions traced` : "No transitions found to trace"}</span>
@@ -379,7 +380,7 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
             <span className={cn("block h-full rounded-full", pct === 1 ? "bg-success" : pct >= 0.6 ? "bg-warning" : "bg-danger")} style={{ width: `${pct * 100}%` }} />
           </span>
         )}
-      </button>
+      </Button>
       {open && (
         <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex max-h-[70vh] w-136 max-w-viewport whitespace-normal flex-col rounded-xl border shadow-lg">
           <div className="border-b p-3">
@@ -401,14 +402,14 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
                       {g.inside && ` · in ${g.inside}`}
                     </span>
                     {near && (
-                      <button onClick={() => (setOpen(false), onGo(near.id))} className="mt-0.5 text-xs font-medium text-info hover:underline">
+                      <Button variant="link" size="inline" onClick={() => (setOpen(false), onGo(near.id))} className="mt-0.5 text-xs text-info">
                         On {near.title}
-                      </button>
+                      </Button>
                     )}
                   </span>
-                  <button onClick={() => void copy(g)} className="hover:bg-background flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-medium" title="Copy a flow for this transition, to paste into flows.ts">
+                  <Button variant="outline" size="compact" onClick={() => void copy(g)} className="hover:bg-background gap-1 px-2 text-xs" title="Copy a flow for this transition, to paste into flows.ts">
                     {copied === k ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied === k ? "Copied" : "Copy as flow"}
-                  </button>
+                  </Button>
                 </li>
               )
             })}
@@ -448,7 +449,7 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
     <li className="flex items-start gap-2 text-ui leading-snug">
       <span className="min-w-0 flex-1">
         <span className={cn(e.state === "changed" && "text-danger")}>{e.action || "Next"}</span> <span className="text-muted-foreground">·</span>{" "}
-        <button onClick={() => onGo(other)} className="font-medium text-info hover:underline">{title(other)}</button>
+        <Button variant="link" size="inline" onClick={() => onGo(other)} className="text-info">{title(other)}</Button>
         {e.vias.map((v) => (
           <span key={`${v.file}${v.call}`} className={cn("block font-mono text-xs", e.state === "changed" ? "text-danger" : "text-muted-foreground")}>
             {v.call} · {v.file.split("/").pop()}
@@ -471,9 +472,9 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
             </p>
           )}
         </div>
-        <button onClick={onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close details" className="text-muted-foreground">
           <X className="size-4" />
-        </button>
+        </Button>
       </header>
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
         <section>
@@ -486,9 +487,9 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
                   {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
                 </span>
                 {!node.terminal && (
-                  <button onClick={() => openScreen(`${a.flow}/${a.screen}`)} className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-info hover:underline">
+                  <Button variant="link" size="inline" onClick={() => openScreen(`${a.flow}/${a.screen}`)} className="gap-0.5 text-xs text-info">
                     Open in Flows <ArrowUpRight className="size-3.5" />
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -515,9 +516,9 @@ function NodePanel({ project, graph, node, state, entries, uses, flowTitle, onGo
                 <li key={n} className="flex items-center gap-2 text-ui">
                   <span className="min-w-0 flex-1 truncate font-medium">{n}</span>
                   <span className="text-muted-foreground shrink-0 text-xs">{n === node.component ? "this screen" : `${uses(n)} use${uses(n) === 1 ? "" : "s"}`}</span>
-                  <button onClick={() => onOpen(entries[n])} className="flex shrink-0 items-center gap-0.5 text-xs font-medium text-info hover:underline">
+                  <Button variant="link" size="inline" onClick={() => onOpen(entries[n])} className="gap-0.5 text-xs text-info">
                     Open component <ArrowUpRight className="size-3.5" />
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

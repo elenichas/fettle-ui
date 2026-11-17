@@ -15,6 +15,7 @@ import { DISPOSITION_LABEL, type Disposition } from "./decisions"
 import type { ResponsiveResult } from "./responsive"
 import type { Reach } from "./flows"
 import { ThemeChecks } from "./theme-align-panel"
+import { Button } from "@/components/ui/button"
 
 export type RoutingInfo = {
   /** The repo component this entry shows, when it is exactly one. */
@@ -137,9 +138,9 @@ function NoteList({ notes, limit = 5, struck, settle }: { notes: Note[]; limit?:
         })}
       </ul>
       {notes.length > limit && (
-        <button onClick={() => setAll((x) => !x)} className="text-muted-foreground hover:text-foreground mt-1.5 text-xs underline underline-offset-2">
+        <Button variant="link" size="inline" onClick={() => setAll((x) => !x)} className="text-muted-foreground mt-1.5 text-xs underline underline-offset-2">
           {all ? "Show fewer" : `Show ${notes.length - limit} more`}
-        </button>
+        </Button>
       )}
     </>
   )
@@ -165,9 +166,9 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
                 {d.note && ` · ${d.note}`} <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
               </span>
             </span>
-            <button onClick={() => settle.set(k, null)} className="text-muted-foreground hover:text-foreground shrink-0 text-xs underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
+            <Button variant="link" size="inline" onClick={() => settle.set(k, null)} className="text-muted-foreground text-xs underline underline-offset-2" title={`Reopen this finding on ${entry.title}`}>
               Reopen
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -206,14 +207,14 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
               <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
               <span className="ml-auto" />
               {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" />}
-              <button
+              <Button variant="ghost" size="xs"
                 disabled={!can}
                 onClick={() => (go ? onSuggest?.(go) : can && onSuggest?.("autofix"))}
-                className={cn("flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium disabled:cursor-default", R.className)}
+                className={cn("gap-1 px-2 text-xs disabled:cursor-default", R.className)}
                 title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : null} {route === "ai" ? "AI fix…" : R.label}
-              </button>
+              </Button>
             </header>
             {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}
             <NoteList notes={list} settle={list.length > 1 ? settle : undefined} />
