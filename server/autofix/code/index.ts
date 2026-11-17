@@ -20,7 +20,7 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
   const note = (rule: string, detail: string, policy?: string) => void changes.push({ rule, detail, policy })
 
   const stack: Frame[] = []
-  const pageBg = t.hex.get(cfg.page) ?? [255, 255, 255]
+  const pageBg = t.colours.get(cfg.page) ?? [255, 255, 255]
   let out = ""
   let last = 0
 

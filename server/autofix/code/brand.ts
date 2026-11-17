@@ -9,9 +9,10 @@ export function brandRules(el: Element, t: Palette, note: Note) {
   const { pol, SURFACE, BORDER, nearest, cssVar, worst, textOn } = t
   const surfaces = () => (own.length ? own : [parentBg])
   /* brand: gradients become one surface token */
-  attrs = attrs.replace(/(background(?:Image)?)\s*:\s*(["'])linear-gradient\(([^)]*)\)\2/g, (_s, prop, q, inner) => {
+  attrs = attrs.replace(/(background(?:Image)?)\s*:\s*(["'])linear-gradient\(([^)]*)\)\2/g, (s, prop, q, inner) => {
     const first = inner.match(/#[0-9a-f]{3,6}\b/i)?.[0]
     const tok = first ? nearest(hexToRgb(first), SURFACE) : SURFACE[0]
+    if (!tok) return s
     bg = tok.rgb
     own.push(tok.rgb)
     note("Tokens and brand", `${label} gradient → solid ${tok.name}`, "colour-tokens")
@@ -28,6 +29,7 @@ export function brandRules(el: Element, t: Palette, note: Note) {
     if (isSurface !== (phase === "surface")) return s
     if (isSurface) {
       const tok = nearest(rgb, SURFACE)
+      if (!tok) return s
       own.push(tok.rgb)
       if (pre === "" || bg === parentBg) bg = tok.rgb
       note("Tokens and brand", `${label} background ${h} → ${tok.name}`, "colour-tokens")
@@ -35,20 +37,23 @@ export function brandRules(el: Element, t: Palette, note: Note) {
     }
     if (prop === "color") {
       const tok = textOn(rgb, surfaces())
+      if (!tok) return s
       const ratio = worst(tok.rgb, surfaces())
       note("Accessibility", `${label} text ${h} → ${tok.name} (${ratio.toFixed(1)}:1${ratio < 4.5 ? (pol("text-contrast") === "darken-surface" ? ", the surface needs darkening by hand" : ", best available, still under AA") : ""})`, "text-contrast")
       return `${prop}: ${pre}${q}${cssVar(tok.name)}${q}`
     }
     if (/^(borderColor|outlineColor)$/.test(prop)) {
       const tok = nearest(rgb, BORDER)
+      if (!tok) return s
       note("Tokens and brand", `${label} border ${h} → ${tok.name}`, "colour-tokens")
       return `${prop}: ${pre}${q}${cssVar(tok.name)}${q}`
     }
     return s
   })
   /* brand: border shorthands: one thin solid line in a border token */
-  attrs = attrs.replace(/border\s*:\s*(["'])(\d+)px\s+(solid|dotted|dashed|double)\s+(#[0-9a-f]{3,6})\1/gi, (_s, q, _w, _style, h) => {
+  attrs = attrs.replace(/border\s*:\s*(["'])(\d+)px\s+(solid|dotted|dashed|double)\s+(#[0-9a-f]{3,6})\1/gi, (s, q, _w, _style, h) => {
     const tok = nearest(hexToRgb(h), BORDER)
+    if (!tok) return s
     note("Tokens and brand", `${label} border → 1px solid ${tok.name}`, "colour-tokens")
     return `border: ${q}1px solid ${cssVar(tok.name)}${q}`
   })

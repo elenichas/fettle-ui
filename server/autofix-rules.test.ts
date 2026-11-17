@@ -105,3 +105,30 @@ describe("rules by role, meaning and measurement", () => {
     for (const p of ["/dashboard", "/present", "src/pages/clients.tsx", "/adds"]) expect(SHOWCASE.test(p), p).toBe(false)
   })
 })
+
+describe("themes that do not write their colours in hex", () => {
+  const shadcn = { text: ["foreground", "muted-foreground"], surface: ["background", "muted"], border: ["border"], page: "background", typeScale: [12, 14, 16], minText: 12, radius: [4, 8], grid: 4 } as AutofixConfig
+  const code = `<div style={{ background: "#fdfdfd", color: "#444444", borderColor: "#e3e3e3" }} className="bg-[#f3f3f3] text-[#333333]">x</div>`
+  it("shadcn's bare HSL tokens: used, and written as hsl(var(--…)) so the CSS is valid", () => {
+    const tokens = [{ name: "background", value: "0 0% 100%" }, { name: "foreground", value: "222.2 84% 4.9%" }, { name: "muted", value: "210 40% 96.1%" }, { name: "muted-foreground", value: "215.4 16.3% 46.9%" }, { name: "border", value: "214.3 31.8% 91.4%" }]
+    const r = autofixCode(code, tokens, shadcn)
+    expect(r.code).toContain(`background: "hsl(var(--background))"`)
+    expect(r.code).toContain(`color: "hsl(var(--muted-foreground))"`)
+    expect(r.code).toContain(`borderColor: "hsl(var(--border))"`)
+    expect(r.code).toContain("bg-muted")
+  })
+  it("oklch tokens, and tokens that point at others", () => {
+    const tokens = [{ name: "white-ish", value: "oklch(1 0 0)" }, { name: "background", value: "var(--white-ish)" }, { name: "foreground", value: "oklch(0.145 0 0)" }, { name: "muted", value: "oklch(0.97 0 0)" }, { name: "muted-foreground", value: "oklch(0.556 0 0)" }, { name: "border", value: "oklch(0.922 0 0)" }]
+    const r = autofixCode(code, tokens, shadcn)
+    expect(r.code).toContain(`background: "var(--background)"`)
+    expect(r.code).toContain(`color: "var(--muted-foreground)"`)
+    expect(r.changes.length).toBeGreaterThan(3)
+  })
+  it("a role the theme has no solid colour for: left as it is, never an error", () => {
+    const r = autofixCode(code, [{ name: "background", value: "oklch(1 0 0 / 50%)" }], { ...shadcn, typeScale: [], radius: [] })
+    expect(r.code).toContain(`color: "#444444"`)
+    expect(r.code).toContain("bg-[#f3f3f3]")
+    expect(autofixCode(`<p style={{ fontSize: 13, borderRadius: 6 }}>x</p>`, [], { ...shadcn, typeScale: [], radius: [] }).code).toContain("fontSize: 13")
+  })
+})
+

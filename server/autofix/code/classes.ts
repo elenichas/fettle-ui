@@ -9,9 +9,10 @@ export function classesRules(el: Element, t: Palette, note: Note) {
   const { SURFACE, BORDER, nearest, textOn, snapType, cfg } = t
   const surfaces = () => (own.length ? own : [parentBg])
   /* brand: hex colours in Tailwind arbitrary classes */
-  attrs = attrs.replace(/\b(bg|text|border)-\[(#[0-9a-f]{3,6})\]/gi, (_s, kind: string, h: string) => {
+  attrs = attrs.replace(/\b(bg|text|border)-\[(#[0-9a-f]{3,6})\]/gi, (s, kind: string, h: string) => {
     const rgb = hexToRgb(h)
     const tok = kind === "bg" ? nearest(rgb, SURFACE) : kind === "text" ? textOn(rgb, surfaces()) : nearest(rgb, BORDER)
+    if (!tok) return s
     if (kind === "bg") {
       bg = tok.rgb
       own.push(tok.rgb)

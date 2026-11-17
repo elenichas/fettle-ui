@@ -6,12 +6,12 @@ import type { Palette } from "./palette.ts"
 export function surfacesRules(el: Element, t: Palette, note: Note) {
   let { attrs } = el
   const { label, parent, overPhoto, light, selfClosing } = el
-  const { pol, hex } = t
+  const { pol, colours } = t
   const addClass = (cls: string) => void (attrs = addClassTo(attrs, cls))
   /* policy "photo-text": text over a photo is white, and its scrim is strong enough */
   if (overPhoto && pol("photo-text") !== "keep") {
     attrs = attrs.replace(/(^|[\s"'`])((?:[\w-]+:)*)text-([a-z][\w-]*)(?=[\s"'`])/g, (m, pre: string, variant: string, tok: string) => {
-      if (tok === "white" || !hex.has(tok) || variant) return m
+      if (tok === "white" || !colours.has(tok) || variant) return m
       note("Accessibility", `${label} text-${tok} over a photo → text-white`, "photo-text")
       return `${pre}text-white`
     })
