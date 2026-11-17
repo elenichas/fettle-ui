@@ -13,7 +13,8 @@
     "scripts/**/*.mjs"
   ],
   "ignoreDependencies": [
-    "framer-motion"
+    "framer-motion",
+    "@repo/.+"
   ],
   "rules": {
     "duplicates": "off"

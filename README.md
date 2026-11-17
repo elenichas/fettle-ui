@@ -11,8 +11,8 @@
 ## Quick start
 
 ```bash
-git clone https://github.com/elenichas/motioncn.git
-cd motioncn
+git clone https://github.com/elenichas/fettle-ui.git
+cd fettle-ui
 npm install              # also installs the design-system linter (tools/ui-lint)
 npm run dev              # http://localhost:5173 → /p/<project>
 ```
