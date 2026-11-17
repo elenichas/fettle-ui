@@ -68,46 +68,37 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
   return (
     <div className={cn("absolute bottom-3 z-10 transition-[right] duration-200", clearOfPanel ? "right-panel" : "right-3")}>
       {open ? (
-        <section aria-label="What the badges mean" className="bg-background/95 w-75 max-w-viewport rounded-xl border p-2.5 shadow-lg backdrop-blur">
-          <header className="mb-1.5 flex items-center gap-1.5">
-            <Info className="text-muted-foreground size-3.5" />
-            <h2 className="text-xs font-semibold">Badges</h2>
-            <span className="text-muted-foreground text-2xs">hover for more</span>
-            <button onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground hover:bg-accent hover:text-foreground ml-auto flex size-5 items-center justify-center rounded">
-              <ChevronDown className="size-3.5" />
+        <section aria-label="What the badges mean" className="bg-background/95 max-h-below-toolbar w-110 max-w-viewport overflow-y-auto rounded-xl border shadow-lg backdrop-blur">
+          <header className="flex items-center gap-2 border-b px-4 py-3">
+            <Info className="text-muted-foreground size-4" />
+            <h2 className="text-sm font-semibold">Badges</h2>
+            <span className="text-muted-foreground text-xs">Hover one for the full meaning</span>
+            <button onClick={() => setOpen(false)} aria-label="Close the legend" className="text-muted-foreground hover:bg-accent hover:text-foreground ml-auto flex size-7 items-center justify-center rounded-md">
+              <ChevronDown className="size-4" />
             </button>
           </header>
-          <div className="space-y-1.5">
+          <div className="divide-y">
             {GROUPS.map((g) => (
-              <div key={g.title}>
-                <h3 className="text-muted-foreground mb-0.5 text-2xs font-semibold tracking-wide uppercase">{g.title}</h3>
-                <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-                  {g.rows.map((r) => (
-                    <li key={r.b.text} className="flex min-w-0 items-center gap-1" title={r.b.hint}>
-                      {r.merge ? (
-                        <span className="shrink-0 rounded-full border border-primary/40 bg-primary/5 px-1.5 text-2xs font-semibold whitespace-nowrap text-primary">{r.b.text}</span>
-                      ) : (
-                        <BadgeView b={r.b} className="px-1.5 py-0 text-2xs" />
-                      )}
-                      <span className="text-muted-foreground truncate text-2xs">{r.short}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <Group key={g.title} title={g.title}>
+                {g.rows.map((r) => (
+                  <Item key={r.b.text} hint={r.b.hint} label={r.short}>
+                    {r.merge ? (
+                      <span className="rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-primary">{r.b.text}</span>
+                    ) : (
+                      <BadgeView b={r.b} className="text-xs" />
+                    )}
+                  </Item>
+                ))}
+              </Group>
             ))}
-            <div>
-              <h3 className="text-muted-foreground mb-0.5 text-2xs font-semibold tracking-wide uppercase">Outlines</h3>
-              <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-                <li className="flex items-center gap-1.5" title="Changed or sent: main does not have it yet">
-                  <span className="h-3.5 w-6 shrink-0 rounded outline-2 outline-offset-1 outline-warning/60 outline-dashed" aria-hidden />
-                  <span className="text-muted-foreground text-2xs">not in main</span>
-                </li>
-                <li className="flex items-center gap-1.5" title="The frame shows your change, not the repo's code">
-                  <span className="h-3.5 w-6 shrink-0 rounded border-2 border-primary/60" aria-hidden />
-                  <span className="text-muted-foreground text-2xs">your change</span>
-                </li>
-              </ul>
-            </div>
+            <Group title="Outlines">
+              <Item hint="Changed or sent: main does not have it yet" label="not in main">
+                <span className="block h-4 w-7 rounded-xs outline-2 outline-offset-1 outline-warning/60 outline-dashed" aria-hidden />
+              </Item>
+              <Item hint="The frame shows your change, not the repo's code" label="your change">
+                <span className="block h-4 w-7 rounded-xs border-2 border-primary/60" aria-hidden />
+              </Item>
+            </Group>
           </div>
         </section>
       ) : (
@@ -121,5 +112,25 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
         </button>
       )}
     </div>
+  )
+}
+
+/** One group of the legend: a small heading, then its badges in two columns. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="px-4 py-3">
+      <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">{title}</h3>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2">{children}</ul>
+    </div>
+  )
+}
+
+/** A badge and the few words it means; the full meaning is its tooltip. */
+function Item({ hint, label, children }: { hint: string; label: string; children: React.ReactNode }) {
+  return (
+    <li className="flex min-w-0 items-center gap-2" title={hint}>
+      <span className="shrink-0">{children}</span>
+      <span className="text-muted-foreground truncate text-xs">{label}</span>
+    </li>
   )
 }
