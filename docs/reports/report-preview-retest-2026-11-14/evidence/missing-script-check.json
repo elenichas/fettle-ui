@@ -1,6 +1,0 @@
-{
-  "module": {
-    "ok": false,
-    "why": "Could not run the app's page: The app's page did not start: app.js could not be loaded"
-  }
-}

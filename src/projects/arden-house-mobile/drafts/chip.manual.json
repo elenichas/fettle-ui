@@ -1,0 +1,16 @@
+[
+  {
+    "selector": "#root > div:nth-child(1)",
+    "label": "<div> “Light: unselected, selectedVegetari…”",
+    "styles": {
+      "translate": "-9px 2px"
+    }
+  },
+  {
+    "selector": "#root > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > button:nth-child(3)",
+    "label": "<button> “No shellfish”",
+    "styles": {
+      "translate": "-43px -1px"
+    }
+  }
+]

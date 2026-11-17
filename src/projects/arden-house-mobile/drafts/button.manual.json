@@ -1,0 +1,10 @@
+[
+  {
+    "selector": "#root > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > button:nth-child(3)",
+    "label": "<button> “Light”",
+    "styles": {
+      "translate": "-7px -2px",
+      "background": "var(--accent)"
+    }
+  }
+]
