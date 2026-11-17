@@ -13,6 +13,7 @@ import type { Decisions } from "./decisions"
 import type { FixType } from "./review-model"
 import type { PanelTab } from "./detail-panel"
 import { Button } from "@/components/ui/button"
+import { confirmDialog } from "@/components/confirm"
 
 type Props = {
   project: Project
@@ -78,11 +79,11 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
         {/* on Review, approving accepts a new component into the library; elsewhere a change needs no approval: it waits in Send to repo */}
         {(inReview || !!placement) && (
           <Button variant="ghost" size="compact"
-            onClick={() => {
+            onClick={async () => {
               if (approved) {
                 decisions.set(entry.id, null)
                 if (placement) placements.unplace(entry.id)
-              } else if (hasFix && failing && !confirm(`The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks). Approve it anyway?`)) {
+              } else if (hasFix && failing && !(await confirmDialog({ title: "Approve it anyway?", description: `The fix still fails ${failing} automated check${failing > 1 ? "s" : ""} (see Checks).`, action: "Approve" }))) {
                 return
               } else if (inReview && placeable(entry)) setPlacing(value(suggestPlacement(entry, pages)))
               else decisions.set(entry.id, approveAs, undefined, undefined, version)

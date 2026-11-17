@@ -15,6 +15,7 @@ import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
 import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
 import { Button } from "@/components/ui/button"
+import { confirmDialog } from "@/components/confirm"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -433,8 +434,8 @@ function Promote(p: Props & { live: boolean }) {
   // only for code the repo has, outside the library, that is one component (not a screen, a group or a proposal);
   // and not while it has a branch on its way (step 2 shows that one, the promotion included)
   if (p.live || !file || !library.length || library.includes(file) || entry.proposal || /^(screen-|buttons~|themes$)/.test(entry.id) || project.config.kind === "page" || !import.meta.env.DEV) return null
-  const go = () => {
-    if (p.hasCode && !confirm(`${name} has a drafted fix. Promoting moves the code the repo has now: apply the fix first, or it will have to be drafted again after the move. Promote anyway?`)) return
+  const go = async () => {
+    if (p.hasCode && !(await confirmDialog({ title: `Promote ${name} anyway?`, description: "It has a drafted fix. Promoting moves the code the repo has now: apply the fix first, or it will have to be drafted again after the move.", action: "Promote" }))) return
     setErr(null)
     setBusy(true)
     const brief = `Promote ${name} to the component library. Move it from ${entry.where} into ${to} and export it from there, with whatever it needs that is only its own (types, helpers, constants). In ${file} and every other file that uses it, import it from ${to} instead. Change nothing about how it looks or behaves, and do not rename it. If ${to} already exports something called ${name}, stop and say so instead of overwriting it.`

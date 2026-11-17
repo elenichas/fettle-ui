@@ -16,6 +16,7 @@ import type { ResponsiveResult } from "./responsive"
 import type { Reach } from "./flows"
 import { ThemeChecks } from "./theme-align-panel"
 import { Button } from "@/components/ui/button"
+import { promptDialog } from "@/components/confirm"
 
 export type RoutingInfo = {
   /** The repo component this entry shows, when it is exactly one. */
@@ -57,8 +58,8 @@ function ruleSource(text: string): "WCAG" | "Product rule" | null {
 /** Settle a finding that a fix will not change: looked at by eye, accepted on purpose, or not a real problem. */
 function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; settle: Settler; label?: string; button?: string }) {
   const [open, setOpen] = useState(false)
-  const pick = (state: Disposition["state"]) => {
-    const note = state === "checked" ? "" : prompt(state === "accepted" ? "Why is this accepted? (shown to everyone)" : "Why is this not a real problem? (shown to everyone)")
+  const pick = async (state: Disposition["state"]) => {
+    const note = state === "checked" ? "" : await promptDialog({ title: state === "accepted" ? "Why is this accepted?" : "Why is this not a real problem?", description: "Everyone sees the reason.", placeholder: "The reason", action: "Settle", required: true })
     if (note === null) return
     if (state !== "checked" && !note.trim()) return
     for (const text of texts) settle.set(text, { state, note: note.trim() })

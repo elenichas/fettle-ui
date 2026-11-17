@@ -47,6 +47,7 @@ import { applyEdit, describeEdit, type ManualEdit, type Picked } from "./manual"
 import { parseTranslate } from "@/preview/measure-geometry"
 import { colourState, plainHex, themeColours, type ThemeColour } from "./colour-tokens"
 import { Button } from "@/components/ui/button"
+import { confirmDialog } from "@/components/confirm"
 
 type Props = {
   project: Project
@@ -631,7 +632,7 @@ function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
     <Section
       title={`Changes · ${manual.length}`}
       action={
-        <Button variant="ghost" size="xs" onClick={() => confirm(`Discard all ${manual.length} changes to ${p.entry.title}?`) && commit([])} className="text-muted-foreground hover:text-destructive gap-1 rounded-xs px-1.5 text-2xs" title="Discard every change">
+        <Button variant="ghost" size="xs" onClick={async () => (await confirmDialog({ title: `Discard all ${manual.length} changes to ${p.entry.title}?`, action: "Discard", destructive: true })) && commit([])} className="text-muted-foreground hover:text-destructive gap-1 rounded-xs px-1.5 text-2xs" title="Discard every change">
           <Trash2 className="size-3" /> Discard all
         </Button>
       }

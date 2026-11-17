@@ -14,6 +14,7 @@ import { useDecisions } from "./decisions"
 import { useWorkspace, workspaceApi } from "./workspace"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { confirmDialog } from "@/components/confirm"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -136,7 +137,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
 
   /** Put changes back as the repo has them, after asking. */
   const discard = async (list: Row[]) => {
-    if (!confirm(list.length === 1 ? `Discard the change to ${list[0].title}? It goes back to what the repo has.` : `Discard ${list.length} changes? They go back to what the repo has.`)) return
+    if (!(await confirmDialog({ title: list.length === 1 ? `Discard the change to ${list[0].title}?` : `Discard ${list.length} changes?`, description: `${list.length === 1 ? "It goes" : "They go"} back to what the repo has.`, action: "Discard", destructive: true }))) return
     setErr(null)
     try {
       for (const r of list) await r.discard()
@@ -148,7 +149,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   const send = async () => {
     const name = (branch || `canvas/${today()}`).trim()
     const byAi = chosen.filter((r) => ai[r.key] !== false).length
-    if (!confirm(`Make branch ${name} from ${info?.watch ?? "main"} with ${chosen.length} change${chosen.length === 1 ? "" : "s"}${byAi ? ` (${byAi} written by Claude Code)` : ""}, run the repo's checks, ${info?.remote ? `push it to ${remote}${info.gh ? " and open a pull request" : ""}` : "and keep it local (the repo has no remote)"}?`)) return
+    if (!(await confirmDialog({ title: `Send ${chosen.length} change${chosen.length === 1 ? "" : "s"} to the repo?`, description: `Makes branch ${name} from ${info?.watch ?? "main"}${byAi ? ` (${byAi} written by Claude Code)` : ""}, runs the repo's checks, then ${info?.remote ? `pushes it to ${remote}${info.gh ? " and opens a pull request" : ""}` : "keeps it local (the repo has no remote)"}.`, action: "Send" }))) return
     setBusy(true)
     setErr(null)
     try {

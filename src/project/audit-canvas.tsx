@@ -26,6 +26,7 @@ import { ExportForAgents } from "./agent-export-button"
 import { HealthList, healthOf, lintStatus } from "./project-health"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
 import { Button } from "@/components/ui/button"
+import { promptDialog } from "@/components/confirm"
 
 type Props = {
   project: Project
@@ -330,8 +331,8 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
   const R = ROUTE[route]
   const underway = g.issues.filter((x) => x.entryStatus && FIX_PROGRESS.has(x.entryStatus)).length
   const settleable = g.issues.filter((x) => x.status === "open")
-  const settleAll = () => {
-    const note = prompt(`Why is "${g.title}" fine as it is, in ${settleable.length === 1 ? "this component" : `all ${settleable.length} components`}? (shown to everyone)`)
+  const settleAll = async () => {
+    const note = await promptDialog({ title: `Why is "${g.title}" fine as it is?`, description: `In ${settleable.length === 1 ? "this component" : `all ${settleable.length} components`}. Everyone sees the reason.`, placeholder: "The reason", action: "Settle", required: true })
     if (!note?.trim()) return
     for (const x of settleable) ctx.audit.setTriage(x, { state: "intentional", note: note.trim() })
   }
