@@ -3,7 +3,8 @@
  * would be valid. Autofix applies the ones its rules can carry out; AI fix and Send to repo follow all of them.
  */
 import { useEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Badge } from "@/components/ui/badge"
 import { BookOpenCheck, Sparkles, Wand2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { chosen, forTheme, policiesFor, type PolicyChoices, type Styling } from "./policies"
@@ -35,7 +36,6 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
   const [open, setOpen] = useState(false)
   /** Policies to point at, when opened from a fix's result. */
   const [focus, setFocus] = useState<string[]>([])
-  const ref = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const on = (e: Event) => {
@@ -49,25 +49,23 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
     return () => window.removeEventListener(OPEN_FIX_GUIDE, on)
   }, [])
   useEffect(() => {
-    if (!open) return setFocus([])
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node) && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
+    if (!open) setFocus([])
   }, [open])
   const changed = Object.entries(choices).filter(([k, v]) => POLICIES.some((p) => k.split("@")[0] === p.id && v !== p.default)).length
   const areas = [...new Set(POLICIES.map((p) => p.area))]
 
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-1.5 px-2" title="What the canvas fixes, and how this project fixes it">
-        <BookOpenCheck className="size-4" /> <span className="max-2xl:sr-only">Fix guide</span>
-        {!!changed && <span className="bg-muted rounded px-1 text-xs tabular-nums">{changed} set</span>}
-      </Button>
-      {open &&
-        // in the page's body, not the toolbar: the toolbar's blur would make it the frame of this fixed panel
-        createPortal(
-        // the project's rulebook is a panel down the side of the window, not a small menu: fifteen policies need the room
-        <div ref={panel} role="dialog" aria-label="Fix guide" className="bg-popover text-popover-foreground fixed top-3 right-3 bottom-3 z-40 flex w-152 max-w-viewport flex-col rounded-xl border whitespace-normal shadow-xl">
+    // the project's rulebook is a sheet down the side of the window, not a small menu: fifteen policies need the room
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="sm" tooltip="What the canvas fixes, and how this project fixes it" className="gap-1.5 px-2 data-[state=open]:bg-accent">
+          <BookOpenCheck /> <span className="max-2xl:sr-only">Fix guide</span>
+          {!!changed && <Badge variant="neutral" className="px-1.5 tabular-nums">{changed} set</Badge>}
+        </Button>
+      </SheetTrigger>
+      <SheetContent ref={panel} side="right" aria-describedby={undefined} className="w-152 max-w-viewport gap-0 overflow-hidden whitespace-normal sm:max-w-none">
+        <SheetTitle className="sr-only">Fix guide</SheetTitle>
+        <SheetDescription className="sr-only">What the canvas fixes, and the policies this project fixes it by.</SheetDescription>
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
@@ -156,9 +154,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               </section>
             ))}
           </div>
-        </div>,
-          document.body,
-        )}
-    </div>
+      </SheetContent>
+    </Sheet>
   )
 }

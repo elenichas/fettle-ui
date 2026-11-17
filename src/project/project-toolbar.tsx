@@ -16,6 +16,10 @@ import { ZoomWidget } from "./zoom-widget"
 import type { ViewStore } from "@/canvas/canvas"
 import { STORAGE_PREFIX } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Badge } from "@/components/ui/badge"
+import { confirmDialog } from "@/components/confirm"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -177,36 +181,22 @@ export function ProjectToolbar(p: Props) {
 
 /** Theme, widths and what the frames show, in one menu; its button shows the width in use. */
 function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    window.addEventListener("keydown", esc)
-    return () => (window.removeEventListener("pointerdown", close), window.removeEventListener("keydown", esc))
-  }, [open])
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("gap-1.5 px-2", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
-        {icon} <span className="max-2xl:sr-only">View</span>
-      </Button>
-      {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-viewport flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="sm" tooltip="Theme, widths and what the frames show" className="gap-1.5 px-2 data-[state=open]:bg-accent">
+          {icon} <span className="max-2xl:sr-only">View</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-80 flex-col gap-3 whitespace-normal">
+        {children}
+      </PopoverContent>
+    </Popover>
   )
 }
 
 function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
-  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
-  }, [open])
   const withDrafts = () => collectDrafts(project, Object.keys(decisions.map), drafts)
   const download = async () => {
     const file = decisionsFile(project, entries, decisions.map, await withDrafts())
@@ -222,53 +212,48 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
   }
+  const clear = async () => {
+    if (await confirmDialog({ title: `Clear all ${n} decisions?`, description: `For ${project.manifest.name}. This cannot be undone.`, action: "Clear decisions", destructive: true })) decisions.clear()
+  }
+  const reset = async () => {
+    if (!(await confirmDialog({ title: "Reset this browser's view settings?", description: "Theme, width, sidebar and layout go back to how they start. Decisions and fixes are saved in the project and are not touched.", action: "Reset" }))) return
+    for (const k of Object.keys(localStorage)) if (k.startsWith(STORAGE_PREFIX)) localStorage.removeItem(k)
+    location.reload()
+  }
   const n = decisions.count + Object.keys(readPlan(project.manifest.id).choices).length
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-1.5 px-2" title="Export the decisions, or clear them">
-        <ListChecks className="size-4" /> <span className="max-2xl:sr-only">Decisions</span>
-        <span className="bg-muted rounded px-1 text-xs tabular-nums">{n}</span>
-      </Button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-80 max-w-viewport whitespace-normal rounded-xl border p-2 shadow-lg">
-          <p className="text-muted-foreground px-2 py-1.5 text-xs">
-            {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
-          </p>
-          {[
-            { label: "Download decisions.json", hint: "The file an agent reads", icon: Download, run: download },
-            { label: copied ? "Copied" : "Copy agent brief", hint: "Markdown to paste into a session", icon: copied ? Check : ClipboardCopy, run: copy },
-          ].map((a) => (
-            <button key={a.hint} disabled={!n} onClick={a.run} className="hover:bg-accent flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left disabled:opacity-40">
-              <a.icon className="size-4 shrink-0" />
-              <span>
-                <span className="block text-sm font-medium">{a.label}</span>
-                <span className="text-muted-foreground block text-xs">{a.hint}</span>
-              </span>
-            </button>
-          ))}
-          {/* the two that undo work, apart from the exports */}
-          <div className="bg-border mx-2 my-1 h-px" role="separator" />
-          <button
-            disabled={!n}
-            onClick={() => {
-              if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) decisions.clear()
-            }}
-            className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
-          >
-            <Trash2 className="size-4" /> Clear decisions
-          </button>
-          <button
-            onClick={() => {
-              if (!confirm("Reset this browser's view settings (theme, width, sidebar, layout)? Decisions and fixes are saved in the project and are not touched.")) return
-              for (const k of Object.keys(localStorage)) if (k.startsWith(STORAGE_PREFIX)) localStorage.removeItem(k)
-              location.reload()
-            }}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"
-          >
-            <RotateCcw className="size-4" /> Reset view settings
-          </button>
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" tooltip="Export the decisions, or clear them" className="gap-1.5 px-2 data-[state=open]:bg-accent">
+          <ListChecks /> <span className="max-2xl:sr-only">Decisions</span>
+          <Badge variant="neutral" className="px-1.5 tabular-nums">{n}</Badge>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80">
+        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal whitespace-normal">
+          {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
+        </DropdownMenuLabel>
+        {[
+          { label: "Download decisions.json", hint: "The file an agent reads", icon: Download, run: download },
+          { label: copied ? "Copied" : "Copy agent brief", hint: "Markdown to paste into a session", icon: copied ? Check : ClipboardCopy, run: copy },
+        ].map((a) => (
+          <DropdownMenuItem key={a.hint} disabled={!n} onSelect={(e) => (e.preventDefault(), void a.run())}>
+            <a.icon />
+            <span>
+              <span className="block font-medium">{a.label}</span>
+              <span className="text-muted-foreground block text-xs">{a.hint}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        {/* the two that undo work, apart from the exports */}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" disabled={!n} onSelect={() => void clear()}>
+          <Trash2 /> Clear decisions
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void reset()}>
+          <RotateCcw /> Reset view settings
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

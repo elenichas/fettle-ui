@@ -27,6 +27,7 @@ import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, Toolb
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 const PANEL = 400
 /** Room between columns for the arrow and its label. */
@@ -352,13 +353,6 @@ function EndNode({ node, box, selected, onSelect }: { node: MapNode; box: Box; s
 function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: string; onGo: (id: string) => void }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
-  }, [open])
   const { traced, total } = graph.coverage
   const pct = total ? traced / total : 1
   const node = (id?: string) => graph.nodes.find((n) => n.id === id)
@@ -368,8 +362,9 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
     setTimeout(() => setCopied(null), 1600)
   }
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="gap-2 px-2" title="How much of the app's navigation the flows cover">
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+      <Button variant="ghost" size="sm" className="gap-2 px-2" title="How much of the app's navigation the flows cover">
         <Route className="size-4" />
         {/* nothing to trace is not "all traced": no bar for it */}
         <span className="tabular-nums">{total ? `${traced} of ${total} transitions traced` : "No transitions found to trace"}</span>
@@ -379,8 +374,8 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
           </span>
         )}
       </Button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex max-h-[70vh] w-136 max-w-viewport whitespace-normal flex-col rounded-xl border shadow-lg">
+      </PopoverTrigger>
+        <PopoverContent align="start" className="flex max-h-[70vh] w-136 max-w-viewport whitespace-normal flex-col p-0">
           <div className="border-b p-3">
             <p className="text-sm font-semibold">{graph.gaps.length ? `${graph.gaps.length} not traced yet` : "Every transition is traced"}</p>
             <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
@@ -412,9 +407,8 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
               )
             })}
           </ul>
-        </div>
-      )}
-    </div>
+        </PopoverContent>
+    </Popover>
   )
 }
 

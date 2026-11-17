@@ -1,5 +1,4 @@
-import { cn } from "@/lib/utils"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Bot, Check, ClipboardCopy, Download, LoaderCircle } from "lucide-react"
 import type { Project } from "@/projects"
 import { buildAgentExport } from "./agent-export"
@@ -7,6 +6,7 @@ import { screenGraph } from "./map"
 import type { Audit } from "./audit-data"
 import { useStoreStatus, type StoreProblem } from "./store"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 
 /**
  * Export for agents: writes the audit as files (exports/<id>/agent/ is always the latest; each export is also kept as
@@ -20,13 +20,6 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   const storeRef = useRef(store)
   storeRef.current = store
   const [copied, setCopied] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!state || state.busy) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setState(null)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
-  }, [state])
   /**
    * The export is a record others act on: it is made from saved state. Saves still travelling are waited for; if one
    * failed (or saved state could not be read), you choose: fix that first, or export this browser's view, marked so.
@@ -64,12 +57,15 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   /** "2026-11-14T19-02-11-123Z" → the local date and time it was made. */
   const when = (v: string) => new Date(v.replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, "T$1:$2:$3.$4Z")).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => void run()} disabled={state?.busy} className={cn("gap-1.5 px-2.5", "hover:bg-accent border")} title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
-        {state?.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />} Export for agents
-      </Button>
+    // what the export wrote opens under the button; a click elsewhere closes it
+    <Popover open={!!state && !state.busy} onOpenChange={(o) => !o && setState(null)}>
+      <PopoverAnchor asChild>
+        <Button variant="outline" size="sm" onClick={() => void run()} disabled={state?.busy} tooltip="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)" className="gap-1.5 px-2.5">
+          {state?.busy ? <LoaderCircle className="animate-spin" /> : <Bot />} Export for agents
+        </Button>
+      </PopoverAnchor>
       {state && !state.busy && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-96 max-w-viewport whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
+        <PopoverContent align="end" className="w-96 whitespace-normal text-sm" role="status">
           {state.unsaved ? (
             <div>
               <p className="font-medium">Some review changes are not saved</p>
@@ -149,9 +145,9 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
               )}
             </>
           )}
-        </div>
+        </PopoverContent>
       )}
-    </div>
+    </Popover>
   )
 }
 

@@ -3,10 +3,11 @@
  * the person's Claude account), and every call the canvas made with it: onboarding's sample content and flows, AI
  * fixes, applying fixes to the repo, and combining branches. Nothing else in the canvas uses AI.
  */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 type Call = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine"; what: string; ok: boolean; ms: number; error?: string }
 const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI fix", apply: "Send to repo", repair: "Repair after checks", combine: "Combine branches" }
@@ -14,7 +15,6 @@ const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI 
 export function AiActivity({ project }: { project: string }) {
   const [data, setData] = useState<{ available: boolean; calls: Call[] } | null>(null)
   const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
   const load = () => fetch(`/__canvas/ai?project=${encodeURIComponent(project)}`).then((r) => r.json()).then(setData, () => {})
   useEffect(() => {
     void load()
@@ -25,21 +25,19 @@ export function AiActivity({ project }: { project: string }) {
   useEffect(() => {
     if (!open) return
     void load()
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
   if (!data) return null
   const n = data.calls.length
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("gap-1.5 px-2", open ? "bg-accent" : "hover:bg-accent")} title="What AI did for this project">
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+      <Button variant="ghost" size="sm" className={cn("gap-1.5 px-2", "data-[state=open]:bg-accent")} title="What AI did for this project">
         <Sparkles className={cn("size-4", data.available ? "text-primary" : "text-muted-foreground")} /> <span className="max-2xl:sr-only">AI</span>
         <span className="text-muted-foreground tabular-nums">{n}</span>
       </Button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-104 max-w-viewport whitespace-normal rounded-xl border p-3 text-sm shadow-lg">
+      </PopoverTrigger>
+        <PopoverContent align="end" className="w-104 max-w-viewport whitespace-normal p-3 text-sm">
           <p className="font-medium">AI activity</p>
           <p className="text-muted-foreground mt-1 text-xs leading-snug">
             {data.available
@@ -64,8 +62,7 @@ export function AiActivity({ project }: { project: string }) {
           ) : (
             <p className="text-muted-foreground mt-2 text-xs">No AI used for this project yet.</p>
           )}
-        </div>
-      )}
-    </div>
+        </PopoverContent>
+    </Popover>
   )
 }

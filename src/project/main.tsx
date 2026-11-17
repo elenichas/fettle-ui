@@ -6,6 +6,7 @@ import "@/index.css"
 import { migrateStorage } from "@/lib/storage"
 import { followSystemTheme } from "@/lib/theme"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { DialogHost } from "@/components/confirm"
 import { APP_NAME } from "./logo"
 import { projects } from "@/projects"
 import { useEffect, useState } from "react"
@@ -175,6 +176,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <TooltipProvider delayDuration={400}>
       <RouterProvider router={router} />
+      <DialogHost />
     </TooltipProvider>
   </StrictMode>,
 )

@@ -4,7 +4,7 @@
  * tick what goes, name the branch, and send: one branch from main with a commit per change, the repo's checks, the
  * push and one pull request. Until then the repo is not touched.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Check, ChevronDown, CircleSlash, ExternalLink, GitPullRequest, LoaderCircle, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,7 @@ import { OPEN_SEND, useOutbox } from "./outbox"
 import { useDecisions } from "./decisions"
 import { useWorkspace, workspaceApi } from "./workspace"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -59,7 +60,6 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [shown, setShown] = useState<string | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const show = () => setOpen(true)
@@ -77,9 +77,6 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   useEffect(() => {
     if (!open) return
     void repoApi.sends(id).then(setInfo, () => {})
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.("[data-send-keep]") && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
   }, [open, id])
 
   // while a send runs, ask again every few seconds too: its news comes over the dev server's socket, which can drop
@@ -168,13 +165,14 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   }
 
   return (
-    <div ref={ref} className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("gap-1.5 px-2", count ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+      <Button variant="ghost" size="sm" className={cn("gap-1.5 px-2", count ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} <span className="max-xl:sr-only">Send to repo</span>
         {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
       </Button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-below-toolbar w-120 max-w-viewport flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
+      </PopoverTrigger>
+        <PopoverContent align="end" onInteractOutside={(e) => (e.target as Element).closest?.("[data-send-keep]") && e.preventDefault()} className="flex max-h-below-toolbar w-120 max-w-viewport flex-col overflow-hidden whitespace-normal p-0">
           <header className="border-b px-3.5 py-3">
             <p className="text-sm font-semibold">Send to repo</p>
             <p className="text-muted-foreground text-xs">
@@ -278,9 +276,8 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
             )}
             <History sends={(info?.sends ?? []).filter((s) => s.id !== latest?.id && s.state !== "running")} />
           </div>
-        </div>
-      )}
-    </div>
+        </PopoverContent>
+    </Popover>
   )
 }
 
