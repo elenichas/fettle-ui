@@ -8,7 +8,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { autofixCode, autofixCss, growTargets, lintSwaps } from "./autofix"
+import { autofixCode, autofixCss, growTargets, lintSwaps } from "./autofix/index.ts"
 
 const dir = path.join(import.meta.dirname, "__fixtures__/autofix")
 const read = (name: string, file: string) => fs.readFileSync(path.join(dir, name, file), "utf8")

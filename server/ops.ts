@@ -20,7 +20,7 @@
  */
 import fs from "node:fs"
 import path from "node:path"
-import { addClassTo, tagEnd } from "./autofix.ts"
+import { addClassTo, tagEnd } from "./autofix/index.ts"
 import type { MergeVariantOp } from "./merge.ts"
 
 export type Op =

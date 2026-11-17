@@ -33,7 +33,7 @@ describe("the consistency check", () => {
   })
 })
 
-import { alignClasses, alignToFamilies } from "./autofix"
+import { alignClasses, alignToFamilies } from "./autofix/index.ts"
 describe("aligning with the family (Autofix, policy consistency)", () => {
   it("swaps only the differing property's classes", () => {
     expect(alignClasses("bg-popover rounded-xl p-4 shadow-md border border-border hover:border-primary", "border", "no border")).toBe("bg-popover rounded-xl p-4 shadow-md hover:border-primary")

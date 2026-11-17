@@ -1,11 +1,11 @@
 /** Sending changes to the repo: what waits to be sent (the outbox), what each send did, and its pull request. */
 import fs from "node:fs"
 import path from "node:path"
-import { draftPath, readManual } from "./drafts.ts"
-import type { Op } from "./ops.ts"
-import { run, stateDir } from "./paths.ts"
-import { readScan } from "./project-files.ts"
-import type { LoadedProject } from "./projects.ts"
+import { draftPath, readManual } from "../../drafts.ts"
+import type { Op } from "../../ops.ts"
+import { run, stateDir } from "../../paths.ts"
+import { readScan } from "../../project-files.ts"
+import type { LoadedProject } from "../../projects.ts"
 
 /* ───────────────────────── applying to the repo ───────────────────────── */
 

@@ -3,7 +3,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { toAlign, type FamilyChoices } from "../src/project/canvases/audit/families.ts"
 import { chosen, forTheme, type PolicyChoices } from "../src/project/fixes/policies.ts"
-import type { FamilyDeviation, LintFinding } from "./autofix.ts"
+import type { FamilyDeviation, LintFinding } from "./autofix/index.ts"
 import { root, stateDir } from "./paths.ts"
 
 /** The consistency check's differences for a project (scan.json), for Autofix's consistency policy. */

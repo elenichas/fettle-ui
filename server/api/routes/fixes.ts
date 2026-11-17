@@ -1,0 +1,205 @@
+/** Routes that fix a component: Autofix (rules), AI fix (Claude), and Claude's review of the flows. */
+import fs from "node:fs"
+import path from "node:path"
+import { chosen } from "../../../src/project/fixes/policies.ts"
+import { findClaude, loggedAi } from "../../ai.ts"
+import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "../../autofix/index.ts"
+import { type ManualEdit, draftFromSource, draftPath, manualPath, pageParseError, parseError, screenWhere } from "../../drafts.ts"
+import { afterFix, beforeFix, historyOf, moveHistory } from "../../history.ts"
+import { createPageDraft, isPage, pageDraftHash } from "../../page-draft.ts"
+import { root, run, stateDir } from "../../paths.ts"
+import { deviationsToAlign, lintFor, pageComponent, readPolicies, readScan, smallTargets } from "../../project-files.ts"
+import { autofixPrompt, flowReviewPrompt, pagePrompt } from "../../prompts.ts"
+import type { ApiContext, Routes } from "../context.ts"
+import { live, readBody } from "../http.ts"
+
+export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
+  return {
+    "/autofix": async ({ req, url, server, send }) => {
+      if (req.method === "GET") {
+        const job = jobs[`${url.searchParams.get("project")}/${url.searchParams.get("entry")}`]
+        return send(200, { cli: !!findClaude(), job: job ?? null })
+      }
+      const body = (await readBody(req)) as unknown as { project: string; entry: string; title?: string; where?: string; findings?: string[]; instruction?: string; options?: boolean; attempt?: number; proposal?: string }
+      const p = projects.find((x) => x.id === body.project)
+      if (!p || !/^[\w-]+$/.test(body.entry ?? "")) return send(400, { error: "unknown project or entry" })
+      const bin = findClaude()
+      if (!bin) return send(501, { error: "claude-cli-missing" })
+      const jobKey = `${p.id}/${body.entry}`
+      if (jobs[jobKey]?.state === "running") return send(409, { error: "already running" })
+      const draft = draftPath(p.id, body.entry)
+      // the Edit tab's changes are visual: an AI fix neither takes them into the code nor removes them
+      const manual: ManualEdit[] = []
+      const o = { entry: body.entry, title: body.title ?? body.entry, where: body.where, findings: body.findings ?? [], draft, hasDraft: fs.existsSync(draft), instruction: body.instruction, options: !!body.options, manual, attempt: body.attempt ?? 1, proposal: body.proposal }
+      const prompt = isPage(p) ? pagePrompt(p, o) : autofixPrompt(p, o)
+      fs.mkdirSync(path.dirname(draft), { recursive: true })
+      beforeFix(p.id, body.entry)
+      const existed = fs.existsSync(draft)
+      const before = existed ? fs.statSync(draft).mtimeMs : 0
+      // a page project's draft is a folder of the app's files: Claude edits the copies
+      const page = isPage(p)
+      const hashBefore = page && existed ? await pageDraftHash(p, body.entry) : ""
+      if (page && !existed) await createPageDraft(p, body.entry)
+      jobs[jobKey] = { state: "running", startedAt: new Date().toISOString() }
+      const notify = () => (saveJobs(), live(server).ws.send({ type: "custom", event: "canvas:autofix", data: { project: p.id, entry: body.entry, job: jobs[jobKey] } }))
+      notify()
+      // Headless Claude Code: may read anything, may only edit this project's drafts, never runs commands.
+      loggedAi(p.id, "fix", `AI fix: ${body.title ?? body.entry}`, () => run(bin, ["-p", prompt, "--add-dir", p.abs, "--allowedTools", "Read", "Glob", "Grep", `Edit(src/projects/${p.id}/drafts/**)`, "--disallowedTools", "Bash"], { cwd: root, timeout: 600_000, maxBuffer: 10 * 1024 * 1024 }))
+        .then(async ({ stdout }) => {
+          let wrote = page ? (await pageDraftHash(p, body.entry)) !== hashBefore && (await pageDraftHash(p, body.entry)) !== "" : fs.existsSync(draft) && fs.statSync(draft).mtimeMs > before
+          // a page draft that changes nothing is no draft (the copies were only made for Claude to edit)
+          if (page && !existed && !wrote) fs.rmSync(draft, { recursive: true, force: true })
+          const broken = wrote ? (page ? await pageParseError(p, body.entry) : await parseError(fs.readFileSync(draft, "utf8"), draft)) : null
+          if (broken) {
+            // never keep a draft that cannot run: back to the version before this fix
+            const h = historyOf(p.id, body.entry)
+            if (h) moveHistory(p.id, body.entry, h.index)
+            else fs.rmSync(draft, { recursive: true, force: true })
+            wrote = false
+            jobs[jobKey] = { ...jobs[jobKey], state: "error", endedAt: new Date().toISOString(), error: `Claude's draft does not parse, so it was not kept:\n${broken}` }
+            return
+          }
+          const reply = stdout.trim()
+          const endedAt = new Date().toISOString()
+          // Improving an existing draft can rightly end with "nothing to change"; only a missing draft is a failure.
+          // Claude wrote the manual edits into the code, so the canvas overlay is no longer needed.
+          if (wrote && manual.length) fs.rmSync(manualPath(p.id, body.entry), { force: true })
+          if (wrote) {
+            afterFix(p.id, body.entry, body.attempt && body.attempt > 1 ? `AI fix (attempt ${body.attempt})` : "AI fix")
+            live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
+          }
+          const baked = manual.length ? ` (Your ${manual.length} manual edit${manual.length > 1 ? "s are" : " is"} now in the code.)` : ""
+          jobs[jobKey] = wrote
+            ? { ...jobs[jobKey], state: "done", endedAt, summary: reply + baked }
+            : existed
+              ? { ...jobs[jobKey], state: "done", endedAt, summary: `No changes made. ${reply}` }
+              : { ...jobs[jobKey], state: "error", endedAt, error: reply.slice(0, 600) || "Claude finished without writing the draft." }
+        })
+        .catch((e) => (jobs[jobKey] = { ...jobs[jobKey], state: "error", endedAt: new Date().toISOString(), error: String(e.stderr || e.message).slice(-400) }))
+        .finally(notify)
+      return send(202, jobs[jobKey])
+    },
+    "/autofix-code": async ({ req, server, send }) => {
+      if (req.method !== "POST") return
+      // Rule-based fixes on the draft (made from the source first if there is none). No AI.
+      const body = await readBody(req)
+      const p = projects.find((x) => x.id === body.project)
+      if (!p || !/^[\w-]+$/.test(body.entry ?? "")) return send(400, { error: "unknown project or entry" })
+      const cfgFile = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "config.json"), "utf8")) as { autofix?: AutofixConfig }
+      if (!cfgFile.autofix) return send(400, { error: "This project has no autofix settings in its config.json." })
+      const file = draftPath(p.id, body.entry)
+      const created = !fs.existsSync(file)
+      if (isPage(p)) {
+        // plain CSS: the component's own rules, within its theme (server/autofix.ts autofixCss)
+        const c = pageComponent(p.id, body.where, body.title)
+        if (!c) return send(400, { error: "Autofix needs the component's selector (it is not in the scan)." })
+        const scanned = readScan(p.id)
+        const theme = scanned.themes?.find((t) => t.id === c.theme) ?? scanned.themes?.[0]
+        const policies = readPolicies(p.id, theme?.id)
+        const read = (f: string) => (fs.existsSync(path.join(file, f)) ? fs.readFileSync(path.join(file, f), "utf8") : fs.readFileSync(path.join(p.abs, f), "utf8"))
+        const files = [...new Set((c.rules ?? []).map((r) => r.file))]
+        const results = files.map((f) => ({ f, before: read(f), ...autofixCss(read(f), { selector: c.selector, rules: (c.rules ?? []).filter((r) => r.file === f).map((r) => r.selector), theme, themes: scanned.themes ?? [], policies }) }))
+        // and the markup (the page, the scripts' templates): what the component's own rules make scroll
+        const own = new Set((c.rules ?? []).map((r) => `${r.file}\0${r.selector}`))
+        const ruleBodies = files.flatMap((f) => cssRules(read(f)).filter((r) => own.has(`${f}\0${r.selector.replace(/\s+/g, " ").trim()}`)).map((r) => ({ selector: r.selector, body: r.body })))
+        for (const f of (p.page?.files ?? []).filter((x) => /\.(html|js)$/.test(x))) {
+          const m = autofixMarkup(read(f), { rules: ruleBodies, policies })
+          if (m.changes.length) results.push({ f, before: read(f), code: m.code, changes: m.changes, notes: [] })
+        }
+        const changes = results.flatMap((r) => r.changes)
+        if (body.dry) return send(200, { created: false, dry: true, changes })
+        if (!results.some((r) => r.code !== r.before)) return send(200, { created: false, changes })
+        beforeFix(p.id, body.entry)
+        if (created) await createPageDraft(p, body.entry)
+        for (const r of results) if (r.code !== r.before) fs.writeFileSync(path.join(file, r.f), r.code)
+        afterFix(p.id, body.entry, "Autofix")
+        live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
+        return send(200, { created, changes })
+      }
+      // copy the source first: if it cannot be read, fail before recording anything in the history
+      // a screen that is one of the app's own pages: its page component, found from setup.json
+      let where: string | undefined
+      try {
+        where = body.where && /:\d+$/.test(body.where) ? body.where : (screenWhere(p, body.entry) ?? undefined)
+      } catch (e) {
+        return send(body.dry ? 200 : 400, body.dry ? { created: false, dry: true, changes: [], blocked: String((e as Error).message) } : { error: String((e as Error).message) })
+      }
+      const copied = created ? (where ? draftFromSource(p, where, body.title ?? body.entry) : null) : null
+      if (created && !copied) return send(400, { error: "The rules cannot reach this one: it is not a component or a page with its own file (a server-rendered page, or the whole app)." })
+      // Dry run: what the rules would change on the version shown (the draft, or the source), writing nothing.
+      if (body.dry) {
+        const code = created ? copied! : fs.readFileSync(file, "utf8")
+        const tokens = (JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { tokens: Array<{ name: string; value: string }> }).tokens
+        const policies = readPolicies(p.id)
+        if (cfgFile.autofix.styling === "css-in-js") return send(200, { created: false, dry: true, changes: autofixCssInJs(code, tokens, p.id).changes })
+        const one = autofixCode(code, tokens, cfgFile.autofix, policies)
+        const two = cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(one.code, cfgFile.autofix.recipes, p.id) : { code: one.code, changes: [] }
+        const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
+        const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name), Object.fromEntries(tokens.map((t) => [t.name, t.value])))
+        const five = growTargets(four.code, smallTargets(p.id, [body.entry, body.id], four.code), policies)
+        return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes], left: four.left })
+      }
+      beforeFix(p.id, body.entry)
+      if (created && copied) {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.writeFileSync(file, copied)
+      }
+      const scanJson = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { tokens: Array<{ name: string; value: string }> }
+      const before = fs.readFileSync(file, "utf8")
+      const policies = readPolicies(p.id)
+      const cssInJs = cfgFile.autofix.styling === "css-in-js"
+      const first = cssInJs ? autofixCssInJs(before, scanJson.tokens, p.id) : autofixCode(before, scanJson.tokens, cfgFile.autofix, policies)
+      // then, if the theme-alignment policy says so, give inline-styled elements the app's styling for their role
+      const second = !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] }
+      // then the consistency policy: class lists that differ from their family, aligned with the majority
+      const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
+      // then the design-system linter's own replacements (same value always; nearest step under a "snap" policy)
+      const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name), Object.fromEntries(scanJson.tokens.map((t) => [t.name, t.value]))) : { code: third.code, changes: [], left: [] as string[] }
+      // then the controls the live check measured as too small to tap
+      const fifth = !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] }
+      const result = { code: fifth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes] }
+      const broken = result.code !== before ? await parseError(result.code, file) : null
+      if (broken) {
+        if (created) fs.rmSync(file)
+        return send(422, { error: `Autofix stopped: its rules produced code that does not parse, so nothing was changed. Use AI fix for this one.\n${broken}` })
+      }
+      if (result.code !== before) fs.writeFileSync(file, result.code)
+      // nothing to fix by rule: do not leave a copy behind that would mark the component as fixed
+      else if (created) fs.rmSync(file)
+      afterFix(p.id, body.entry, "Autofix")
+      live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
+      return send(200, { created: created && result.code !== before, changes: result.changes, left: fourth.left })
+    },
+    "/flow-review": async ({ req, url, send }) => {
+      // AI review of the flows' logic (Map and User flows): suggestions only, labelled as AI, saved per project
+      const id = url.searchParams.get("project") ?? ""
+      const file = (pid: string) => path.join(stateDir, "flow-review", `${pid}.json`)
+      if (req.method === "GET") {
+        if (!/^[\w-]+$/.test(id)) return send(400, { error: "unknown project" })
+        return send(200, { available: !!findClaude(), review: fs.existsSync(file(id)) ? JSON.parse(fs.readFileSync(file(id), "utf8")) : null })
+      }
+      const body = (await readBody(req)) as unknown as { project: string; context: string }
+      const p = projects.find((x) => x.id === body.project)
+      if (!p || typeof body.context !== "string") return send(400, { error: "unknown project" })
+      const bin = findClaude()
+      if (!bin) return send(501, { error: "claude-cli-missing" })
+      const prompt = flowReviewPrompt(body.context.slice(0, 60_000))
+      try {
+        // reads the repo to check its guesses, never edits or runs anything
+        const { stdout } = await loggedAi(p.id, "review", "AI review of the flows' logic", () => run(bin, ["-p", prompt, "--add-dir", p.abs, "--allowedTools", "Read", "Glob", "Grep", "--disallowedTools", "Bash", "Edit", "Write"], { cwd: p.abs, timeout: 300_000, maxBuffer: 10 * 1024 * 1024 }))
+        const json = stdout.slice(stdout.indexOf("["), stdout.lastIndexOf("]") + 1)
+        const raw = JSON.parse(json || "[]") as Array<Record<string, unknown>>
+        const findings = raw
+          .filter((f) => typeof f.title === "string")
+          .slice(0, 20)
+          .map((f) => ({ screen: String(f.screen ?? ""), level: f.level === "warn" ? "warn" : "info", title: String(f.title).slice(0, 160), detail: String(f.detail ?? "").slice(0, 800) }))
+        const review = { at: new Date().toISOString(), findings }
+        fs.mkdirSync(path.dirname(file(p.id)), { recursive: true })
+        fs.writeFileSync(file(p.id), JSON.stringify(review, null, 2))
+        return send(200, { review })
+      } catch (e) {
+        return send(500, { error: String((e as { stderr?: string }).stderr || (e as Error).message).slice(-400) })
+      }
+    },
+  }
+}
