@@ -66,6 +66,9 @@ export const manualApi = {
   list: (project: string) => call<string[]>("GET", `/__canvas/manuals?project=${encodeURIComponent(project)}`).catch(() => [] as string[]),
   get: (project: string, entry: string) => call<ManualEdit[]>("GET", `/__canvas/manual?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`).catch(() => [] as ManualEdit[]),
   put: (project: string, entry: string, edits: ManualEdit[]) => call<{ ok: true }>("PUT", "/__canvas/manual", { project, entry, edits }),
+  /** Property changes, merged by the server with what others saved (applyManualOps); answers with everyone's edits. */
+  patch: (project: string, entry: string, body: { ops: ManualOp[]; from: string; by: string }) =>
+    call<{ ok: true; edits: ManualEdit[]; conflicts: ManualOp[] }>("PATCH", "/__canvas/manual", { project, entry, ...body }),
 }
 
 /** CSS rules for a set of edits; !important so they win over the component's own classes and inline styles. */
@@ -109,3 +112,56 @@ export function describeEdit(e: ManualEdit): string {
   const styles = Object.entries(e.styles).map(([k, v]) => `${k} ${v}`)
   return [...styles, ...(e.text !== undefined ? [`text “${e.text}”`] : [])].join("; ")
 }
+
+/* ─── several people editing one component (docs/plans/proposed-features/06-multiplayer.md, L2) ─── */
+
+/**
+ * A change to one property of one element: a CSS property, or "#text" for its words. `was` is the value the person
+ * saw before changing it, so the server can tell when someone else changed it in between. null means not set.
+ */
+export type ManualOp = { selector: string; label: string; key: string; value: string | null; was: string | null }
+
+const TEXT = "#text"
+const valueOf = (edits: ManualEdit[], selector: string, key: string): string | null => {
+  const e = edits.find((x) => x.selector === selector)
+  if (!e) return null
+  return (key === TEXT ? e.text : e.styles[key]) ?? null
+}
+
+/** The property changes from one list of edits to another. */
+export function manualOps(prev: ManualEdit[], next: ManualEdit[]): ManualOp[] {
+  const ops: ManualOp[] = []
+  const selectors = [...new Set([...prev, ...next].map((e) => e.selector))]
+  for (const selector of selectors) {
+    const a = prev.find((e) => e.selector === selector)
+    const b = next.find((e) => e.selector === selector)
+    const label = b?.label || a?.label || selector
+    const keys = new Set([...Object.keys(a?.styles ?? {}), ...Object.keys(b?.styles ?? {}), ...(a?.text !== undefined || b?.text !== undefined ? [TEXT] : [])])
+    for (const key of keys) {
+      const was = valueOf(prev, selector, key)
+      const value = valueOf(next, selector, key)
+      if (was !== value) ops.push({ selector, label, key, value, was })
+    }
+  }
+  return ops
+}
+
+/**
+ * Apply property changes to the edits saved now. Every change is applied (the last one wins, as in a design tool);
+ * `conflicts` are the ones where the saved value was no longer what the person saw: someone else changed that
+ * property of that element in between.
+ */
+export function applyManualOps(current: ManualEdit[], ops: ManualOp[]): { edits: ManualEdit[]; conflicts: ManualOp[] } {
+  let edits = current
+  const conflicts: ManualOp[] = []
+  for (const op of ops) {
+    const now = valueOf(edits, op.selector, op.key)
+    if (now !== op.was && now !== op.value) conflicts.push(op)
+    edits = applyEdit(edits, op.key === TEXT ? { selector: op.selector, label: op.label, text: op.value } : { selector: op.selector, label: op.label, styles: { [op.key]: op.value } })
+  }
+  return { edits, conflicts }
+}
+
+/** "fill on Button label, text on Title" from changes, for a message. */
+export const describeOps = (ops: ManualOp[]) =>
+  [...new Set(ops.map((o) => `${o.key === TEXT ? "text" : o.key} on ${o.label}`))].slice(0, 3).join(", ") + (ops.length > 3 ? "…" : "")

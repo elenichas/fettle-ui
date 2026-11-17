@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Hand, Mouse } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { PresenceBar, PresenceLayer } from "./presence"
+import { Notices } from "./notice"
 
 export type View = { x: number; y: number; z: number }
 export const MIN_Z = 0.06
@@ -278,6 +280,10 @@ export function Canvas({ view, onBackgroundClick, worldRef, children }: Props) {
       >
         {children}
       </div>
+      {/* other people on this page: their pointers and selections; and who is on the project */}
+      <PresenceLayer view={view} rootRef={rootRef} />
+      <PresenceBar />
+      <Notices />
     </div>
   )
 }

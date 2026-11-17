@@ -67,6 +67,8 @@ What needs what:
 | --- | --- |
 | `npm run dev` | Starts the project canvas (`/p/<project>/components`, `/flows`, `/map`, `/audit`; see `docs/project-canvas.md`) |
 | `npm run build` | Generates the registry, typechecks and builds the static site into `dist/` |
+| `npm run dev:share` | The same, reachable on your network with a share link: teammates see each other's pointers, selections and edits live ([Sharing](docs/user-guide/sharing.md)) |
+| `npm run share:tunnel` | Shares the running canvas through Cloudflare (quick tunnel, or your own with sign-in) |
 | `npm test` | Verifies each registry item installs on its own |
 
 ## Install components
