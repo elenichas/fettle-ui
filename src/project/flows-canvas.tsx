@@ -15,7 +15,7 @@ import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type
 import { entriesByComponent, screenKey, untraced, viaState, type Flow, type FlowScreen } from "./flows"
 import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
-import { ChecksSwitch, useChecksShown } from "./checks-switch"
+import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "./checks-switch"
 import { ZoomWidget } from "./zoom-widget"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
@@ -52,7 +52,8 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
   const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
-  const [showA11y, setShowA11y] = useChecksShown("flows")
+  const [checks, setChecks] = useChecksShown("flows")
+  const showA11y = checks.components
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
   const audit = useAudit(project)
@@ -164,7 +165,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               fixes={fixes}
               index={i + 1}
               flow={f}
-              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities, logicOf }}
+              {...{ project, vp, theme, zoom: view.z, selected, showA11y, showLogic: checks.logic, states: shownStates, report, pinned, entries, open, priorities, logicOf }}
               onSelect={setSelected}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
@@ -220,7 +221,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} approved fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
-          <ChecksSwitch on={showA11y} set={setShowA11y} />
+          <ChecksSwitch shown={checks} set={setChecks} />
           <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Flag /> Priorities
           </button>
@@ -232,6 +233,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         {sel && (
           <ScreenPanel
             key="panel"
+            shows={panelShows(checks)}
             project={project}
             flow={sel.f}
             screen={sel.s}
@@ -272,6 +274,7 @@ type RowProps = {
   zoom: number
   selected: string | null
   showA11y: boolean
+  showLogic: boolean
   states: Record<string, ScreenState>
   report: (k: string, s: ScreenState) => void
   pinned: Pinned | null
@@ -285,7 +288,7 @@ type RowProps = {
   logicOf: (k: string) => LogicFinding[] | undefined
 }
 
-function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
+function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, showLogic, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
@@ -328,7 +331,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
                   drive={s.drive}
                   component={s.component}
                   step={i + 1}
-                  chips={<><PriorityChip p={priorities[k]} />{showA11y && <LogicChip findings={logicOf(k)} />}</>}
+                  chips={<><PriorityChip p={priorities[k]} />{showLogic && <LogicChip findings={logicOf(k)} />}</>}
                   selected={selected === k}
                   state={states[k] ?? {}}
                   report={(st) => report(k, st)}
@@ -369,7 +372,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
 
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
-function ScreenPanel({ project, flow, screen, state, pinned, logic, logicFindings, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; logic: FlowLogic; logicFindings?: LogicFinding[]; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
+function ScreenPanel({ shows, project, flow, screen, state, pinned, logic, logicFindings, entries, uses, onOpen, onClose, settle }: { shows: ChecksShown; project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; logic: FlowLogic; logicFindings?: LogicFinding[]; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
   const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
@@ -411,8 +414,8 @@ function ScreenPanel({ project, flow, screen, state, pinned, logic, logicFinding
             </ol>
           </section>
         )}
-        <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />
-        <ScreenChecks state={state} component={screen.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />
+        {shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />}
+        {shows.components && <ScreenChecks state={state} component={screen.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
         <section>
           <h3 className={h}>How the user gets here</h3>
           <ol className="space-y-2">

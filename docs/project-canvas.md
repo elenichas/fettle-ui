@@ -33,7 +33,9 @@ Every flow merged into one graph.
 
 Whether the user can get where they want, and back. This is about the journey, not how screens look (the
 Components canvas and the Audit cover that). **Logic** in the toolbar lists the findings, with *On <screen>* to go to
-each one. With **Checks** on, each screen shows a chip, and the selected screen's panel has a *Logic* section. The
+each one. **Checks** in the toolbar has two toggles, *Components* and *Logic*: turn on either, both or neither.
+*Components* shows each screen's accessibility chip; *Logic* shows its logic chip. The selected screen's panel shows
+the same sections (both when neither is on). The
 code lives in `src/project/flow-logic.ts` (pure, tested); the live screens report through `src/preview/controls.ts`.
 
 Found by code, with no AI:

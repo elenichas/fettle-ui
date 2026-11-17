@@ -17,7 +17,7 @@ import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type M
 import { fitBoxes, layout, type Box } from "./map-layout"
 import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
-import { ChecksSwitch, useChecksShown } from "./checks-switch"
+import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "./checks-switch"
 import { ZoomWidget } from "./zoom-widget"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, labelScale, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
@@ -59,7 +59,8 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
   const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
-  const [showA11y, setShowA11y] = useChecksShown("map")
+  const [checks, setChecks] = useChecksShown("map")
+  const showA11y = checks.components
   const [kindFilter, setKindFilter] = useState<ScreenKind | "">("")
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
@@ -190,7 +191,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                     base={n.base}
                     drive={n.drive}
                     component={n.component}
-                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{showA11y && <LogicChip findings={logic.byNode[n.id]} />}</>}
+                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}</>}
                     canMount={view.z >= LIVE_ZOOM}
                     selected={selected === n.id}
                     state={shown[n.id] ?? {}}
@@ -242,7 +243,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} approved fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
-          <ChecksSwitch on={showA11y} set={setShowA11y} />
+          <ChecksSwitch shown={checks} set={setChecks} />
           <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
             <Flag /> Priorities
           </button>
@@ -265,6 +266,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         {sel && (
           <NodePanel
             key="panel"
+            shows={panelShows(checks)}
             project={project}
             graph={graph}
             node={sel}
@@ -438,6 +440,7 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
 type PanelProps = {
+  shows: ChecksShown
   project: Project
   graph: ScreenGraph
   node: MapNode
@@ -454,7 +457,7 @@ type PanelProps = {
   logicFindings?: LogicFinding[]
 }
 
-function NodePanel({ logic, logicFindings, project, graph, node, state, entries, uses, flowTitle, onGo, onOpen, openScreen, onClose, settle }: PanelProps) {
+function NodePanel({ shows, logic, logicFindings, project, graph, node, state, entries, uses, flowTitle, onGo, onOpen, openScreen, onClose, settle }: PanelProps) {
   const comp = project.scan.components.find((c) => c.name === node.component)
   const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const incoming = graph.edges.filter((e) => e.to === node.id)
@@ -524,8 +527,8 @@ function NodePanel({ logic, logicFindings, project, graph, node, state, entries,
             <ul className="space-y-2">{outgoing.map((e) => <Step key={e.id} e={e} other={e.to} />)}</ul>
           </section>
         )}
-        {!node.terminal && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />}
-        {!node.terminal && <ScreenChecks state={state} component={node.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
+        {!node.terminal && shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />}
+        {!node.terminal && shows.components && <ScreenChecks state={state} component={node.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
         {!!parts.length && (
           <section>
             <h3 className={h}>Built from</h3>
