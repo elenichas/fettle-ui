@@ -1567,16 +1567,6 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const calls = file && fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as AiCall).reverse().slice(0, 200) : []
             return send(200, { available: !!findClaude(), calls })
           }
-          if (url.pathname === "/setup-review" && req.method === "PUT") {
-            // the person's review of an onboarded setup: what to leave out and what to rename (setup.json › review)
-            const body = (await readBody(req)) as unknown as { project: string; review: Record<string, unknown> }
-            const file = path.join(root, "src/projects", String(body.project ?? ""), "setup.json")
-            if (!/^[\w-]+$/.test(String(body.project ?? "")) || !fs.existsSync(file)) return send(400, { error: "This project was not set up by onboarding." })
-            const setup = JSON.parse(fs.readFileSync(file, "utf8"))
-            setup.review = { ...body.review, at: new Date().toISOString() }
-            fs.writeFileSync(file, JSON.stringify(setup, null, 2) + "\n")
-            return send(200, { ok: true })
-          }
           if (url.pathname === "/reload" && req.method === "POST") {
             // a project was added (onboarding): restart so the dev server loads its repo
             send(202, { ok: true })
