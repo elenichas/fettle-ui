@@ -182,7 +182,7 @@ export type Status =
 
 type StatusInfo = { label: string; hint: string; next: string; className: string }
 export const STATUS: Record<Status, StatusInfo> = {
-  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: SOFT.info },
+  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: SOFT.incoming },
   "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: SOFT.neutral },
   "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: SOFT.danger },
   ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: SOFT.success },
@@ -196,7 +196,7 @@ export const STATUS: Record<Status, StatusInfo> = {
   verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: SOFT.success },
   unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: SOFT.neutral },
   regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: SOLID.danger },
-  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: SOFT.success },
+  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: SOFT.danger },
   kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: SOFT.neutral },
   checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: SOFT.neutral },
   removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: SOFT.danger },

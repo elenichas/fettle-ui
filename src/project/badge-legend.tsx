@@ -29,8 +29,8 @@ const GROUPS: Array<{ title: string; rows: Row[] }> = [
     rows: [
       { ...row("purple", "dark → sulphur", "merged", "Merged on the canvas: what went → what it went into (two values of a component, or two duplicate components). Hover one on a card for the details."), merge: true },
       row("purple", "To remove", "next send", "Marked for removal: your next Send to repo removes it and its uses."),
-      row("purple", "Removed", "gone", "You removed it, and main no longer has it."),
-      row("purple", "New", "from main", "Arrived with a commit on main; not reviewed yet."),
+      row("red", "Removed", "gone", "You removed it, and main no longer has it."),
+      row("cyan", "New", "from main", "Arrived with a commit on main; not reviewed yet."),
     ],
   },
   {
@@ -93,7 +93,7 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
             ))}
             <Group title="Outlines">
               <Item hint="Changed or sent: main does not have it yet" label="not in main">
-                <span className="block h-4 w-7 rounded-xs outline-2 outline-offset-1 outline-warning/60 outline-dashed" aria-hidden />
+                <span className="block h-4 w-7 rounded-xs outline-3 outline-offset-1 outline-pending outline-dotted" aria-hidden />
               </Item>
               <Item hint="The frame shows your change, not the repo's code" label="your change">
                 <span className="block h-4 w-7 rounded-xs border-2 border-primary/60" aria-hidden />

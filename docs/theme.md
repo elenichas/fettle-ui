@@ -15,7 +15,7 @@ Where they live:
 
 ## Colour
 
-Neutrals are tinted slightly toward the brand magenta. One brand colour, four status colours, nothing else.
+Neutrals are tinted slightly toward the brand magenta. One brand colour, four status colours, and two states with a colour of their own (new from main, not in main yet).
 
 | Token | Class | Use it for |
 |---|---|---|
@@ -25,6 +25,8 @@ Neutrals are tinted slightly toward the brand magenta. One brand colour, four st
 | `--success` | `bg-success`, `text-success` | passes, merged, verified |
 | `--info` | `bg-info`, `text-info` | in progress, lint, Autofix |
 | `--muted-foreground` | `text-muted-foreground` | secondary text, not checked, nothing to do (P3, P4) |
+| `--incoming` | `bg-incoming`, `text-incoming` | new from main, not reviewed yet (cyan) |
+| `--pending` | `outline-pending` | the dotted outline on what main does not have yet (yellow) |
 | `--selection` | `ring-selection`, `text-selection` | what is selected on the canvas |
 
 Each status colour reads as text on the background and as a fill under white text (`text-on-status`).

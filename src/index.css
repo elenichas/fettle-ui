@@ -58,6 +58,9 @@
   --success: oklch(0.5 0.11 158);
   --info: oklch(0.5 0.12 245);
   --on-status: oklch(0.99 0 0);
+  /* two states with a colour of their own: new from main (cyan), and not in main yet (the yellow dotted outline) */
+  --incoming: oklch(0.52 0.09 215);
+  --pending: oklch(0.78 0.16 90);
   --destructive: var(--danger);
 
   /* the canvas's own surfaces */
@@ -112,6 +115,8 @@
   --color-success: var(--success);
   --color-info: var(--info);
   --color-on-status: var(--on-status);
+  --color-incoming: var(--incoming);
+  --color-pending: var(--pending);
   --color-canvas: var(--canvas);
   --color-canvas-dot: var(--canvas-dot);
   --color-selection: var(--selection);
