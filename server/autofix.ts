@@ -6,7 +6,7 @@
  * knows each element's ancestors: the background a text sits on, and which closing tag belongs to a renamed element.
  */
 
-import { chosen, type PolicyChoices } from "./src/project/policies.ts"
+import { chosen, type PolicyChoices } from "../src/project/policies.ts"
 
 export type AutofixConfig = {
   /**

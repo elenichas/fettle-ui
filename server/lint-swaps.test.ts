@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { lintSwaps } from "../../vite.autofix"
+import { lintSwaps } from "./autofix"
 
 const f = (message: string) => ({ file: "a.tsx", line: 1, rule: "no-arbitrary-values", message })
 

@@ -2,7 +2,7 @@
  * Autofix for what is off the theme (the Theme entry's findings, from scripts/theme.mjs): one change across the whole
  * app, by rules, as the project's policies say. Each value typed by hand becomes the theme's own class wherever it is
  * used; what the rules cannot decide (15px sits exactly between text-sm and text-base, a colour no theme colour is
- * close to) is left out and said why, for a person to choose. No AI: the edits are class swaps (vite.ops.ts).
+ * close to) is left out and said why, for a person to choose. No AI: the edits are class swaps (server/ops.ts).
  */
 import type { Note } from "./types"
 
@@ -29,7 +29,7 @@ export type DriftItem = {
 }
 export type DriftNote = Note & { items?: DriftItem[] }
 
-/** A colour added to the app's theme (vite.ops.ts addToken). */
+/** A colour added to the app's theme (server/ops.ts addToken). */
 export type AddTokenOp = { op: "add-token"; file: string; name: string; value: string }
 export type SwapOp = { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; /** only in the tag that starts on this line */ line?: number; /** add `to` when no `from` is there */ add?: boolean }
 

@@ -1,13 +1,13 @@
 /**
- * The canvas workspace, on the canvas's side (vite.workspace.ts is the server's): the fixes made on the canvas and
+ * The canvas workspace, on the canvas's side (server/workspace.ts is the server's): the fixes made on the canvas and
  * not yet sent to the repo. Autofix adds to it and the canvas renders with it at once; Send to repo lists it,
  * undoes it, and sends it with everything else on one branch when the reviewer says so.
  */
 import { useEffect, useSyncExternalStore } from "react"
-import type { Workspace } from "../../vite.workspace"
+import type { Workspace } from "../../server/workspace"
 import type { AddTokenOp, SwapOp } from "./theme-align"
 
-export type { Workspace, WorkspaceChange } from "../../vite.workspace"
+export type { Workspace, WorkspaceChange } from "../../server/workspace"
 
 const EMPTY: Workspace = { changes: [], files: [] }
 const state = new Map<string, Workspace>()

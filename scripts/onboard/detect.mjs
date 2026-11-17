@@ -256,7 +256,7 @@ export function detect(repo, { id: wantId, url } = {}) {
     if (heavy.length) config.stubs = Object.fromEntries(heavy.map((f) => [path.relative(repo, f), `src/projects/${id}/stubs/${path.basename(f).replace(/\.(t|j)sx$/, ".tsx")}`]))
     if (heavy.length) notes.push(`${heavy.length} 3D module${heavy.length > 1 ? "s" : ""} shown as placeholders: ${heavy.map((f) => path.relative(repo, f)).join(", ")}.`)
     if (framework === "next") config.fonts = nextFonts(repo)
-    // the app's own package versions, bundled for its frames (vite.repodeps.ts), so it renders as it does for its users
+    // the app's own package versions, bundled for its frames (server/repo-deps.ts), so it renders as it does for its users
     config.deps = "own"
   } else {
     /* ── page project ── */

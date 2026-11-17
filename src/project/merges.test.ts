@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { applyMergeVariant, countUses, mergeInDefinition, mergeInUses } from "../../vite.merge"
+import { applyMergeVariant, countUses, mergeInDefinition, mergeInUses } from "../../server/merge"
 import { aspectOf, combineClasses, mergeLabel, sampleProps, variantMergeId } from "./merges"
 
 const BUTTON = `type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {

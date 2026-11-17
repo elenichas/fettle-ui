@@ -1,6 +1,6 @@
 import type { Applied, Pushed, RepoChecks } from "./review-model"
 
-/** Client for the dev server's draft endpoints (vite.canvas.ts). Drafts only exist while running `npm run dev`. */
+/** Client for the dev server's draft endpoints (server/canvas.ts). Drafts only exist while running `npm run dev`. */
 export type DraftFile = { file: string; abs: string; code: string }
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -24,7 +24,7 @@ export const autofix = {
 export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string }) =>
   call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; left?: string[] }>("POST", "/__canvas/autofix-code", body)
 
-/** One change for the repo, as the canvas asks for it (vite.canvas.ts › SendItem). */
+/** One change for the repo, as the canvas asks for it (server/canvas.ts › SendItem). */
 export type RepoChange = {
   entry: string
   id?: string
@@ -37,11 +37,11 @@ export type RepoChange = {
   removes?: boolean
   /** the Edit tab's changes go too */
   edits?: boolean
-  /** changes the server writes in without AI (vite.ops.ts) */
+  /** changes the server writes in without AI (server/ops.ts) */
   ops?: Array<{ op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; from: string } | { op: "remove"; path: string } | import("./theme-align").SwapOp | import("./theme-align").AddTokenOp | { op: "merge-variant"; file: string; component: string; prop: string; from: string; into: string; classes?: string }>
 }
 
-/** A send (vite.canvas.ts › SendRecord): one branch with every change ticked, pushed, and its pull request. */
+/** A send (server/canvas.ts › SendRecord): one branch with every change ticked, pushed, and its pull request. */
 export type SendRecord = {
   id: string
   branch: string

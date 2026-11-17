@@ -216,14 +216,14 @@ export async function recordBackend(repo, config, root, log) {
   }
 }
 
-/** Query parameters that only defeat caches. The same naming as recordingName in vite.pagedraft.ts (the server reads these). */
+/** Query parameters that only defeat caches. The same naming as recordingName in server/page-draft.ts (the server reads these). */
 const CACHE_BUSTERS = new Set(["_", "t", "ts", "v", "cache", "nocache", "cb"])
 export function recordingName(method, rest, search) {
   const base = `${method.toUpperCase()}_${rest.replace(/^\//, "").replace(/[^\w]+/g, "_").replace(/_+$/, "")}`
   const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
   return q.length ? `${base}__${q.map(([k, v]) => `${k}-${v}`.replace(/[^\w-]+/g, "_")).join("__")}` : base
 }
-/** The name for this exact path and query ("<name>~<hash>"): recordingCandidates in vite.pagedraft.ts reads it first. */
+/** The name for this exact path and query ("<name>~<hash>"): recordingCandidates in server/page-draft.ts reads it first. */
 export function exactRecordingName(method, rest, search) {
   const q = [...(search ?? new URLSearchParams())].filter(([k]) => !CACHE_BUSTERS.has(k)).sort(([a], [b]) => a.localeCompare(b))
   const exact = `${method.toUpperCase()} /${rest.replace(/^\//, "")}${q.length ? `?${new URLSearchParams(q)}` : ""}`

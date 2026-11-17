@@ -27,10 +27,10 @@
   },
   "include": [
     "src",
+    "server",
+    "scripts/**/*.test.ts",
     "vite.config.ts",
-    "vite.canvas.ts",
-    "vite.autofix.ts",
-    "vite.stubs.ts"
+    "vitest.config.ts"
   ],
   "exclude": [
     "src/projects/*/drafts"

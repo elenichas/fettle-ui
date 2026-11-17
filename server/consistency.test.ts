@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 // @ts-expect-error: a plain .mjs module of the scanner
-import { consistency } from "../../scripts/consistency.mjs"
+import { consistency } from "../scripts/consistency.mjs"
 
 type Deviation = { family: string; prop: string; value: string; majority: string; agree: number; of: number; file: string; line: number }
 const at = (i: number, cls: string) => ({ file: `app/popups/${i}.tsx`, line: 10, cls })
@@ -33,7 +33,7 @@ describe("the consistency check", () => {
   })
 })
 
-import { alignClasses, alignToFamilies } from "../../vite.autofix"
+import { alignClasses, alignToFamilies } from "./autofix"
 describe("aligning with the family (Autofix, policy consistency)", () => {
   it("swaps only the differing property's classes", () => {
     expect(alignClasses("bg-popover rounded-xl p-4 shadow-md border border-border hover:border-primary", "border", "no border")).toBe("bg-popover rounded-xl p-4 shadow-md hover:border-primary")

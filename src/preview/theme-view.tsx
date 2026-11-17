@@ -86,7 +86,7 @@ function Pairs({ items }: { items: Pair[] }) {
   )
 }
 
-/** Colours added to the theme on the canvas, not in the repo yet (vite.workspace.ts): shown in the palette, marked. */
+/** Colours added to the theme on the canvas, not in the repo yet (server/workspace.ts): shown in the palette, marked. */
 function useAdded(): Array<{ name: string; value: string }> {
   const [added, setAdded] = React.useState<Array<{ name: string; value: string }>>([])
   React.useEffect(() => {

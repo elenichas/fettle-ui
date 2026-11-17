@@ -9,7 +9,7 @@ import { withThemeDrift } from "./pages"
 import { issueOf } from "./issues"
 import { planThemeAlign, usedIn } from "./theme-align"
 import { tokenOf } from "./theme-focus"
-import { swapClasses } from "../../vite.ops"
+import { swapClasses } from "../../server/ops"
 import type { Page } from "./types"
 
 const css = `

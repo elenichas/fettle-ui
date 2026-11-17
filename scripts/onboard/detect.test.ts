@@ -3,11 +3,11 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 // @ts-expect-error: plain .mjs modules of the onboarding scripts
-import { detectThemes } from "../../scripts/onboard/detect.mjs"
+import { detectThemes } from "./detect.mjs"
 // @ts-expect-error: plain .mjs modules of the onboarding scripts
-import { findLibrary } from "../../scripts/onboard/setup.mjs"
+import { findLibrary } from "./setup.mjs"
 // @ts-expect-error: plain .mjs modules of the scanner
-import { readCss, rootTokens } from "../../scripts/css-tokens.mjs"
+import { readCss, rootTokens } from "../css-tokens.mjs"
 
 /** A repo on disk, from { path: contents }. */
 const dirs: string[] = []

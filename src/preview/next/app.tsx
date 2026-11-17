@@ -2,7 +2,7 @@
  * A Next.js app's pages in a preview, without Next: the route table onboarding read from its app/ folder, matched
  * against the in-memory router (./router.ts), each page inside its section layouts and its root layout. Links and
  * router.push move between them, so pressing through the app works. The root layout's <html> and <body> are the
- * frame's own document: in its file they are stand-ins (vite.canvas.ts › externalRepos, ./document.tsx), so what
+ * frame's own document: in its file they are stand-ins (server/canvas.ts › externalRepos, ./document.tsx), so what
  * <body> holds (the app's providers) renders, their attributes go on the frame's, and <head> (scripts, analytics) not.
  * A page or layout that is an async server component (most read a cookie or a preference) is called and awaited here,
  * then shown; one that really needs the server (a database) fails in the frame, which says why.

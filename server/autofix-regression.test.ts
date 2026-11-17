@@ -1,6 +1,6 @@
 /**
  * Autofix against real code from the repos the canvas has been used on: each fixture is a file as its repo had it
- * (src/project/__fixtures__/autofix/<name>/input.*.txt) with that project's own tokens, settings and lint findings
+ * (server/__fixtures__/autofix/<name>/input.*.txt) with that project's own tokens, settings and lint findings
  * (meta.json), and what the rules make of it (expected.*.txt, with the list of changes). A rule change that alters
  * any of them shows up here as a diff to read, before it reaches anyone's repo. To accept a new result on purpose:
  * npx vitest run src/project/autofix-regression.test.ts -u
@@ -8,7 +8,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { autofixCode, autofixCss, growTargets, lintSwaps } from "../../vite.autofix"
+import { autofixCode, autofixCss, growTargets, lintSwaps } from "./autofix"
 
 const dir = path.join(import.meta.dirname, "__fixtures__/autofix")
 const read = (name: string, file: string) => fs.readFileSync(path.join(dir, name, file), "utf8")

@@ -1,6 +1,6 @@
 /**
  * Multiplayer presence on the canvases: who else is here, their pointers, and the frame each has selected, live.
- * Model and server: src/project/presence-model.ts, vite.presence.ts. How to use it: docs/user-guide/sharing.md
+ * Model and server: src/project/presence-model.ts, server/presence.ts. How to use it: docs/user-guide/sharing.md
  *
  * Works only with the dev server (the HMR socket carries it); a built canvas has no socket and shows nothing.
  */
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 
 /* ─── who I am: one per browser, kept; one session per tab ─── */
 
-/** `signedIn`: the name is the email Cloudflare Access signed in (vite.share.ts), so it cannot be changed here. */
+/** `signedIn`: the name is the email Cloudflare Access signed in (server/share.ts), so it cannot be changed here. */
 type Me = { person: string; name: string; color: string; signedIn?: boolean }
 const ME_KEY = storageKey("me")
 const rid = () => Math.random().toString(36).slice(2, 12)

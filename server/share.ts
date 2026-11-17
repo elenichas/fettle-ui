@@ -19,7 +19,7 @@ import path from "node:path"
 import type { IncomingMessage } from "node:http"
 import type { Plugin } from "vite"
 
-const root = import.meta.dirname
+const root = path.resolve(import.meta.dirname, "..")
 const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
 const COOKIE = "motioncn_share"
 

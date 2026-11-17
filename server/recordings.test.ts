@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { recordingName } from "../../vite.pagedraft"
+import { recordingName } from "./page-draft"
 
 describe("recorded API answers match the request (F10)", () => {
   it("keeps the old name for requests without a query", () => {
@@ -18,7 +18,7 @@ describe("recorded API answers match the request (F10)", () => {
 })
 
 // @ts-expect-error: a plain .mjs module of the onboarding scripts
-import { recordingName as recorderName } from "../../scripts/onboard/setup.mjs"
+import { recordingName as recorderName } from "../scripts/onboard/setup.mjs"
 describe("the recorder names recordings as the server reads them", () => {
   it("agrees with the server, queries included", () => {
     for (const [path, q] of [["api/dashboard", ""], ["/api/items", "status=active&page=2"], ["api/items", "_=1&status=archived"]] as const)
@@ -26,9 +26,9 @@ describe("the recorder names recordings as the server reads them", () => {
   })
 })
 
-import { recordingCandidates } from "../../vite.pagedraft"
+import { recordingCandidates } from "./page-draft"
 // @ts-expect-error: a plain .mjs module of the onboarding scripts
-import { exactRecordingName } from "../../scripts/onboard/setup.mjs"
+import { exactRecordingName } from "../scripts/onboard/setup.mjs"
 
 describe("recordings that tell requests apart by body and by exact path", () => {
   it("two bodies to one URL each have their own recording, tried before the plain one", () => {

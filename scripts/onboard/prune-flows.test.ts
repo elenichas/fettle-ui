@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 // @ts-expect-error: a plain .mjs module of the onboarding scripts
-import { pruneFlowsSource } from "../../scripts/onboard/prune-flows.mjs"
+import { pruneFlowsSource } from "./prune-flows.mjs"
 
 /** Run the generated flows.ts (type annotations stripped) and return its flows. */
 async function run(written: unknown[], failed: Record<string, string>) {

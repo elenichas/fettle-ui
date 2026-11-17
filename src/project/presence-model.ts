@@ -1,6 +1,6 @@
 /**
  * Presence: who else has the canvas open, where they are, where their pointer is and what they have selected.
- * Plain functions and one small class, shared by the dev server (vite.presence.ts) and the canvas (presence.tsx).
+ * Plain functions and one small class, shared by the dev server (server/presence.ts) and the canvas (presence.tsx).
  *
  * Presence is not saved anywhere: it lives in the dev server's memory and is sent over the HMR socket that every open
  * canvas already has. A person is one browser (their name and colour are kept in localStorage); each open tab is a

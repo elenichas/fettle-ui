@@ -3,10 +3,10 @@ import path from "node:path"
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
-import { canvasApi, canvasSwap, externalRepos, loadProjects, repoJsx } from "./vite.canvas.ts"
-import { canvasWorkspace } from "./vite.workspace.ts"
-import { canvasPresence } from "./vite.presence.ts"
-import { canvasShare } from "./vite.share.ts"
+import { canvasApi, canvasSwap, externalRepos, loadProjects, repoJsx } from "./server/canvas.ts"
+import { canvasWorkspace } from "./server/workspace.ts"
+import { canvasPresence } from "./server/presence.ts"
+import { canvasShare } from "./server/share.ts"
 
 /** Repos shown on project canvases (src/projects/<id>/config.json), when they are checked out next to this one. */
 const projects = loadProjects()
@@ -44,7 +44,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     // "@/" is resolved by externalRepos() so it can mean a different root inside a scanned repo
     alias: [
-      // a package that calls next/font/local (geist's fonts): pre-bundled, so the per-file rewrite in vite.canvas.ts
+      // a package that calls next/font/local (geist's fonts): pre-bundled, so the per-file rewrite in server/canvas.ts
       // never sees it, and Next's real module does not bundle (it stopped the dev server)
       { find: /^next\/font\/local$/, replacement: path.resolve(import.meta.dirname, "src/preview/next/font-local.ts") },
       ...projects.map((p) => ({ find: `@repo/${p.id}`, replacement: p.abs })),
@@ -63,9 +63,9 @@ export default defineConfig({
     watch: { ignored: ["**/.canvas/**"] },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       // A project whose repo is not checked out here (CI, a fresh clone) still builds: its repo imports resolve to an
-      // empty stand-in (vite.canvas.ts, "\0canvas-missing-repo"), and the names its drafts and sample content import
+      // empty stand-in (server/canvas.ts, "\0canvas-missing-repo"), and the names its drafts and sample content import
       // from it are undefined instead of a build error. Our own code is still type-checked by tsc -b before this.
       shimMissingExports: true,
       // the canvas (every route) and the page each preview frame loads

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { exportNames, isServerActionFile, serverActionStub } from "../../vite.stubs"
+import { exportNames, isServerActionFile, serverActionStub } from "./stubs"
 
 describe("server action files get stand-ins in previews", () => {
   const actions = `'use server';\n\nimport { db } from '@/lib/db/drizzle';\nexport const signIn = validatedAction(schema, async () => {});\nexport async function signOut() {}\nexport { updateTeam as renameTeam, type Thing }\n`

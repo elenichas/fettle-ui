@@ -4,7 +4,7 @@
  * your git login and your Claude account. Start `npm run dev` first.
  *
  * - No setup: a quick tunnel, https://<random>.trycloudflare.com. It is new each time and has no Cloudflare login.
- *   The share key (vite.share.ts) is what keeps it private.
+ *   The share key (server/share.ts) is what keeps it private.
  * - With your Cloudflare account: a named tunnel on your own hostname, with Cloudflare Access in front (sign in with
  *   email or Google/GitHub). Set CANVAS_TUNNEL=<tunnel name> and see docs/user-guide/sharing.md.
  *

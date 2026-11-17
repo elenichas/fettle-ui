@@ -85,7 +85,7 @@ offers *Copy a brief instead*, and visual edits go out with the decisions.
 - **Not on showcase pages.** A page that shows the design system itself (`/themes`, a style guide) hard-codes values
   on purpose; the rules do not run there.
 
-Every rule change is run against real files from four repos (`src/project/__fixtures__/autofix`,
+Every rule change is run against real files from four repos (`server/__fixtures__/autofix`,
 `npm test`), so a change in what Autofix produces is a diff to read before it reaches a repo.
 
 ## What Autofix will not do

@@ -5,19 +5,19 @@
  * (the same edits, replayed there: /__canvas/apply with their ops), and from there to a pull request.
  *
  * State, per project: .canvas/workspace/<project>.json (the changes, in order: each a title and its edits, as
- * vite.ops.ts ops) and .canvas/workspace/<project>/<repo path> (each changed file as it is now). Undoing a change
+ * server/ops.ts ops) and .canvas/workspace/<project>/<repo path> (each changed file as it is now). Undoing a change
  * replays the others from the repo's files.
  */
 import fs from "node:fs"
 import path from "node:path"
 import type { Plugin, ViteDevServer } from "vite"
-import { addToken, swapClasses, type Op } from "./vite.ops.ts"
+import { addToken, swapClasses, type Op } from "./ops.ts"
 
 type Project = { id: string; abs: string }
 export type WorkspaceChange = { id: string; title: string; at: string; /** what it fixes (a theme check), when it is one */ check?: string; ops: Op[]; files: string[]; swapped: number }
 export type Workspace = { changes: WorkspaceChange[]; files: string[] }
 
-const root = import.meta.dirname
+const root = path.resolve(import.meta.dirname, "..")
 const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
 const dirOf = (id: string) => path.join(stateDir, "workspace", id)
 const fileOf = (id: string) => path.join(stateDir, "workspace", `${id}.json`)
@@ -40,7 +40,7 @@ export function rebuild(p: Project, changes: WorkspaceChange[]): WorkspaceChange
   for (const c of changes) {
     let swapped = 0
     const files = new Set<string>()
-    // one element's swaps from the bottom of a file up, then whole-file swaps (as vite.ops.ts applies them)
+    // one element's swaps from the bottom of a file up, then whole-file swaps (as server/ops.ts applies them)
     const ops = c.ops.filter((o): o is Extract<Op, { op: "swap-classes" }> => o.op === "swap-classes").sort((a, b) => a.file.localeCompare(b.file) || (b.line ?? -1) - (a.line ?? -1))
     for (const o of ops) {
       if (!fs.existsSync(path.join(p.abs, o.file)) || path.relative(p.abs, path.join(p.abs, o.file)).startsWith("..")) continue

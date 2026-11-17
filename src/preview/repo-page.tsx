@@ -1,6 +1,6 @@
 /**
  * Runs a page project's own page inside a preview frame: its HTML, stylesheets and scripts as the repo has them,
- * with the frame's draft fixes merged in by the dev server (vite.pagedraft.ts), and its API calls answered from
+ * with the frame's draft fixes merged in by the dev server (server/page-draft.ts), and its API calls answered from
  * recorded responses. Nothing here is React: the app runs as it does in a browser, beside the (empty) React root.
  */
 import * as React from "react"

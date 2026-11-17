@@ -18,7 +18,7 @@ import { promisify } from "node:util"
 import { createHash } from "node:crypto"
 
 const run = promisify(execFile)
-const root = import.meta.dirname
+const root = path.resolve(import.meta.dirname, "..")
 
 export type PageConfig = {
   /** The app's HTML page, repo-relative ("web/index.html"). */

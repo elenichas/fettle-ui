@@ -3,26 +3,26 @@
  * - externalRepos(): runs a scanned repo's code inside this app without installing that repo
  * - canvasApi(): draft fixes on disk, and a watcher that follows each repo's main branch
  */
-import { serverActionStub } from "./vite.stubs.ts"
-import { toAlign, type FamilyChoices } from "./src/project/families.ts"
+import { serverActionStub } from "./stubs.ts"
+import { toAlign, type FamilyChoices } from "../src/project/families.ts"
 import fs from "node:fs"
 import path from "node:path"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { parseAst, transformWithOxc, type Plugin, type ViteDevServer } from "vite"
-import { applyOps as applyRepoOps, type Op } from "./vite.ops.ts"
-import { applyMergeVariant, countUses, type MergeVariantOp } from "./vite.merge.ts"
-import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./vite.autofix.ts"
-import { chosen, forTheme, policyBrief, type PolicyChoices } from "./src/project/policies.ts"
-import { repoDeps } from "./vite.repodeps.ts"
-import { applyOps, problemsOf, type StoreOp } from "./src/project/store-schema.ts"
-import { applyManualOps, type ManualOp } from "./src/project/manual.ts"
-import { checkExport, isVersionName, tarOf, versionName } from "./src/project/export-paths.ts"
+import { applyOps as applyRepoOps, type Op } from "./ops.ts"
+import { applyMergeVariant, countUses, type MergeVariantOp } from "./merge.ts"
+import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig, type FamilyDeviation, type LintFinding } from "./autofix.ts"
+import { chosen, forTheme, policyBrief, type PolicyChoices } from "../src/project/policies.ts"
+import { repoDeps } from "./repo-deps.ts"
+import { applyOps, problemsOf, type StoreOp } from "../src/project/store-schema.ts"
+import { applyManualOps, type ManualOp } from "../src/project/manual.ts"
+import { checkExport, isVersionName, tarOf, versionName } from "../src/project/export-paths.ts"
 import zlib from "node:zlib"
-import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./vite.pagedraft.ts"
+import { applyPageDraft, createPageDraft, isPage, isPageDraft, pageDraftChanges, pageDraftDiff, pageDraftHash, pageMatchesDraft, readPageDraft, servePage, writePageDraft, type PageConfig } from "./page-draft.ts"
 
 const run = promisify(execFile)
-const root = import.meta.dirname
+const root = path.resolve(import.meta.dirname, "..")
 /** Canvas bookkeeping that is not part of the project (history, applied branches, worktrees). CANVAS_STATE moves it, e.g. for a sandbox. */
 const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
 
@@ -66,12 +66,12 @@ export type ProjectConfig = {
   watch?: { branch?: string; intervalSec?: number }
   /**
    * "own" (the default for a React project with its own node_modules): its packages are pre-bundled from them
-   * (vite.repodeps.ts), so its versions are the ones it renders with, in a few files. "shared": Fettle UI's packages.
+   * (server/repo-deps.ts), so its versions are the ones it renders with, in a few files. "shared": Fettle UI's packages.
    */
   deps?: "own" | "shared"
   /** In a monorepo: the app's folder in the repo (paths in the config are from the repo root). */
   appDir?: string
-  /** "page": an app that is not built from React components (plain HTML, CSS and scripts); see vite.pagedraft.ts. */
+  /** "page": an app that is not built from React components (plain HTML, CSS and scripts); see server/page-draft.ts. */
   kind?: "page"
   page?: PageConfig
   /** "next" for a Next.js app: its next/* modules get stand-ins in previews (src/preview/next). */
@@ -96,7 +96,7 @@ export function loadProjects(): LoadedProject[] {
     .map((p): LoadedProject => (!isPage(p) && p.deps === undefined && fs.existsSync(path.join(p.abs, p.appDir ?? "", "node_modules")) ? { ...p, deps: "own" } : p))
     .map((p) => (isPage(p) && pageProjects.set(p.id, p), p))
 }
-/** Page projects by id: their drafts are folders of files (vite.pagedraft.ts), not a component copy. */
+/** Page projects by id: their drafts are folders of files (server/page-draft.ts), not a component copy. */
 const pageProjects = new Map<string, LoadedProject>()
 
 /* ───────────────────────── swapping fixes into the app ───────────────────────── */
@@ -338,7 +338,7 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
     },
     load(id) {
       if (id === "\0canvas-empty") return "export {}\n"
-      // a repo's server action file ('use server'): stand-ins, never its server code (vite.stubs.ts)
+      // a repo's server action file ('use server'): stand-ins, never its server code (server/stubs.ts)
       const file = id.split("?")[0]
       if (/\.(m?[jt]sx?)$/.test(file) && owner(file) && fs.existsSync(file)) {
         const stub = serverActionStub(fs.readFileSync(file, "utf8"), path.relative(owner(file)!.abs, file))
@@ -358,7 +358,7 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       for (const p of projects) server.watcher.add(path.join(p.abs, "components"))
       server.middlewares.use((req, res, next) => {
         const url = decodeURIComponent((req.url ?? "").split("?")[0])
-        // A project's own package bundle (vite.repodeps.ts): finished ES modules that import only each other (by
+        // A project's own package bundle (server/repo-deps.ts): finished ES modules that import only each other (by
         // relative path) and take React from the frame, in a folder named by the hash of the packages and lockfile, so
         // a file there never changes. Served as they are, cached like Vite's own pre-bundled packages. Through Vite's
         // pipeline, every request built a source map of the whole file on the dev server's one thread (5 MB for
@@ -429,7 +429,7 @@ function deviationsToAlign(project: string, policies: PolicyChoices): FamilyDevi
 /** The design-system linter's findings in a component's source file (scan.json › lint), for Autofix's lint rule. */
 /**
  * The controls the last live check of an entry measured as too small to tap, by the name it read for each: what the
- * touch-target rule may change (vite.autofix.ts growTargets). Read from the saved measurements, so the rule acts on
+ * touch-target rule may change (server/autofix.ts growTargets). Read from the saved measurements, so the rule acts on
  * evidence and not on a guess from class names.
  */
 function smallTargets(project: string, entries: Array<string | undefined>, code: string): string[] {
@@ -952,7 +952,7 @@ export type AppliedRecord = {
  * - brief: follow written instructions (remove a component, merge duplicates, consolidate buttons, move a helper into the library)
  */
 export type ApplyKind = "fix" | "new" | "brief"
-type ApplyRequest = { project: string; entry: string; id?: string; title?: string; where?: string; note?: string; kind: ApplyKind; brief?: string; /** It deletes the component: once merged there is nothing left to check. */ removes?: boolean; /** changes written in without AI (vite.ops.ts): when given, they are the whole change */ ops?: Op[] }
+type ApplyRequest = { project: string; entry: string; id?: string; title?: string; where?: string; note?: string; kind: ApplyKind; brief?: string; /** It deletes the component: once merged there is nothing left to check. */ removes?: boolean; /** changes written in without AI (server/ops.ts): when given, they are the whole change */ ops?: Op[] }
 /** One change in a send: what Apply asked before, or only the Edit tab's changes (edits), or a fix with them on top. */
 type SendItem = Omit<ApplyRequest, "kind"> & { kind: ApplyKind | "edits"; /** the Edit tab's changes go too (read from drafts/<entry>.manual.json) */ edits?: boolean }
 /** A send, as the canvas shows it: the branch, each change and how it went, the checks, the push and its pull request. */
@@ -1567,7 +1567,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
         }
         try {
           const url = new URL(req.url ?? "/", "http://x")
-          // a page project's own files and API, for its frames (vite.pagedraft.ts)
+          // a page project's own files and API, for its frames (server/page-draft.ts)
           const pageRoute = url.pathname.match(/^\/(page|page-api)\/([\w-]+)\/(.*)$/)
           if (pageRoute) {
             const pp = pageProjects.get(pageRoute[2])
@@ -1976,7 +1976,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
             const file = draftPath(p.id, body.entry)
             const created = !fs.existsSync(file)
             if (isPage(p)) {
-              // plain CSS: the component's own rules, within its theme (vite.autofix.ts autofixCss)
+              // plain CSS: the component's own rules, within its theme (server/autofix.ts autofixCss)
               const c = pageComponent(p.id, body.where, body.title)
               if (!c) return send(400, { error: "Autofix needs the component's selector (it is not in the scan)." })
               const scanned = readScan(p.id)
