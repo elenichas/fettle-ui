@@ -3,6 +3,7 @@
  * would be valid. Autofix applies the ones its rules can carry out; AI fix and Send to repo follow all of them.
  */
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { BookOpenCheck, Sparkles, Wand2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { chosen, forTheme, policiesFor, type PolicyChoices, type Styling } from "./policies"
@@ -34,20 +35,21 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
   /** Policies to point at, when opened from a fix's result. */
   const [focus, setFocus] = useState<string[]>([])
   const ref = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const on = (e: Event) => {
       const ids = (e as CustomEvent<{ policies: string[] }>).detail?.policies ?? []
       setFocus(ids)
       setOpen(true)
       // after it renders: bring the first one into view
-      setTimeout(() => ref.current?.querySelector(`[data-policy="${ids[0]}"]`)?.scrollIntoView({ block: "nearest" }), 50)
+      setTimeout(() => panel.current?.querySelector(`[data-policy="${ids[0]}"]`)?.scrollIntoView({ block: "nearest" }), 50)
     }
     window.addEventListener(OPEN_FIX_GUIDE, on)
     return () => window.removeEventListener(OPEN_FIX_GUIDE, on)
   }, [])
   useEffect(() => {
     if (!open) return setFocus([])
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node) && setOpen(false)
     window.addEventListener("pointerdown", close)
     return () => window.removeEventListener("pointerdown", close)
   }, [open])
@@ -60,9 +62,11 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
         <BookOpenCheck className="size-4" /> <span className="max-2xl:sr-only">Fix guide</span>
         {!!changed && <span className="bg-muted rounded px-1 text-xs tabular-nums">{changed} set</span>}
       </button>
-      {open && (
+      {open &&
+        // in the page's body, not the toolbar: the toolbar's blur would make it the frame of this fixed panel
+        createPortal(
         // the project's rulebook is a panel down the side of the window, not a small menu: fifteen policies need the room
-        <div role="dialog" aria-label="Fix guide" className="bg-popover text-popover-foreground fixed top-3 right-3 bottom-3 z-40 flex w-152 max-w-viewport flex-col rounded-xl border whitespace-normal shadow-xl">
+        <div ref={panel} role="dialog" aria-label="Fix guide" className="bg-popover text-popover-foreground fixed top-3 right-3 bottom-3 z-40 flex w-152 max-w-viewport flex-col rounded-xl border whitespace-normal shadow-xl">
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
@@ -151,8 +155,9 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               </section>
             ))}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   )
 }
