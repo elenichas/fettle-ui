@@ -6,8 +6,6 @@
 
 **Onboard a React repo, see its components and user flows on a canvas, check them, fix them, and send the fixes back to the repo.**
 
-It started as motioncn, a library of animated shadcn components; that work is retired and no longer in the repo.
-
 </div>
 
 ## Quick start
