@@ -34,7 +34,10 @@ export async function selfCheck(server, project, targets, { concurrency = 8, log
       return p
     }
     const pages = await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, targets.length)) }, open))
-    const queue = [...targets]
+    // the long ones first (a driven screen, then a whole screen, then lone components): left to the end, the last
+    // few workers each waited out a screen while the others had nothing to do
+    const weight = (t) => (t.drive ? 2 : t.fixed ? 1 : 0)
+    const queue = [...targets].sort((a, b) => weight(b) - weight(a))
     // Vite may still be preparing a package when several frames ask for it at once: that one load fails. Try again.
     const one = async (page, t, retry = true, began = Date.now()) => {
       const q = new URLSearchParams({ p: project, id: t.id, theme: t.theme ?? "", ...(t.drive || t.fixed ? { fixed: "1" } : {}), ...(t.drive ? { drive: JSON.stringify(t.drive) } : {}), ...(t.focus ? { focus: t.focus } : {}) })
@@ -56,12 +59,22 @@ export async function selfCheck(server, project, targets, { concurrency = 8, log
           const grace = driven ? 1200 : fixed ? 3000 : 400
           let drivenAt = 0
           let a11yAt = 0
+          let blankAt = 0
           while (Date.now() < until) {
             await new Promise((res) => setTimeout(res, 150))
             if (msgs.some((m) => m.type === "error")) break
             if (msgs.some((m) => m.type === "focus" && !m.found) || msgs.some((m) => m.type === "driven" && !m.ok)) break
             // a driven screen is done once its steps are (a check can come in while they still run)
             if (driven && !drivenAt && msgs.some((m) => m.type === "driven")) drivenAt = Date.now()
+            // A component on its own that drew nothing (no props, so nothing to show) says so with its first check, but
+            // gives its result only after 5s, in case the page was still loading: each such frame held a worker for 6s
+            // and more. Nothing to load here: a moment for a late render, then it is looked at as it is.
+            if (!driven && !fixed) {
+              const painted = msgs.filter((m) => m.type === "painted")
+              if (painted.length && painted.every((m) => m.blank)) blankAt ||= Date.now()
+              else blankAt = 0
+              if (blankAt && Date.now() - blankAt >= 1500) break
+            }
             if (!msgs.some((m) => m.type === "a11y")) continue
             a11yAt ||= Date.now()
             if (driven ? drivenAt && Date.now() - drivenAt >= grace : fixed ? Date.now() - started >= grace : Date.now() - a11yAt >= grace) break
@@ -75,7 +88,7 @@ export async function selfCheck(server, project, targets, { concurrency = 8, log
           const failText = (doc?.body?.innerText ?? "").match(/Could not render this preview\s*([^\n]*)|Could not run the app's page: ([^\n]*)|No preview named “([^”]*)”|is not exported where onboarding expected it/)
           window.removeEventListener("message", on)
           f.remove()
-          return { msgs: msgs.map((m) => ({ type: m.type, ok: m.ok, found: m.found, wanted: m.wanted, done: m.done, message: m.message, issues: m.issues })), shown, failText: failText?.[0] ?? null }
+          return { msgs: msgs.map((m) => ({ type: m.type, ok: m.ok, blank: m.blank, found: m.found, wanted: m.wanted, done: m.done, message: m.message, issues: m.issues })), shown, failText: failText?.[0] ?? null }
         },
         { src: `/preview.html?${q}`, width: t.width ?? 1280, driven: !!t.drive, fixed: !!t.fixed },
       )
@@ -90,7 +103,7 @@ export async function selfCheck(server, project, targets, { concurrency = 8, log
             ? `could not press “${drove.wanted}” (step ${drove.done + 1})`
             : focus && !focus.found
               ? "not on the screen these steps reach"
-              : !r.msgs.some((m) => m.type === "a11y") && !r.shown
+              : !r.msgs.some((m) => m.type === "a11y" || m.type === "painted") && !r.shown
                 ? "showed nothing"
                 : !r.shown
                   ? "renders nothing visible"

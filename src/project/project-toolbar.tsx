@@ -14,6 +14,7 @@ import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
 import type { Applied } from "./review-model"
 import { ZoomWidget } from "./zoom-widget"
+import type { ViewStore } from "@/canvas/canvas"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -39,9 +40,7 @@ type Props = {
   show: Show
   setShow: (s: Show) => void
   showCounts: Record<Show, number>
-  zoom: number
-  zoomIn: () => void
-  zoomOut: () => void
+  view: ViewStore
   fit: () => void
   decisions: Decisions
   entries: Entry[]
@@ -178,7 +177,7 @@ export function ProjectToolbar(p: Props) {
         </div>
       </div>
     </div>
-    <ZoomWidget zoom={p.zoom} zoomIn={p.zoomIn} zoomOut={p.zoomOut} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
+    <ZoomWidget view={p.view} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
     </>
   )
 }

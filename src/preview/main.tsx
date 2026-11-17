@@ -654,10 +654,28 @@ async function main() {
   if (params.has("drive")) {
     const result = await drive(steps, (i) => post({ type: "step", at: i, of: steps.length }))
     post({ type: "driven", ...result })
+    // The view may still be loading its data (many frames load at once): what is looked for gets a moment to appear.
+    // Up to 8s while the page is still changing or loading; once it has been still for a second and a half, what is
+    // not there is not coming (every screen a component was not on used to cost the whole 8s).
+    const appears = async (there: () => boolean) => {
+      let changedAt = Date.now()
+      const watch = new MutationObserver(() => (changedAt = Date.now()))
+      watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+      for (const until = Date.now() + 8000; !there() && Date.now() < until && (Date.now() - changedAt < 1500 || settling()); ) await new Promise((r) => setTimeout(r, 250))
+      watch.disconnect()
+    }
+    // Asked which of several components this screen shows (the background checks, before checking each where it is):
+    // one copy of the app answers for all of them, instead of one copy per component per screen it may be on.
+    const probe = params.get("probe")
+    if (probe !== null) {
+      const names = probe.split(",").filter(Boolean)
+      const here = () => names.filter((n) => rootsOf(n).length > 0)
+      if (result.ok) await appears(() => here().length === names.length)
+      return post({ type: "probe", found: result.ok ? here() : [] })
+    }
     if (focusName) {
-      // the view may still be loading its data (many frames load at once): give the component a moment to appear
-      let roots = result.ok ? rootsOf(focusName) : []
-      for (const until = Date.now() + 8000; result.ok && !roots.length && Date.now() < until; roots = rootsOf(focusName)) await new Promise((r) => setTimeout(r, 250))
+      if (result.ok) await appears(() => rootsOf(focusName).length > 0)
+      const roots = result.ok ? rootsOf(focusName) : []
       for (const el of roots) el.setAttribute("data-canvas-focus", "")
       if (roots[0]) centre(roots[0])
       post({ type: "focus", found: roots.length > 0 })

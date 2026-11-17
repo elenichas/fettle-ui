@@ -8,7 +8,7 @@ import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Wand2, ArrowUpRight, CornerDownRight, Flag, FileCode2, Monitor, Smartphone, Tablet, X } from "lucide-react"
-import { Canvas, zoomAt, type View } from "@/canvas/canvas"
+import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
@@ -42,8 +42,10 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const { manifest, flows } = project
   const key = `motioncn:project:${manifest.id}`
   const worldRef = useRef<HTMLDivElement>(null)
-  const [view, setViewState] = useState<View>({ x: 320, y: 120, z: 0.3 })
-  const setView = useCallback((fn: (v: View) => View) => setViewState(fn), [])
+  // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
+  const view = useViewStore({ x: 320, y: 120, z: 0.3 })
+  const setView = view.set
+  const setViewState = view.set
   const [themeId, setThemeId] = useState(() => localStorage.getItem(`${key}:theme`)?.replace(/"/g, "") ?? manifest.themes[0].id)
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
@@ -134,7 +136,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
 
   return (
     <div className="relative h-full w-full">
-      <Canvas view={view} setView={setView} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
+      <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="flex flex-col gap-72 p-10" style={{ width: "max-content" }}>
           <header data-fit="__header" className="max-w-6xl">
             <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
@@ -149,7 +151,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               fixes={fixes}
               index={i + 1}
               flow={f}
-              {...{ project, vp, theme, zoom: view.z, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities }}
+              {...{ project, vp, theme, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities }}
               onSelect={setSelected}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
@@ -210,7 +212,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           </button>
         </div>
       </div>
-      <ZoomWidget zoom={view.z} zoomOut={() => setView((v) => zoomAt(v, 1 / 1.2, innerWidth / 2, innerHeight / 2))} zoomIn={() => setView((v) => zoomAt(v, 1.2, innerWidth / 2, innerHeight / 2))} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" left={sidebarOpen ? 284 : 12} />
+      <ZoomWidget view={view} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" left={sidebarOpen ? 284 : 12} />
 
       <AnimatePresence>
         {sel && (
@@ -251,7 +253,6 @@ type RowProps = {
   index: number
   vp: Viewport
   theme: ProjectTheme
-  zoom: number
   selected: string | null
   showA11y: boolean
   states: Record<string, ScreenState>
@@ -266,7 +267,7 @@ type RowProps = {
   priorities: Record<string, { level: Priority; count: number }>
 }
 
-function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities }: RowProps) {
+function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities }: RowProps) {
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
@@ -301,7 +302,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, zoom, selected, showA
               )}
               <div>
                 <ScreenFrame
-                  {...{ project, vp, theme, zoom, showA11y, fixes }}
+                  {...{ project, vp, theme, showA11y, fixes }}
                   frameKey={k}
                   title={s.title}
                   label={`${flow.title}: ${s.title}`}

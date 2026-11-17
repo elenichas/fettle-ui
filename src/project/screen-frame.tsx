@@ -3,6 +3,7 @@
  * Map canvases share. Select it and point at anything in it to see which component it is; click to pin the trail.
  */
 import { takeScreenSlot } from "./frame-queue"
+import { labelScaleCss } from "@/canvas/canvas"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowUpRight, CircleCheck, CircleX, MousePointerClick, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
@@ -16,6 +17,8 @@ import { Routing, routeFindings } from "./routing"
 export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
 export type Pinned = { key: string; chain: Located[]; label: string }
 export const labelScale = (zoom: number) => Math.min(1 / zoom, 2.4)
+/** The same in CSS, from the zoom the canvas keeps on its world: a label follows the zoom without rendering again. */
+const LABEL_SCALE = labelScaleCss(2.4)
 
 /** Screens load a few at a time (each is a whole copy of the app, driven through its presses): see frame-queue. */
 const takeSlot = takeScreenSlot
@@ -40,7 +43,6 @@ export type ScreenFrameProps = {
   chips?: ReactNode
   vp: Viewport
   theme: ProjectTheme
-  zoom: number
   selected: boolean
   showA11y: boolean
   state: ScreenState
@@ -55,7 +57,7 @@ export type ScreenFrameProps = {
   canMount?: boolean
 }
 
-export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, zoom, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true }: ScreenFrameProps) {
+export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true }: ScreenFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const ref = useRef<HTMLIFrameElement>(null)
   // Screens load when they come near the viewport, a few at a time: thirty copies of the app at once is a lot.
@@ -111,10 +113,9 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   const failed = state.driven && !state.driven.ok
   const ready = !!state.driven
   const a = state.a11y
-  const k = labelScale(zoom)
   return (
     <div data-frame={frameKey} data-fit={frameKey} className="relative" style={{ width: vp.w }} onPointerDown={onSelect}>
-      <div className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2" style={{ width: Math.max(vp.w / k, 640), transform: `scale(${k})` }} onDoubleClick={onFocus} title="Double-click to zoom to this screen">
+      <div className="absolute bottom-full left-0 flex origin-bottom-left flex-wrap items-center gap-1.5 pb-2" style={{ width: `max(calc(${vp.w}px / ${LABEL_SCALE}), 640px)`, transform: `scale(${LABEL_SCALE})` }} onDoubleClick={onFocus} title="Double-click to zoom to this screen">
         {selected && (
           <div className="mb-1.5 w-full" onPointerDown={(e) => e.stopPropagation()}>
             <div className="bg-background inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-md">
@@ -167,7 +168,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out
-          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")} style={mounted ? { fontSize: Math.min(20 * k, 56) } : undefined}>
+          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")} style={mounted ? { fontSize: `min(calc(20px * ${LABEL_SCALE}), 56px)` } : undefined}>
             {mounted ? (
               drive.length ? (
                 <span className="flex w-full max-w-xs flex-col items-center gap-3">
