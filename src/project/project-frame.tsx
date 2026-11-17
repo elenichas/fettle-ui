@@ -273,7 +273,7 @@ export function ProjectFrame({ project, entry, widths, theme, zoom, selected, sh
       </div>
 
       {entry.confidence === "not-rendered" ? (
-        <div className="bg-background text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected), outlineStyle: "dashed" }}>
+        <div className="text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected), outlineStyle: "dashed" }}>
           <EyeOff className="size-7 opacity-60" />
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
@@ -484,7 +484,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, vp, w, h, theme, sel
       )}
       <div
         ref={boxRef}
-        className="bg-background relative overflow-hidden"
+        className="relative overflow-hidden"
         style={{ width: w, height: h ?? autoH, ...frameOutline(selected, error ? "attention" : draft ? "fix" : "idle") }}
       >
         {mounted && <iframe

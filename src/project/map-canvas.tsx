@@ -358,7 +358,7 @@ function Edges({ edges, zoom, dim }: { edges: ReturnType<typeof layout>["edges"]
 /** Somewhere a flow leads that the canvas cannot show. */
 function EndNode({ node, box, zoom, selected, onSelect }: { node: MapNode; box: Box; zoom: number; selected: boolean; onSelect: () => void }) {
   return (
-    <div data-frame={node.id} onPointerDown={onSelect} className="text-muted-foreground grid place-items-center bg-zinc-50 p-6 text-center" style={{ height: box.h, ...frameOutline(selected), outlineStyle: "dashed", outlineWidth: 2 }}>
+    <div data-frame={node.id} onPointerDown={onSelect} className="text-muted-foreground grid place-items-center p-6 text-center" style={{ height: box.h, ...frameOutline(selected), outlineStyle: "dashed", outlineWidth: 2 }}>
       <div style={{ transform: `scale(${Math.min(labelScale(zoom) / 1.6, 1.8)})` }}>
         <div className="text-[22px] leading-snug font-semibold text-zinc-700">{node.title}</div>
         <div className="mt-1 text-[15px]">Not on the canvas</div>
