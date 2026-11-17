@@ -526,7 +526,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
             {data.missing.length ? `${data.missing.length} call${data.missing.length === 1 ? "" : "s"} not recorded` : data.live ? "Recorded and live data" : "Recorded data"}
           </span>
         )}
-        <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Autofixing…"} />}</AnimatePresence>
+        <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Fettling…"} />}</AnimatePresence>
       </div>
     </div>
   )

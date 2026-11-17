@@ -162,7 +162,7 @@ function Step({ n, title, state, status, children }: { n: number; title: string;
 
 function AutofixResult(p: Props) {
   const { autofixReport: r, autofixBusy, autofixError, a11y } = p
-  if (autofixBusy) return <p className="text-muted-foreground flex items-center gap-2 text-ui"><LoaderCircle className="size-3.5 animate-spin" /> Autofixing…</p>
+  if (autofixBusy) return <p className="text-muted-foreground flex items-center gap-2 text-ui"><LoaderCircle className="size-3.5 animate-spin" /> Fettling…</p>
   if (autofixError) return <p className="text-ui text-danger">{autofixError}</p>
   if (!r) return null
   const byRule = [...new Set(r.changes.map((c) => c.rule))].map((rule) => ({ rule, items: r.changes.filter((c) => c.rule === rule) }))
