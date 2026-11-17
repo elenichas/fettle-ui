@@ -6,7 +6,7 @@ import { Component, StrictMode, type ComponentType, type ReactNode } from "react
 import { createRoot } from "react-dom/client"
 import { draftKey, loadProject, type PreviewModule, type Project } from "@/projects/core"
 import { loadDraft } from "@/projects/drafts"
-import { hex, inspect, scan, setMinText } from "@/lib/a11y"
+import { hex, inspect, scan, setMinText, toRGBA } from "@/lib/a11y"
 import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/manual"
 import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/types"
@@ -552,6 +552,29 @@ async function content(mod: PreviewModule): Promise<ReactNode> {
   return render ? render() : <p style={{ padding: 16 }}>No preview named “{id}”.</p>
 }
 
+/** Clears the app's html/body background, so the canvas shows through a component's frame. */
+let clear: HTMLStyleElement | null = null
+function seeThrough() {
+  clear = document.createElement("style")
+  clear.textContent = "html,body{background:transparent !important}"
+  document.head.append(clear)
+  // what the app paints behind its components, read with the clearing switched off for a moment (no paint between)
+  ;(window as { __canvasPageBg?: () => string }).__canvasPageBg = () => {
+    if (!clear || clear.disabled) return ""
+    clear.disabled = true
+    const bg = [document.body, document.documentElement].map((n) => getComputedStyle(n).backgroundColor).find((c) => toRGBA(c)[3] > 0) ?? ""
+    clear.disabled = false
+    return bg
+  }
+}
+/** An app with a dark page has components made for it (light text): on the light canvas they could not be read. */
+function keepDarkPage() {
+  const bg = (window as { __canvasPageBg?: () => string }).__canvasPageBg?.()
+  if (!bg || !clear) return
+  const [r, g, b] = toRGBA(bg)
+  if (0.2126 * r + 0.7152 * g + 0.0722 * b < 128) clear.disabled = true
+}
+
 async function main() {
   const el = document.getElementById("root")!
   // Device-sized frames (screens, sheets): let the preview fill the viewport like a real page.
@@ -562,6 +585,9 @@ async function main() {
     const free = document.createElement("style")
     free.textContent = "html,body,#root{height:auto !important;min-height:0 !important;overflow:visible !important}"
     document.head.append(free)
+    // A component on its own shows the canvas behind it, not the app's page colour (a screen keeps it: it is part of
+    // the screen). The contrast check still measures against the app's colour (effectiveBackground in src/lib/a11y.ts).
+    if (!params.has("drive") && id !== "screen-app") seeThrough()
   }
   const root = createRoot(el)
   // the reconnect in preview.html stands down: the frame's code loaded
@@ -573,6 +599,7 @@ async function main() {
   // a page project's app reads these when it mounts (src/preview/repo-page.tsx)
   ;(window as { __canvasFixKeys?: string[] }).__canvasFixKeys = fixKeys
   const mod = await project.previews()
+  keepDarkPage()
   setKnown(project.scan.components)
   // product rules (minimum text size) apply only to a project that declares its rules
   setMinText(project.config.rules ? (project.config.autofix?.minText ?? 12) : 0)

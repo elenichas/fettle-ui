@@ -46,3 +46,9 @@ corners, no shadow, no fill. A dark gray outline is a frame; blue is the one sel
 is something to look at (a screen the canvas could not reach, a preview that failed, a decision the repo has not
 caught up with). A dashed outline is a frame with nothing to show: a component that was not rendered, or an end of a
 flow the Map cannot show.
+
+Inside a component's frame you see the canvas: the canvas clears the app's page colour (its `html` and `body`
+background), so only what the component draws itself shows. A card shows its card; a round floating button shows
+just the button. The contrast checks still measure against the app's page colour. Two exceptions keep it: screens
+(on User flows and the Map, and the app's first screen), since the page colour is part of the screen, and apps whose
+page is dark, whose components are made for it and could not be read on the light canvas.

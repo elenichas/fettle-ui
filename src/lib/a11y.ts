@@ -147,7 +147,9 @@ function effectiveBackground(el: Element): { bg: RGBA; uncertain: boolean } {
     }
     if (add(n)) break
   }
-  let bg: RGBA = [255, 255, 255, 1]
+  // below everything: the app's page colour, even where the canvas shows it cleared (src/preview/main.tsx)
+  const page = toRGBA((globalThis as { __canvasPageBg?: () => string }).__canvasPageBg?.() || "rgb(255, 255, 255)")
+  let bg: RGBA = page[3] >= 1 ? page : [255, 255, 255, 1]
   for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg)
   return { bg, uncertain }
 }
