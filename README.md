@@ -40,28 +40,50 @@ What needs what:
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Starts the project canvas (`/p/<project>/components`, `/flows`, `/map`, `/audit`; see `docs/project-canvas.md`) |
+| `npm run dev` | Starts the project canvas (`/p/<project>/overview`, `/components`, `/audit`, `/flows`, `/map`; see `docs/project-canvas.md`) |
 | `npm run dev:share` | The same, reachable on your network with a share link: teammates see each other's pointers, selections and edits live ([Sharing](docs/user-guide/sharing.md)) |
 | `npm run share:tunnel` | Shares the running canvas through Cloudflare (quick tunnel, or your own with sign-in) |
-| `npm test` | Unit tests (Vitest) |
+| `npm test` | Unit tests (Vitest), next to the code they test |
+| `npm run typecheck` | Typechecks the app, the dev server and the tests |
 | `npm run build` | Typechecks and builds into `dist/` |
-| `npm run typecheck` | Typechecks the project |
 | `npm run lint:ui` | Checks the app keeps to its own theme: no raw colours ([docs/theme.md](docs/theme.md)) |
+| `npm run knip` | Finds unused files, exports and dependencies |
+| `npm run onboard` / `npm run scan` | Onboards a repo, or rescans a project (also run from the canvas) |
+
+CI runs the build, the tests, the theme check and knip on every push and pull request.
 
 ## Structure
 
 ```
+index.html, preview.html   the canvas, and the page each preview frame loads
+server/                    the dev server: the /__canvas API, running a repo's code, drafts, Autofix, sending to a repo
+  canvas-api.ts            the API routes
+  repo-code.ts             runs a scanned repo's code inside the canvas, with its components swappable
+  autofix.ts, ops.ts       rule-based fixes, and edits written into a repo without AI
+  merge.ts, send.ts        merging duplicates and variants; what waits to be sent, and each send
+  presence.ts, share.ts    who else is on the canvas; share links and tunnels
 src/
-  canvas/               the pan-and-zoom surface, presence, selection sparks
-  components/ui/        shadcn/ui components, with Fettle UI's variants (docs/theme.md)
-  components/confirm    confirmation and question dialogs
-  project/              the project canvas: routes, Overview, Components, User flows, Map, Audit
-  projects/<id>/        each onboarded project's scan, flows and decisions
-  preview/              the page each preview frame loads (a project's component or screen)
-  lib/                  a11y checks, theme (light/dark), tones, storage, utils
-scripts/                scanning and onboarding (scan-project, onboard/)
-tools/ui-lint/          the design-system linter
+  project/                 the canvas app
+    main.tsx               entry: routes to a project's canvases
+    shell/                 chrome, routes, sidebar, toolbar, Send to repo, banners, theme menu
+    canvases/              one folder per canvas: overview, components, audit, flows, map
+    frames/                the live preview frames of components and screens
+    panel/                 the selected component's panel: checks, actions, editor, variants, merging
+    fixes/                 fix policies, theme alignment, consolidation, merges
+    model/                 types, the shared review store, decisions, drafts API, presence
+  components/ui/           shadcn/ui components, with Fettle UI's variants (docs/theme.md)
+  components/confirm.tsx   confirmation and question dialogs
+  preview/                 the page each frame loads (a project's component or screen); next/ stands in for Next.js
+  projects/<id>/           each onboarded project: config, scan, flows, drafts and review decisions
+  canvas/                  the pan-and-zoom surface, presence, selection sparks, moving frames
+  lib/                     accessibility checks, theme (light/dark), tones, storage, utils
+scripts/                   scanning and onboarding (scan-project.mjs, onboard/), the theme check, the share tunnel
+tools/ui-lint/             the design-system linter, with its own packages
+docs/                      the user guide, the theme, and the project canvas reference
 ```
+
+Local state lives outside git: `.canvas/` (history, sends, live results), `.canvas-deps/` (each project's package
+bundle) and `exports/` (agent exports).
 
 More: [Project canvas: Map and Audit](docs/project-canvas.md) · [Onboarding](docs/user-guide/onboarding.md) · [Fixing](docs/user-guide/fixing.md) · [Badges](docs/user-guide/badges.md)
 
