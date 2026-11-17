@@ -10,6 +10,7 @@ import { Route, Routes } from "react-router"
 import { Login } from "@repo/three-screens/src/screens/login"
 import { Details } from "@repo/three-screens/src/screens/details"
 import { Confirmation } from "@repo/three-screens/src/screens/confirmation"
+import { Feedback } from "@repo/three-screens/src/screens/feedback"
 import { MemoryRouter as __MemoryRouter, createMemoryRouter as __createMemoryRouter } from "react-router"
 /** The route this screen starts at (src/preview/router-screen.tsx sets it before this module loads). */
 const __start = () => globalThis.__canvasStart ?? "/"
@@ -33,6 +34,7 @@ export default function CanvasApp() {
         <Route path="/" element={<Login />} />
         <Route path="/details" element={<Details />} />
         <Route path="/confirmation" element={<Confirmation />} />
+        <Route path="/feedback" element={<Feedback />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>

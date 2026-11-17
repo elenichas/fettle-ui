@@ -1,9 +1,75 @@
 {
-  "from": null,
-  "to": "e32c991",
-  "at": "2026-11-17T16:54:05.117Z",
-  "commits": [],
-  "changedFiles": [],
-  "added": [],
+  "from": "e32c991",
+  "to": "819d62a",
+  "at": "2026-11-17T21:33:10.087Z",
+  "commits": [
+    {
+      "sha": "819d62a",
+      "author": "Eleni",
+      "date": "2026-11-17T21:32:52Z",
+      "subject": "Feedback: a fourth screen after the confirmation, with a rating and a status badge"
+    }
+  ],
+  "changedFiles": [
+    "src/components/rating.tsx",
+    "src/components/status-badge.tsx",
+    "src/main.tsx",
+    "src/screens/confirmation.tsx",
+    "src/screens/feedback.tsx"
+  ],
+  "added": [
+    {
+      "name": "Rating",
+      "file": "src/components/rating.tsx",
+      "line": 5,
+      "exported": true,
+      "library": false,
+      "props": "Props",
+      "since": "819d62a",
+      "findings": [
+        {
+          "level": "warn",
+          "text": "Imports nothing from the component library."
+        }
+      ]
+    },
+    {
+      "name": "StatusBadge",
+      "file": "src/components/status-badge.tsx",
+      "line": 3,
+      "exported": true,
+      "library": false,
+      "props": "{ children: ReactNode }",
+      "since": "819d62a",
+      "findings": [
+        {
+          "level": "issue",
+          "text": "2 hard-coded colours (#dcfce7, #166534) instead of brand tokens."
+        },
+        {
+          "level": "warn",
+          "text": "Adds text-[11px] to the type scale."
+        },
+        {
+          "level": "issue",
+          "text": "Uses none of the theme's tokens, so a theme change does not reach it."
+        },
+        {
+          "level": "warn",
+          "text": "Imports nothing from the component library."
+        }
+      ]
+    },
+    {
+      "name": "Feedback",
+      "file": "src/screens/feedback.tsx",
+      "line": 10,
+      "exported": true,
+      "library": false,
+      "props": "",
+      "since": "819d62a",
+      "findings": []
+    }
+  ],
   "removed": []
 }

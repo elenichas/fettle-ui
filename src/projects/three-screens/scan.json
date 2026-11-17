@@ -1,9 +1,9 @@
 {
   "project": "three-screens",
   "repo": "../three-screens",
-  "commit": "e32c991",
-  "scannedAt": "2026-11-17T16:57:04.495Z",
-  "files": 13,
+  "commit": "819d62a",
+  "scannedAt": "2026-11-17T22:02:27.700Z",
+  "files": 16,
   "tokens": [
     {
       "name": "radius",
@@ -61,6 +61,14 @@
   "utilities": [],
   "typeSizes": [
     {
+      "value": "text-[11px]",
+      "count": 1,
+      "at": [
+        "src/components/status-badge.tsx:4"
+      ],
+      "px": 11
+    },
+    {
       "value": "text-[10px]",
       "count": 1,
       "at": [
@@ -72,11 +80,20 @@
   "radii": [
     {
       "value": "rounded-md",
-      "count": 3,
+      "count": 4,
       "at": [
         "src/components/password-field.tsx:20",
         "src/screens/confirmation.tsx:24",
-        "src/screens/details.tsx:41"
+        "src/screens/details.tsx:41",
+        "src/screens/feedback.tsx:33"
+      ]
+    },
+    {
+      "value": "rounded-full",
+      "count": 2,
+      "at": [
+        "src/components/status-badge.tsx:4",
+        "src/screens/login.tsx:30"
       ]
     },
     {
@@ -99,13 +116,6 @@
       "count": 1,
       "at": [
         "src/components/password-field.tsx:26"
-      ]
-    },
-    {
-      "value": "rounded-full",
-      "count": 1,
-      "at": [
-        "src/screens/login.tsx:30"
       ]
     }
   ],
@@ -332,8 +342,22 @@
     {
       "level": "warn",
       "check": "theme-type-sizes",
-      "text": "Text sizes off the theme's type scale: 1 use of 1 size typed in px, in 1 file.",
+      "text": "Text sizes off the theme's type scale: 2 uses of 2 sizes typed in px, in 2 files.",
       "items": [
+        {
+          "value": "text-[11px]",
+          "px": 11,
+          "count": 1,
+          "at": [
+            "src/components/status-badge.tsx:4"
+          ],
+          "files": [
+            "src/components/status-badge.tsx"
+          ],
+          "library": false,
+          "to": "text-xs",
+          "how": "nearest"
+        },
         {
           "value": "text-[10px]",
           "px": 10,
@@ -353,8 +377,30 @@
     {
       "level": "warn",
       "check": "theme-colours",
-      "text": "Colours outside the theme: 1 use of 1 colour the theme does not define, in 1 file.",
+      "text": "Colours outside the theme: 3 uses of 3 colours the theme does not define, in 2 files.",
       "items": [
+        {
+          "value": "bg-[#dcfce7]",
+          "count": 1,
+          "at": [
+            "src/components/status-badge.tsx:4"
+          ],
+          "files": [
+            "src/components/status-badge.tsx"
+          ],
+          "why": "a colour the scan cannot compare: choose the theme colour it should be"
+        },
+        {
+          "value": "text-[#166534]",
+          "count": 1,
+          "at": [
+            "src/components/status-badge.tsx:4"
+          ],
+          "files": [
+            "src/components/status-badge.tsx"
+          ],
+          "why": "a colour the scan cannot compare: choose the theme colour it should be"
+        },
         {
           "value": "bg-[#2563eb]",
           "count": 1,
@@ -423,6 +469,44 @@
   ],
   "surfaces": [],
   "rawButtons": [
+    {
+      "file": "src/components/rating.tsx",
+      "line": 11,
+      "label": "(no text)",
+      "base": "grid size-8 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "states": [
+        {
+          "when": "n <= value",
+          "cls": "bg-accent text-accent-foreground"
+        },
+        {
+          "when": "not (n <= value)",
+          "cls": "bg-muted text-muted-foreground"
+        }
+      ],
+      "looks": [
+        {
+          "when": "n <= value",
+          "cls": "grid size-8 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-accent text-accent-foreground",
+          "fill": "bg-accent",
+          "text": "text-accent-foreground",
+          "outline": "none",
+          "height": 32
+        },
+        {
+          "when": "not (n <= value)",
+          "cls": "grid size-8 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-muted text-muted-foreground",
+          "fill": "bg-muted",
+          "text": "text-muted-foreground",
+          "outline": "none",
+          "height": 32
+        }
+      ],
+      "disabled": false,
+      "cls": "grid size-8 place-items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-accent text-accent-foreground bg-muted text-muted-foreground",
+      "kind": "Other",
+      "match": null
+    },
     {
       "file": "src/screens/confirmation.tsx",
       "line": 30,
@@ -546,6 +630,22 @@
       "props": "Props"
     },
     {
+      "name": "Rating",
+      "file": "src/components/rating.tsx",
+      "line": 5,
+      "exported": true,
+      "library": false,
+      "props": "Props"
+    },
+    {
+      "name": "StatusBadge",
+      "file": "src/components/status-badge.tsx",
+      "line": 3,
+      "exported": true,
+      "library": false,
+      "props": "{ children: ReactNode }"
+    },
+    {
       "name": "StepIndicator",
       "file": "src/components/step-indicator.tsx",
       "line": 3,
@@ -578,6 +678,14 @@
       "props": ""
     },
     {
+      "name": "Feedback",
+      "file": "src/screens/feedback.tsx",
+      "line": 10,
+      "exported": true,
+      "library": false,
+      "props": ""
+    },
+    {
       "name": "Login",
       "file": "src/screens/login.tsx",
       "line": 9,
@@ -591,19 +699,25 @@
     {
       "name": "Login",
       "file": "src/main.tsx",
-      "line": 13,
+      "line": 14,
       "inside": null
     },
     {
       "name": "Details",
       "file": "src/main.tsx",
-      "line": 14,
+      "line": 15,
       "inside": null
     },
     {
       "name": "Confirmation",
       "file": "src/main.tsx",
-      "line": 15,
+      "line": 16,
+      "inside": null
+    },
+    {
+      "name": "Feedback",
+      "file": "src/main.tsx",
+      "line": 17,
       "inside": null
     },
     {
@@ -691,6 +805,42 @@
       "inside": "Details"
     },
     {
+      "name": "Card",
+      "file": "src/screens/feedback.tsx",
+      "line": 22,
+      "inside": "Feedback"
+    },
+    {
+      "name": "PageHeader",
+      "file": "src/screens/feedback.tsx",
+      "line": 25,
+      "inside": "Feedback"
+    },
+    {
+      "name": "StatusBadge",
+      "file": "src/screens/feedback.tsx",
+      "line": 26,
+      "inside": "Feedback"
+    },
+    {
+      "name": "Rating",
+      "file": "src/screens/feedback.tsx",
+      "line": 28,
+      "inside": "Feedback"
+    },
+    {
+      "name": "TextField",
+      "file": "src/screens/feedback.tsx",
+      "line": 29,
+      "inside": "Feedback"
+    },
+    {
+      "name": "Button",
+      "file": "src/screens/feedback.tsx",
+      "line": 37,
+      "inside": "Feedback"
+    },
+    {
       "name": "StepIndicator",
       "file": "src/screens/login.tsx",
       "line": 21,
@@ -721,7 +871,32 @@
       "inside": "Login"
     }
   ],
-  "navigation": [],
+  "navigation": [
+    {
+      "call": "navigate(\"/feedback\")",
+      "file": "src/screens/confirmation.tsx",
+      "line": 32,
+      "inside": "Confirmation"
+    },
+    {
+      "call": "navigate(\"/confirmation\")",
+      "file": "src/screens/details.tsx",
+      "line": 19,
+      "inside": "Details"
+    },
+    {
+      "call": "navigate(\"/\")",
+      "file": "src/screens/feedback.tsx",
+      "line": 17,
+      "inside": "Feedback"
+    },
+    {
+      "call": "navigate(\"/details\")",
+      "file": "src/screens/login.tsx",
+      "line": 16,
+      "inside": "Login"
+    }
+  ],
   "unusedKit": null,
   "moved": {},
   "consistency": {
@@ -736,11 +911,17 @@
         "id": "component-Card",
         "label": "Card uses",
         "kind": "component",
-        "size": 3
+        "size": 4
       },
       {
         "id": "component-PageHeader",
         "label": "PageHeader uses",
+        "kind": "component",
+        "size": 4
+      },
+      {
+        "id": "component-Button",
+        "label": "Button uses",
         "kind": "component",
         "size": 3
       },
@@ -748,7 +929,7 @@
         "id": "component-TextField",
         "label": "TextField uses",
         "kind": "component",
-        "size": 4
+        "size": 5
       }
     ],
     "deviations": [
@@ -758,8 +939,8 @@
         "prop": "border",
         "value": "border border-muted-foreground",
         "majority": "its own border",
-        "agree": 2,
-        "of": 3,
+        "agree": 3,
+        "of": 4,
         "file": "src/screens/confirmation.tsx",
         "line": 15,
         "cls": "border border-muted-foreground"
@@ -803,6 +984,29 @@
         "column": 105,
         "rule": "no-inline-styles",
         "message": "Inline style sets margin. Style through classes; use CSS custom properties for dynamic values."
+      },
+      {
+        "file": "src/components/status-badge.tsx",
+        "line": 4,
+        "column": 26,
+        "rule": "no-arbitrary-values",
+        "message": "\"bg-[#dcfce7]\" hardcodes a color. Nearest theme tokens: bg-background, bg-muted. Use one of those, or declare --color-<name> in src/index.css.",
+        "hint": "Replace with \"bg-background\"."
+      },
+      {
+        "file": "src/components/status-badge.tsx",
+        "line": 4,
+        "column": 26,
+        "rule": "no-arbitrary-values",
+        "message": "\"text-[11px]\" hardcodes an off-token value. Nearest on the scale: text-xs (12px), text-sm (14px)."
+      },
+      {
+        "file": "src/components/status-badge.tsx",
+        "line": 4,
+        "column": 26,
+        "rule": "no-arbitrary-values",
+        "message": "\"text-[#166534]\" hardcodes a color. Nearest theme tokens: text-muted-foreground. Use one of those, or declare --color-<name> in src/index.css.",
+        "hint": "Replace with \"text-muted-foreground\"."
       },
       {
         "file": "src/components/step-indicator.tsx",

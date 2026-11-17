@@ -100,6 +100,15 @@
         "src/screens/details.tsx"
       ],
       "component": "Details"
+    },
+    {
+      "id": "screen-feedback",
+      "title": "/feedback",
+      "route": "/feedback",
+      "files": [
+        "src/screens/feedback.tsx"
+      ],
+      "component": "Feedback"
     }
   ],
   "notes": [
@@ -111,5 +120,5 @@
     "Routes: 3 read from src/main.tsx (React Router)."
   ],
   "failed": {},
-  "flowsBy": "ai"
+  "flowsBy": "code"
 }
