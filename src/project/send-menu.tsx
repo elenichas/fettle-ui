@@ -15,6 +15,7 @@ import { useWorkspace, workspaceApi } from "./workspace"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { confirmDialog } from "@/components/confirm"
+import { Checkbox } from "@/components/ui/checkbox"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -194,7 +195,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                         <ul className="divide-y rounded-lg border">
                           {list.map((r) => (
                             <li key={r.key} className="flex items-start gap-2.5 px-2.5 py-2">
-                              <input type="checkbox" checked={isOn(r)} disabled={!usable(r)} onChange={(e) => setPicked((p) => ({ ...p, [r.key]: e.target.checked }))} className="accent-foreground mt-0.5" aria-label={`Send ${r.title}`} />
+                              <Checkbox checked={isOn(r)} disabled={!usable(r)} onCheckedChange={(c) => setPicked((p) => ({ ...p, [r.key]: c === true }))} className="mt-0.5" aria-label={`Send ${r.title}`} />
                               <span className="min-w-0 flex-1 text-xs">
                                 <span className="flex items-center gap-1.5">
                                   {r.group === "theme" || r.group === "merges" ? (

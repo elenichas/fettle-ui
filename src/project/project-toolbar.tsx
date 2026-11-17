@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
+import { Checkbox } from "@/components/ui/checkbox"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -150,10 +151,10 @@ export function ProjectToolbar(p: Props) {
               </div>
             </div>
             <label className="flex items-center gap-2 text-ui" title="Hide approved changes the repo does not have yet">
-              <input type="checkbox" checked={p.onlyMain} onChange={() => p.setOnlyMain(!p.onlyMain)} className="accent-primary" /> Show only what is in main
+              <Checkbox checked={p.onlyMain} onCheckedChange={() => p.setOnlyMain(!p.onlyMain)} /> Show only what is in main
             </label>
             <label className="flex items-center gap-2 text-ui">
-              <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-primary" /> Accessibility checks on the components
+              <Checkbox checked={p.showA11y} onCheckedChange={() => p.setShowA11y(!p.showA11y)} /> Accessibility checks on the components
             </label>
           </ViewMenu>
           <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-primary/10 text-primary" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>

@@ -12,6 +12,7 @@ import type { Project } from "@/projects"
 import { projectPath } from "./routes"
 import { APP_NAME, LogoMark } from "./logo"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Props = {
   current: string
@@ -150,10 +151,10 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
             </Button>
           </div>
           {s?.error && (
-            <details className="text-muted-foreground px-2 pb-1">
-              <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
+            <Collapsible className="text-muted-foreground px-2 pb-1">
+              <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">{problemOf(s.error)} Details</CollapsibleTrigger><CollapsibleContent>
               <code className="mt-1 block font-mono text-xs break-all">{s.error}</code>
-            </details>
+            </CollapsibleContent></Collapsible>
           )}
         </div>
       )}

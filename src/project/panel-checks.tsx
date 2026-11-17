@@ -17,6 +17,7 @@ import type { Reach } from "./flows"
 import { ThemeChecks } from "./theme-align-panel"
 import { Button } from "@/components/ui/button"
 import { promptDialog } from "@/components/confirm"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 export type RoutingInfo = {
   /** The repo component this entry shows, when it is exactly one. */
@@ -152,10 +153,10 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
   const list = Object.entries(map)
   if (!list.length) return null
   return (
-    <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Settled by a reviewer · {list.length}
-      </summary>
+    <Collapsible className="group">
+      <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+        <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> Settled by a reviewer · {list.length}
+      </CollapsibleTrigger><CollapsibleContent>
       <ul className="mt-2 space-y-1.5">
         {list.map(([k, d]) => (
           <li key={k} className="flex gap-2 text-xs leading-snug">
@@ -173,7 +174,7 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
           </li>
         ))}
       </ul>
-    </details>
+    </CollapsibleContent></Collapsible>
   )
 }
 
@@ -335,14 +336,14 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
           <p className="flex items-center gap-1.5 text-ui font-medium text-success">
             <Check className="size-3.5" /> No issues: every check passes, or what was found is settled.
           </p>
-          <details className="text-muted-foreground mt-2 text-xs">
-            <summary className="cursor-pointer">What was checked</summary>
+          <Collapsible className="text-muted-foreground mt-2 text-xs">
+            <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">What was checked</CollapsibleTrigger><CollapsibleContent>
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4 leading-snug">
               <li>On the rendered component: text and graphics contrast, target size, accessible names, keyboard reach and Tab stops, focus in dialogs, text size, list and tab structure, fitting the screen.</li>
               <li>In its code: the design-system linter (raw colours, one-off values, inline styles, restyled library components) and consistency with its family.</li>
               <li>Not checked by a rule: whether it reads well with a screen reader, its states beyond the sample content, and anything the sample content does not show.</li>
             </ul>
-          </details>
+          </CollapsibleContent></Collapsible>
           </>
         )}
         {reviewClosed && <p className="text-muted-foreground mt-2 text-xs">The review&apos;s notes were closed by the fix that was merged; only the live checks of main count now.</p>}
@@ -381,25 +382,25 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, settle, settled, r
           </div>
         )}
         {!!inherited.length && (
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Already in the original · {inherited.length}
-            </summary>
+          <Collapsible className="group">
+            <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> Already in the original · {inherited.length}
+            </CollapsibleTrigger><CollapsibleContent>
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The fix did not introduce these, so they do not count against it. Fix them in their own round if they matter.</p>
             <div className="mt-2">
               <NoteList notes={inherited.map((n) => ({ ...n, text: n.text.replace(/ \(already in the original\)$/, "") }))} limit={20} />
             </div>
-          </details>
+          </CollapsibleContent></Collapsible>
         )}
         {!!resolved.length && (
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> Fixed · {resolved.length}
-            </summary>
+          <Collapsible className="group">
+            <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> Fixed · {resolved.length}
+            </CollapsibleTrigger><CollapsibleContent>
             <div className="mt-2">
               <NoteList notes={resolved} limit={20} struck />
             </div>
-          </details>
+          </CollapsibleContent></Collapsible>
         )}
       </div>
     )

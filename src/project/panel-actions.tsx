@@ -18,6 +18,8 @@ import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Checkbox } from "@/components/ui/checkbox"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -129,7 +131,7 @@ export function ActionsTab(p: Props) {
             {hasFix && !live && (
               <div className="space-y-1.5">
                 <label className="flex items-center gap-2 text-ui">
-                  <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-primary" />
+                  <Checkbox checked={p.showOriginal} onCheckedChange={(c) => p.setShowOriginal(c === true)} />
                   Compare with the original (side by side on the canvas)
                 </label>
                 {p.a11y?.draft && <p className={cn("text-xs", failing ? "text-warning" : "text-success")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>}
@@ -178,10 +180,10 @@ function AutofixResult(p: Props) {
         {left && <span className={cn("ml-auto rounded-full px-2 py-0.5 text-xs font-semibold", left.issues ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</span>}
       </div>
       {byRule.map((g) => (
-        <details key={g.rule} className="group mb-1">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium">
-            <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
-          </summary>
+        <Collapsible key={g.rule} className="group mb-1">
+          <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 font-medium">
+            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
+          </CollapsibleTrigger><CollapsibleContent>
           <ul className="text-muted-foreground mt-1 space-y-0.5 pl-5">
             {g.items.map((c, i) => (
               <li key={i}>
@@ -190,7 +192,7 @@ function AutofixResult(p: Props) {
               </li>
             ))}
           </ul>
-        </details>
+        </CollapsibleContent></Collapsible>
       ))}
       {!!r.left?.length && (
         <p className="mt-2 text-warning" title={r.left.join(" ")}>

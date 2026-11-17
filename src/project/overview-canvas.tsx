@@ -21,6 +21,7 @@ import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 
 type Props = { project: Project; setCanvas: (c: CanvasId) => void }
 type Result = { viewports?: string[]; themes?: string[]; issues?: number; unseen?: boolean; findings?: Array<{ check: string; level: string }> }
@@ -249,7 +250,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                 {themes.length > 1 ? ` · in ${themes.length} themes` : ""}
               </p>
               <label className="text-muted-foreground ml-auto flex items-center gap-1.5 text-ui">
-                <input type="checkbox" checked={gapsOnly} onChange={() => setGapsOnly(!gapsOnly)} className="accent-primary" /> Only the gaps
+                <Checkbox checked={gapsOnly} onCheckedChange={() => setGapsOnly(!gapsOnly)} /> Only the gaps
               </label>
             </div>
             <div className="flex flex-wrap gap-2 border-b px-4 py-2.5 text-xs">

@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils"
 import { projectPath } from "./routes"
 import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Checkbox } from "@/components/ui/checkbox"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
@@ -142,10 +144,10 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                   {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
                     <span className="block text-xs leading-snug text-danger">
                       {plainFailure(s.detail)}
-                      <details className="text-muted-foreground mt-0.5">
-                        <summary className="cursor-pointer">What it said</summary>
+                      <Collapsible className="text-muted-foreground mt-0.5">
+                        <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">What it said</CollapsibleTrigger><CollapsibleContent>
                         <code className="block font-mono text-xs break-all">{s.detail.slice(0, 600)}</code>
-                      </details>
+                      </CollapsibleContent></Collapsible>
                     </span>
                   ) : (
                     s.detail && <span className={cn("block text-xs leading-snug", s.state === "failed" ? "text-danger" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>
@@ -207,7 +209,7 @@ function AiChoice({ available, on, set }: { available: boolean | null; on: boole
     )
   return (
     <label className="flex items-start gap-1.5 text-xs leading-snug">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5" />
+      <Checkbox checked={on} onCheckedChange={(c) => set(c === true)} className="mt-0.5" />
       <span>
         <span className="font-medium">Use AI for sample content and user flows</span>
         <span className="text-muted-foreground block">

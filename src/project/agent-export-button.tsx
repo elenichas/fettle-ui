@@ -7,6 +7,7 @@ import type { Audit } from "./audit-data"
 import { useStoreStatus, type StoreProblem } from "./store"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 /**
  * Export for agents: writes the audit as files (exports/<id>/agent/ is always the latest; each export is also kept as
@@ -130,8 +131,8 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                 </a>
               )}
               {(state.versions?.length ?? 0) > 1 && (
-                <details className="mt-2 text-xs">
-                  <summary className="text-muted-foreground hover:text-foreground cursor-pointer">Earlier exports ({state.versions!.length - 1})</summary>
+                <Collapsible className="mt-2 text-xs">
+                  <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left text-muted-foreground hover:text-foreground cursor-pointer">Earlier exports ({state.versions!.length - 1})</CollapsibleTrigger><CollapsibleContent>
                   <ul className="mt-1 space-y-0.5">
                     {state.versions!.filter((v) => v !== state.version).map((v) => (
                       <li key={v}>
@@ -141,7 +142,7 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                       </li>
                     ))}
                   </ul>
-                </details>
+                </CollapsibleContent></Collapsible>
               )}
             </>
           )}

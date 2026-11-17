@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button"
 import { promptDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ANY, toSelect, fromSelect } from "@/lib/select"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Props = {
   project: Project
@@ -492,12 +493,12 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
           )}
         </div>
         {/* the same steps the export gives an agent, for someone without the canvas */}
-        <details className="text-muted-foreground mt-2 text-xs">
-          <summary className="hover:text-foreground cursor-pointer">Steps for someone without the canvas</summary>
+        <Collapsible className="text-muted-foreground mt-2 text-xs">
+          <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left hover:text-foreground cursor-pointer">Steps for someone without the canvas</CollapsibleTrigger><CollapsibleContent>
           <ol className="mt-1 list-decimal space-y-0.5 pl-5">
             {x.reproduce.map((s, i) => <li key={i}>{s}</li>)}
           </ol>
-        </details>
+        </CollapsibleContent></Collapsible>
       </section>
       <section>
         <h3 className={h}>How to fix</h3>

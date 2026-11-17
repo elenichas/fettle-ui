@@ -13,6 +13,7 @@ import { autofix, type AutofixJob } from "./draft-api"
 import { needsRedesign, openFindings, type FixType, type Status } from "./review-model"
 import type { ManualEdit } from "./manual"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 export const MAX_ATTEMPTS = 3
 
@@ -175,16 +176,16 @@ export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: 
         <div className="rounded-lg border p-3 text-xs">
           <div className="mb-2 font-medium">{r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}${r.created ? " (draft created from the source)" : ""}` : "Nothing left that the rules can fix."}</div>
           {byRule.map((g) => (
-            <details key={g.rule} className="group mb-1.5">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium">
-                <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
-              </summary>
+            <Collapsible key={g.rule} className="group mb-1.5">
+              <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 font-medium">
+                <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
+              </CollapsibleTrigger><CollapsibleContent>
               <ul className="text-muted-foreground mt-1 space-y-0.5 pl-5">
                 {g.items.map((c, i) => (
                   <li key={i}>{c.detail}</li>
                 ))}
               </ul>
-            </details>
+            </CollapsibleContent></Collapsible>
           ))}
           {left && (
             <p className={cn("mt-2 font-medium", left.issues ? "text-warning" : "text-success")}>
