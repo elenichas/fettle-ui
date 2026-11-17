@@ -1,7 +1,7 @@
 /**
  * An async server component, rendered on the client. A Next.js app's server components (pages, layouts, and any
  * component they render) may be async; React renders those only on a server. The canvas compiles each
- * `export async function X` of a Next.js app's server files as `canvasAwaited(X)` (server/canvas.ts › externalRepos):
+ * `export async function X` of a Next.js app's server files as `canvasAwaited(X)` (server/repo-code.ts › externalRepos):
  * called once when it appears (server components have no hooks), with its props, its children as a slot (they change
  * with the route; it is awaited once) and Next's promised params, then what it returned is shown. Its server calls
  * are the canvas's stand-ins (next/headers, server actions), so one that reads a cookie or a preference renders with

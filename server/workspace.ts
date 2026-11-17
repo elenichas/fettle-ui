@@ -12,13 +12,12 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Plugin, ViteDevServer } from "vite"
 import { addToken, swapClasses, type Op } from "./ops.ts"
+import { stateDir } from "./paths.ts"
 
 type Project = { id: string; abs: string }
 export type WorkspaceChange = { id: string; title: string; at: string; /** what it fixes (a theme check), when it is one */ check?: string; ops: Op[]; files: string[]; swapped: number }
 export type Workspace = { changes: WorkspaceChange[]; files: string[] }
 
-const root = path.resolve(import.meta.dirname, "..")
-const stateDir = process.env.CANVAS_STATE ? path.resolve(process.env.CANVAS_STATE) : path.join(root, ".canvas")
 const dirOf = (id: string) => path.join(stateDir, "workspace", id)
 const fileOf = (id: string) => path.join(stateDir, "workspace", `${id}.json`)
 

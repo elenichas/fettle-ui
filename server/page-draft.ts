@@ -13,12 +13,9 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { execFile } from "node:child_process"
-import { promisify } from "node:util"
 import { createHash } from "node:crypto"
+import { root, run } from "./paths.ts"
 
-const run = promisify(execFile)
-const root = path.resolve(import.meta.dirname, "..")
 
 export type PageConfig = {
   /** The app's HTML page, repo-relative ("web/index.html"). */

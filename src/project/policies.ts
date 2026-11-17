@@ -7,7 +7,7 @@
  * - AI fix and Send to repo get every policy's rule in their instructions, so Claude fixes things the same way.
  * - The reviewer sees and changes them in the canvas (Policies); choices are saved in src/projects/<id>/review/policies.json.
  *
- * Plain data, shared by the dev server (server/canvas.ts, server/autofix.ts) and the canvas.
+ * Plain data, shared by the dev server (server/canvas-api.ts, server/autofix.ts) and the canvas.
  */
 
 export type PolicyOption = { id: string; label: string; rule: string; /** The rule for a project styled with plain CSS, when it differs. */ css?: string }

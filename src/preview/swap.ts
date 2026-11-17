@@ -1,7 +1,7 @@
 /**
  * Fixed versions of repo components, swapped into the real app.
  *
- * The dev server rewrites every component in a scanned repo (see canvasSwap in server/canvas.ts) so that it
+ * The dev server rewrites every component in a scanned repo (see canvasSwap in server/repo-code.ts) so that it
  * renders through `__canvasRender`. A preview frame fills `overrides` from draft fixes before it renders; from
  * then on the app uses the fixed component wherever the original was used, local helpers included.
  * Nothing in the repo changes: this is how a screen shows a fix before it is applied.

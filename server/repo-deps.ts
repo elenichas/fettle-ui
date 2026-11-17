@@ -13,11 +13,11 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createHash } from "node:crypto"
+import { root } from "./paths.ts"
 
-const root = path.resolve(import.meta.dirname, "..")
 const SHARED = ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"]
 const BUILTIN = /^(node:|fs$|path$|url$|crypto$|stream$|util$|events$|buffer$|os$|child_process$)/
-/** Modules the canvas stands in for itself (server/canvas.ts › externalRepos): never resolved from the bundle. */
+/** Modules the canvas stands in for itself (server/repo-code.ts › externalRepos): never resolved from the bundle. */
 const STOOD_IN = /^(next\/(navigation|link|image|headers|server|og|font\/.*)|server-only|client-only)$/
 
 type P = { id: string; abs: string; appDir?: string; sourceDirs?: string[]; stubs?: Record<string, string>; jsxImportSource?: string }

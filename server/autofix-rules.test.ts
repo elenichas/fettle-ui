@@ -1,7 +1,7 @@
 /** Autofix rules (autofix.ts): what each may and may not change, in Tailwind classes and in plain CSS. */
 import { describe, expect, it } from "vitest"
 import { autofixCode, autofixCss, cssControl, cssTokenRole, growTargets, hueOf, hueToken, lintSwaps, type AutofixConfig } from "./autofix"
-import { SHOWCASE } from "./canvas"
+import { SHOWCASE } from "./drafts.ts"
 
 const cfg: AutofixConfig = { text: ["foreground", "muted-foreground"], surface: ["background", "muted"], border: ["border"], typeScale: [12, 14, 16, 18, 20, 24], minText: 12, radius: [4, 8], grid: 4 } as AutofixConfig
 const raw = (cls: string, tokens: string) => ({ file: "a.tsx", line: 1, column: 1, rule: "no-raw-colors", message: `"${cls}" uses the raw Tailwind palette. Nearest theme tokens: ${tokens}. Use one of those, or declare --color-<name> in app/globals.css for a new color.` })

@@ -1,6 +1,6 @@
 /**
  * A Next.js root layout's <html>, <head> and <body> in a preview frame, which is a document already: the canvas
- * compiles app/layout.tsx with these in their place (server/canvas.ts › externalRepos). What <body> holds (the app's
+ * compiles app/layout.tsx with these in their place (server/repo-code.ts › externalRepos). What <body> holds (the app's
  * providers, a toaster) renders; the attributes the app's CSS selects on go on the frame's own <html> and <body>
  * (any the canvas set for its themes stay, and "dark"/"light" classes are the canvas's to switch); <head> (scripts,
  * analytics) is left out.

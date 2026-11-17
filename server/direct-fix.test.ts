@@ -3,7 +3,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { applyDirect, directPlan, type LoadedProject } from "./canvas"
+import { applyDirect, directPlan } from "./direct-fix.ts"
+import type { LoadedProject } from "./projects.ts"
 
 describe("writing a fix into the repo as it is", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-direct-"))
