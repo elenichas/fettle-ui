@@ -194,6 +194,9 @@
   background-color: var(--canvas);
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
 }
+@utility max-h-viewport {
+  max-height: calc(100vh - 4 * var(--chrome-gap));
+}
 /* Below the toolbar, whose height project-toolbar publishes as --canvas-top. */
 @utility top-canvas {
   top: var(--canvas-top, 4rem);

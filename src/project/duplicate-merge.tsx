@@ -5,7 +5,7 @@
  * waits in Send to repo; Claude makes it in the code when it is sent.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
-import { animate, motion } from "motion/react"
+import { animate } from "motion/react"
 import { GitMerge, Send, Undo2, X } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -13,6 +13,7 @@ import { COMPONENT_ASPECTS, componentMergeId, mergeLabel, sampleProps, type Comp
 import { openSend } from "./outbox"
 import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 
 export const OPEN_MERGE = "canvas:open-merge"
 /** Opens the merge view for a pair of duplicates (by its id) from anywhere. */
@@ -113,14 +114,14 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
 
   const label = (s: DuplicateSide) => `${s.name} · ${s.file.split("/").pop()}:${s.line}`
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/30 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <motion.section initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} role="dialog" aria-label="Merge duplicate components" className="bg-background flex max-h-[92vh] w-[min(980px,100%)] flex-col overflow-hidden rounded-2xl border shadow-2xl">
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent showCloseButton={false} className="max-h-viewport max-w-viewport flex w-245 flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-245">
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-md font-semibold">
+            <DialogTitle className="flex items-center gap-2 text-md font-semibold">
               <GitMerge className="size-4" /> Merge duplicates: {pair.a.name} and {pair.b.name}
-            </h2>
-            <p className="text-muted-foreground mt-0.5 text-xs">The scan found they take the same props{pair.props ? <> (<code className="font-mono text-xs">{pair.props}</code>)</> : ""}. Both are drawn with the same sample content.</p>
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-xs">The scan found they take the same props{pair.props ? <> (<code className="font-mono text-xs">{pair.props}</code>)</> : ""}. Both are drawn with the same sample content.</DialogDescription>
           </div>
           <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close" className="text-muted-foreground">
             <X className="size-4" />
@@ -230,8 +231,8 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
             </>
           )}
         </div>
-      </motion.section>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
