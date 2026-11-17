@@ -18,7 +18,7 @@ const SPARKLES = [
   { x: 0.74, y: -0.12, s: 0.55, d: 1.25 },
   { x: -0.76, y: -0.08, s: 0.6, d: 0.15 },
 ]
-/** The theme's own colours, softened: the cloud is drawn in the brand plum with a little of the status colours. */
+/** The theme's own colours, softened: the cloud is drawn in the brand magenta with a little of the status colours. */
 const COLORS = ["var(--primary)", "var(--warning)", "var(--info)", "var(--ring)", "var(--selection)", "var(--success)"].map((c) => `color-mix(in oklab, ${c} 45%, transparent)`)
 const STAR = "M0,-10 C1.2,-1.2 1.2,-1.2 10,0 C1.2,1.2 1.2,1.2 0,10 C-1.2,1.2 -1.2,1.2 -10,0 C-1.2,-1.2 -1.2,-1.2 0,-10Z"
 const GLITTER = Array.from({ length: 14 }, (_, i) => ({ x: ((i * 37) % 100) / 100 - 0.5, d: (i * 0.23) % 1.6, c: COLORS[i % COLORS.length] }))

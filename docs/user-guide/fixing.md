@@ -21,7 +21,7 @@ Click a component and its panel opens with three tabs:
 - **Checks**: what the canvas found.
 - **Actions**: the fixes (Autofix, AI fix), comparing with the original, and where the change stands with the repo.
 - **Edit**: change it visually, and measure it. Opening the tab selects the component itself; its frame shows the
-  edit layer (a plum border). The tab is laid out like a design tool's design panel: the layer path (select any
+  edit layer (a magenta border). The tab is laid out like a design tool's design panel: the layer path (select any
   element holding the selection), *Position and size* (X, Y, W, H, rotation, scale, corner radius), *Auto layout*
   (direction, gap, padding, alignment), *Layer* (opacity), *Text* (words, weight, size, line height, letter spacing,
   alignment, colour), *Fill* and *Stroke*. Number fields take typing, the arrow keys, or a drag on their label. Each

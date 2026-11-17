@@ -26,8 +26,8 @@
  * theme, and never read these.
  *
  * Every colour the chrome uses is one of these tokens (docs/theme.md):
- * - neutrals, tinted slightly toward the brand plum: background, card, muted, border…
- * - one brand colour, plum (primary): the current place, the primary action, and work done on the canvas (drafts, AI);
+ * - neutrals, tinted slightly toward the brand magenta: background, card, muted, border…
+ * - one brand colour, magenta (primary): the current place, the primary action, and work done on the canvas (drafts, AI);
  * - four status colours, each readable as text on the background and as a fill under white text:
  *   danger (fails), warning (needs a look), success (passes), info (in progress, lint).
  * Soft fills are the same token with opacity: bg-danger/10, border-success/30.
@@ -41,8 +41,8 @@
   --card-foreground: oklch(0.21 0.012 330);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.012 330);
-  --primary: oklch(0.47 0.15 345);
-  --primary-foreground: oklch(0.99 0.004 345);
+  --primary: oklch(0.55 0.24 338);
+  --primary-foreground: oklch(0.99 0.004 338);
   --secondary: oklch(0.965 0.005 330);
   --secondary-foreground: oklch(0.21 0.012 330);
   --muted: oklch(0.962 0.005 330);
@@ -51,7 +51,7 @@
   --accent-foreground: oklch(0.21 0.012 330);
   --border: oklch(0.915 0.006 330);
   --input: oklch(0.87 0.008 330);
-  --ring: oklch(0.62 0.13 345);
+  --ring: oklch(0.68 0.19 338);
 
   --danger: oklch(0.53 0.19 27);
   --warning: oklch(0.56 0.12 62);
@@ -64,7 +64,7 @@
   --canvas: oklch(0.975 0.004 330);
   --canvas-dot: oklch(0.82 0.01 330);
   /* the outline of what is selected on the canvas */
-  --selection: oklch(0.62 0.16 345);
+  --selection: oklch(0.62 0.24 338);
 
   /* layout: the sidebar, and the gap the floating chrome keeps from the window's edges */
   --sidebar-width: 260px;

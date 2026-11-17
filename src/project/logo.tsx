@@ -1,4 +1,4 @@
-/** Fettle UI's mark: an F cut from a tile, in the brand plum. The same drawing as public/favicon.svg. */
+/** Fettle UI's mark: an F cut from a tile, in the brand magenta. The same drawing as public/favicon.svg. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">

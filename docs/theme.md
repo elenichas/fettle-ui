@@ -15,7 +15,7 @@ Where they live:
 
 ## Colour
 
-Neutrals are tinted slightly toward the brand plum. One brand colour, four status colours, nothing else.
+Neutrals are tinted slightly toward the brand magenta. One brand colour, four status colours, nothing else.
 
 | Token | Class | Use it for |
 |---|---|---|
