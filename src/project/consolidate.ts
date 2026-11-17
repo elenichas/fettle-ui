@@ -10,6 +10,7 @@ import { useCallback, useMemo } from "react"
 import { readStored, useStored } from "./store"
 import type { Project } from "@/projects"
 import type { Entry, Note, Page } from "./types"
+import { storageKey } from "@/lib/storage"
 
 export type RawButton = Project["scan"]["rawButtons"][number]
 export type LibraryButton = Project["scan"]["libraryButtons"][number]
@@ -37,7 +38,7 @@ export const readPlan = (projectId: string): Plan => ({ ...EMPTY, ...readStored<
 export type Consolidation = ReturnType<typeof useConsolidation>
 /** The consolidation plan, saved in the project (src/projects/<id>/review/consolidation.json). */
 export function useConsolidation(projectId: string) {
-  const [stored, setPlan] = useStored<Plan>(projectId, "consolidation", EMPTY, `motioncn:consolidate:${projectId}`)
+  const [stored, setPlan] = useStored<Plan>(projectId, "consolidation", EMPTY, storageKey("consolidate", projectId))
   const plan = useMemo(() => ({ ...EMPTY, ...stored }), [stored])
   const choose = useCallback(
     (picks: Record<string, Choice | null>) => {

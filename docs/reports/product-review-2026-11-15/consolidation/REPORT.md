@@ -1,6 +1,6 @@
 # Consolidation and promotion: measured, not guessed
 
-**Date:** 15 November 2026 · **Branch:** `improve/consolidation-2026-11-15` (on top of `improve/toward-9-2026-11-15`) · **Follows:** [toward 9](../toward-9/REPORT.md)
+**Date:** 15 November 2026 · **Branch:** `improve/consolidation-2026-11-15` (on top of `improve/toward-9-2026-11-15`)
 
 ## Rating
 

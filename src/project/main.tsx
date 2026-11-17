@@ -3,6 +3,11 @@ import { Component, StrictMode, type ReactNode } from "react"
 import { createBrowserRouter, Navigate, RouterProvider, useLocation, useNavigate, useParams } from "react-router"
 import { createRoot } from "react-dom/client"
 import "@/index.css"
+import { migrateStorage } from "@/lib/storage"
+import { followSystemTheme } from "@/lib/theme"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { DialogHost } from "@/components/confirm"
+import { APP_NAME } from "./logo"
 import { projects } from "@/projects"
 import { useEffect, useState } from "react"
 import { ProjectCanvas } from "./project-canvas"
@@ -19,6 +24,11 @@ import { AddProject } from "./add-project"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./types"
+import { Button } from "@/components/ui/button"
+
+// the app was called motioncn: its saved settings move to the new name once, before anything reads them
+migrateStorage()
+followSystemTheme()
 
 // A new or changed draft makes Tailwind ask Vite for a full reload of every page. The preview frames
 // reload themselves; the canvas has nothing to reload for, and would lose your place. Vite skips the reload
@@ -64,10 +74,10 @@ class Recover extends Component<{ children: ReactNode }, { error: Error | null }
         <p className="text-muted-foreground mt-2 leading-snug">
           Something it reads did not have the shape it expects. That is often a review file in <code>src/projects/{parsePath(location.pathname).project}/review/</code> edited by hand or by another tool. Nothing was changed.
         </p>
-        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-[12px] whitespace-pre-wrap">{this.state.error.message}</pre>
-        <button onClick={() => location.reload()} className="bg-foreground text-background mt-3 rounded-md px-3 py-1.5 font-medium">
+        <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">{this.state.error.message}</pre>
+        <Button onClick={() => location.reload()} className="mt-3">
           Reload
-        </button>
+        </Button>
       </div>
     )
   }
@@ -121,7 +131,7 @@ function ProjectRoute() {
   const { project: id = "" } = useParams()
   const project = projects[id]
   useEffect(() => {
-    document.title = project ? `${project.manifest.name} · motioncn` : "motioncn"
+    document.title = project ? `${project.manifest.name} · ${APP_NAME}` : APP_NAME
   }, [project])
   return project ? <Workspace key={id} project={project} /> : <NoProject id={id} />
 }
@@ -165,6 +175,9 @@ const router = createBrowserRouter([
 dispatchEvent(new Event("canvas:started"))
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <TooltipProvider delayDuration={400}>
+      <RouterProvider router={router} />
+      <DialogHost />
+    </TooltipProvider>
   </StrictMode>,
 )

@@ -8,6 +8,7 @@
 import { ArrowUpRight, Boxes, CornerDownRight, MapPin, Wrench } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Entry, LiveFinding, Located } from "./types"
+import { Button } from "@/components/ui/button"
 
 export type Route = {
   key: string
@@ -71,11 +72,11 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
         const n = r.target ? uses(r.target.name) : 0
         const Icon = r.kind === "here" || r.kind === "unknown" ? MapPin : r.kind === "usage" ? CornerDownRight : Boxes
         return (
-          <li key={r.key} className={cn("rounded-lg border p-2.5", r.kind === "component" && r.target?.library && "border-sky-300 bg-sky-50/60")}>
+          <li key={r.key} className={cn("rounded-lg border p-2.5", r.kind === "component" && r.target?.library && "border-info/40 bg-info/5")}>
             <div className="flex items-start gap-2">
               <Icon className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] leading-snug font-semibold">
+                <p className="text-ui leading-snug font-semibold">
                   {r.kind === "here" || r.kind === "unknown"
                     ? `Fix ${here}`
                     : r.kind === "usage"
@@ -83,7 +84,7 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                       : `Fix in ${r.target!.name}`}
                   <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">{r.findings.length}</span>
                 </p>
-                <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">
+                <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
                   {r.kind === "unknown"
                     ? "It comes from code outside the library and the components the scanner found."
                     : r.kind === "here"
@@ -100,31 +101,31 @@ export function Routing({ routes, here, entries, uses, onOpen, onFixHere }: Prop
                 </p>
                 <ul className="mt-1.5 space-y-0.5">
                   {r.findings.slice(0, 4).map((f, i) => (
-                    <li key={i} className="text-[12px] leading-snug">
+                    <li key={i} className="text-xs leading-snug">
                       {f.check} {f.value} <span className="text-muted-foreground">on {f.what}</span>
                     </li>
                   ))}
-                  {r.findings.length > 4 && <li className="text-muted-foreground text-[12px]">and {r.findings.length - 4} more</li>}
+                  {r.findings.length > 4 && <li className="text-muted-foreground text-xs">and {r.findings.length - 4} more</li>}
                 </ul>
                 {howFor(r).map((h) => (
-                  <p key={h} className="bg-muted/70 mt-2 rounded-md px-2 py-1.5 text-[12px] leading-snug">
+                  <p key={h} className="bg-muted/70 mt-2 rounded-md px-2 py-1.5 text-xs leading-snug">
                     <span className="font-semibold">How: </span>
                     {h}
                   </p>
                 ))}
               </div>
               {(r.kind === "here" || r.kind === "unknown") && onFixHere && (
-                <button onClick={onFixHere} className="bg-foreground text-background flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title="Open the fix tools: change it by hand, Autofix, or AI fix">
+                <Button size="compact" onClick={onFixHere} className="text-xs" title="Open the fix tools: change it by hand, Autofix, or AI fix">
                   <Wrench className="size-3.5" /> Fix
-                </button>
+                </Button>
               )}
               {r.kind !== "here" && r.kind !== "unknown" &&
                 (entry ? (
-                  <button onClick={() => onOpen(entry)} className="bg-foreground text-background flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium" title={`Open ${entry.title} on the Components canvas, where it can be fixed`}>
+                  <Button size="compact" onClick={() => onOpen(entry)} className="text-xs" title={`Open ${entry.title} on the Components canvas, where it can be fixed`}>
                     Fix there <ArrowUpRight className="size-3.5" />
-                  </button>
+                  </Button>
                 ) : (
-                  <span className="text-muted-foreground shrink-0 rounded-md border border-dashed px-1.5 py-1 text-[12px]" title={`${r.target!.file}:${r.target!.line}`}>
+                  <span className="text-muted-foreground shrink-0 rounded-md border border-dashed px-1.5 py-1 text-xs" title={`${r.target!.file}:${r.target!.line}`}>
                     Not on the canvas
                   </span>
                 ))}

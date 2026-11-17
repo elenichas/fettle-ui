@@ -15,7 +15,7 @@
          reloads once it answers (backing off if reloading does not help). -->
     <script>
       ;(() => {
-        const KEY = "motioncn:reconnect:" + location.pathname
+        const KEY = "fettle:reconnect:" + location.pathname
         let tries = 0
         try { tries = Number(sessionStorage.getItem(KEY) || 0) } catch {}
         let waiting = false

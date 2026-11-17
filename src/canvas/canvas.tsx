@@ -3,6 +3,8 @@ import { Hand, Mouse } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PresenceBar, PresenceLayer } from "./presence"
 import { Notices } from "./notice"
+import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 export type View = { x: number; y: number; z: number }
 export const MIN_Z = 0.06
@@ -72,7 +74,7 @@ export function fitView(world: HTMLElement | null, vw: number, vh: number, ids?:
  * is a setting, kept for this browser. Pinch or Ctrl/⌘ + scroll always zooms; dragging always pans.
  */
 export type WheelMode = "zoom" | "pan"
-const WHEEL_KEY = "motioncn:wheel"
+const WHEEL_KEY = storageKey("wheel")
 const wheelListeners = new Set<() => void>()
 let wheelMode: WheelMode = (() => {
   try {
@@ -98,14 +100,14 @@ export function WheelModeButton() {
   const mode = useWheelMode()
   const label = mode === "zoom" ? "Scrolling zooms (for a mouse wheel). Press to pan with scrolling instead (for a trackpad)." : "Scrolling pans (for a trackpad). Press to zoom with scrolling instead (for a mouse wheel)."
   return (
-    <button
+    <Button variant="quiet" size="icon-sm"
       aria-label={mode === "zoom" ? "Scroll to zoom" : "Scroll to pan"}
-      title={label}
+      tooltip={label}
       onClick={() => setWheelMode(mode === "zoom" ? "pan" : "zoom")}
-      className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4"
+     
     >
       {mode === "zoom" ? <Mouse /> : <Hand />}
-    </button>
+    </Button>
   )
 }
 
@@ -256,9 +258,8 @@ export function Canvas({ view, onBackgroundClick, worldRef, children }: Props) {
   return (
     <div
       ref={rootRef}
-      className={cn("bg-muted relative h-full w-full touch-none overflow-hidden select-none", space && "cursor-grab", panning && "cursor-grabbing")}
-      // (its size and position follow the view: set above, not here)
-      style={{ backgroundImage: "radial-gradient(color-mix(in oklab, var(--muted-foreground) 35%, transparent) 1px, transparent 1px)" }}
+      // the dot grid (its size and position follow the view: set above, not here)
+      className={cn("canvas-dots relative h-full w-full touch-none overflow-hidden select-none", space && "cursor-grab", panning && "cursor-grabbing")}
       // The canvas pans, it never scrolls: content inside a frame calling scrollIntoView or focus() scrolls its
       // ancestors too, which would shift everything away from where the view state says it is.
       onScroll={(e) => {

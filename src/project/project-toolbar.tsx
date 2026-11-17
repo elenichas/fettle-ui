@@ -1,4 +1,4 @@
-import { SidebarToggle } from "./sidebar"
+import { CanvasNav, ToolbarDivider } from "./chrome"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, ClipboardCopy, Columns3, Download, ListChecks, ListFilter, Monitor, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
 import { SHOWS, type Show } from "./show-filter"
@@ -6,15 +6,23 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
 import { agentBrief, collectDrafts, decisionsFile, type Decisions } from "./decisions"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
-import type { Row } from "./work-list"
 import { SendMenu, type SendCandidate } from "./send-menu"
 import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
 import type { Applied } from "./review-model"
 import { ZoomWidget } from "./zoom-widget"
 import type { ViewStore } from "@/canvas/canvas"
+import { STORAGE_PREFIX } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Badge } from "@/components/ui/badge"
+import { confirmDialog } from "@/components/confirm"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
+import { Checkbox } from "@/components/ui/checkbox"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -26,7 +34,7 @@ type Props = {
   /** Items on the Review page still waiting for a decision. */
   reviewCount: number
   sidebarOpen: boolean
-  toggleSidebar: () => void
+  setSidebarOpen: (open: boolean) => void
   themes: ProjectTheme[]
   theme: ProjectTheme
   setTheme: (id: string) => void
@@ -46,7 +54,6 @@ type Props = {
   entries: Entry[]
   drafts: Set<string>
   setCanvas: (c: CanvasId) => void
-  rows: Row[]
   openEntry: (id: string) => void
   openEntryByKey: (draftKey: string) => void
   applied: Applied[]
@@ -87,81 +94,84 @@ export function ProjectToolbar(p: Props) {
   const library = p.pages.filter((pg) => pg.kind !== "review")
   const review = p.pages.find((pg) => pg.kind === "review")
   const tab = (pg: Page, badge: ReactNode) => (
-    <button
+    <Button variant="ghost" size="toolbar"
       key={pg.id}
       onClick={() => p.setPage(pg.id)}
       aria-current={pg.id === p.page.id ? "page" : undefined}
-      className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors", pg.id === p.page.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
+      
     >
       {pg.title}
       {badge}
-    </button>
+    </Button>
   )
   const current = VIEWPORT_OPTIONS.find((v) => v.id === p.viewport) ?? VIEWPORT_OPTIONS[0]
-  const sep = <span className="bg-border mx-1 h-6 w-px shrink-0" aria-hidden="true" />
+  const sep = <ToolbarDivider />
   return (
     // one row, in sections: where you are (canvas, page) · how you look at it (view) · tools; zoom is on the canvas
     <>
-    <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
+    <div ref={toolbar} className="left-chrome pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200">
       {/* menus open below it, so it does not scroll: on a narrow window it wraps instead */}
-      <div className={cn(bar, "w-fit flex-nowrap whitespace-nowrap max-md:flex-wrap")}>
-        <SidebarToggle open={p.sidebarOpen} onToggle={p.toggleSidebar} />
-        {/* the sidebar lists the canvases; with it closed, the switch is here */}
-        {!p.sidebarOpen && (
-          <>
-            <div className="px-1.5 text-sm font-semibold max-2xl:hidden">{p.project.manifest.name}</div>
-            <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
-          </>
-        )}
+      <div className={cn(bar, "w-fit whitespace-nowrap")}>
+        <CanvasNav project={p.project} current="components" setCanvas={p.setCanvas} sidebarOpen={p.sidebarOpen} setSidebarOpen={p.setSidebarOpen} />
         {sep}
         <nav className="flex items-center gap-0.5" aria-label="Pages">
-          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-[12px] tabular-nums">{counts(pg)}</span>))}
+          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-xs tabular-nums max-2xl:hidden">{counts(pg)}</span>))}
           {review &&
             tab(
               review,
-              <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", p.reviewCount ? "bg-red-500 text-white" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+              <Badge variant={p.reviewCount ? "default" : "neutral"} className="px-1.5 tabular-nums" title={`${p.reviewCount} waiting for a decision`}>
                 {p.reviewCount}
-              </span>,
+              </Badge>,
             )}
         </nav>
         {sep}
         <div className="flex items-center gap-0.5" role="group" aria-label="View">
           <ViewMenu icon={<current.icon className="size-4" />}>
-            <label className="flex items-center justify-between gap-3 text-[13px]">
+            <label className="flex items-center justify-between gap-3 text-ui">
               <span className="text-muted-foreground">Theme</span>
-              <select aria-label="Theme" value={p.theme.id} onChange={(e) => p.setTheme(e.target.value)} className="hover:bg-accent h-8 max-w-48 min-w-0 rounded-md border bg-transparent px-1.5 text-[13px] font-medium outline-none" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`}>
-                {p.themes.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name}</option>
-                ))}
-              </select>
+              <Select value={toSelect(p.theme.id)} onValueChange={(v) => p.setTheme(fromSelect(v))}>
+                <SelectTrigger size="sm" aria-label="Theme" title={`Theme: ${p.theme.name}${p.theme.note ? ` · ${p.theme.note}` : ""}`} className="max-w-48 min-w-0 text-ui">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {p.themes.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
             <div>
-              <p className="text-muted-foreground mb-1 text-[13px]">Width of screens and sheets</p>
+              <p className="text-muted-foreground mb-1 text-ui">Width of screens and sheets</p>
               <div className="grid grid-cols-2 gap-1">
                 {VIEWPORT_OPTIONS.map((v) => (
-                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px]", p.viewport === v.id ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
+                  <Button variant="ghost" size="sm" key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} >
                     <v.icon className="size-4" /> {v.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
-            <label className="flex items-center gap-2 text-[13px]" title="Hide approved changes the repo does not have yet">
-              <input type="checkbox" checked={p.onlyMain} onChange={() => p.setOnlyMain(!p.onlyMain)} className="accent-foreground" /> Show only what is in main
+            <label className="flex items-center gap-2 text-ui" title="Hide approved changes the repo does not have yet">
+              <Checkbox checked={p.onlyMain} onCheckedChange={() => p.setOnlyMain(!p.onlyMain)} /> Show only what is in main
             </label>
-            <label className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-foreground" /> Accessibility checks on the components
+            <label className="flex items-center gap-2 text-ui">
+              <Checkbox checked={p.showA11y} onCheckedChange={() => p.setShowA11y(!p.showA11y)} /> Accessibility checks on the components
             </label>
           </ViewMenu>
-          <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-violet-500/15 text-violet-800" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
+          <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-primary/10 text-primary" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
             <ListFilter className="size-4 shrink-0" />
             <span className="sr-only">Show</span>
-            <select aria-label="Show components by where they stand" value={p.show} onChange={(e) => p.setShow(e.target.value as Show)} className="h-7 max-w-40 cursor-pointer rounded bg-transparent text-[13px] font-medium outline-none">
-              {SHOWS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.id === "all" ? "Show all" : s.label} ({p.showCounts[s.id]})
-                </option>
-              ))}
-            </select>
+            <Select value={toSelect(p.show)} onValueChange={(v) => p.setShow(fromSelect(v) as Show)}>
+              <SelectTrigger variant="ghost" size="compact" aria-label="Show components by where they stand" className="max-w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SHOWS.map((s) => (
+                  <SelectItem key={s.id} value={String(s.id)}>
+                    {s.id === "all" ? "Show all" : s.label} ({p.showCounts[s.id]})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
         </div>
         {sep}
@@ -177,43 +187,29 @@ export function ProjectToolbar(p: Props) {
         </div>
       </div>
     </div>
-    <ZoomWidget view={p.view} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
+    <ZoomWidget view={p.view} fit={p.fit} fitLabel="Fit page (Shift+1)" />
     </>
   )
 }
 
 /** Theme, widths and what the frames show, in one menu; its button shows the width in use. */
 function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    window.addEventListener("keydown", esc)
-    return () => (window.removeEventListener("pointerdown", close), window.removeEventListener("keydown", esc))
-  }, [open])
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
-        {icon} View
-      </button>
-      {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="toolbar" tooltip="Theme, widths and what the frames show">
+          {icon} <span className="max-2xl:sr-only">View</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-80 flex-col gap-3 whitespace-normal">
+        {children}
+      </PopoverContent>
+    </Popover>
   )
 }
 
 function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
-  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
-  }, [open])
   const withDrafts = () => collectDrafts(project, Object.keys(decisions.map), drafts)
   const download = async () => {
     const file = decisionsFile(project, entries, decisions.map, await withDrafts())
@@ -229,53 +225,48 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
   }
+  const clear = async () => {
+    if (await confirmDialog({ title: `Clear all ${n} decisions?`, description: `For ${project.manifest.name}. This cannot be undone.`, action: "Clear decisions", destructive: true })) decisions.clear()
+  }
+  const reset = async () => {
+    if (!(await confirmDialog({ title: "Reset this browser's view settings?", description: "Theme, width, sidebar and layout go back to how they start. Decisions and fixes are saved in the project and are not touched.", action: "Reset" }))) return
+    for (const k of Object.keys(localStorage)) if (k.startsWith(STORAGE_PREFIX)) localStorage.removeItem(k)
+    location.reload()
+  }
   const n = decisions.count + Object.keys(readPlan(project.manifest.id).choices).length
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Export the decisions, or clear them">
-        <ListChecks className="size-4" /> <span className="max-2xl:sr-only">Decisions</span>
-        <span className="bg-muted rounded px-1 text-[12px] tabular-nums">{n}</span>
-      </button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-10 mt-2 w-[min(20rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-2 shadow-lg">
-          <p className="text-muted-foreground px-2 py-1.5 text-xs">
-            {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
-          </p>
-          {[
-            { label: "Download decisions.json", hint: "The file an agent reads", icon: Download, run: download },
-            { label: copied ? "Copied" : "Copy agent brief", hint: "Markdown to paste into a session", icon: copied ? Check : ClipboardCopy, run: copy },
-          ].map((a) => (
-            <button key={a.hint} disabled={!n} onClick={a.run} className="hover:bg-accent flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left disabled:opacity-40">
-              <a.icon className="size-4 shrink-0" />
-              <span>
-                <span className="block text-sm font-medium">{a.label}</span>
-                <span className="text-muted-foreground block text-xs">{a.hint}</span>
-              </span>
-            </button>
-          ))}
-          {/* the two that undo work, apart from the exports */}
-          <div className="bg-border mx-2 my-1 h-px" role="separator" />
-          <button
-            disabled={!n}
-            onClick={() => {
-              if (confirm(`Clear all ${n} decisions for ${project.manifest.name}? This cannot be undone.`)) decisions.clear()
-            }}
-            className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm disabled:opacity-40"
-          >
-            <Trash2 className="size-4" /> Clear decisions
-          </button>
-          <button
-            onClick={() => {
-              if (!confirm("Reset this browser's view settings (theme, width, sidebar, layout)? Decisions and fixes are saved in the project and are not touched.")) return
-              for (const k of Object.keys(localStorage)) if (k.startsWith("motioncn:")) localStorage.removeItem(k)
-              location.reload()
-            }}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"
-          >
-            <RotateCcw className="size-4" /> Reset view settings
-          </button>
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="toolbar" tooltip="Export the decisions, or clear them">
+          <ListChecks /> <span className="max-2xl:sr-only">Decisions</span>
+          <Badge variant="neutral" className="px-1.5 tabular-nums">{n}</Badge>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80">
+        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal whitespace-normal">
+          {n ? `${n} decision${n > 1 ? "s" : ""} made.` : "No decisions yet. Select a frame to approve, fix, merge or flag it."} They are saved in the project (src/projects/{project.manifest.id}/review), so every canvas and teammate sees them. The export carries each fix's draft code.
+        </DropdownMenuLabel>
+        {[
+          { label: "Download decisions.json", hint: "The file an agent reads", icon: Download, run: download },
+          { label: copied ? "Copied" : "Copy agent brief", hint: "Markdown to paste into a session", icon: copied ? Check : ClipboardCopy, run: copy },
+        ].map((a) => (
+          <DropdownMenuItem key={a.hint} disabled={!n} onSelect={(e) => (e.preventDefault(), void a.run())}>
+            <a.icon />
+            <span>
+              <span className="block font-medium">{a.label}</span>
+              <span className="text-muted-foreground block text-xs">{a.hint}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        {/* the two that undo work, apart from the exports */}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" disabled={!n} onSelect={() => void clear()}>
+          <Trash2 /> Clear decisions
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void reset()}>
+          <RotateCcw /> Reset view settings
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

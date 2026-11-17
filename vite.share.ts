@@ -60,7 +60,7 @@ export function accessEmail(req: Pick<IncomingMessage, "headers">): string | nul
   return req.headers["cf-ray"] && typeof e === "string" && /^[^\s@]{1,64}@[^\s@]{1,190}$/.test(e) ? e : null
 }
 
-const LOCKED = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>motioncn: ask for the link</title>
+const LOCKED = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fettle UI: ask for the link</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f4f4f5;color:#18181b}main{max-width:28rem}h1{font-size:20px;margin:0 0 8px}</style>
 <main><h1>This canvas is shared by link</h1><p>Ask the person running it for the share link (it ends in <code>?key=…</code>). You only need to open it once on this browser.</p></main></html>`
 

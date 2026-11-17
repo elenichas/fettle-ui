@@ -9,10 +9,11 @@ import { ArrowUpRight, CircleCheck, CircleX, MousePointerClick, TriangleAlert } 
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, FromPreview, LiveFinding, Located, Page, ProjectTheme, Viewport } from "./types"
-import { SELECT } from "./project-frame"
 import { useDispositions } from "./decisions"
 import { listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 
 export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
 export type Pinned = { key: string; chain: Located[]; label: string }
@@ -121,27 +122,27 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
             <div className="bg-background inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 shadow-md">
               {!pinned ? (
                 // short, and only until you have used it once: above the screen it covers the flow's own header
-                <span className="text-muted-foreground flex items-center gap-1.5 px-2 py-1 text-[12px]" title="Click anything in the screen to see its component. Double-click opens it.">
+                <span className="text-muted-foreground flex items-center gap-1.5 px-2 py-1 text-xs" title="Click anything in the screen to see its component. Double-click opens it.">
                   <MousePointerClick className="size-3.5" /> {pinnedOnce ? "Click to find a component" : "Click anything to see its component · double-click opens it"}
                 </span>
               ) : !pinned.chain.length ? (
-                <span className="text-muted-foreground px-2 py-1 text-[12px]">{pinned.label} comes from code outside the components the scanner found.</span>
+                <span className="text-muted-foreground px-2 py-1 text-xs">{pinned.label} comes from code outside the components the scanner found.</span>
               ) : (
                 pinned.chain.slice(0, 5).map((c, i) => {
                   const has = !!entries[c.name]
                   return (
                     <span key={`${c.name}${i}`} className="flex items-center gap-1">
-                      {i > 0 && <span className="text-muted-foreground text-[12px]">in</span>}
-                      <button
+                      {i > 0 && <span className="text-muted-foreground text-xs">in</span>}
+                      <Button variant={!has ? "outline" : i === 0 ? "default" : "secondary"} size="compact"
                         disabled={!has}
                         onClick={() => open(c.name)}
                         title={has ? `Open ${c.name} on the Components canvas` : `${c.file}:${c.line} · not on the Components canvas`}
-                        className={cn("flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium", has ? (i === 0 ? "bg-[#0d99ff] text-white" : "bg-accent hover:bg-zinc-200") : "text-muted-foreground border border-dashed")}
+                        className={cn("rounded-full", !has && "border-dashed")}
                       >
                         {c.name}
                         {c.library && <span className="opacity-70">· library</span>}
                         {has && <ArrowUpRight className="size-3.5" />}
-                      </button>
+                      </Button>
                     </span>
                   )
                 })
@@ -149,33 +150,33 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
             </div>
           </div>
         )}
-        <span className="w-full truncate text-sm font-semibold" style={selected ? { color: SELECT } : undefined}>
+        <span className={cn("w-full truncate text-sm font-semibold", selected && "text-selection")}>
           {step !== undefined && <span className="text-muted-foreground mr-1.5 tabular-nums">{step}</span>}
           {title}
         </span>
         {chips}
-        {failed && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</span>}
+        {failed && <Badge variant="danger">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</Badge>}
         {showA11y && ready && !failed && a && (
-          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold", a.issues ? "bg-red-500/15 text-red-600" : a.warnings ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700")}>
+          <Badge variant={a.issues ? "danger" : a.warnings ? "warning" : "success"}>
             {a.issues ? <CircleX className="size-3" /> : a.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
             {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
-          </span>
+          </Badge>
         )}
-        {!!state.notShown?.length && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[12px] font-semibold text-red-700" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
-        {component && <span className="text-muted-foreground shrink-0 font-mono text-[12px]">{component}</span>}
+        {!!state.notShown?.length && <Badge variant="danger" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</Badge>}
+        {component && <span className="text-muted-foreground shrink-0 font-mono text-xs">{component}</span>}
       </div>
-      <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-red-400")} style={{ width: vp.w, height: vp.h, boxShadow: selected ? `0 0 0 3px ${SELECT}` : undefined }}>
+      <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-danger/60", selected && "ring-3 ring-selection")} style={{ width: vp.w, height: vp.h }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out
-          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-zinc-500")} style={mounted ? { fontSize: `min(calc(20px * ${LABEL_SCALE}), 56px)` } : undefined}>
+          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-muted-foreground")} style={mounted ? { fontSize: `min(calc(20px * ${LABEL_SCALE}), 56px)` } : undefined}>
             {mounted ? (
               drive.length ? (
                 <span className="flex w-full max-w-xs flex-col items-center gap-3">
                   {/* which press it is on, so a screen that is slow to reach looks busy, not stuck */}
                   <span>{at === null ? "Opening the app…" : `Getting there: step ${at + 1} of ${drive.length}`}</span>
                   <span className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
-                    <span className="block h-full rounded-full bg-sky-500 transition-[width]" style={{ width: `${((at ?? -0.5) + 1) / drive.length * 100}%` }} />
+                    <span className="block h-full rounded-full bg-info transition-[width]" style={{ width: `${((at ?? -0.5) + 1) / drive.length * 100}%` }} />
                   </span>
                 </span>
               ) : "Opening…"
@@ -232,31 +233,31 @@ export function ScreenChecks({ state, component, entries, uses, onOpen, settle }
   const routes = routeFindings(state.a11y?.findings ?? [], component)
   return (
     <section>
-      <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Accessibility on this screen · where to fix</h3>
+      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Accessibility on this screen · where to fix</h3>
       {!state.a11y ? (
-        <p className="text-muted-foreground text-[13px]">Scanning…</p>
+        <p className="text-muted-foreground text-ui">Scanning…</p>
       ) : routes.length ? (
         <Routing routes={routes} here="this screen" entries={entries} uses={uses} onOpen={(e) => onOpen(e, "actions")} onFixHere={own ? () => onOpen(own, "actions") : undefined} />
       ) : (
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-emerald-700"><CircleCheck className="size-3.5" /> No failed checks.</p>
+        <p className="flex items-center gap-1.5 text-ui font-medium text-success"><CircleCheck className="size-3.5" /> No failed checks.</p>
       )}
       {!!byEye.length && (
-        <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50/60 p-2.5">
-          <p className="text-[13px] font-semibold">Check by eye <span className="text-muted-foreground font-normal tabular-nums">{byEye.length}</span></p>
-          <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
+        <div className="mt-2 rounded-lg border border-warning/40 bg-warning/5 p-2.5">
+          <p className="text-ui font-semibold">Check by eye <span className="text-muted-foreground font-normal tabular-nums">{byEye.length}</span></p>
+          <p className="text-muted-foreground mt-0.5 text-xs leading-snug">Text or icons over a photo or gradient. The canvas can only estimate the contrast there, so these are not counted as failures. If any is hard to read, darken the scrim under it.</p>
           <ul className="mt-1.5 space-y-1">
             {byEye.map(([what, { text, owner }]) => (
-              <li key={what} className="flex items-center gap-2 text-[12px] leading-snug">
+              <li key={what} className="flex items-center gap-2 text-xs leading-snug">
                 <span className="min-w-0 flex-1 truncate">{what}</span>
-                <button onClick={() => settle(text, owner)} className="hover:bg-accent shrink-0 rounded border bg-white px-1.5 py-0.5 text-[12px] font-medium" title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
+                <Button variant="outline" size="xs" onClick={() => settle(text, owner)} title="I looked at it at this width and it reads fine. Saved for this component, wherever it shows.">
                   Looks fine
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      <p className="text-muted-foreground mt-2 text-[12px] leading-snug">A problem seen here is fixed where its code lives. Library fixes are made on the Components canvas and reach every screen that uses the component.</p>
+      <p className="text-muted-foreground mt-2 text-xs leading-snug">A problem seen here is fixed where its code lives. Library fixes are made on the Components canvas and reach every screen that uses the component.</p>
     </section>
   )
 }

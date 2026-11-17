@@ -1,11 +1,13 @@
-import { cn } from "@/lib/utils"
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { Bot, Check, ClipboardCopy, Download, LoaderCircle } from "lucide-react"
 import type { Project } from "@/projects"
 import { buildAgentExport } from "./agent-export"
 import { screenGraph } from "./map"
 import type { Audit } from "./audit-data"
 import { useStoreStatus, type StoreProblem } from "./store"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 /**
  * Export for agents: writes the audit as files (exports/<id>/agent/ is always the latest; each export is also kept as
@@ -19,13 +21,6 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   const storeRef = useRef(store)
   storeRef.current = store
   const [copied, setCopied] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!state || state.busy) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setState(null)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
-  }, [state])
   /**
    * The export is a record others act on: it is made from saved state. Saves still travelling are waited for; if one
    * failed (or saved state could not be read), you choose: fix that first, or export this browser's view, marked so.
@@ -63,12 +58,15 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
   /** "2026-11-14T19-02-11-123Z" → the local date and time it was made. */
   const when = (v: string) => new Date(v.replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, "T$1:$2:$3.$4Z")).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => void run()} disabled={state?.busy} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium disabled:opacity-50", open ? "bg-primary text-primary-foreground" : "hover:bg-accent border")} title="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
-        {state?.busy ? <LoaderCircle className="size-4 animate-spin" /> : <Bot className="size-4" />} Export for agents
-      </button>
+    // what the export wrote opens under the button; a click elsewhere closes it
+    <Popover open={!!state && !state.busy} onOpenChange={(o) => !o && setState(null)}>
+      <PopoverAnchor asChild>
+        <Button variant="outline" size="sm" onClick={() => void run()} disabled={state?.busy} tooltip="Write every issue as files an agent can triage and file from, with what was checked (also when there are none)">
+          {state?.busy ? <LoaderCircle className="animate-spin" /> : <Bot />} Export for agents
+        </Button>
+      </PopoverAnchor>
       {state && !state.busy && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 w-[min(24rem,calc(100vw-24px))] whitespace-normal rounded-xl border p-3 text-sm shadow-lg" role="status">
+        <PopoverContent align="end" className="w-96 whitespace-normal text-sm" role="status">
           {state.unsaved ? (
             <div>
               <p className="font-medium">Some review changes are not saved</p>
@@ -78,17 +76,17 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
               <p className="text-muted-foreground mt-2 text-xs leading-snug">An export is what others act on, so it is made from what the project has saved. Retry the save (bottom of the screen), or export what this browser shows, marked as not saved.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {state.unsaved.map((p) => (
-                  <button key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="bg-primary text-primary-foreground h-8 rounded-md px-2.5 text-[13px] font-medium">
+                  <Button size="sm" key={`${p.id}/${p.kind}`} onClick={() => (p.retry(), setState(null))} className="text-ui">
                     {state.unsaved!.length > 1 ? `Retry saving ${p.key}` : "Retry saving"}
-                  </button>
+                  </Button>
                 ))}
-                <button onClick={() => void run(true)} className="hover:bg-accent h-8 rounded-md border px-2.5 text-[13px] font-medium">
+                <Button variant="outline" size="sm" onClick={() => void run(true)} className="text-ui">
                   Export anyway, marked unsaved
-                </button>
+                </Button>
               </div>
             </div>
           ) : state.error ? (
-            <p className="text-red-700">{state.error}</p>
+            <p className="text-danger">{state.error}</p>
           ) : (
             <>
               {(() => {
@@ -103,38 +101,38 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                       Made {new Date(snap.at).toLocaleTimeString(undefined, { timeStyle: "short" })}. {snap.checked < snap.total ? `Live checks were included for ${snap.checked} of ${snap.total} components. ` : ""}Point an agent at llms.txt in:
                     </p>
                     {changed && (
-                      <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-snug text-amber-950" role="status">
+                      <div className="mt-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-xs leading-snug text-warning" role="status">
                         Newer results arrived since: the Audit now has {open} open issue{open === 1 ? "" : "s"}
                         {audit.live.checked !== snap.checked ? ` and live checks for ${audit.live.checked} of ${audit.live.total} components` : ""}. This export does not include them.
-                        <button onClick={() => void run()} className="mt-1.5 block rounded-md border border-amber-300 bg-white px-2 py-1 font-medium hover:bg-amber-100">
+                        <Button variant="attention" size="xs" onClick={() => void run()} className="mt-1.5 flex">
                           Export again
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </>
                 )
               })()}
               <div className="bg-muted mt-2 flex items-center gap-2 rounded-md px-2 py-1.5">
-                <code className="min-w-0 flex-1 truncate text-[12px]" title={state.dir}>{state.dir}</code>
-                <button
+                <code className="min-w-0 flex-1 truncate text-xs" title={state.dir}>{state.dir}</code>
+                <Button variant="ghost" size="xs"
                   onClick={async () => {
                     await navigator.clipboard.writeText(state.dir ?? "")
                     setCopied(true)
                     setTimeout(() => setCopied(false), 1500)
                   }}
-                  className="hover:bg-background flex h-6 shrink-0 items-center gap-1 rounded px-1.5 text-[12px] font-medium"
+                  
                 >
                   {copied ? <Check className="size-3.5" /> : <ClipboardCopy className="size-3.5" />} {copied ? "Copied" : "Copy"}
-                </button>
+                </Button>
               </div>
               {state.version && (
-                <a href={download(state.version)} download className="hover:bg-accent mt-2 flex h-8 items-center justify-center gap-1.5 rounded-md border text-[13px] font-medium">
+                <a href={download(state.version)} download className="hover:bg-accent mt-2 flex h-8 items-center justify-center gap-1.5 rounded-md border text-ui font-medium">
                   <Download className="size-3.5" /> Download this export (.tar.gz)
                 </a>
               )}
               {(state.versions?.length ?? 0) > 1 && (
-                <details className="mt-2 text-xs">
-                  <summary className="text-muted-foreground hover:text-foreground cursor-pointer">Earlier exports ({state.versions!.length - 1})</summary>
+                <Collapsible className="mt-2 text-xs">
+                  <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left text-muted-foreground hover:text-foreground cursor-pointer">Earlier exports ({state.versions!.length - 1})</CollapsibleTrigger><CollapsibleContent>
                   <ul className="mt-1 space-y-0.5">
                     {state.versions!.filter((v) => v !== state.version).map((v) => (
                       <li key={v}>
@@ -144,13 +142,13 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                       </li>
                     ))}
                   </ul>
-                </details>
+                </CollapsibleContent></Collapsible>
               )}
             </>
           )}
-        </div>
+        </PopoverContent>
       )}
-    </div>
+    </Popover>
   )
 }
 

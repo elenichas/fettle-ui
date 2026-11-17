@@ -4,7 +4,7 @@
  * tick what goes, name the branch, and send: one branch from main with a commit per change, the repo's checks, the
  * push and one pull request. Until then the repo is not touched.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Check, ChevronDown, CircleSlash, ExternalLink, GitPullRequest, LoaderCircle, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -12,6 +12,13 @@ import { repoApi, type RepoChange, type SendInfo, type SendRecord } from "./draf
 import { OPEN_SEND, useOutbox } from "./outbox"
 import { useDecisions } from "./decisions"
 import { useWorkspace, workspaceApi } from "./workspace"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { confirmDialog } from "@/components/confirm"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -58,7 +65,6 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [shown, setShown] = useState<string | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const show = () => setOpen(true)
@@ -76,9 +82,6 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   useEffect(() => {
     if (!open) return
     void repoApi.sends(id).then(setInfo, () => {})
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && !(e.target as Element).closest?.("[data-send-keep]") && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
   }, [open, id])
 
   // while a send runs, ask again every few seconds too: its news comes over the dev server's socket, which can drop
@@ -138,7 +141,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
 
   /** Put changes back as the repo has them, after asking. */
   const discard = async (list: Row[]) => {
-    if (!confirm(list.length === 1 ? `Discard the change to ${list[0].title}? It goes back to what the repo has.` : `Discard ${list.length} changes? They go back to what the repo has.`)) return
+    if (!(await confirmDialog({ title: list.length === 1 ? `Discard the change to ${list[0].title}?` : `Discard ${list.length} changes?`, description: `${list.length === 1 ? "It goes" : "They go"} back to what the repo has.`, action: "Discard", destructive: true }))) return
     setErr(null)
     try {
       for (const r of list) await r.discard()
@@ -150,7 +153,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   const send = async () => {
     const name = (branch || `canvas/${today()}`).trim()
     const byAi = chosen.filter((r) => ai[r.key] !== false).length
-    if (!confirm(`Make branch ${name} from ${info?.watch ?? "main"} with ${chosen.length} change${chosen.length === 1 ? "" : "s"}${byAi ? ` (${byAi} written by Claude Code)` : ""}, run the repo's checks, ${info?.remote ? `push it to ${remote}${info.gh ? " and open a pull request" : ""}` : "and keep it local (the repo has no remote)"}?`)) return
+    if (!(await confirmDialog({ title: `Send ${chosen.length} change${chosen.length === 1 ? "" : "s"} to the repo?`, description: `Makes branch ${name} from ${info?.watch ?? "main"}${byAi ? ` (${byAi} written by Claude Code)` : ""}, runs the repo's checks, then ${info?.remote ? `pushes it to ${remote}${info.gh ? " and opens a pull request" : ""}` : "keeps it local (the repo has no remote)"}.`, action: "Send" }))) return
     setBusy(true)
     setErr(null)
     try {
@@ -167,16 +170,17 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
   }
 
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", count ? "bg-foreground text-background hover:bg-foreground/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+      <Button variant={count ? "default" : "ghost"} size="toolbar" title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} <span className="max-xl:sr-only">Send to repo</span>
-        {count > 0 && <span className="bg-background/20 rounded px-1 text-[12px] tabular-nums">{count}</span>}
-      </button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full right-0 z-20 mt-2 flex max-h-[calc(100vh-var(--canvas-top,64px)-16px)] w-[min(30rem,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border whitespace-normal shadow-lg">
+        {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
+      </Button>
+      </PopoverTrigger>
+        <PopoverContent align="end" onInteractOutside={(e) => (e.target as Element).closest?.("[data-send-keep]") && e.preventDefault()} className="flex max-h-below-toolbar w-120 max-w-viewport flex-col overflow-hidden whitespace-normal p-0">
           <header className="border-b px-3.5 py-3">
-            <p className="text-[14px] font-semibold">Send to repo</p>
-            <p className="text-muted-foreground text-[12px]">
+            <p className="text-sm font-semibold">Send to repo</p>
+            <p className="text-muted-foreground text-xs">
               {remote ? `${remote} · from ${info?.watch ?? "main"}` : project.config.repo.replace(/^.*\//, "")}. What you changed on the canvas waits here; the repo is not touched until you send.
             </p>
           </header>
@@ -185,7 +189,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
             {!running && (
               <>
                 {!rows.length ? (
-                  <p className="text-muted-foreground text-[12.5px] leading-snug">Nothing waiting. Fix a component, change it in the Edit tab, align the theme or make a decision: it collects here until you send.</p>
+                  <p className="text-muted-foreground text-xs leading-snug">Nothing waiting. Fix a component, change it in the Edit tab, align the theme or make a decision: it collects here until you send.</p>
                 ) : (
                   GROUPS.map((g) => {
                     const list = rows.filter((r) => r.group === g.id)
@@ -194,17 +198,17 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                         <ul className="divide-y rounded-lg border">
                           {list.map((r) => (
                             <li key={r.key} className="flex items-start gap-2.5 px-2.5 py-2">
-                              <input type="checkbox" checked={isOn(r)} disabled={!usable(r)} onChange={(e) => setPicked((p) => ({ ...p, [r.key]: e.target.checked }))} className="accent-foreground mt-0.5" aria-label={`Send ${r.title}`} />
-                              <span className="min-w-0 flex-1 text-[12.5px]">
+                              <Checkbox checked={isOn(r)} disabled={!usable(r)} onCheckedChange={(c) => setPicked((p) => ({ ...p, [r.key]: c === true }))} className="mt-0.5" aria-label={`Send ${r.title}`} />
+                              <span className="min-w-0 flex-1 text-xs">
                                 <span className="flex items-center gap-1.5">
                                   {r.group === "theme" || r.group === "merges" ? (
                                     <span className="truncate font-medium">{r.title}</span>
                                   ) : (
-                                    <button data-send-keep onClick={() => openEntryByKey(r.key)} className="truncate text-left font-medium hover:underline">
+                                    <Button variant="link" size="inline" data-send-keep onClick={() => openEntryByKey(r.key)} className="min-w-0 justify-start truncate">
                                       {r.title}
-                                    </button>
+                                    </Button>
                                   )}
-                                  {r.key in ai && (ai[r.key] ? <span className="shrink-0 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700">AI</span> : <span className="shrink-0 rounded bg-emerald-500/10 px-1 text-[11px] font-semibold text-emerald-700">No AI</span>)}
+                                  {r.key in ai && (ai[r.key] ? <Badge variant="brand" className="shrink-0 text-2xs">AI</Badge> : <Badge variant="success" className="shrink-0 text-2xs">No AI</Badge>)}
                                 </span>
                                 {r.group === "theme" ? (
                                   <ul className="mt-0.5 space-y-0.5">
@@ -213,22 +217,22 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                         <span className="min-w-0 flex-1 truncate">
                                           {c.title} · {c.swapped} place{c.swapped === 1 ? "" : "s"}
                                         </span>
-                                        <button onClick={() => void workspaceApi.undo(id, c.id)} className="hover:bg-accent hover:text-foreground flex h-6 shrink-0 items-center gap-1 rounded px-1 text-[11.5px]" title="Undo this change on the canvas">
+                                        <Button variant="ghost" size="xs" onClick={() => void workspaceApi.undo(id, c.id)} className="px-1" title="Undo this change on the canvas">
                                           <Undo2 className="size-3" /> Undo
-                                        </button>
+                                        </Button>
                                       </li>
                                     ))}
                                   </ul>
                                 ) : (
                                   <span className="text-muted-foreground line-clamp-2 leading-snug">{r.what}</span>
                                 )}
-                                {!!r.failing && <span className="block text-amber-700">Still fails {r.failing} check{r.failing === 1 ? "" : "s"}: open it to look, or tick it to send it anyway.</span>}
-                                {!usable(r) && <span className="block text-amber-700">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
+                                {!!r.failing && <span className="block text-warning">Still fails {r.failing} check{r.failing === 1 ? "" : "s"}: open it to look, or tick it to send it anyway.</span>}
+                                {!usable(r) && <span className="block text-warning">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}
                               </span>
                               {r.group !== "theme" && (
-                                <button onClick={() => void discard([r])} className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px]" title="Discard this change: it goes back to what the repo has">
+                                <Button variant="quiet" size="compact" onClick={() => void discard([r])} className="px-1.5 text-xs" title="Discard this change: it goes back to what the repo has">
                                   <Trash2 className="size-3.5" /> Discard
-                                </button>
+                                </Button>
                               )}
                             </li>
                           ))}
@@ -236,14 +240,14 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                     )
                     return (
                       <section key={g.id}>
-                        <h3 className="text-muted-foreground mb-1 flex items-center text-[11.5px] font-semibold tracking-wide uppercase">
+                        <h3 className="text-muted-foreground mb-1 flex items-center text-xs font-semibold tracking-wide uppercase">
                           <span>
                             {g.label} <span className="font-normal">{list.length}</span>
                           </span>
                           {list.length > 1 && (
-                            <button onClick={() => void discard(list)} className="hover:text-foreground ml-auto text-[11.5px] font-medium normal-case tracking-normal">
+                            <Button variant="link-quiet" size="inline" onClick={() => void discard(list)} className="ml-auto text-xs normal-case tracking-normal">
                               Discard all
-                            </button>
+                            </Button>
                           )}
                         </h3>
                         {body}
@@ -254,32 +258,31 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                 {!!rows.length && (
                   <div className="space-y-2 rounded-lg border p-2.5">
                     <label className="block">
-                      <span className="mb-1 block text-[12px] font-medium">Branch name</span>
-                      <input
+                      <span className="mb-1 block text-xs font-medium">Branch name</span>
+                      <Input
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
                         placeholder={`canvas/${today()}`}
                         spellCheck={false}
-                        className="focus-visible:ring-ring h-8 w-full rounded-md border bg-transparent px-2 font-mono text-[12.5px] outline-none focus-visible:ring-2"
+                        className="h-8 w-full px-2 font-mono text-xs"
                       />
                     </label>
-                    <button onClick={send} disabled={busy || !chosen.length} className="bg-primary text-primary-foreground flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50">
+                    <Button onClick={send} disabled={busy || !chosen.length} className="w-full gap-1.5 text-ui">
                       {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <GitPullRequest className="size-3.5" />} Open branch and send {chosen.length} change{chosen.length === 1 ? "" : "s"}
-                    </button>
-                    <p className="text-muted-foreground text-[11.5px] leading-snug">
+                    </Button>
+                    <p className="text-muted-foreground text-xs leading-snug">
                       Makes the branch from {info?.watch ?? "main"} in a worktree of its own (your clone is not touched), one commit per change, runs the repo&apos;s checks, then {info?.remote ? `pushes it to ${remote}${info.gh ? " and opens one pull request" : "; you open the pull request"}` : "keeps it local: the repo has no remote"}.
                       {chosen.some((r) => ai[r.key]) ? " Changes marked AI are written by Claude Code on this machine (listed under AI activity)." : ""}
                     </p>
-                    {err && <p className="text-[12px] text-red-700">{err}</p>}
+                    {err && <p className="text-xs text-danger">{err}</p>}
                   </div>
                 )}
               </>
             )}
             <History sends={(info?.sends ?? []).filter((s) => s.id !== latest?.id && s.state !== "running")} />
           </div>
-        </div>
-      )}
-    </div>
+        </PopoverContent>
+    </Popover>
   )
 }
 
@@ -287,36 +290,36 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
 function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void }) {
   const done = rec.items.filter((i) => i.state === "done").length
   return (
-    <div className={cn("rounded-lg border p-2.5 text-[12.5px]", rec.state === "error" ? "border-red-200 bg-red-50/60" : rec.state === "done" ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50")}>
+    <div className={cn("rounded-lg border p-2.5 text-xs", rec.state === "error" ? "border-danger/25 bg-danger/5" : rec.state === "done" ? "border-success/25 bg-success/5" : "border-warning/25 bg-warning/5")}>
       <p className="flex items-center gap-1.5 font-medium">
-        {rec.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : rec.state === "done" ? <Check className="size-3.5 text-emerald-700" /> : <TriangleAlert className="size-3.5 text-red-700" />}
-        <span className="truncate font-mono text-[12px]">{rec.branch}</span>
+        {rec.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : rec.state === "done" ? <Check className="size-3.5 text-success" /> : <TriangleAlert className="size-3.5 text-danger" />}
+        <span className="truncate font-mono text-xs">{rec.branch}</span>
         {onClose && (
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground ml-auto text-[12px]">
+          <Button variant="link-quiet" size="inline" onClick={onClose} className="ml-auto text-xs">
             Close
-          </button>
+          </Button>
         )}
       </p>
       {rec.step && <p className="text-muted-foreground mt-1">{rec.step}…</p>}
       <ul className="mt-1.5 space-y-0.5">
         {rec.items.map((i) => (
           <li key={i.entry} className="flex gap-1.5">
-            {i.state === "done" ? <Check className="mt-0.5 size-3 shrink-0 text-emerald-700" /> : i.state === "writing" ? <LoaderCircle className="mt-0.5 size-3 shrink-0 animate-spin" /> : i.state === "skipped" ? <CircleSlash className="mt-0.5 size-3 shrink-0 text-red-700" /> : <span className="bg-muted-foreground/40 mt-1.5 size-1.5 shrink-0 rounded-full" />}
+            {i.state === "done" ? <Check className="mt-0.5 size-3 shrink-0 text-success" /> : i.state === "writing" ? <LoaderCircle className="mt-0.5 size-3 shrink-0 animate-spin" /> : i.state === "skipped" ? <CircleSlash className="mt-0.5 size-3 shrink-0 text-danger" /> : <span className="bg-muted-foreground/40 mt-1.5 size-1.5 shrink-0 rounded-full" />}
             <span className="min-w-0">
               {i.title}
               {i.state === "done" && i.ai && <span className="text-muted-foreground"> · by Claude</span>}
-              {i.error && <span className={cn("block", i.state === "skipped" ? "text-red-700" : "text-amber-700")}>{i.state === "skipped" ? "Left out: " : ""}{i.error}</span>}
+              {i.error && <span className={cn("block", i.state === "skipped" ? "text-danger" : "text-warning")}>{i.state === "skipped" ? "Left out: " : ""}{i.error}</span>}
             </span>
           </li>
         ))}
       </ul>
       {rec.checks && (
-        <p className={cn("mt-1.5 font-medium", rec.checks.ok ? "text-emerald-700" : "text-red-700")}>
+        <p className={cn("mt-1.5 font-medium", rec.checks.ok ? "text-success" : "text-danger")}>
           {rec.checks.ok ? `Repo checks pass${rec.checks.ran.length ? `: ${rec.checks.ran.join(", ")}` : ""}` : "Repo checks fail on this branch: look before merging"}
           {rec.repaired ? " (after Claude fixed what they reported)" : ""}
         </p>
       )}
-      {rec.checks?.output && !rec.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-[11.5px] whitespace-pre-wrap">{rec.checks.output}</pre>}
+      {rec.checks?.output && !rec.checks.ok && <pre className="mt-1 max-h-32 overflow-auto font-mono text-xs whitespace-pre-wrap">{rec.checks.output}</pre>}
       {rec.state === "done" && (
         <p className="mt-1.5">
           {rec.pushed?.pr ? (
@@ -329,7 +332,7 @@ function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void })
           {` ${done} of ${rec.items.length} change${rec.items.length === 1 ? "" : "s"} in it. Merge it there: the canvas sees the merge by itself.`}
         </p>
       )}
-      {rec.error && <p className="mt-1.5 text-red-700">{rec.error}</p>}
+      {rec.error && <p className="mt-1.5 text-danger">{rec.error}</p>}
     </div>
   )
 }
@@ -339,19 +342,20 @@ function History({ sends }: { sends: SendRecord[] }) {
   const [open, setOpen] = useState(false)
   if (!sends.length) return null
   return (
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
     <section>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-[12px] font-medium">
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs font-medium">
         <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} /> Sent before ({sends.length})
-      </button>
-      {open && (
+      </CollapsibleTrigger>
+      <CollapsibleContent>
         <ul className="mt-1.5 divide-y rounded-lg border">
           {sends.map((s) => (
-            <li key={s.id} className="px-2.5 py-2 text-[12px]">
+            <li key={s.id} className="px-2.5 py-2 text-xs">
               <p className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate font-mono">{s.branch}</span>
-                <span className={cn("shrink-0 rounded-full px-1.5 text-[11.5px] font-semibold", s.state === "error" ? "bg-red-500/15 text-red-700" : s.merged ? "bg-emerald-500/15 text-emerald-700" : s.closed ? "bg-zinc-500/15 text-zinc-700" : "bg-amber-500/15 text-amber-800")}>
+                <Badge variant={s.state === "error" ? "danger" : s.merged ? "success" : s.closed ? "neutral" : "warning"} className="px-1.5">
                   {s.state === "error" ? "Failed" : s.merged ? "Merged" : s.closed ? "Closed" : "Open"}
-                </span>
+                </Badge>
               </p>
               <p className="text-muted-foreground mt-0.5">
                 {new Date(s.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {s.items.filter((i) => i.state === "done").length} change{s.items.filter((i) => i.state === "done").length === 1 ? "" : "s"}
@@ -364,11 +368,12 @@ function History({ sends }: { sends: SendRecord[] }) {
                   </>
                 )}
               </p>
-              {s.error && <p className="mt-0.5 text-red-700">{s.error}</p>}
+              {s.error && <p className="mt-0.5 text-danger">{s.error}</p>}
             </li>
           ))}
         </ul>
-      )}
+      </CollapsibleContent>
     </section>
+    </Collapsible>
   )
 }

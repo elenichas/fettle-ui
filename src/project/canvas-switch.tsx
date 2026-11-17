@@ -1,10 +1,9 @@
 import { ClipboardList, Component as ComponentIcon, LayoutDashboard, LoaderCircle, Network, Workflow } from "lucide-react"
 import { useEffect, useRef } from "react"
-import { tabKeys } from "./tab-keys"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useOnboarding } from "./onboarding-status"
 import { pendingFor, usePending } from "./pending"
 import type { Project } from "@/projects"
-import { cn } from "@/lib/utils"
 
 /** The canvases nested in a project. */
 export type CanvasId = "overview" | "components" | "audit" | "flows" | "map"
@@ -52,8 +51,8 @@ export function BusyMark({ c }: { c: CanvasTab }) {
   return (
     <>
       <span className="relative ml-0.5 flex size-1.5" aria-hidden="true">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-sky-500 opacity-60" />
-        <span className="relative inline-flex size-1.5 rounded-full bg-sky-500" />
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-info opacity-60" />
+        <span className="relative inline-flex size-1.5 rounded-full bg-info" />
       </span>
       <span className="sr-only"> (still updating: {c.busy.join("; ")})</span>
     </>
@@ -85,28 +84,18 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
   }, [])
   if (list.length < 2) return null
   return (
-    <div ref={own} role="tablist" aria-label="Canvas" onKeyDown={(e) => ((refocus = /^(Arrow|Home$|End$)/.test(e.key)), tabKeys(e))} className="bg-muted flex items-center rounded-lg p-0.5">
-      {list.map((c) => (
-        <button
-          key={c.id}
-          role="tab"
-          aria-selected={c.id === current}
-          aria-disabled={c.pending ? true : undefined}
-          tabIndex={c.id === current ? 0 : -1}
-          onClick={() => !c.pending && set(c.id)}
-          title={tabTitle(c)}
-          className={cn(
-            "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors",
-            c.pending ? "text-muted-foreground/60 cursor-default" : c.id === current ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {c.pending ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5" aria-hidden="true" />}
-          {/* on a narrow screen the four names do not fit: icons, with the name for screen readers and in the tooltip */}
-          <span className="max-sm:sr-only">{c.label}</span>
-          {c.pending && <span className="sr-only"> (not ready yet)</span>}
-          <BusyMark c={c} />
-        </button>
-      ))}
-    </div>
+    <Tabs value={current} onValueChange={(v) => set(v as CanvasId)}>
+      <TabsList ref={own} aria-label="Canvas" onKeyDown={(e) => (refocus = /^(Arrow|Home$|End$)/.test(e.key))} className="h-8">
+        {list.map((c) => (
+          <TabsTrigger key={c.id} value={c.id} disabled={!!c.pending} title={tabTitle(c)} className="h-7 gap-1.5 px-2.5">
+            {c.pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <c.icon aria-hidden="true" />}
+            {/* on a narrow screen the names do not fit: icons, with the name for screen readers and in the tooltip */}
+            <span className="max-sm:sr-only">{c.label}</span>
+            {c.pending && <span className="sr-only"> (not ready yet)</span>}
+            <BusyMark c={c} />
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }

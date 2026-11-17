@@ -10,17 +10,18 @@
  * - info: how the preview was made; nothing to fix.
  */
 import type { Note } from "./types"
+import { SOFT } from "@/lib/tones"
 
 export type FindingKind = "render" | "a11y" | "eye" | "code" | "theme" | "review" | "info"
 
 export const KINDS: Record<FindingKind, { one: string; many: string; heading: string; hint: string; className: string; dot: string }> = {
-  render: { one: "doesn't render", many: "doesn't render", heading: "Doesn't render", hint: "The preview throws an error, so nothing else about it can be checked until it renders.", className: "bg-red-500/15 text-red-600", dot: "bg-red-500" },
-  a11y: { one: "accessibility issue", many: "accessibility issues", heading: "Accessibility", hint: "Automated accessibility checks that failed on the rendered component: contrast, target size, names, focus.", className: "bg-red-500/15 text-red-600", dot: "bg-red-500" },
-  eye: { one: "to check by eye", many: "to check by eye", heading: "To check by eye", hint: "What the checks can only estimate, like very small text or text over a photo. Look at it and settle it.", className: "bg-amber-500/15 text-amber-700", dot: "bg-amber-500" },
-  code: { one: "code lint", many: "code lint", heading: "Code lint", hint: "Rules broken in the component's source code (values off the design tokens, raw colours, inconsistent with its family). Found by reading the code, not by rendering it.", className: "bg-sky-500/10 text-sky-700", dot: "bg-sky-500" },
-  theme: { one: "off the theme", many: "off the theme", heading: "Off the theme", hint: "Where the app's code departs from its theme: sizes, radii and colours typed by hand, buttons shaped unlike the library's. One decision for the whole app: align with the theme, or add the value to it.", className: "bg-amber-500/15 text-amber-800", dot: "bg-amber-500" },
-  review: { one: "code note", many: "code notes", heading: "Code review notes", hint: "The scan's other notes on the code: duplicates, missing states, hand-written copies.", className: "bg-zinc-100 text-zinc-700", dot: "bg-zinc-400" },
-  info: { one: "note", many: "notes", heading: "About this preview", hint: "How the preview was made. Nothing to fix.", className: "bg-zinc-100 text-zinc-600", dot: "bg-zinc-300" },
+  render: { one: "doesn't render", many: "doesn't render", heading: "Doesn't render", hint: "The preview throws an error, so nothing else about it can be checked until it renders.", className: SOFT.danger, dot: "bg-danger" },
+  a11y: { one: "accessibility issue", many: "accessibility issues", heading: "Accessibility", hint: "Automated accessibility checks that failed on the rendered component: contrast, target size, names, focus.", className: SOFT.danger, dot: "bg-danger" },
+  eye: { one: "to check by eye", many: "to check by eye", heading: "To check by eye", hint: "What the checks can only estimate, like very small text or text over a photo. Look at it and settle it.", className: SOFT.warning, dot: "bg-warning" },
+  code: { one: "code lint", many: "code lint", heading: "Code lint", hint: "Rules broken in the component's source code (values off the design tokens, raw colours, inconsistent with its family). Found by reading the code, not by rendering it.", className: SOFT.info, dot: "bg-info" },
+  theme: { one: "off the theme", many: "off the theme", heading: "Off the theme", hint: "Where the app's code departs from its theme: sizes, radii and colours typed by hand, buttons shaped unlike the library's. One decision for the whole app: align with the theme, or add the value to it.", className: SOFT.warning, dot: "bg-warning" },
+  review: { one: "code note", many: "code notes", heading: "Code review notes", hint: "The scan's other notes on the code: duplicates, missing states, hand-written copies.", className: SOFT.neutral, dot: "bg-muted-foreground/40" },
+  info: { one: "note", many: "notes", heading: "About this preview", hint: "How the preview was made. Nothing to fix.", className: SOFT.neutral, dot: "bg-muted-foreground/40" },
 }
 
 /** The order kinds are listed in: what blocks the rest first. */

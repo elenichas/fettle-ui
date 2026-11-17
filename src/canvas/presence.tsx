@@ -8,12 +8,15 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from "react
 import { useLocation, useNavigate } from "react-router"
 import { byPerson, colorFor, initials, projectOf, roomLabel, toScreen, toWorld, type Point, type Presence, type PresenceUpdate } from "@/project/presence-model"
 import { cn } from "@/lib/utils"
+import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 /* ─── who I am: one per browser, kept; one session per tab ─── */
 
 /** `signedIn`: the name is the email Cloudflare Access signed in (vite.share.ts), so it cannot be changed here. */
 type Me = { person: string; name: string; color: string; signedIn?: boolean }
-const ME_KEY = "motioncn:me"
+const ME_KEY = storageKey("me")
 const rid = () => Math.random().toString(36).slice(2, 12)
 const session = rid()
 let me: Me = (() => {
@@ -160,7 +163,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
   const root = rootRef.current
   const rootRect = root?.getBoundingClientRect()
   return (
-    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 z-5 overflow-hidden" aria-hidden="true">
       {/* what each person has selected: a ring in their colour, with their name */}
       {root &&
         rootRect &&
@@ -172,7 +175,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
             const r = el.getBoundingClientRect()
             return (
               <div key={`sel-${p.session}`} className="absolute rounded-md" style={{ left: r.left - rootRect.left - 4, top: r.top - rootRect.top - 4, width: r.width + 8, height: r.height + 8, boxShadow: `0 0 0 2px ${p.color}` }}>
-                <span className="absolute -top-5 right-0 rounded px-1.5 text-[11px] leading-5 font-medium text-white" style={{ background: p.color }}>
+                <span className="absolute -top-5 right-0 rounded px-1.5 text-2xs leading-5 font-medium text-on-status" style={{ background: p.color }}>
                   {p.name}
                 </span>
               </div>
@@ -186,9 +189,9 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
           return (
             <div key={`cur-${p.session}`} className="absolute top-0 left-0 transition-transform duration-75 ease-linear" style={{ transform: `translate(${s.x}px, ${s.y}px)` }}>
               <svg width="18" height="20" viewBox="0 0 18 20" className="drop-shadow-sm">
-                <path d="M1 1l6.5 17 2.6-7.1L17 8.2z" fill={p.color} stroke="white" strokeWidth="1.5" strokeLinejoin="round" />
+                <path d="M1 1l6.5 17 2.6-7.1L17 8.2z" fill={p.color} className="stroke-card" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
-              <span className="absolute top-4 left-3 rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow-sm" style={{ background: p.color }}>
+              <span className="absolute top-4 left-3 rounded-md px-1.5 py-0.5 text-2xs font-medium whitespace-nowrap text-on-status shadow-sm" style={{ background: p.color }}>
                 {p.name}
               </span>
             </div>
@@ -202,7 +205,7 @@ export function PresenceLayer({ view: store, rootRef }: { view: ViewSource; root
 
 function Avatar({ name, color, ring, size = 28 }: { name: string; color: string; ring?: boolean; size?: number }) {
   return (
-    <span className={cn("grid shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white", ring && "ring-background ring-2")} style={{ background: color, width: size, height: size }}>
+    <span className={cn("grid shrink-0 place-items-center rounded-full text-2xs font-semibold text-on-status", ring && "ring-background ring-2")} style={{ background: color, width: size, height: size }}>
       {initials(name)}
     </span>
   )
@@ -230,16 +233,16 @@ export function PresenceBar() {
         const where = roomLabel(p.room)
         const same = p.room === room
         return (
-          <button
+          <Button variant="ghost" size="xs"
             key={p.person}
             onClick={() => !same && navigate(p.room)}
             title={same ? `${p.name} is on this page` : `${p.name} is on ${where}. Press to go there.`}
             aria-label={same ? `${p.name}, on this page` : `Go to ${p.name}: ${where}`}
-            className="hover:bg-accent flex items-center gap-1.5 rounded-lg p-0.5 pr-2"
+            className="rounded-lg pr-2"
           >
             <Avatar name={p.name} color={p.color} />
             <span className="text-muted-foreground max-w-28 truncate text-xs">{same ? p.name : where}</span>
-          </button>
+          </Button>
         )
       })}
       {others.length > 6 && <span className="text-muted-foreground px-1 text-xs">+{others.length - 6}</span>}
@@ -254,13 +257,13 @@ export function PresenceBar() {
           }}
         >
           <Avatar name={draft || self.name} color={self.color} />
-          <input autoFocus aria-label="Your name" value={draft} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} className="h-7 w-36 rounded-md border bg-transparent px-2 text-xs outline-none" />
+          <Input autoFocus aria-label="Your name" value={draft} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} className="h-7 w-36 px-2 text-xs" />
         </form>
       ) : (
-        <button disabled={self.signedIn} onClick={() => (setDraft(self.name), setEditing(true))} title={self.signedIn ? `You, signed in as ${self.name}` : "This is you. Press to change your name."} aria-label={`You: ${self.name}. Change your name`} className="hover:bg-accent flex items-center gap-1.5 rounded-lg p-0.5 pr-2">
+        <Button variant="ghost" size="xs" disabled={self.signedIn} onClick={() => (setDraft(self.name), setEditing(true))} title={self.signedIn ? `You, signed in as ${self.name}` : "This is you. Press to change your name."} aria-label={`You: ${self.name}. Change your name`} className="rounded-lg pr-2">
           <Avatar name={self.name} color={self.color} />
           <span className="text-muted-foreground text-xs">{others.length ? "You" : "Only you"}</span>
-        </button>
+        </Button>
       )}
     </div>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ownerIn } from "./decisions"
-import { tabKeys } from "./tab-keys"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
 import { motion } from "motion/react"
 import { FileCode2, Layers, ListChecks, PenTool, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
@@ -21,6 +22,7 @@ import type { RoutingInfo } from "./panel-checks"
 import { VariantsTab } from "./variants-panel"
 import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "./merges"
 import { openMerge } from "./duplicate-merge"
+import { Button } from "@/components/ui/button"
 
 /** The panel's tabs: what the canvas found, the fixes, and changing it yourself. */
 export type PanelTab = "checks" | "actions" | "edit" | "variants"
@@ -168,8 +170,7 @@ export function DetailPanel(p: Props) {
       exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.2 }}
       // on a phone it is a sheet from the bottom, the full width, the component it is about still in view above it
-      className="bg-background absolute right-3 bottom-3 z-10 flex w-[420px] flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
-      style={{ top: "var(--canvas-top, 64px)" }}
+      className="bg-background top-canvas absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
       aria-label={`${entry.title} details`}
     >
       <header className="p-4 pb-0">
@@ -183,36 +184,35 @@ export function DetailPanel(p: Props) {
               </p>
             )}
           </div>
-          <button onClick={p.onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+          <Button variant="quiet" size="icon-sm" onClick={p.onClose} aria-label="Close details">
             <X className="size-4" />
-          </button>
+          </Button>
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} checked={!!(fixed ? a11y?.draft : a11y?.current)} />
         </div>
-        <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
-          {(
-            [
-              { id: "checks", label: "Checks", icon: ListChecks, badge: open },
-              { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
-              { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
-              // a library component with values to merge (Button's variants) gets its own tab
-              ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
-            ] as Array<{ id: PanelTab; label: string; icon: typeof Layers; badge: number }>
-          ).map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={panelTab === t.id}
-              tabIndex={panelTab === t.id ? 0 : -1}
-              onClick={() => setPanelTab(t.id)}
-              className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-[13px] font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
-            >
-              <t.icon className="size-3.5" /> {t.label}
-              {!!t.badge && <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", t.id === "edit" ? "bg-fuchsia-500/15 text-fuchsia-700" : "bg-red-500 text-white")} title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>{t.badge}</span>}
-            </button>
-          ))}
-        </div>
+        <Tabs value={panelTab} onValueChange={(v) => setPanelTab(v as PanelTab)} className="mt-3">
+          <TabsList variant="line" aria-label="Panel" className="h-9 w-full justify-start border-b">
+            {(
+              [
+                { id: "checks", label: "Checks", icon: ListChecks, badge: open },
+                { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
+                { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
+                // a library component with values to merge (Button's variants) gets its own tab
+                ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
+              ] as Array<{ id: PanelTab; label: string; icon: typeof Layers; badge: number }>
+            ).map((t) => (
+              <TabsTrigger key={t.id} value={t.id} className="flex-none text-ui">
+                <t.icon /> {t.label}
+                {!!t.badge && (
+                  <Badge variant={t.id === "edit" ? "brand" : "danger"} className="px-1.5 tabular-nums" title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>
+                    {t.badge}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </header>
 
       <div className={cn("flex-1 overflow-y-auto", panelTab !== "edit" && "p-4")}>
@@ -223,13 +223,13 @@ export function DetailPanel(p: Props) {
         ) : panelTab === "checks" ? (
           <>
           {pair && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 p-2.5 text-[12.5px]">
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
               <span className="min-w-0 flex-1">
                 {p.merges[pair.id] ? <>Merged: <b>{mergeLabel(p.merges[pair.id])}</b>, waiting in Send to repo.</> : <>{pair.a.name} and {pair.b.name} are duplicates: the same props, written twice.</>}
               </span>
-              <button onClick={() => openMerge(pair.id)} className="hover:bg-accent flex h-7 items-center gap-1.5 rounded-md border bg-white px-2 text-[12px] font-medium">
+              <Button variant="outline" size="compact" onClick={() => openMerge(pair.id)} className="text-xs">
                 <Layers className="size-3.5" /> {p.merges[pair.id] ? "See the merge" : "Merge duplicates…"}
-              </button>
+              </Button>
             </div>
           )}
           <ChecksTab
@@ -261,7 +261,7 @@ export function DetailPanel(p: Props) {
           <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
-      <footer className="text-muted-foreground border-t px-4 py-2 text-[12px]">
+      <footer className="text-muted-foreground border-t px-4 py-2 text-xs">
         Scanned {new Date(project.scan.scannedAt).toLocaleString()} at {project.scan.commit}
       </footer>
     </motion.aside>

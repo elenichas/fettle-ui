@@ -5,6 +5,7 @@
 import type { Entry, Note } from "./types"
 import type { FrameA11y } from "./project-frame"
 import type { DecisionRecord } from "./decisions"
+import { SOFT, SOLID } from "@/lib/tones"
 
 /* ───────────────────────── fix types ───────────────────────── */
 
@@ -181,24 +182,24 @@ export type Status =
 
 type StatusInfo = { label: string; hint: string; next: string; className: string }
 export const STATUS: Record<Status, StatusInfo> = {
-  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: "bg-sky-500/15 text-sky-700" },
-  "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: "bg-zinc-500/15 text-zinc-700" },
-  "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: "bg-red-500/15 text-red-700" },
-  ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: "bg-emerald-500/15 text-emerald-700" },
-  "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: "bg-emerald-500/15 text-emerald-700" },
-  changed: { label: "Changed on the canvas", hint: "Fixed, edited or decided on the canvas. The repo does not have it yet: it goes with your next Send to repo.", next: "Send it with Send to repo (toolbar), with your other changes. Compare it with the original any time.", className: "bg-fuchsia-500/15 text-fuchsia-700" },
-  applying: { label: "Sending…", hint: "Being written onto the branch you are sending, in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: "bg-amber-500/15 text-amber-700" },
-  "apply-failed": { label: "Not sent", hint: "The last send left it out.", next: "Read the error in Actions, then send it again.", className: "bg-red-500/15 text-red-700" },
-  "in-branch": { label: "Sent · not merged", hint: "On a branch you sent. Main does not have it yet.", next: "Merge its pull request (Send to repo has the link). The canvas notices the merge by itself.", className: "bg-amber-500/15 text-amber-700" },
-  merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: "bg-amber-500/15 text-amber-700" },
-  "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: "bg-red-500/15 text-red-700" },
-  verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: "bg-emerald-600 text-white" },
-  unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: "bg-zinc-500/15 text-zinc-700" },
-  regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: "bg-red-600 text-white" },
-  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: "bg-emerald-600 text-white" },
-  kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: "bg-zinc-500/15 text-zinc-700" },
-  checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: "bg-zinc-500/10 text-zinc-500" },
-  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: "bg-red-600 text-white" },
+  incoming: { label: "New from main", hint: "Arrived with a commit on main. Not reviewed yet.", next: "Look at it. Approve it into the library if it is good, or fix it first.", className: SOFT.incoming },
+  "not-on-canvas": { label: "Not rendered", hint: "Code the canvas cannot show, so nothing here is checked.", next: "Decide whether it stays: approve it as it is, or mark it for removal.", className: SOFT.neutral },
+  "needs-fix": { label: "Needs fix", hint: "Has open findings.", next: "Fix it in Actions. If a finding is not real, settle it in Checks.", className: SOFT.danger },
+  ok: { label: "No issues", hint: "A library component: every check the canvas runs on it passes, or what it found was settled. Nothing to fix.", next: "Nothing to do.", className: SOFT.success },
+  "local-ok": { label: "No issues", hint: "A helper inside a screen file (not in the library): every check passes, or what it found was settled. Nothing to fix.", next: "Nothing to do. Move it into the library only if other screens need it.", className: SOFT.success },
+  changed: { label: "Changed on the canvas", hint: "Fixed, edited or decided on the canvas. The repo does not have it yet: it goes with your next Send to repo.", next: "Send it with Send to repo (toolbar), with your other changes. Compare it with the original any time.", className: SOFT.brand },
+  applying: { label: "Sending…", hint: "Being written onto the branch you are sending, in its own worktree.", next: "Wait: this takes a few minutes. You can keep working.", className: SOFT.warning },
+  "apply-failed": { label: "Not sent", hint: "The last send left it out.", next: "Read the error in Actions, then send it again.", className: SOFT.danger },
+  "in-branch": { label: "Sent · not merged", hint: "On a branch you sent. Main does not have it yet.", next: "Merge its pull request (Send to repo has the link). The canvas notices the merge by itself.", className: SOFT.warning },
+  merged: { label: "Merged · re-checking", hint: "Main has the fix. The canvas is pulling main and rescanning.", next: "Wait for the rescan; the status updates by itself.", className: SOFT.warning },
+  "merged-failing": { label: "Merged · still open", hint: "Main has the fix, but checks on main still find problems.", next: "Fix again: the original on the canvas is now main's code.", className: SOFT.danger },
+  verified: { label: "Verified in main", hint: "The fix is merged, main was rescanned, and nothing is open in the checks the canvas runs.", next: "Done.", className: SOFT.success },
+  unseen: { label: "Not on a mapped screen", hint: "It lives inside a screen, but none of the mapped flow screens shows it at this width, so nothing about it was checked.", next: "Try All widths in the toolbar, or map the flow that shows it (User flows).", className: SOFT.neutral },
+  regressed: { label: "Broke after a merge", hint: "Its checks passed before; a change merged into main since then broke them.", next: "Checks shows what is new and which merge brought it. Fix it here, or fix the change that caused it.", className: SOLID.danger },
+  removed: { label: "Removed in main", hint: "You decided to remove it, and main no longer has it.", next: "Done.", className: SOFT.danger },
+  kept: { label: "Kept · not checked here", hint: "You approved it as it is. The canvas cannot render it, so none of its checks ran.", next: "Nothing to do on the canvas; test it in the app itself.", className: SOFT.neutral },
+  checking: { label: "Checking…", hint: "Its live checks have not reported yet (the preview is loading or off screen). Nothing is known yet.", next: "Wait for the scan, or bring it on screen.", className: SOFT.neutral },
+  removal: { label: "Marked for removal", hint: "You decided it should go. The repo still has it.", next: "Your next Send to repo removes it and its uses.", className: SOFT.danger },
 }
 
 export type Applied = { entry: string; branch: string; sha: string; worktree: string; at: string; files: string[]; merged: boolean; scanned?: boolean; retired?: string; kind?: "fix" | "new" | "brief"; removes?: boolean; state?: "running" | "done" | "error"; error?: string; summary?: string; checks?: RepoChecks; /** false: written in as it is, no AI */ ai?: boolean; pushed?: Pushed }

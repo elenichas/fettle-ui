@@ -18,7 +18,8 @@ const SPARKLES = [
   { x: 0.74, y: -0.12, s: 0.55, d: 1.25 },
   { x: -0.76, y: -0.08, s: 0.6, d: 0.15 },
 ]
-const COLORS = ["#f0abfc", "#fde68a", "#93c5fd", "#c4b5fd", "#f9a8d4", "#a5f3fc"]
+/** The theme's own colours, softened: the cloud is drawn in the brand magenta with a little of the status colours. */
+const COLORS = ["var(--primary)", "var(--warning)", "var(--info)", "var(--ring)", "var(--selection)", "var(--success)"].map((c) => `color-mix(in oklab, ${c} 45%, transparent)`)
 const STAR = "M0,-10 C1.2,-1.2 1.2,-1.2 10,0 C1.2,1.2 1.2,1.2 0,10 C-1.2,1.2 -1.2,1.2 -10,0 C-1.2,-1.2 -1.2,-1.2 0,-10Z"
 const GLITTER = Array.from({ length: 14 }, (_, i) => ({ x: ((i * 37) % 100) / 100 - 0.5, d: (i * 0.23) % 1.6, c: COLORS[i % COLORS.length] }))
 
@@ -27,8 +28,8 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
   const size = Math.max(200, Math.min(width * 0.62, 440))
   if (reduce)
     return (
-      <motion.div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-white/70 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-        <span className="text-2xl font-medium text-fuchsia-700">{label}</span>
+      <motion.div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-card/70 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <span className="text-2xl font-medium text-primary">{label}</span>
       </motion.div>
     )
   return (
@@ -41,7 +42,7 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
     >
       {/* dreamy veil over the old component */}
       <motion.div
-        className="absolute inset-0 backdrop-blur-[3px]"
+        className="absolute inset-0 backdrop-blur-xs"
         style={{ background: "radial-gradient(120% 80% at 50% 22%, rgb(255 255 255 / 0.72), rgb(250 245 255 / 0.5) 55%, rgb(236 254 255 / 0.35))" }}
         exit={{ opacity: 0, transition: { duration: 0.6, delay: 0.2 } }}
       />
@@ -68,13 +69,13 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
         >
           <defs>
             <linearGradient id="cloud-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="1" stopColor="#f3e8ff" />
+              <stop offset="0" style={{ stopColor: "var(--card)" }} />
+              <stop offset="1" style={{ stopColor: "color-mix(in oklab, var(--primary) 10%, var(--card))" }} />
             </linearGradient>
             <linearGradient id="cloud-rim" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#f0abfc" />
-              <stop offset="0.5" stopColor="#c4b5fd" />
-              <stop offset="1" stopColor="#93c5fd" />
+              <stop offset="0" style={{ stopColor: "var(--ring)" }} />
+              <stop offset="0.5" style={{ stopColor: "var(--selection)" }} />
+              <stop offset="1" style={{ stopColor: "var(--info)" }} />
             </linearGradient>
             <filter id="cloud-glow" x="-30%" y="-30%" width="160%" height="160%">
               <feGaussianBlur stdDeviation="5" result="b" />
@@ -93,11 +94,11 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
             />
           </g>
           {/* sleepy, happy face */}
-          <path d="M80 70 q6 6 12 0" fill="none" stroke="#a78bfa" strokeWidth="3" strokeLinecap="round" />
-          <path d="M108 70 q6 6 12 0" fill="none" stroke="#a78bfa" strokeWidth="3" strokeLinecap="round" />
-          <path d="M94 82 q6 6 12 0" fill="none" stroke="#f472b6" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="72" cy="80" r="5" fill="#fbcfe8" opacity="0.9" />
-          <circle cx="128" cy="80" r="5" fill="#fbcfe8" opacity="0.9" />
+          <path d="M80 70 q6 6 12 0" fill="none" className="stroke-primary/70" strokeWidth="3" strokeLinecap="round" />
+          <path d="M108 70 q6 6 12 0" fill="none" className="stroke-primary/70" strokeWidth="3" strokeLinecap="round" />
+          <path d="M94 82 q6 6 12 0" fill="none" className="stroke-selection" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="72" cy="80" r="5" className="fill-primary/20" />
+          <circle cx="128" cy="80" r="5" className="fill-primary/20" />
         </motion.svg>
         {/* sparkles: twinkle around the cloud, burst outward on poof */}
         {SPARKLES.map((p, i) => (
@@ -116,7 +117,7 @@ export function SparkleCloud({ width, label }: { width: number; label: string })
         ))}
       </div>
       <motion.div
-        className="absolute inset-x-0 text-center font-medium tracking-tight text-fuchsia-800"
+        className="absolute inset-x-0 text-center font-medium tracking-tight text-primary"
         style={{ top: `calc(min(16%, 150px) + ${size * 0.62 + size * 0.12}px)`, fontSize: Math.max(18, size * 0.075) }}
         animate={{ opacity: [0.55, 1, 0.55] }}
         transition={{ duration: 1.6, repeat: Infinity }}

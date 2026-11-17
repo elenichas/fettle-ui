@@ -6,13 +6,14 @@ import { draftKey, type Project } from "@/projects"
 import { DECISIONS, type Decision, type Entry } from "./types"
 import { draftApi, type DraftFile } from "./draft-api"
 import { consolidationBrief, readPlan } from "./consolidate"
+import { storageKey } from "@/lib/storage"
 
 export type DecisionRecord = { status: Decision | null; note: string; at: string; /** For merge / variant: the component it goes with. */ target?: string; /** The draft version (hash) that was approved. */ version?: string }
 export type Decisions = ReturnType<typeof useDecisions>
 
 /** Review decisions for one project, saved in the project (src/projects/<id>/review/decisions.json). */
 export function useDecisions(projectId: string) {
-  const [map, setMap] = useStored<Record<string, DecisionRecord>>(projectId, "decisions", {}, `motioncn:decisions:${projectId}`)
+  const [map, setMap] = useStored<Record<string, DecisionRecord>>(projectId, "decisions", {}, storageKey("decisions", projectId))
   const set = useCallback(
     (id: string, status: Decision | null, note?: string, target?: string, version?: string) => {
       setMap((m) => {
@@ -174,8 +175,8 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
   const lines = [
     `# Design system changes for ${project.manifest.name}`,
     "",
-    `Repo: ${project.config.repo} (scanned at commit ${file.commit}). Decisions were made on the motioncn project canvas.`,
-    "Apply each decision below, keep the brand tokens, then rerun `npm run scan " + project.manifest.id + "` in motioncn and report what changed on the canvas.",
+    `Repo: ${project.config.repo} (scanned at commit ${file.commit}). Decisions were made on the Fettle UI project canvas.`,
+    "Apply each decision below, keep the brand tokens, then rerun `npm run scan " + project.manifest.id + "` in Fettle UI and report what changed on the canvas.",
     "",
     ...policyBrief(readStored<PolicyChoices>(project.manifest.id, "policies", {})),
     "",

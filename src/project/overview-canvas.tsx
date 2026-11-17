@@ -4,16 +4,13 @@
  * saved live checks, drafts and branches), so it never says more than they do.
  */
 import { useEffect, useMemo, useState } from "react"
-import { AnimatePresence } from "motion/react"
-import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitMerge, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, GitBranch, GitMerge, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
 import { buttonGroups } from "./consolidate"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { useToolbarHeight } from "./project-toolbar"
-import { sidebarStartsOpen } from "./store"
 import { useAudit } from "./audit-data"
 import { PRIORITY_STYLE, type Priority } from "./audit"
 import { HealthList, healthOf, lintStatus } from "./project-health"
@@ -22,6 +19,9 @@ import { useOutbox } from "./outbox"
 import { duplicatePairs } from "./merges"
 import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 
 type Props = { project: Project; setCanvas: (c: CanvasId) => void }
 type Result = { viewports?: string[]; themes?: string[]; issues?: number; unseen?: boolean; findings?: Array<{ check: string; level: string }> }
@@ -62,7 +62,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const audit = useAudit(project)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
-  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [drafts, setDrafts] = useState<string[]>([])
   const [applied, setApplied] = useState<Applied[]>([])
   const [gapsOnly, setGapsOnly] = useState(true)
@@ -86,6 +86,8 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const widths = [...new Set(coverage.flatMap((c) => c.widths))]
   const themes = [...new Set(coverage.flatMap((c) => c.themes))]
   const next = nextStep({ setup: problems.length, open: open.length, fixable, drafts: drafts.length, branches: live.length, unmerged, waiting: count("waiting") })
+  /** The stage of the strip the next step acts on, left to right as a fix travels (-1: none). */
+  const stage = unmerged ? 3 : drafts.length ? 2 : fixable ? 1 : open.length ? 0 : merged ? 4 : -1
   const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=changed`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
   const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
@@ -102,28 +104,26 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   }
   const rows = gapsOnly ? coverage.filter((c) => c.state !== "checked") : coverage
   const STATE: Record<Coverage["state"], { label: string; className: string; why: string }> = {
-    checked: { label: "Checked", className: "bg-emerald-500/15 text-emerald-700", why: "Measured on the rendered component." },
-    broken: { label: "Does not render", className: "bg-red-500/15 text-red-700", why: "It throws, or its sample content is missing what it needs. Nothing else about it could be checked." },
-    unreached: { label: "Not reached", className: "bg-zinc-500/15 text-zinc-700", why: "It lives inside a screen, and no traced flow reaches it. Trace a flow to it, or check it in the app." },
-    waiting: { label: "Not measured yet", className: "bg-sky-500/15 text-sky-700", why: "The background checks have not got to it." },
+    checked: { label: "Checked", className: "bg-success/10 text-success", why: "Measured on the rendered component." },
+    broken: { label: "Does not render", className: "bg-danger/10 text-danger", why: "It throws, or its sample content is missing what it needs. Nothing else about it could be checked." },
+    unreached: { label: "Not reached", className: "bg-muted text-muted-foreground", why: "It lives inside a screen, and no traced flow reaches it. Trace a flow to it, or check it in the app." },
+    waiting: { label: "Not measured yet", className: "bg-info/10 text-info", why: "The background checks have not got to it." },
   }
 
   return (
-    <div className="bg-muted/30 relative h-full w-full">
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="overview" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
-          <CanvasSwitch project={project} current="overview" set={setCanvas} />
-        </div>
-      </div>
+    <CanvasShell project={project} canvas="overview" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
+      <ToolbarRow ref={toolbar}>
+        <ToolbarGroup>
+          <CanvasNav project={project} current="overview" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        </ToolbarGroup>
+      </ToolbarRow>
 
-      <main className="absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200" style={{ paddingLeft: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>
+      <main className="pl-chrome top-canvas absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200">
         <div className="mx-auto max-w-5xl space-y-5 px-4 pb-24">
           <header>
             <p className="text-muted-foreground text-sm">
               {project.config.repo}
-              <span className="ml-2 text-[12px]">
+              <span className="ml-2 text-xs">
                 · code at <code className="font-mono">{String(project.scan.commit).slice(0, 7)}</code>, scanned {new Date(project.scan.scannedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </span>
             </p>
@@ -134,43 +134,43 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
 
           {/* the one thing to do next */}
           <section aria-label="Next step" className="bg-background flex flex-wrap items-center gap-3 rounded-xl border p-4 shadow-sm">
-            <span className="bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full">
+            <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-full">
               {next.to === "none" ? <CheckCircle2 className="size-5" /> : next.to === "branches" ? <GitBranch className="size-5" /> : next.to === "components" ? <PenLine className="size-5" /> : <Wand2 className="size-5" />}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="text-muted-foreground block text-[12px] font-semibold tracking-wide uppercase">Next</span>
-              <span className="block text-[15px] font-semibold">{next.title}</span>
-              <span className="text-muted-foreground block text-[13px] leading-snug">{next.detail}</span>
+              <span className="text-muted-foreground block text-xs font-semibold tracking-wide uppercase">Next</span>
+              <span className="block text-md font-semibold">{next.title}</span>
+              <span className="text-muted-foreground block text-ui leading-snug">{next.detail}</span>
             </span>
             {next.to !== "none" && next.to !== "setup" && (
-              <button onClick={go} className="bg-foreground text-background flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
+              <Button onClick={go} className="gap-1.5">
                 {next.to === "audit" ? "Open the Audit" : next.to === "components" ? "Show the drafts" : "Open Components"} <ArrowRight className="size-4" />
-              </button>
+              </Button>
             )}
           </section>
 
           {/* where the work stands: one row, left to right, the way a fix travels */}
-          <section aria-label="Where the work stands" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Stat icon={<ListChecks className="size-4" />} n={open.length} label="open issues" onClick={() => setCanvas("audit")}>
+          <section aria-label="Where the work stands" className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-xl border shadow-sm md:grid-cols-5">
+            <Stat current={stage === 0} icon={<ListChecks className="size-4" />} n={open.length} label="open issues" onClick={() => setCanvas("audit")}>
               <span className="flex flex-wrap gap-1">
                 {byPriority.filter((x) => x.n).map((x) => (
-                  <span key={x.p} className={cn("rounded px-1 text-[11px] font-semibold tabular-nums", PRIORITY_STYLE[x.p])}>{x.p} {x.n}</span>
+                  <span key={x.p} className={cn("rounded px-1 text-2xs font-semibold tabular-nums", PRIORITY_STYLE[x.p])}>{x.p} {x.n}</span>
                 ))}
               </span>
             </Stat>
-            <Stat icon={<Wand2 className="size-4" />} n={fixable} label="the rules can fix" onClick={() => setCanvas("audit")}>no AI</Stat>
-            <Stat icon={<PenLine className="size-4" />} n={drafts.length} label={`change${drafts.length === 1 ? "" : "s"} not sent`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=changed`)}>not in the repo yet</Stat>
-            <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`sent, not merged`} onClick={() => setCanvas("components")}>in a pull request</Stat>
-            <Stat icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
+            <Stat current={stage === 1} icon={<Wand2 className="size-4" />} n={fixable} label="the rules can fix" onClick={() => setCanvas("audit")}>no AI</Stat>
+            <Stat current={stage === 2} icon={<PenLine className="size-4" />} n={drafts.length} label={`change${drafts.length === 1 ? "" : "s"} not sent`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=changed`)}>not in the repo yet</Stat>
+            <Stat current={stage === 3} icon={<GitBranch className="size-4" />} n={unmerged} label={`sent, not merged`} onClick={() => setCanvas("components")}>in a pull request</Stat>
+            <Stat current={stage === 4} icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
           </section>
 
           {/* the library: how much of the UI comes from it, and what would bring more of it in */}
           {(health.share !== null || health.duplicates > 0 || health.unused) && (
             <section aria-label="Library" className="bg-background rounded-xl border shadow-sm">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b p-4">
-                <h2 className="text-[15px] font-semibold">Library</h2>
+                <h2 className="text-md font-semibold">Library</h2>
                 {health.share !== null && (
-                  <p className="text-muted-foreground text-[13px]">
+                  <p className="text-muted-foreground text-ui">
                     <b className="text-foreground tabular-nums">{health.share}%</b> of the app&apos;s buttons come from the library
                     <span className="ml-1">({health.fromLibrary} uses of library buttons, {health.byHand} written by hand)</span>
                   </p>
@@ -179,12 +179,12 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               {health.share !== null && (
                 <div className="px-4 pt-3" aria-hidden="true">
                   <div className="bg-muted flex h-2 overflow-hidden rounded-full">
-                    <span className="bg-foreground" style={{ width: `${health.share}%` }} />
-                    <span className="bg-amber-400" style={{ width: `${100 - health.share}%` }} />
+                    <span className="bg-primary" style={{ width: `${health.share}%` }} />
+                    <span className="bg-warning/60" style={{ width: `${100 - health.share}%` }} />
                   </div>
                 </div>
               )}
-              <ul className="divide-y text-[13px]">
+              <ul className="divide-y text-ui">
                 {health.byHand > 0 && (
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
@@ -210,10 +210,10 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                 {health.unused && (
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <b className="tabular-nums">{health.unused.files}</b> files in <code className="font-mono text-[12px]">{health.unused.dir}</code> that nothing imports.
+                      <b className="tabular-nums">{health.unused.files}</b> files in <code className="font-mono text-xs">{health.unused.dir}</code> that nothing imports.
                       <span className="text-muted-foreground"> A kit that was installed and never used: it reads as the library and is not.</span>
                       {cleanup && (
-                        <span className={cn("mt-1 block text-[12.5px]", cleanup.state === "error" || (cleanup.checks && !cleanup.checks.ok) ? "text-red-700" : "text-emerald-700")}>
+                        <span className={cn("mt-1 block text-xs", cleanup.state === "error" || (cleanup.checks && !cleanup.checks.ok) ? "text-danger" : "text-success")}>
                           {cleanup.state === "running"
                             ? "Removing them on the branch being sent…"
                             : cleanup.state === "error"
@@ -223,15 +223,15 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                                 : `Sent on ${cleanup.branch}. ${cleanup.checks?.ok ? `The repo's checks pass (${cleanup.checks.ran.join(", ")}): merge its pull request.` : "The repo's checks fail without them, so something does use them: do not merge it."}`}
                         </span>
                       )}
-                      {removing && <span className="mt-1 block text-[12.5px] text-red-700">{removing}</span>}
+                      {removing && <span className="mt-1 block text-xs text-danger">{removing}</span>}
                     </span>
                     {outbox["unused-kit"] ? (
-                      <span className="text-muted-foreground shrink-0 text-[12.5px]">Waiting in Send to repo (Components canvas)</span>
+                      <span className="text-muted-foreground shrink-0 text-xs">Waiting in Send to repo (Components canvas)</span>
                     ) : (
                       (!cleanup || cleanup.state === "error") && (
-                        <button onClick={removeUnused} disabled={removing === ""} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium disabled:opacity-50" title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
+                        <Button variant="outline" size="sm" onClick={removeUnused} disabled={removing === ""} title="Adds the removal to Send to repo. When you send, the folder is deleted on your branch, with no AI, and the repo's checks run.">
                           <Trash2 className="size-3.5" /> Add removal to Send to repo
-                        </button>
+                        </Button>
                       )
                     )}
                   </li>
@@ -243,28 +243,28 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
           {/* coverage: what "no issues" covers */}
           <section aria-label="Coverage" className="bg-background rounded-xl border shadow-sm">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b p-4">
-              <h2 className="text-[15px] font-semibold">What was checked</h2>
-              <p className="text-muted-foreground text-[13px]">
+              <h2 className="text-md font-semibold">What was checked</h2>
+              <p className="text-muted-foreground text-ui">
                 <b className="text-foreground tabular-nums">{count("checked")}</b> of <b className="text-foreground tabular-nums">{coverage.length}</b> components measured live
                 {widths.length ? ` · at ${widths.join(", ")}` : ""}
                 {themes.length > 1 ? ` · in ${themes.length} themes` : ""}
               </p>
-              <label className="text-muted-foreground ml-auto flex items-center gap-1.5 text-[13px]">
-                <input type="checkbox" checked={gapsOnly} onChange={() => setGapsOnly(!gapsOnly)} className="accent-foreground" /> Only the gaps
+              <label className="text-muted-foreground ml-auto flex items-center gap-1.5 text-ui">
+                <Checkbox checked={gapsOnly} onCheckedChange={() => setGapsOnly(!gapsOnly)} /> Only the gaps
               </label>
             </div>
-            <div className="flex flex-wrap gap-2 border-b px-4 py-2.5 text-[12.5px]">
+            <div className="flex flex-wrap gap-2 border-b px-4 py-2.5 text-xs">
               {(Object.keys(STATE) as Coverage["state"][]).map((s) => (
                 <span key={s} title={STATE[s].why} className={cn("rounded-full px-2 py-0.5 font-semibold tabular-nums", STATE[s].className)}>
                   {STATE[s].label} {count(s)}
                 </span>
               ))}
-              <span className={cn("ml-auto", lint.state === "missing" || lint.state === "failed" ? "font-medium text-amber-700" : "text-muted-foreground")}>{lint.text}</span>
+              <span className={cn("ml-auto", lint.state === "missing" || lint.state === "failed" ? "font-medium text-warning" : "text-muted-foreground")}>{lint.text}</span>
             </div>
             {rows.length ? (
-              <div className="max-h-[420px] overflow-y-auto">
-                <table className="w-full text-left text-[13px]">
-                  <thead className="bg-background text-muted-foreground sticky top-0 text-[12px]">
+              <div className="max-h-105 overflow-y-auto">
+                <table className="w-full text-left text-ui">
+                  <thead className="bg-background text-muted-foreground sticky top-0 text-xs">
                     <tr>
                       <th className="px-4 py-2 font-medium">Component</th>
                       <th className="px-2 py-2 font-medium">State</th>
@@ -278,10 +278,10 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                       <tr key={c.id} className="border-t">
                         <td className="px-4 py-1.5">
                           <a href={`${projectPath(manifest.id, "components")}?e=${encodeURIComponent(c.id)}`} className="font-medium underline-offset-2 hover:underline">{c.title}</a>
-                          <span className="text-muted-foreground ml-1.5 text-[12px]">{c.page}</span>
+                          <span className="text-muted-foreground ml-1.5 text-xs">{c.page}</span>
                         </td>
                         <td className="px-2 py-1.5">
-                          <span title={STATE[c.state].why} className={cn("rounded-full px-1.5 py-0.5 text-[12px] font-semibold whitespace-nowrap", STATE[c.state].className)}>{STATE[c.state].label}</span>
+                          <span title={STATE[c.state].why} className={cn("rounded-full px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap", STATE[c.state].className)}>{STATE[c.state].label}</span>
                         </td>
                         <td className="text-muted-foreground px-2 py-1.5">{c.widths.join(", ") || "—"}</td>
                         {themes.length > 1 && <td className="text-muted-foreground px-2 py-1.5">{c.themes.length ? `${c.themes.length} of ${themes.length}` : "—"}</td>}
@@ -292,11 +292,11 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                 </table>
               </div>
             ) : (
-              <p className="flex items-center gap-2 p-4 text-[13px] font-medium text-emerald-700">
+              <p className="flex items-center gap-2 p-4 text-ui font-medium text-success">
                 <CheckCircle2 className="size-4" /> No gaps: every component was measured.
               </p>
             )}
-            <p className="text-muted-foreground border-t px-4 py-2.5 text-[12px] leading-snug">
+            <p className="text-muted-foreground border-t px-4 py-2.5 text-xs leading-snug">
               “No issues” on a component means: nothing failing in what is listed here. A component not reached or not rendering was not checked, and is never counted as clean.
             </p>
           </section>
@@ -304,18 +304,18 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
           {/* what changed last */}
           {project.changes.commits.length > 0 && (
             <section aria-label="Latest changes" className="bg-background rounded-xl border p-4 shadow-sm">
-              <h2 className="mb-2 text-[15px] font-semibold">Since the scan before</h2>
-              <ul className="space-y-1 text-[13px]">
+              <h2 className="mb-2 text-md font-semibold">Since the scan before</h2>
+              <ul className="space-y-1 text-ui">
                 {project.changes.commits.slice(0, 6).map((c) => (
                   <li key={c.sha} className="flex items-baseline gap-2">
                     <GitCommitHorizontal className="text-muted-foreground size-3.5 shrink-0 translate-y-0.5" />
-                    <code className="text-muted-foreground font-mono text-[12px]">{c.sha}</code>
+                    <code className="text-muted-foreground font-mono text-xs">{c.sha}</code>
                     <span className="min-w-0 truncate">{c.subject}</span>
-                    <span className="text-muted-foreground ml-auto shrink-0 text-[12px]">{c.author}</span>
+                    <span className="text-muted-foreground ml-auto shrink-0 text-xs">{c.author}</span>
                   </li>
                 ))}
               </ul>
-              <p className="text-muted-foreground mt-2 text-[12px]">
+              <p className="text-muted-foreground mt-2 text-xs">
                 {project.changes.changedFiles.length} file{project.changes.changedFiles.length === 1 ? "" : "s"} changed
                 {project.changes.added.length ? ` · ${project.changes.added.length} new component${project.changes.added.length === 1 ? "" : "s"} (on Review)` : ""}
                 {project.changes.removed.length ? ` · ${project.changes.removed.length} removed` : ""}
@@ -324,21 +324,22 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
           )}
         </div>
       </main>
-    </div>
+    </CanvasShell>
   )
 }
 
-function Stat({ icon, n, label, children, onClick }: { icon: React.ReactNode; n: number; label: string; children?: React.ReactNode; onClick?: () => void }) {
+/** One stage of the strip: how many are there, and whether the work is at this stage now. */
+function Stat({ icon, n, label, children, onClick, current }: { icon: React.ReactNode; n: number; label: string; children?: React.ReactNode; onClick?: () => void; current?: boolean }) {
   const Tag = onClick ? "button" : "div"
   return (
-    <Tag onClick={onClick} className={cn("bg-background flex flex-col items-start gap-1 rounded-xl border p-3 text-left shadow-sm", onClick && "hover:border-foreground/30 transition-colors")}>
-      <span className="text-muted-foreground flex items-center gap-1.5 text-[12px]">
+    <Tag onClick={onClick} aria-current={current ? "step" : undefined} className={cn("bg-card flex flex-col items-start gap-1 border-t-2 p-3.5 text-left transition-colors", current ? "border-primary" : "border-transparent", !current && n === 0 && "text-muted-foreground", onClick && "hover:bg-accent")}>
+      <span className={cn("flex items-center gap-1.5 text-xs", current ? "text-primary" : "text-muted-foreground")}>
         {icon}
-        {n === 0 ? <CircleDashed className="size-3 opacity-0" /> : null}
+        {current && <span className="font-medium">Now</span>}
       </span>
-      <span className="text-2xl leading-none font-semibold tabular-nums">{n}</span>
-      <span className="text-[13px] leading-tight font-medium">{label}</span>
-      <span className="text-muted-foreground text-[12px] leading-tight">{children}</span>
+      <span className={cn("text-2xl leading-none font-semibold tabular-nums", current && "text-primary")}>{n}</span>
+      <span className="text-ui leading-tight font-medium">{label}</span>
+      <span className="text-muted-foreground text-xs leading-tight">{children}</span>
     </Tag>
   )
 }

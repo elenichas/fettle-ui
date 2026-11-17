@@ -8,9 +8,6 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    env:
-      REGISTRY_URL: ${{ vars.REGISTRY_URL || 'https://motioncn.example.com' }}
-      VITE_REGISTRY_URL: ${{ vars.REGISTRY_URL || 'https://motioncn.example.com' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,9 +15,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # typecheck + generate the shadcn registry + build the site
+      # typecheck + build the site
       - run: npm run build
-      # every registry item installs on its own and typechecks
-      - run: npm run registry:verify
       # pure logic of the project canvas, on hand-written fixtures
       - run: npm run test:unit

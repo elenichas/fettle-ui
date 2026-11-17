@@ -7,12 +7,18 @@ import { useEffect, useState } from "react"
 import { Check, CircleAlert, LoaderCircle, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { projectPath } from "./routes"
+import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
 
 /** The project being added, so closing the panel or reloading the page does not lose track of it. */
-const JOB = "motioncn:onboarding"
+const JOB = storageKey("onboarding")
 const remembered = () => {
   try {
     return JSON.parse(localStorage.getItem(JOB) ?? "null") as { id: string; url: string } | null
@@ -103,28 +109,28 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     <div className="bg-muted/60 mx-2 rounded-lg p-3 text-xs">
       <div className="flex items-start justify-between gap-2">
         <p className="leading-snug">Paste a repo link. The canvas clones it, works out its stack, writes its setup, and checks every frame renders.</p>
-        <button onClick={onClose} aria-label="Close" className="hover:bg-background -m-1 rounded p-1">
+        <Button variant="quiet" size="xs" onClick={onClose} aria-label="Close" className="-m-1">
           <X className="size-3.5" />
-        </button>
+        </Button>
       </div>
       {!id && (
         <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex flex-col gap-1.5">
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
-          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 rounded-md border px-2 py-1.5 font-mono text-[12px]" />
+          <Input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="w-full min-w-0 px-2 py-1.5 font-mono text-xs" />
           <AiChoice available={aiAvailable} on={useAi} set={setUseAi} />
-          <button disabled={!url.trim() || starting} className="bg-foreground text-background flex h-8 items-center justify-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
+          <Button size="sm" disabled={!url.trim() || starting} className="gap-1">
             {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}
-          </button>
+          </Button>
         </form>
       )}
       <div aria-live="polite">
-        {err && <p className="mt-2 text-red-700">{err}</p>}
+        {err && <p className="mt-2 text-danger">{err}</p>}
         {unreachable && id && (
-          <div className="mt-2 text-red-700">
+          <div className="mt-2 text-danger">
             <p>The dev server is not answering. It may be restarting; this keeps checking, and picks the setup up again when it is back.</p>
-            <button onClick={reset} className="text-foreground hover:bg-background mt-1.5 rounded-md border px-2 py-1 font-medium">
+            <Button variant="outline" size="compact" onClick={reset} className="mt-1.5">
               Stop waiting and start again
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -133,30 +139,30 @@ export function AddProject({ onClose }: { onClose: () => void }) {
           <ol className="space-y-1">
             {st.steps.map((s, i) => (
               <li key={i} className="flex gap-1.5">
-                {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-sky-600" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-red-600" />}
+                {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-info" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-success" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" />}
                 <span>
                   <span className="font-medium">{s.name.replace(/ \(AI\)$/, "")}</span>
-                  {/ \(AI\)$/.test(s.name) && <span className="ml-1 rounded bg-fuchsia-500/10 px-1 text-[11px] font-semibold text-fuchsia-700" title="This step uses AI: Claude Code on this machine">AI</span>}
+                  {/ \(AI\)$/.test(s.name) && <Badge variant="brand" className="ml-1 text-2xs" title="This step uses AI: Claude Code on this machine">AI</Badge>}
                   {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
-                    <span className="block text-[12px] leading-snug text-red-700">
+                    <span className="block text-xs leading-snug text-danger">
                       {plainFailure(s.detail)}
-                      <details className="text-muted-foreground mt-0.5">
-                        <summary className="cursor-pointer">What it said</summary>
-                        <code className="block font-mono text-[12px] break-all">{s.detail.slice(0, 600)}</code>
-                      </details>
+                      <Collapsible className="text-muted-foreground mt-0.5">
+                        <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">What it said</CollapsibleTrigger><CollapsibleContent>
+                        <code className="block font-mono text-xs break-all">{s.detail.slice(0, 600)}</code>
+                      </CollapsibleContent></Collapsible>
                     </span>
                   ) : (
-                    s.detail && <span className={cn("block text-[12px] leading-snug", s.state === "failed" ? "text-red-700" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>
+                    s.detail && <span className={cn("block text-xs leading-snug", s.state === "failed" ? "text-danger" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>
                   )}
                 </span>
               </li>
             ))}
           </ol>
-          {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-[12px]">{st.log[st.log.length - 1]}</p>}
+          {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-xs">{st.log[st.log.length - 1]}</p>}
           {st.state === "failed" && (
-            <div className="text-red-700">
+            <div className="text-danger">
               <p>{st.error}</p>
-              <button onClick={reset} className="mt-1 underline underline-offset-2">Start again</button>
+              <Button variant="link" size="inline" onClick={reset} className="mt-1">Start again</Button>
             </div>
           )}
           {st.state === "choose" && (
@@ -166,13 +172,13 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 {st.apps?.map((a) => (
                   <li key={a.dir}>
                     <button onClick={() => void start(a.dir)} className="hover:bg-accent flex w-full items-baseline gap-2 rounded-md border px-2 py-1 text-left">
-                      <span className="font-mono text-[12px]">{a.dir}</span>
-                      <span className="text-muted-foreground ml-auto text-[12px]">{a.kind}</span>
+                      <span className="font-mono text-xs">{a.dir}</span>
+                      <span className="text-muted-foreground ml-auto text-xs">{a.kind}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="text-muted-foreground mt-1.5 text-[12px]">Add another later the same way: each app is a project of its own.</p>
+              <p className="text-muted-foreground mt-1.5 text-xs">Add another later the same way: each app is a project of its own.</p>
             </div>
           )}
           {st.state === "done" && (
@@ -182,7 +188,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                   <li key={i} className={i === 0 ? "font-medium" : "text-muted-foreground"}>{l}</li>
                 ))}
               </ul>
-              <a href={projectPath(st.id)} className="bg-foreground text-background mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
+              <a href={projectPath(st.id)} className="bg-primary text-primary-foreground mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
             </div>
           )}
         </div>
@@ -199,13 +205,13 @@ function AiChoice({ available, on, set }: { available: boolean | null; on: boole
   if (available === null) return null
   if (!available)
     return (
-      <p className="text-muted-foreground text-[12px] leading-snug">
+      <p className="text-muted-foreground text-xs leading-snug">
         No AI: Claude Code is not installed here. Sample content and flows between pages come from the code. Install Claude Code to have AI write richer samples and user flows.
       </p>
     )
   return (
-    <label className="flex items-start gap-1.5 text-[12px] leading-snug">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5" />
+    <label className="flex items-start gap-1.5 text-xs leading-snug">
+      <Checkbox checked={on} onCheckedChange={(c) => set(c === true)} className="mt-0.5" />
       <span>
         <span className="font-medium">Use AI for sample content and user flows</span>
         <span className="text-muted-foreground block">

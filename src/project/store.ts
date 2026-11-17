@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { diffOps, problemsOf, type StoreOp } from "./store-schema"
+import { storageKey } from "@/lib/storage"
 
 const tab = Math.random().toString(36).slice(2)
 /** Last known values, so plain functions (the export, the brief) can read them synchronously. */
@@ -167,7 +168,7 @@ export function sidebarStartsOpen() {
   if (typeof window === "undefined") return true
   if (window.innerWidth < 900) return false
   try {
-    return localStorage.getItem("motioncn:sidebar") !== "false"
+    return localStorage.getItem(storageKey("sidebar")) !== "false"
   } catch {
     return true
   }

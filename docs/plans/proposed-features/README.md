@@ -1,7 +1,7 @@
 # Project canvas: plans for the reference-inspired features
 
-Status: **draft, pending decisions** (see "Decisions" below). Written 2026-11-13 against `main` @ `17afa9b`
-(uncommitted: `vite.config.ts` adds `resolve.dedupe`).
+Status: **Plans 1 and 2 are built** (Map canvas, Audit canvas, agent export; see `docs/project-canvas.md`), so
+their plan files are removed. **Plans 3 to 5 are still drafts** with decisions pending. Written 2026-11-13.
 
 These plans extend the **project canvas** (`project.html`, `src/project/*`), the part of motioncn that scans a
 repo (today: Aspra, `../arden-house-mobile`) and shows its components and user flows live. The playground
@@ -9,8 +9,8 @@ repo (today: Aspra, `../arden-house-mobile`) and shows its components and user f
 
 | # | Plan | Inspired by | Builds on | Size |
 |---|---|---|---|---|
-| 1 | [Journey map](01-journey-map.md) | Mercury Admin Map (journeys graph, screen kinds, ⌘K, deep links) | `flows.ts`, `flows-canvas.tsx`, `drive.ts`, `untraced()` | M |
-| 2 | [Audit tab and agent export](02-audit-and-agent-export.md) | Mercury Audit tab and `agent/` data | `review-model.ts`, `routing.tsx`, `decisions.ts`, `consolidate.ts` | M–L |
+| 1 | Journey map (built) | Mercury Admin Map (journeys graph, screen kinds, ⌘K, deep links) | `flows.ts`, `flows-canvas.tsx`, `drive.ts`, `untraced()` | M |
+| 2 | Audit tab and agent export (built) | Mercury Audit tab and `agent/` data | `review-model.ts`, `routing.tsx`, `decisions.ts`, `consolidate.ts` | M–L |
 | 3 | [Change over time and variants](03-change-over-time.md) | @derlukasg (git + experiments map) | `changes.json`, `scan-project.mjs`, `reachOf()`, worktrees in `vite.canvas.ts` | L |
 | 4 | [Inspector 2.0](04-inspector.md) | @cabralorenzo "Inspector Interactive Component" (video not viewed, inferred from title) | `preview/main.tsx` inspect/locate modes, `owners.ts`, `lib/a11y.ts`, `manual.ts` | M |
 | 5 | [Design parity](05-design-parity.md) | @anamhira (design source of truth at Uber) | live renders, `scan.tokens`, Plan 3's snapshots | M (+ Figma access) |
@@ -57,11 +57,11 @@ Aspra checked out. That only works locally, not in CI as it stands. Not part of 
 
 | ID | Decision | Options | Recommendation | Status |
 |---|---|---|---|---|
-| D0 | Unit-test runner | Vitest / node:test + tsx / none | Vitest (Vite-native, reads the `@/` alias) | pending |
-| D1 | Map vs Flows rows | Map replaces rows / Map is a third canvas / toggle inside Flows | Third canvas. Rows stay the authoring view | pending |
-| D2 | Graph layout | Hand-written layered layout / `elkjs` / `dagre` | Hand-written first (≈40 screens, mostly linear); revisit past ~150 nodes | pending |
-| D3 | Priority rubric | Mercury's impact → P1–P4 grid / severity only | Mercury's grid (see Plan 2) | pending |
-| D4 | Where the agent export goes | Built in the browser and written by a dev-server route to `exports/<id>/agent/` / a CLI `npm run export <id>` / both | The browser plus the route first: only the browser has the live a11y results. CLI later (static findings only) | pending |
+| D0 | Unit-test runner | Vitest / node:test + tsx / none | Vitest (Vite-native, reads the `@/` alias) | done |
+| D1 | Map vs Flows rows | Map replaces rows / Map is a third canvas / toggle inside Flows | Third canvas. Rows stay the authoring view | done |
+| D2 | Graph layout | Hand-written layered layout / `elkjs` / `dagre` | Hand-written first (≈40 screens, mostly linear); revisit past ~150 nodes | done |
+| D3 | Priority rubric | Mercury's impact → P1–P4 grid / severity only | Mercury's grid (see Plan 2) | done |
+| D4 | Where the agent export goes | Built in the browser and written by a dev-server route to `exports/<id>/agent/` / a CLI `npm run export <id>` / both | The browser plus the route first: only the browser has the live a11y results. CLI later (static findings only) | done |
 | D5 | Scan history storage | Committed `src/projects/<id>/scans/` / gitignored `.canvas/scans/` | Committed. History is the point, and the files are small (~40 KB each) | pending |
 | D6 | Before/after rendering | Live render from a worktree / screenshots saved per scan | Spike first (3c). Fall back to screenshots | pending |
 | D7 | Metrics source | Local `metrics.json` / Amplitude / PostHog | Local file first. Adapters only for a real repo with analytics | pending |

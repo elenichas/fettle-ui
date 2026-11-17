@@ -4,7 +4,6 @@
  * double-click to open that component on the Components canvas.
  */
 import { setUrlParams } from "./url-state"
-import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Wand2, ArrowUpRight, CornerDownRight, Flag, FileCode2, Monitor, Smartphone, Tablet, X } from "lucide-react"
@@ -13,19 +12,23 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
 import { entriesByComponent, screenKey, untraced, viaState, type Flow, type FlowScreen } from "./flows"
-import { Sidebar, SidebarToggle } from "./sidebar"
-import { useRepoStatus } from "./repo-status"
 import { ChecksSwitch, useChecksShown } from "./checks-switch"
 import { ZoomWidget } from "./zoom-widget"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
 import { useAudit } from "./audit-data"
 import { nodePriorities, type Priority } from "./audit"
 import { screenGraph } from "./map"
 import { PriorityChip } from "./audit-canvas"
+import { storageKey } from "@/lib/storage"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, ToolbarToggle, ViewportSwitch, useSidebarOpen } from "./chrome"
+import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
+import { sparks } from "@/canvas/sparks"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { toSelect, fromSelect } from "@/lib/select"
 
-const SIDEBAR = 272
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
 
@@ -40,7 +43,7 @@ type Props = {
 
 export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComponents, setCanvas }: Props) {
   const { manifest, flows } = project
-  const key = `motioncn:project:${manifest.id}`
+  const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
   // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
   const view = useViewStore({ x: 320, y: 120, z: 0.3 })
@@ -50,7 +53,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
-  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [showA11y, setShowA11y] = useChecksShown("flows")
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
@@ -66,7 +69,6 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   // the selected screen is in the address, so a link (or a reload) opens it again
   useEffect(() => setUrlParams({ s: selected }), [selected])
   const [pinned, setPinned] = useState<Pinned | null>(null)
-  const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
   // Fixes made on the Components canvas (draft code) are swapped into every screen here.
   const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
@@ -95,7 +97,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         y1 = Math.max(y1, (r.bottom - wr.top) / scale)
       }
       setViewState(() => {
-        const left = sidebarOpen ? SIDEBAR : 0
+        const left = sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0
         const vw = window.innerWidth - left - (keys && !keys[0].startsWith("flow:") ? 400 : 0)
         const vh = window.innerHeight
         const flowRow = keys?.length === 1 && keys[0].startsWith("flow:")
@@ -135,7 +137,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const total = flows.reduce((n, f) => n + f.screens.length, 0)
 
   return (
-    <div className="relative h-full w-full">
+    <CanvasShell project={project} canvas="flows" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
       <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="flex flex-col gap-72 p-10" style={{ width: "max-content" }}>
           <header data-fit="__header" className="max-w-6xl">
@@ -152,7 +154,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               index={i + 1}
               flow={f}
               {...{ project, vp, theme, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities }}
-              onSelect={setSelected}
+              onSelect={(k: string | null) => (k && k !== selected && sparks(), setSelected(k))}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
               goScreen={goScreen}
@@ -161,7 +163,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           {!!notMapped.length && (
             <section className="max-w-5xl">
               <h2 className="text-5xl font-semibold tracking-tight">Not mapped yet · {notMapped.length}</h2>
-              <p className="text-zinc-600 dark:text-zinc-300 mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
+              <p className="text-muted-foreground mt-3 text-3xl">Places where the code moves the user that no flow above cites. Some are other ways into a mapped screen; some are flows still to trace.</p>
               <ul className="mt-8 grid grid-cols-2 gap-x-12 gap-y-3 font-mono text-2xl">
                 {notMapped.map((n, i) => (
                   // one line can move the user more than one way (two links on line 56)
@@ -175,44 +177,49 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         </div>
       </Canvas>
 
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="flows" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-
-      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
-          <CanvasSwitch project={project} current="flows" set={setCanvas} />
-          <span className="bg-border mx-1 h-6 w-px" />
-          <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-            <option value="" disabled>Jump to a flow…</option>
-            {flows.map((f, i) => (
-              <option key={f.id} value={f.id}>{i + 1}. {f.title}</option>
-            ))}
-          </select>
-        </div>
-        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+      <ToolbarRow ref={toolbar}>
+        <ToolbarGroup>
+          <CanvasNav project={project} current="flows" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <ToolbarDivider />
+          <Select value="" onValueChange={(v) => (setSelected(null), fit([`flow:${fromSelect(v)}`]))}>
+            <SelectTrigger variant="ghost" size="sm" aria-label="Jump to a flow" className="max-w-56 min-w-0 text-sm">
+              <SelectValue placeholder="Jump to a flow…" />
+            </SelectTrigger>
+            <SelectContent>
+              
+              {flows.map((f, i) => (
+                <SelectItem key={f.id} value={String(f.id)}>{i + 1}. {f.title}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </ToolbarGroup>
+        <ToolbarGroup>
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
-            <select value={theme.id} onChange={(e) => (localStorage.setItem(`${key}:theme`, JSON.stringify(e.target.value)), setThemeId(e.target.value))} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
-              {manifest.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+            <Select value={toSelect(theme.id)} onValueChange={(v) => (localStorage.setItem(`${key}:theme`, JSON.stringify(fromSelect(v))), setThemeId(fromSelect(v)))}>
+              <SelectTrigger variant="ghost" size="sm" className="text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {manifest.themes.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
-          <span className="bg-border mx-0.5 h-5 w-px" />
-          {([["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const).map(([id, Icon]) => (
-            <TB key={id} label={`${id} width`} active={vpId === id} onClick={() => setVpId(id)}><Icon /></TB>
-          ))}
-          <span className="bg-border mx-0.5 h-5 w-px" />
+          <ToolbarDivider />
+          <ViewportSwitch value={vpId} onChange={setVpId} options={[["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const} />
+          <ToolbarDivider />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium whitespace-nowrap", withFixes ? "bg-violet-600 text-white" : "text-muted-foreground hover:bg-accent")}>
-              <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
-            </button>
+            <ToolbarToggle pressed={withFixes} onPressedChange={setWithFixes} hint={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."}>
+              <Wand2 /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
+            </ToolbarToggle>
           )}
           <ChecksSwitch on={showA11y} set={setShowA11y} />
-          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <ToolbarToggle pressed={showPriority} onPressedChange={setShowPriority} hint="Show each screen's highest open issue (from the Audit)">
             <Flag /> Priorities
-          </button>
-        </div>
-      </div>
-      <ZoomWidget view={view} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" left={sidebarOpen ? 284 : 12} />
+          </ToolbarToggle>
+        </ToolbarGroup>
+      </ToolbarRow>
+      <ZoomWidget view={view} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" />
 
       <AnimatePresence>
         {sel && (
@@ -231,17 +238,10 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           />
         )}
       </AnimatePresence>
-    </div>
+    </CanvasShell>
   )
 }
 
-function TB({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
-  return (
-    <button aria-label={label} title={label} aria-pressed={active} onClick={onClick} className={cn("flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
-      {children}
-    </button>
-  )
-}
 
 /* ───────────────────────── one flow ───────────────────────── */
 
@@ -274,7 +274,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
         <div className="text-muted-foreground flex items-center gap-4 text-3xl font-medium tabular-nums">
           Flow {index} · {flow.screens.length} screens
           {project.setup?.flowsBy && (
-            <span className={cn("rounded-xl px-3 py-1 text-2xl font-semibold", project.setup.flowsBy === "ai" ? "bg-fuchsia-500/10 text-fuchsia-700" : "bg-zinc-200/70 text-zinc-700")} title={project.setup.flowsBy === "ai" ? "Traced by AI (Claude) during onboarding, then driven and checked by the canvas" : "Read from the links in the code (no AI), then driven and checked by the canvas"}>
+            <span className={cn("rounded-xl px-3 py-1 text-2xl font-semibold", project.setup.flowsBy === "ai" ? "bg-primary/10 text-primary" : "bg-muted/70 text-foreground")} title={project.setup.flowsBy === "ai" ? "Traced by AI (Claude) during onboarding, then driven and checked by the canvas" : "Read from the links in the code (no AI), then driven and checked by the canvas"}>
               {project.setup.flowsBy === "ai" ? "Traced by AI" : "From the code"}
             </span>
           )}
@@ -291,13 +291,13 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
             <div key={s.id} className="flex items-start">
               {i > 0 && (
                 <div className="flex shrink-0 flex-col items-center px-3" style={{ width: ARROW, marginTop: Math.min(vp.h * 0.36, 300) }}>
-                  <span className={cn("mb-3 text-center text-[22px] leading-tight font-medium", stale && "text-red-600")}>{s.action}</span>
+                  <span className={cn("mb-3 text-center text-2xl leading-tight font-medium", stale && "text-danger")}>{s.action}</span>
                   <svg width={ARROW - 24} height="24" viewBox={`0 0 ${ARROW - 24} 24`} aria-hidden>
-                    <path d={`M2 12 H${ARROW - 34}`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" className={stale ? "text-red-500" : "text-zinc-400"} strokeDasharray={stale ? "8 8" : undefined} />
-                    <path d={`M${ARROW - 46} 3 L${ARROW - 30} 12 L${ARROW - 46} 21`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" className={stale ? "text-red-500" : "text-zinc-400"} />
+                    <path d={`M2 12 H${ARROW - 34}`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" className={stale ? "text-danger" : "text-muted-foreground"} strokeDasharray={stale ? "8 8" : undefined} />
+                    <path d={`M${ARROW - 46} 3 L${ARROW - 30} 12 L${ARROW - 46} 21`} stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" className={stale ? "text-danger" : "text-muted-foreground"} />
                   </svg>
-                  {s.via && <span className="text-muted-foreground mt-3 text-center font-mono text-[15px] leading-tight break-all">{s.via.call}</span>}
-                  {stale && <span className="mt-2 rounded-full bg-red-500/15 px-2.5 py-1 text-center text-[15px] font-semibold text-red-700">Changed in the repo: trace again</span>}
+                  {s.via && <span className="text-muted-foreground mt-3 text-center font-mono text-md leading-tight break-all">{s.via.call}</span>}
+                  {stale && <span className="mt-2 rounded-full bg-danger/10 px-2.5 py-1 text-center text-md font-semibold text-danger">Changed in the repo: trace again</span>}
                 </div>
               )}
               <div>
@@ -324,14 +324,14 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
                 {!!exits.length && (
                   <ul className="mt-5 space-y-2" style={{ width: vp.w }}>
                     {exits.map((x) => (
-                      <li key={x.label} className="flex items-start gap-2 text-[19px] leading-snug">
+                      <li key={x.label} className="flex items-start gap-2 text-xl leading-snug">
                         <CornerDownRight className="text-muted-foreground mt-1 size-5 shrink-0" />
                         <span>
                           <span className="font-medium">{x.label}</span> <span className="text-muted-foreground">→</span>{" "}
                           {x.toScreen ? (
-                            <button onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)} className="text-sky-700 underline underline-offset-4">
+                            <Button variant="link" size="inline" onPointerDown={(e) => e.stopPropagation()} onClick={() => goScreen(x.toScreen!)}>
                               {x.to}
-                            </button>
+                            </Button>
                           ) : (
                             <span className="text-muted-foreground">{x.to}</span>
                           )}
@@ -354,9 +354,9 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
 function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOpen, onClose, settle }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState; pinned: Pinned | null; entries: Record<string, Entry>; uses: (n: string) => number; onOpen: (e: Entry, tab?: "checks" | "actions") => void; onClose: () => void; settle: (findingText: string, owner?: string) => void }) {
   const comp = project.scan.components.find((c) => c.name === screen.component)
   const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
-  const h = "mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+  const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} style={{ top: "var(--canvas-top, 64px)" }} className="bg-background absolute right-3 bottom-3 z-10 flex w-[400px] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
+    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="top-canvas bg-background absolute right-3 bottom-3 z-10 flex w-100 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none flex-col overflow-hidden rounded-xl border shadow-lg" aria-label={`${screen.title} details`}>
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">{flow.title}</p>
@@ -368,25 +368,25 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
             </p>
           )}
         </div>
-        <button onClick={onClose} aria-label="Close details" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
+        <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Close details">
           <X className="size-4" />
-        </button>
+        </Button>
       </header>
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
         {pinned && !!pinned.chain.length && (
           <section>
             <h3 className={h}>You clicked</h3>
-            <p className="text-[13px]">{pinned.label}</p>
+            <p className="text-ui">{pinned.label}</p>
             <ol className="mt-2 space-y-1">
               {pinned.chain.map((c, i) => (
-                <li key={`${c.name}${i}`} className="flex items-center gap-2 text-[13px]" style={{ paddingLeft: Math.min(i, 5) * 10 }}>
-                  <span className="text-muted-foreground text-[12px]">{i === 0 ? "is" : "in"}</span>
+                <li key={`${c.name}${i}`} className="flex items-center gap-2 text-ui" style={{ paddingLeft: Math.min(i, 5) * 10 }}>
+                  <span className="text-muted-foreground text-xs">{i === 0 ? "is" : "in"}</span>
                   <span className="font-medium">{c.name}</span>
-                  <span className="text-muted-foreground text-[12px]">{c.library ? "library" : c.file.split("/").pop()}</span>
+                  <span className="text-muted-foreground text-xs">{c.library ? "library" : c.file.split("/").pop()}</span>
                   {entries[c.name] && (
-                    <button onClick={() => onOpen(entries[c.name])} className="ml-auto flex items-center gap-0.5 text-[12px] font-medium text-sky-700 hover:underline">
+                    <Button variant="link" size="inline" onClick={() => onOpen(entries[c.name])} className="ml-auto gap-0.5 text-xs">
                       Open <ArrowUpRight className="size-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}
@@ -398,12 +398,12 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
           <h3 className={h}>How the user gets here</h3>
           <ol className="space-y-2">
             {path.map((s, i) => (
-              <li key={s.id} className="flex gap-2 text-[13px] leading-snug">
+              <li key={s.id} className="flex gap-2 text-ui leading-snug">
                 <span className="text-muted-foreground w-4 shrink-0 tabular-nums">{i + 1}</span>
                 <span>
                   {i === 0 ? <>Starts on <span className="font-medium">{s.title}</span></> : <>{s.action} → <span className="font-medium">{s.title}</span></>}
                   {s.via && (
-                    <span className={cn("block font-mono text-[12px]", viaState(project, s.via) === "changed" ? "text-red-600" : "text-muted-foreground")}>
+                    <span className={cn("block font-mono text-xs", viaState(project, s.via) === "changed" ? "text-danger" : "text-muted-foreground")}>
                       {s.via.call} · {s.via.file.split("/").pop()}
                       {viaState(project, s.via) === "changed" && " · no longer in the repo"}
                     </span>
@@ -412,8 +412,8 @@ function ScreenPanel({ project, flow, screen, state, pinned, entries, uses, onOp
               </li>
             ))}
           </ol>
-          {state.driven && !state.driven.ok && <p className="mt-2 text-[12.5px] text-red-600">The canvas pressed {state.driven.done} of {screen.drive.length} controls, then found no “{state.driven.wanted}”. The app probably changed: trace this flow again.</p>}
-          {screen.note && <p className="text-muted-foreground mt-2 text-[12px] leading-snug">{screen.note}</p>}
+          {state.driven && !state.driven.ok && <p className="mt-2 text-xs text-danger">The canvas pressed {state.driven.done} of {screen.drive.length} controls, then found no “{state.driven.wanted}”. The app probably changed: trace this flow again.</p>}
+          {screen.note && <p className="text-muted-foreground mt-2 text-xs leading-snug">{screen.note}</p>}
         </section>
       </div>
     </motion.aside>

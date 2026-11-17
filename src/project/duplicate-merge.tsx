@@ -5,12 +5,16 @@
  * waits in Send to repo; Claude makes it in the code when it is sent.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
-import { animate, motion } from "motion/react"
+import { animate } from "motion/react"
 import { GitMerge, Send, Undo2, X } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { COMPONENT_ASPECTS, componentMergeId, mergeLabel, sampleProps, type ComponentAspect, type ComponentMerge, type DuplicatePair, type DuplicateSide, type Merges } from "./merges"
 import { openSend } from "./outbox"
+import { Button } from "@/components/ui/button"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Badge } from "@/components/ui/badge"
 
 export const OPEN_MERGE = "canvas:open-merge"
 /** Opens the merge view for a pair of duplicates (by its id) from anywhere. */
@@ -111,52 +115,52 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
 
   const label = (s: DuplicateSide) => `${s.name} · ${s.file.split("/").pop()}:${s.line}`
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <motion.section initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} role="dialog" aria-label="Merge duplicate components" className="bg-background flex max-h-[92vh] w-[min(980px,100%)] flex-col overflow-hidden rounded-2xl border shadow-2xl">
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent showCloseButton={false} className="max-h-viewport max-w-viewport flex w-245 flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-245">
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+            <DialogTitle className="flex items-center gap-2 text-md font-semibold">
               <GitMerge className="size-4" /> Merge duplicates: {pair.a.name} and {pair.b.name}
-            </h2>
-            <p className="text-muted-foreground mt-0.5 text-[12.5px]">The scan found they take the same props{pair.props ? <> (<code className="font-mono text-[11.5px]">{pair.props}</code>)</> : ""}. Both are drawn with the same sample content.</p>
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-xs">The scan found they take the same props{pair.props ? <> (<code className="font-mono text-xs">{pair.props}</code>)</> : ""}. Both are drawn with the same sample content.</DialogDescription>
           </div>
-          <button onClick={onClose} aria-label="Close" className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md">
+          <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Close">
             <X className="size-4" />
-          </button>
+          </Button>
         </header>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <div className="grid grid-cols-2 gap-4">
             {(["a", "b"] as const).map((k) => {
               const gone = existing && ((existing.drop.name === sides[k].name && existing.drop.file === sides[k].file) as boolean)
               return (
-                <div key={k} ref={cards[k]} className={cn("rounded-xl border p-3", gone && "opacity-40 grayscale", existing && !gone && "border-violet-300 ring-2 ring-violet-200")}>
-                  <p className="mb-2 flex items-center gap-2 text-[12.5px]">
-                    <span className="bg-foreground text-background rounded-full px-1.5 text-[11px] font-semibold">{k.toUpperCase()}</span>
+                <div key={k} ref={cards[k]} className={cn("rounded-xl border p-3", gone && "opacity-40 grayscale", existing && !gone && "border-primary/40 ring-2 ring-primary/25")}>
+                  <p className="mb-2 flex items-center gap-2 text-xs">
+                    <Badge variant="contrast" className="px-1.5 text-2xs">{k.toUpperCase()}</Badge>
                     <span className="truncate font-medium">{label(sides[k])}</span>
                     <span className="text-muted-foreground ml-auto shrink-0">used {usage(sides[k])}×</span>
                   </p>
-                  <iframe ref={frames[k]} title={sides[k].name} src={src(sides[k])} style={{ height: heights[k] ?? 120 }} className="block w-full rounded-lg border-0 bg-white" />
-                  {gone && <p className="mt-2 text-[12px] font-medium text-violet-700">Merged into {existing!.keep.name}</p>}
-                  {existing && !gone && <p className="mt-2 text-[12px] font-medium text-violet-700">{existing.keep.name} ← {existing.drop.name}</p>}
+                  <iframe ref={frames[k]} title={sides[k].name} src={src(sides[k])} style={{ height: heights[k] ?? 120 }} className="block w-full rounded-lg border-0 bg-card" />
+                  {gone && <p className="mt-2 text-xs font-medium text-primary">Merged into {existing!.keep.name}</p>}
+                  {existing && !gone && <p className="mt-2 text-xs font-medium text-primary">{existing.keep.name} ← {existing.drop.name}</p>}
                 </div>
               )
             })}
           </div>
 
           {existing || done ? (
-            <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-[13px]">
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-ui">
               <p className="font-medium">
-                <span className="mr-2 rounded-full border border-violet-300 bg-white px-2 py-0.5 text-[12px] font-semibold text-violet-700">{existing ? mergeLabel(existing) : "…"}</span>
+                <Badge variant="merge" className="mr-2">{existing ? mergeLabel(existing) : "…"}</Badge>
                 Merged on the canvas{existing?.mode === "pick" ? `, ${existing.keep.name} taking ${COMPONENT_ASPECTS.filter((a) => existing.picks?.[a.id] === "drop").map((a) => a.label.toLowerCase()).join(", ") || "nothing"} from ${existing.drop.name}` : ""}.
               </p>
-              <p className="text-muted-foreground mt-1 text-[12.5px]">It waits in Send to repo. When sent, Claude replaces every use of {existing?.drop.name} with {existing?.keep.name} and removes {existing?.drop.name} (this uses AI).</p>
+              <p className="text-muted-foreground mt-1 text-xs">It waits in Send to repo. When sent, Claude replaces every use of {existing?.drop.name} with {existing?.keep.name} and removes {existing?.drop.name} (this uses AI).</p>
               <div className="mt-2 flex gap-2">
-                <button onClick={openSend} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md border bg-white px-2.5 text-[12.5px] font-medium">
+                <Button variant="outline" size="sm" onClick={openSend} className="text-xs">
                   <Send className="size-3.5" /> Open Send to repo
-                </button>
-                <button onClick={() => (setMerge(pair.id, null), setDone(false))} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md border bg-white px-2.5 text-[12.5px] font-medium">
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => (setMerge(pair.id, null), setDone(false))} className="text-xs">
                   <Undo2 className="size-3.5" /> Undo the merge
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
@@ -170,27 +174,27 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
                 <div className="grid grid-cols-[1fr_300px] gap-4">
                   <div className="space-y-1.5">
                     {!styles.a || !styles.b ? (
-                      <p className="text-muted-foreground text-[12.5px]">Measuring both…</p>
+                      <p className="text-muted-foreground text-xs">Measuring both…</p>
                     ) : (
                       COMPONENT_ASPECTS.map((x) => {
                         const d = diffs[x.id]
                         const side = picks[x.id] ?? "a"
                         return (
-                          <div key={x.id} className="rounded-lg border p-2.5 text-[12.5px]">
+                          <div key={x.id} className="rounded-lg border p-2.5 text-xs">
                             <div className="flex items-center gap-2">
                               <span className="w-24 font-medium">{x.label}</span>
                               {d.length ? (
                                 (["a", "b"] as const).map((k) => (
-                                  <button key={k} onClick={() => setPicks((p) => ({ ...p, [x.id]: k }))} className={cn("rounded-md border px-2 py-0.5 text-[12px] font-medium", side === k ? "border-sky-500 bg-sky-50 text-sky-800" : "hover:bg-accent")}>
+                                  <Button variant="outline" size="xs" key={k} aria-pressed={side === k} onClick={() => setPicks((p) => ({ ...p, [x.id]: k }))}>
                                     from {k.toUpperCase()} · {sides[k].name}
-                                  </button>
+                                  </Button>
                                 ))
                               ) : (
                                 <span className="text-muted-foreground">the same in both</span>
                               )}
                             </div>
                             {!!d.length && (
-                              <ul className="text-muted-foreground mt-1.5 space-y-0.5 font-mono text-[11px]">
+                              <ul className="text-muted-foreground mt-1.5 space-y-0.5 font-mono text-2xs">
                                 {d.slice(0, 3).map((v) => (
                                   <li key={v.path + v.prop} className="truncate">
                                     {v.prop}: <span className={side === "a" ? "text-foreground font-semibold" : ""}>{v.a}</span> / <span className={side === "b" ? "text-foreground font-semibold" : ""}>{v.b}</span>
@@ -203,39 +207,41 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
                         )
                       })
                     )}
-                    <div className="flex items-center gap-2 pt-1 text-[12.5px]">
+                    <div className="flex items-center gap-2 pt-1 text-xs">
                       <span className="text-muted-foreground">Keep the name and file of</span>
-                      {(["a", "b"] as const).map((k) => (
-                        <label key={k} className="flex items-center gap-1">
-                          <input type="radio" checked={keep === k} onChange={() => setKeep(k)} className="accent-sky-600" />
-                          {sides[k].name}
-                        </label>
-                      ))}
+                      <RadioGroup value={keep} onValueChange={(v) => setKeep(v as typeof keep)} aria-label="Keep the name and file of" className="flex items-center gap-3">
+                        {(["a", "b"] as const).map((k) => (
+                          <label key={k} className="flex cursor-pointer items-center gap-1.5">
+                            <RadioGroupItem value={k} />
+                            {sides[k].name}
+                          </label>
+                        ))}
+                      </RadioGroup>
                     </div>
                   </div>
                   <div>
-                    <p className="mb-1.5 text-[12.5px] font-medium">Result: {sides[kept].name}</p>
-                    <iframe ref={frames.result} title="Result" src={src(sides[kept])} style={{ height: heights.result ?? 120 }} className="block w-full rounded-lg border bg-white" />
-                    <button onClick={() => merge("pick", kept)} disabled={!styles.a || !styles.b} className="bg-primary text-primary-foreground mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium disabled:opacity-50">
+                    <p className="mb-1.5 text-xs font-medium">Result: {sides[kept].name}</p>
+                    <iframe ref={frames.result} title="Result" src={src(sides[kept])} style={{ height: heights.result ?? 120 }} className="block w-full rounded-lg border bg-card" />
+                    <Button onClick={() => merge("pick", kept)} disabled={!styles.a || !styles.b} className="mt-2 w-full gap-1.5 text-ui">
                       <GitMerge className="size-3.5" /> Merge into {sides[kept].name}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
-              <p className="text-muted-foreground text-[12px]">Nothing changes in the repo now: the merge waits in Send to repo, where Claude makes it in the code when you send (it moves imports and removes a component).</p>
+              <p className="text-muted-foreground text-xs">Nothing changes in the repo now: the merge waits in Send to repo, where Claude makes it in the code when you send (it moves imports and removes a component).</p>
             </>
           )}
         </div>
-      </motion.section>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
 function Option({ on, onClick, title, sub }: { on?: boolean; onClick: () => void; title: string; sub: string }) {
   return (
-    <button onClick={onClick} className={cn("flex flex-col items-start gap-0.5 rounded-lg border p-2.5 text-left transition-colors", on ? "border-foreground bg-foreground text-background" : "hover:bg-accent")}>
-      <span className="text-[13px] font-semibold">{title}</span>
-      <span className={cn("text-[12px] leading-snug", on ? "opacity-80" : "text-muted-foreground")}>{sub}</span>
+    <button onClick={onClick} className={cn("flex flex-col items-start gap-0.5 rounded-lg border p-2.5 text-left transition-colors", on ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent")}>
+      <span className="text-ui font-semibold">{title}</span>
+      <span className={cn("text-xs leading-snug", on ? "opacity-80" : "text-muted-foreground")}>{sub}</span>
     </button>
   )
 }
