@@ -105,11 +105,11 @@ export function ProjectToolbar(p: Props) {
     <>
     <div ref={toolbar} className="left-chrome pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200">
       {/* menus open below it, so it does not scroll: on a narrow window it wraps instead */}
-      <div className={cn(bar, "w-fit flex-nowrap whitespace-nowrap max-md:flex-wrap")}>
+      <div className={cn(bar, "w-fit whitespace-nowrap")}>
         <CanvasNav project={p.project} current="components" setCanvas={p.setCanvas} sidebarOpen={p.sidebarOpen} setSidebarOpen={p.setSidebarOpen} />
         {sep}
         <nav className="flex items-center gap-0.5" aria-label="Pages">
-          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-xs tabular-nums">{counts(pg)}</span>))}
+          {library.map((pg) => tab(pg, <span className="text-muted-foreground text-xs tabular-nums max-2xl:hidden">{counts(pg)}</span>))}
           {review &&
             tab(
               review,
@@ -140,10 +140,10 @@ export function ProjectToolbar(p: Props) {
               </div>
             </div>
             <label className="flex items-center gap-2 text-ui" title="Hide approved changes the repo does not have yet">
-              <input type="checkbox" checked={p.onlyMain} onChange={() => p.setOnlyMain(!p.onlyMain)} className="accent-foreground" /> Show only what is in main
+              <input type="checkbox" checked={p.onlyMain} onChange={() => p.setOnlyMain(!p.onlyMain)} className="accent-primary" /> Show only what is in main
             </label>
             <label className="flex items-center gap-2 text-ui">
-              <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-foreground" /> Accessibility checks on the components
+              <input type="checkbox" checked={p.showA11y} onChange={() => p.setShowA11y(!p.showA11y)} className="accent-primary" /> Accessibility checks on the components
             </label>
           </ViewMenu>
           <label className={cn("flex h-8 items-center gap-1.5 rounded-md pr-1 pl-2 text-sm font-medium", p.show !== "all" ? "bg-primary/10 text-primary" : "hover:bg-accent")} title={SHOWS.find((s) => s.id === p.show)?.hint}>
@@ -191,7 +191,7 @@ function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) 
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", open ? "bg-accent" : "hover:bg-accent")} title="Theme, widths and what the frames show">
-        {icon} View
+        {icon} <span className="max-2xl:sr-only">View</span>
       </button>
       {open && <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex w-80 max-w-viewport flex-col gap-3 rounded-xl border p-3 whitespace-normal shadow-lg">{children}</div>}
     </div>

@@ -125,7 +125,7 @@ export function ActionsTab(p: Props) {
             {hasFix && !live && (
               <div className="space-y-1.5">
                 <label className="flex items-center gap-2 text-ui">
-                  <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-foreground" />
+                  <input type="checkbox" checked={p.showOriginal} onChange={(e) => p.setShowOriginal(e.target.checked)} className="accent-primary" />
                   Compare with the original (side by side on the canvas)
                 </label>
                 {p.a11y?.draft && <p className={cn("text-xs", failing ? "text-warning" : "text-success")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>}

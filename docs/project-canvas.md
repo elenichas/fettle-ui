@@ -4,7 +4,7 @@ The project canvas (`/p/<id>`, for example `/p/<id>/audit` or `/p/<id>/component
 the switch in the toolbar (`?c=components`, `flows`, `map`, `audit`). This page covers the two added last. The Map
 and User flows need traced flows (`src/projects/<id>/flows.ts`); the Audit works for every project, React or page.
 
-What the badges on a component mean (No issues, a11y, lint, the purple states, Not checked): [user guide › Badges](user-guide/badges.md).
+What the badges on a component mean (No issues, a11y, lint, the plum states, Not checked): [user guide › Badges](user-guide/badges.md).
 
 ## Map
 

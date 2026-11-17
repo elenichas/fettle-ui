@@ -1,6 +1,10 @@
 <div align="center">
 
-# ✨ motioncn
+<img src="public/favicon.svg" width="56" height="56" alt="" />
+
+# Fettle UI
+
+*Formerly motioncn.*
 
 **A canvas for reviewing a React app's design system: its components, user flows and an audit of every issue. It also ships 38 animated, accessible extensions for [shadcn/ui](https://ui.shadcn.com) as a shadcn registry.**
 
@@ -143,6 +147,8 @@ src/
   registry.tsx          the registry's components and categories
 scripts/                registry build + verify
 ```
+
+The app's own look (colours, type, layout values) is in [docs/theme.md](docs/theme.md); `npm run lint:ui` checks the chrome keeps to it.
 
 ## Adding a component
 
