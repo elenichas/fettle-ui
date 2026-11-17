@@ -11,6 +11,7 @@ import { chosen, forTheme, policiesFor, type PolicyChoices, type Styling } from 
 import { useStored } from "./store"
 import { ISSUES, ROUTE } from "./issues"
 import { Button } from "@/components/ui/button"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
 export function usePolicies(project: string) {
   const [choices, setChoices] = useStored<PolicyChoices>(project, "policies", {})
@@ -132,11 +133,10 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}
                           </span>
                         </div>
-                        <fieldset className="mt-2 min-w-0 space-y-1">
-                          <legend className="sr-only">{p.title}</legend>
+                        <RadioGroup value={now} onValueChange={(v) => choose(p.id, v)} aria-label={p.title} className="mt-2 min-w-0 gap-1">
                           {p.options.map((o) => (
                             <label key={o.id} className={cn("flex cursor-pointer gap-2 rounded-md p-1.5", now === o.id ? "bg-accent" : "hover:bg-accent/60")}>
-                              <input type="radio" name={`${p.id}@${theme}`} checked={now === o.id} onChange={() => choose(p.id, o.id)} className="mt-0.5 accent-primary" />
+                              <RadioGroupItem value={o.id} className="mt-0.5" />
                               <span className="min-w-0 wrap-anywhere">
                                 <span className="block text-xs font-medium">
                                   {o.label}
@@ -146,7 +146,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                               </span>
                             </label>
                           ))}
-                        </fieldset>
+                        </RadioGroup>
                       </li>
                     )
                   })}

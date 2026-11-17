@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { COMPONENT_ASPECTS, componentMergeId, mergeLabel, sampleProps, type ComponentAspect, type ComponentMerge, type DuplicatePair, type DuplicateSide, type Merges } from "./merges"
 import { openSend } from "./outbox"
 import { Button } from "@/components/ui/button"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
 export const OPEN_MERGE = "canvas:open-merge"
 /** Opens the merge view for a pair of duplicates (by its id) from anywhere. */
@@ -206,12 +207,14 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
                     )}
                     <div className="flex items-center gap-2 pt-1 text-xs">
                       <span className="text-muted-foreground">Keep the name and file of</span>
-                      {(["a", "b"] as const).map((k) => (
-                        <label key={k} className="flex items-center gap-1">
-                          <input type="radio" checked={keep === k} onChange={() => setKeep(k)} className="accent-info" />
-                          {sides[k].name}
-                        </label>
-                      ))}
+                      <RadioGroup value={keep} onValueChange={(v) => setKeep(v as typeof keep)} aria-label="Keep the name and file of" className="flex items-center gap-3">
+                        {(["a", "b"] as const).map((k) => (
+                          <label key={k} className="flex cursor-pointer items-center gap-1.5">
+                            <RadioGroupItem value={k} />
+                            {sides[k].name}
+                          </label>
+                        ))}
+                      </RadioGroup>
                     </div>
                   </div>
                   <div>

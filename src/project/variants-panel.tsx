@@ -12,6 +12,7 @@ import { aspectClasses, combineClasses, mergeLabel, VARIANT_ASPECTS, variantMerg
 import { openSend } from "./outbox"
 import type { VariantsState } from "@/preview/merges"
 import { Button } from "@/components/ui/button"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
 type Uses = { default: string | null; counts: Record<string, number>; unknown: Array<{ file: string; line: number; expr?: string }> }
 
@@ -137,28 +138,32 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
                 </thead>
                 <tbody>
                   {diff.map((x) => (
-                    <tr key={x.id} className="border-t">
+                    <RadioGroup key={x.id} asChild value={picks[x.id] ?? "a"} onValueChange={(v) => setPicks((p) => ({ ...p, [x.id]: v as "a" | "b" }))} aria-label={x.label}>
+                    <tr className="border-t">
                       <td className="py-1.5 pr-2 font-medium">{x.label}</td>
                       {(["a", "b"] as const).map((side) => (
                         <td key={side} className="py-1.5 pr-1">
                           <label className={cn("flex cursor-pointer items-start gap-1.5 rounded-md border px-1.5 py-1", (picks[x.id] ?? "a") === side ? "border-info bg-card" : "border-transparent")}>
-                            <input type="radio" name={`${info.prop}-${x.id}`} checked={(picks[x.id] ?? "a") === side} onChange={() => setPicks((p) => ({ ...p, [x.id]: side }))} className="mt-0.5 accent-info" />
+                            <RadioGroupItem value={side} className="mt-0.5" />
                             <code className="font-mono text-2xs break-all">{x[side] || "none"}</code>
                           </label>
                         </td>
                       ))}
                     </tr>
+                    </RadioGroup>
                   ))}
                 </tbody>
               </table>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">Name it</span>
-                {(["a", "b"] as const).map((side) => (
-                  <label key={side} className="flex items-center gap-1">
-                    <input type="radio" name={`${info.prop}-name`} checked={keepName === side} onChange={() => setKeepName(side)} className="accent-info" />
-                    <span className="font-mono">{side === "a" ? a : b}</span>
-                  </label>
-                ))}
+                <RadioGroup value={keepName} onValueChange={(v) => setKeepName(v as typeof keepName)} aria-label="Name it" className="flex items-center gap-3">
+                  {(["a", "b"] as const).map((side) => (
+                    <label key={side} className="flex cursor-pointer items-center gap-1.5">
+                      <RadioGroupItem value={side} />
+                      <span className="font-mono">{side === "a" ? a : b}</span>
+                    </label>
+                  ))}
+                </RadioGroup>
                 <span className="text-muted-foreground">· the tile “{kept}” above shows the result</span>
               </div>
               <Button size="sm" onClick={() => merge(other, kept, "pick")} className="gap-1.5 px-2.5 text-xs">

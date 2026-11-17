@@ -53,6 +53,7 @@ import { toSelect, fromSelect } from "@/lib/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
+import { Slider } from "@/components/ui/slider"
 
 type Props = {
   project: Project
@@ -471,7 +472,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
 
       <Section title="Layer">
         <div className="flex items-center gap-1.5">
-          <input type="range" min={0} max={100} value={Math.round((num(cs.opacity) ?? 1) * 100)} onChange={(e) => set({ opacity: e.target.value === "100" ? null : String(Number(e.target.value) / 100) })} className="min-w-0 flex-1 accent-selection" aria-label="Opacity" />
+          <Slider min={0} max={100} value={[Math.round((num(cs.opacity) ?? 1) * 100)]} onValueChange={([v]) => set({ opacity: v === 100 ? null : String(v / 100) })} className="min-w-0 flex-1" aria-label="Opacity" />
           <Num label="◐" title="Opacity (%)" suffix="%" className="w-20" value={Math.round((num(cs.opacity) ?? 1) * 100)} min={0} max={100} onCommit={(n) => set({ opacity: n === 100 ? null : String(n / 100) })} />
         </div>
       </Section>
