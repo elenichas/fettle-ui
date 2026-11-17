@@ -3,13 +3,14 @@ import { useEffect, useState } from "react"
 import { motion } from "motion/react"
 import { GitCommitHorizontal, LoaderCircle, X } from "lucide-react"
 import type { Changes } from "@/projects"
+import { storageKey } from "@/lib/storage"
 
 /**
  * Shown when the last rescan brought in commits from main that have not been looked at yet,
  * and while a pull or rescan is in flight (the canvas reloads with the new scan when it lands).
  */
 export function UpdateBanner({ project, changes, onReview }: { project: string; changes: Changes; /** Opens the Review page; left out when there is nothing on it (the commit only changed files). */ onReview?: () => void }) {
-  const key = `motioncn:seen:${project}`
+  const key = storageKey("seen", project)
   const [seen, setSeen] = useState(() => {
     try {
       return localStorage.getItem(key)

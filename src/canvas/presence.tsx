@@ -8,12 +8,13 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from "react
 import { useLocation, useNavigate } from "react-router"
 import { byPerson, colorFor, initials, projectOf, roomLabel, toScreen, toWorld, type Point, type Presence, type PresenceUpdate } from "@/project/presence-model"
 import { cn } from "@/lib/utils"
+import { storageKey } from "@/lib/storage"
 
 /* ─── who I am: one per browser, kept; one session per tab ─── */
 
 /** `signedIn`: the name is the email Cloudflare Access signed in (vite.share.ts), so it cannot be changed here. */
 type Me = { person: string; name: string; color: string; signedIn?: boolean }
-const ME_KEY = "motioncn:me"
+const ME_KEY = storageKey("me")
 const rid = () => Math.random().toString(36).slice(2, 12)
 const session = rid()
 let me: Me = (() => {

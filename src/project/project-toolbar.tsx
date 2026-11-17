@@ -1,4 +1,4 @@
-import { SidebarToggle } from "./sidebar"
+import { CanvasNav, ToolbarDivider } from "./chrome"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, ClipboardCopy, Columns3, Download, ListChecks, ListFilter, Monitor, RotateCcw, Smartphone, Tablet, Trash2 } from "lucide-react"
 import { SHOWS, type Show } from "./show-filter"
@@ -6,7 +6,7 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Page, ProjectTheme } from "./types"
 import { agentBrief, collectDrafts, decisionsFile, type Decisions } from "./decisions"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
 import type { Row } from "./work-list"
 import { SendMenu, type SendCandidate } from "./send-menu"
@@ -15,6 +15,7 @@ import { PoliciesMenu } from "./policies-panel"
 import type { Applied } from "./review-model"
 import { ZoomWidget } from "./zoom-widget"
 import type { ViewStore } from "@/canvas/canvas"
+import { STORAGE_PREFIX } from "@/lib/storage"
 
 export type ViewportMode = "phone" | "tablet" | "desktop" | "all"
 
@@ -26,7 +27,7 @@ type Props = {
   /** Items on the Review page still waiting for a decision. */
   reviewCount: number
   sidebarOpen: boolean
-  toggleSidebar: () => void
+  setSidebarOpen: (open: boolean) => void
   themes: ProjectTheme[]
   theme: ProjectTheme
   setTheme: (id: string) => void
@@ -98,28 +99,21 @@ export function ProjectToolbar(p: Props) {
     </button>
   )
   const current = VIEWPORT_OPTIONS.find((v) => v.id === p.viewport) ?? VIEWPORT_OPTIONS[0]
-  const sep = <span className="bg-border mx-1 h-6 w-px shrink-0" aria-hidden="true" />
+  const sep = <ToolbarDivider />
   return (
     // one row, in sections: where you are (canvas, page) · how you look at it (view) · tools; zoom is on the canvas
     <>
-    <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200" style={{ left: p.sidebarOpen ? 284 : 12 }}>
+    <div ref={toolbar} className="left-chrome pointer-events-none absolute top-3 right-3 z-10 transition-[left] duration-200">
       {/* menus open below it, so it does not scroll: on a narrow window it wraps instead */}
       <div className={cn(bar, "w-fit flex-nowrap whitespace-nowrap max-md:flex-wrap")}>
-        <SidebarToggle open={p.sidebarOpen} onToggle={p.toggleSidebar} />
-        {/* the sidebar lists the canvases; with it closed, the switch is here */}
-        {!p.sidebarOpen && (
-          <>
-            <div className="px-1.5 text-sm font-semibold max-2xl:hidden">{p.project.manifest.name}</div>
-            <CanvasSwitch project={p.project} current="components" set={p.setCanvas} />
-          </>
-        )}
+        <CanvasNav project={p.project} current="components" setCanvas={p.setCanvas} sidebarOpen={p.sidebarOpen} setSidebarOpen={p.setSidebarOpen} />
         {sep}
         <nav className="flex items-center gap-0.5" aria-label="Pages">
           {library.map((pg) => tab(pg, <span className="text-muted-foreground text-xs tabular-nums">{counts(pg)}</span>))}
           {review &&
             tab(
               review,
-              <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", p.reviewCount ? "bg-danger text-on-status" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+              <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", p.reviewCount ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
                 {p.reviewCount}
               </span>,
             )}
@@ -139,7 +133,7 @@ export function ProjectToolbar(p: Props) {
               <p className="text-muted-foreground mb-1 text-ui">Width of screens and sheets</p>
               <div className="grid grid-cols-2 gap-1">
                 {VIEWPORT_OPTIONS.map((v) => (
-                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-ui", p.viewport === v.id ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>
+                  <button key={v.id} aria-pressed={p.viewport === v.id} onClick={() => p.setViewport(v.id)} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-ui", p.viewport === v.id ? "bg-primary/10 text-primary" : "hover:bg-accent")}>
                     <v.icon className="size-4" /> {v.label}
                   </button>
                 ))}
@@ -177,7 +171,7 @@ export function ProjectToolbar(p: Props) {
         </div>
       </div>
     </div>
-    <ZoomWidget view={p.view} fit={p.fit} fitLabel="Fit page (Shift+1)" left={p.sidebarOpen ? 284 : 12} />
+    <ZoomWidget view={p.view} fit={p.fit} fitLabel="Fit page (Shift+1)" />
     </>
   )
 }
@@ -267,7 +261,7 @@ function DecisionsMenu({ project, decisions, entries, drafts }: Props) {
           <button
             onClick={() => {
               if (!confirm("Reset this browser's view settings (theme, width, sidebar, layout)? Decisions and fixes are saved in the project and are not touched.")) return
-              for (const k of Object.keys(localStorage)) if (k.startsWith("motioncn:")) localStorage.removeItem(k)
+              for (const k of Object.keys(localStorage)) if (k.startsWith(STORAGE_PREFIX)) localStorage.removeItem(k)
               location.reload()
             }}
             className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm"

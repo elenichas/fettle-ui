@@ -114,7 +114,7 @@ function SetupPanel({ project, onDone }: { project: Project; onDone: () => void 
         {err && <span className="w-full text-xs text-danger">{err}</span>}
         <span className="text-muted-foreground mr-auto min-w-0 basis-48 text-xs">Saved in the project, for everyone. The repo is not changed.</span>
         <button onClick={() => void save(false)} disabled={saving} className="hover:bg-accent rounded-md border px-2.5 py-1 text-xs font-medium">Save</button>
-        <button onClick={() => void save(true)} disabled={saving} className="bg-foreground text-background flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium">
+        <button onClick={() => void save(true)} disabled={saving} className="bg-primary text-primary-foreground flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium">
           {saving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Save, setup reviewed
         </button>
       </div>

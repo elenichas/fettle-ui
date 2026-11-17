@@ -99,7 +99,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" role="radiogroup" aria-label="Which theme's policies">
                 <span className="text-muted-foreground">For</span>
                 {[{ id: "", name: "the whole app" }, ...themes.slice(1).map((t) => ({ id: t.id, name: `${t.name} theme` }))].map((t) => (
-                  <button key={t.id || "all"} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={cn("rounded-full border px-2 py-0.5", theme === t.id ? "bg-foreground text-background" : "hover:bg-accent")}>
+                  <button key={t.id || "all"} role="radio" aria-checked={theme === t.id} onClick={() => setTheme(t.id)} className={cn("rounded-full border px-2 py-0.5", theme === t.id ? "border-primary/40 bg-primary/10 text-primary" : "hover:bg-accent")}>
                     {t.name}
                   </button>
                 ))}

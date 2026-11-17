@@ -8,14 +8,14 @@ import { WheelModeButton, useViewValue, zoomAt, type ViewStore } from "@/canvas/
 
 const btn = "text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md [&_svg]:size-4"
 
-export function ZoomWidget({ view, fit, fitLabel = "Fit (Shift+1)", left, extra }: { view: ViewStore; fit: () => void; fitLabel?: string; left: number; extra?: ReactNode }) {
+export function ZoomWidget({ view, fit, fitLabel = "Fit (Shift+1)", extra }: { view: ViewStore; fit: () => void; fitLabel?: string; extra?: ReactNode }) {
   // only the number shown: the widget renders again when the percentage changes, not on every step of a pan
   const percent = useViewValue(view, (v) => Math.round(v.z * 100))
   const zoomBy = (factor: number) => view.set((v) => zoomAt(v, factor, window.innerWidth / 2, window.innerHeight / 2))
   const zoomIn = () => zoomBy(1.2)
   const zoomOut = () => zoomBy(1 / 1.2)
   return (
-    <div role="group" aria-label="Zoom" className="bg-background/90 absolute bottom-3 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur transition-[left] duration-200" style={{ left }}>
+    <div role="group" aria-label="Zoom" className="bg-background/90 left-chrome absolute bottom-3 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur transition-[left] duration-200">
       <WheelModeButton />
       <button aria-label="Zoom out" title="Zoom out" onClick={zoomOut} className={btn}>
         <Minus />

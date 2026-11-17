@@ -4,7 +4,6 @@
  * much of the app's navigation the flows cover, and lists the gaps.
  */
 import { setUrlParams } from "./url-state"
-import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
@@ -15,18 +14,18 @@ import { VIEWPORTS, type Entry, type Page, type Viewport } from "./types"
 import { builtFrom, entriesByComponent, type ScreenKind } from "./flows"
 import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type MapNode, type ScreenGraph } from "./map"
 import { fitBoxes, layout, type Box } from "./map-layout"
-import { Sidebar, SidebarToggle } from "./sidebar"
-import { useRepoStatus } from "./repo-status"
 import { ChecksSwitch, useChecksShown } from "./checks-switch"
 import { ZoomWidget } from "./zoom-widget"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, labelScale, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
 import { useAudit } from "./audit-data"
 import { nodePriorities } from "./audit"
 import { PriorityChip } from "./audit-canvas"
+import { storageKey } from "@/lib/storage"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
+import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 
-const SIDEBAR = 272
 const PANEL = 400
 /** Room between columns for the arrow and its label. */
 const GAP_X = 400
@@ -47,7 +46,7 @@ type Props = {
 
 export function MapCanvas({ project, pages, focusScreen, openEntry: openOnComponents, openScreen, setCanvas }: Props) {
   const { manifest } = project
-  const key = `motioncn:project:${manifest.id}`
+  const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
   // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
   const view = useViewStore({ x: 320, y: 140, z: 0.12 })
@@ -59,7 +58,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
-  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [showA11y, setShowA11y] = useChecksShown("map")
   const [kindFilter, setKindFilter] = useState<ScreenKind | "">("")
   // priorities on screens: each screen's highest open issue (from the audit)
@@ -72,7 +71,6 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   // the selected screen is in the address, so a link (or a reload) opens it again
   useEffect(() => setUrlParams({ s: selected }), [selected])
   const [pinned, setPinned] = useState<Pinned | null>(null)
-  const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
   const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
   const { report, shown, dispositions } = useScreenStates(manifest.id)
@@ -81,7 +79,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   useEffect(() => setPinned(null), [selected, vpId])
 
   const area = () => {
-    const left = sidebarOpen ? SIDEBAR : 0
+    const left = sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0
     return { left, top: canvasTop() + 40, vw: window.innerWidth - left - (selected ? PANEL + 24 : 0), vh: window.innerHeight }
   }
   const fit = useCallback(
@@ -155,7 +153,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const flowTitle = (id: string) => project.flows.find((f) => f.id === id)?.title ?? id
 
   return (
-    <div className="relative h-full w-full">
+    <CanvasShell project={project} canvas="map" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
       <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="relative" style={{ width: laid.width + 200, height: laid.height + 600 }}>
           <header className="absolute max-w-6xl" style={{ left: HEADER.x, top: HEADER.y }}>
@@ -205,13 +203,10 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         </div>
       </Canvas>
 
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="map" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-
-      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
-          <CanvasSwitch project={project} current="map" set={setCanvas} />
-          <span className="bg-border mx-1 h-6 w-px" />
+      <ToolbarRow ref={toolbar}>
+        <ToolbarGroup>
+          <CanvasNav project={project} current="map" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <ToolbarDivider />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
           {kinds.length > 1 && (
             <select aria-label="Show a kind of screen" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as ScreenKind | "")} className="hover:bg-accent h-8 max-w-44 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
@@ -221,35 +216,35 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
               ))}
             </select>
           )}
-        </div>
-        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+        </ToolbarGroup>
+        <ToolbarGroup>
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
             <select value={theme.id} onChange={(e) => (localStorage.setItem(`${key}:theme`, JSON.stringify(e.target.value)), setThemeId(e.target.value))} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
               {manifest.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </label>
-          <span className="bg-border mx-0.5 h-5 w-px" />
+          <ToolbarDivider />
           {([["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const).map(([id, Icon]) => (
-            <TB key={id} label={`${id} width`} active={vpId === id} onClick={() => setVpId(id)}><Icon /></TB>
+            <IconToggle key={id} label={`${id} width`} active={vpId === id} onClick={() => setVpId(id)}><Icon /></IconToggle>
           ))}
-          <span className="bg-border mx-0.5 h-5 w-px" />
+          <ToolbarDivider />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap", withFixes ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}>
+            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={toggleClass(withFixes)}>
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
           <ChecksSwitch on={showA11y} set={setShowA11y} />
-          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={toggleClass(showPriority)}>
             <Flag /> Priorities
           </button>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </ToolbarRow>
       <ZoomWidget
         view={view}
         fit={() => fit()}
         fitLabel="Fit the map (F)"
-        left={sidebarOpen ? 284 : 12}
+       
         extra={selected && <button aria-label="Centre the selected screen (C)" title="Centre the selected screen (C)" onClick={() => centre(selected)} className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 items-center justify-center rounded-md [&_svg]:size-4"><LocateFixed /></button>}
       />
       {!live && (
@@ -275,24 +270,17 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
           />
         )}
       </AnimatePresence>
-    </div>
+    </CanvasShell>
   )
 }
 
 const matches = (g: ScreenGraph, e: MapEdge, kind: ScreenKind) => [e.from, e.to].some((id) => g.nodes.find((n) => n.id === id)?.kind === kind)
 
-function TB({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
-  return (
-    <button aria-label={label} title={label} aria-pressed={active} onClick={onClick} className={cn("flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
-      {children}
-    </button>
-  )
-}
 
 function KindChip({ node }: { node: MapNode }) {
   if (node.kind === "page" && node.kindGuessed) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", node.kindGuessed ? "border border-dashed border-input text-muted-foreground" : "bg-foreground text-background")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
+    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", node.kindGuessed ? "border border-dashed border-input text-muted-foreground" : "bg-muted text-foreground")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
       {SCREEN_KIND_LABEL[node.kind]}
     </span>
   )

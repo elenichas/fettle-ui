@@ -1,3 +1,4 @@
+import { storageKey } from "@/lib/storage"
 /**
  * Loading frames a few at a time. Each frame is a whole copy of the app (or of a component and its packages); dozens
  * at once run the browser out of connections and memory, and none of them finish. A frame gives its turn back once
@@ -49,7 +50,7 @@ export const takeScreenSlot = frameQueue(4, 20_000)
 export const canvasBusy = { busy: () => takeFrameSlot.busy() + takeScreenSlot.busy() }
 
 /** The height a frame last had, per frame (component and width), so it starts at its size instead of growing. */
-const HEIGHTS = "motioncn:frame-heights"
+const HEIGHTS = storageKey("frame-heights")
 let heights: Record<string, number> | null = null
 export function lastHeight(key: string): number | undefined {
   if (!heights) {

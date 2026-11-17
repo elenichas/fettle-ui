@@ -168,7 +168,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", count ? "bg-foreground text-background hover:bg-foreground/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium", count ? "bg-primary text-primary-foreground hover:bg-primary/90" : "hover:bg-accent")} title="Everything changed on the canvas, and sending it to the repo as one branch and pull request">
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />} <span className="max-xl:sr-only">Send to repo</span>
         {count > 0 && <span className="bg-background/20 rounded px-1 text-xs tabular-nums">{count}</span>}
       </button>

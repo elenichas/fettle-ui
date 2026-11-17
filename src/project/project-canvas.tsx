@@ -1,7 +1,6 @@
 import { setUrlParams, urlParam } from "./url-state"
 import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { sidebarStartsOpen } from "./store"
 import { AnimatePresence } from "motion/react"
 import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -13,9 +12,7 @@ import { ProjectFrame, withOtherWidths, type FrameA11y } from "./project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "./project-toolbar"
 import { DetailPanel, type PanelTab } from "./detail-panel"
 import { ownerIn, useDecisions, useDispositions } from "./decisions"
-import { Sidebar } from "./sidebar"
 import { UpdateBanner } from "./update-banner"
-import { useRepoStatus } from "./repo-status"
 import { draftApi, draftVersions, listDrafts, repoApi } from "./draft-api"
 import { CanvasActions } from "./canvas-actions"
 import { BadgeLegend } from "./badge-legend"
@@ -37,13 +34,15 @@ import { buttonGroups, groupId, isGroup, useConsolidation } from "./consolidate"
 import { ConsolidatePanel } from "./consolidate-panel"
 import { useWorkspace } from "./workspace"
 import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type ToPlace } from "./theme-focus"
+import { storageKey } from "@/lib/storage"
+import { CanvasShell, useSidebarOpen } from "./chrome"
+import { CHROME_GAP, PANEL_EDGE, PANEL_WIDTH, SIDEBAR_WIDTH } from "./layout"
 
 /** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
 const NO_EDITS: ManualEdit[] = []
 
 const MIN_Z = 0.06
 const MAX_Z = 3
-const SIDEBAR = 272
 const clampZ = (z: number) => Math.min(MAX_Z, Math.max(MIN_Z, z))
 const readLocal = <T,>(key: string, fallback: T): T => {
   try {
@@ -82,7 +81,7 @@ type CanvasProps = {
 
 export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, focusTab, focusFrom, openScreen, setCanvas }: CanvasProps) {
   const { manifest } = project
-  const key = `motioncn:project:${manifest.id}`
+  const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
   // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
   const view = useViewStore({ x: 80, y: 120, z: 0.5 })
@@ -107,7 +106,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const [themeId, setThemeId] = useState<string>(() => readLocal(`${key}:theme`, manifest.themes[0].id))
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [viewport, setViewport] = useState<ViewportMode>(() => readLocal(`${key}:viewport`, "phone"))
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => sidebarStartsOpen() && readLocal("motioncn:sidebar", true))
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [showA11y, setShowA11y] = useState(true)
   /** Show only what main has: hides things decided on the canvas that the repo has not caught up with, and proposals. */
   const [onlyMain, setOnlyMain] = useState(false)
@@ -128,8 +127,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     const el = worldRef.current?.querySelector<HTMLElement>(`[data-fit="${CSS.escape(id)}"]`)
     if (!el || window.innerWidth < 640) return
     const r = el.getBoundingClientRect()
-    const left = (sidebarOpen ? SIDEBAR : 0) + 24
-    const right = window.innerWidth - 452
+    const left = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + 24
+    const right = window.innerWidth - PANEL_EDGE
     const top = canvasTop() + 70
     let dx = 0
     if (r.right > right) dx = right - r.right
@@ -147,7 +146,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const dispositions = useDispositions(manifest.id)
   const consolidation = useConsolidation(manifest.id)
   const groups = useMemo(() => buttonGroups(project), [project])
-  const repo = useRepoStatus()
   const outbox = useOutbox(manifest.id)
   // merges made on the canvas (variants of a component, duplicate components), and the merge view for duplicates
   const { merges, set: setMerge } = useMerges(manifest.id)
@@ -391,7 +389,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
-  useEffect(() => writeLocal("motioncn:sidebar", sidebarOpen), [sidebarOpen])
   // the page shown is in the address; an address that names another page (Back, a link) shows that one
   useEffect(() => setPage(page.id), [page.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -424,8 +421,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setViewState(() => {
         // on a phone the details are a sheet over the bottom half (see DetailPanel): fit above it, the full width
         const phone = window.innerWidth < 640
-        const left = sidebarOpen && !phone ? SIDEBAR : 0
-        const vw = window.innerWidth - left - (ids && !phone ? 420 : 0)
+        const left = sidebarOpen && !phone ? SIDEBAR_WIDTH + CHROME_GAP : 0
+        const vw = window.innerWidth - left - (ids && !phone ? PANEL_WIDTH : 0)
         const vh = phone && ids ? window.innerHeight * PHONE_SHEET_TOP : window.innerHeight
         const pad = phone ? 16 : 60
         const z = clampZ(Math.min((vw - pad * 2) / (x1 - x0), (vh - pad - canvasTop() - (phone ? 40 : 90)) / (y1 - y0), ids ? 1 : 0.9))
@@ -481,7 +478,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       // a wide page then runs off to the right, to pan to, rather than shrinking to a size nobody can read
       setViewState((v) => {
         const z = Math.min(1, Math.max(v.z, window.innerWidth >= 900 ? 0.5 : 0.32))
-        return { z, x: z === v.z ? v.x : (sidebarOpen && window.innerWidth >= 640 ? SIDEBAR : 0) + 40, y: canvasTop() + 24 }
+        return { z, x: z === v.z ? v.x : (sidebarOpen && window.innerWidth >= 640 ? SIDEBAR_WIDTH + CHROME_GAP : 0) + 40, y: canvasTop() + 24 }
       })
     }, want ? 350 : 80)
     return () => clearTimeout(t)
@@ -609,8 +606,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       following.current = null
       setViewState(() => {
         const phone = window.innerWidth < 640
-        const left = sidebarOpen && !phone ? SIDEBAR : 0
-        const vw = window.innerWidth - left - (phone ? 0 : 420)
+        const left = sidebarOpen && !phone ? SIDEBAR_WIDTH + CHROME_GAP : 0
+        const vw = window.innerWidth - left - (phone ? 0 : PANEL_WIDTH)
         const vh = phone ? window.innerHeight * PHONE_SHEET_TOP : window.innerHeight
         const top = canvasTop() + 20
         const z = clampZ(Math.min((vw - 80) / (x1 - x0), (vh - top - 40) / (y1 - y0), 1.4))
@@ -687,9 +684,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }
 
   return (
-    <div className="relative h-full w-full">
+    <CanvasShell project={project} canvas="components" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
       <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
-        <div className="flex flex-col gap-28 p-10" style={{ width: "max-content" }}>
+        <div className="flex w-max flex-col gap-28 p-10">
           {!isoEntry && (
             <header data-fit="__header" className="max-w-6xl">
               <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
@@ -754,8 +751,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         </div>
       </Canvas>
 
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="components" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-
       <ProjectToolbar
         project={project}
         pages={pages}
@@ -763,7 +758,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         setPage={(id) => (setIsolate([]), setPageId(id))}
         reviewCount={reviewCount}
         sidebarOpen={sidebarOpen}
-        toggleSidebar={() => setSidebarOpen((o) => !o)}
+        setSidebarOpen={setSidebarOpen}
         themes={manifest.themes}
         theme={theme}
         setTheme={setThemeId}
@@ -792,16 +787,16 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         sendable={[...all.map(sendFor).filter((c): c is SendCandidate => !!c), ...mergeCandidates]}
       />
 
-      {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} sidebar={sidebarOpen} />}
+      {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} />}
 
       {/* what the badges mean; it moves left of a component's panel while one is open */}
-      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend right={selectedEntry ? 444 : 12} />}
+      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend clearOfPanel={!!selectedEntry} />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
       {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} onReview={reviewPage && project.changes.added.length ? () => setPageId(reviewPage.id) : undefined} />}
 
       {isoEntry && (
-        <div className="pointer-events-none absolute right-[444px] flex justify-center transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>
+        <div className="left-chrome right-panel top-canvas pointer-events-none absolute flex justify-center transition-[left] duration-200">
           <nav aria-label="Where you are" className="bg-background pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1.5 text-sm shadow-md">
             {focusFrom && (
               <>
@@ -893,14 +888,14 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       {mergePair && pairs.find((x) => x.id === mergePair) && (
         <DuplicateMerge project={project} pair={pairs.find((x) => x.id === mergePair)!} merges={merges} setMerge={setMerge} onClose={() => (setMergePair(null), setUrlParams({ merge: null }))} />
       )}
-    </div>
+    </CanvasShell>
   )
 }
 
 /** While the Edit tab is open: what the pointer does in the component, and the way back. */
-function ToolHint({ onExit, sidebar }: { onExit: () => void; sidebar: boolean }) {
+function ToolHint({ onExit }: { onExit: () => void }) {
   return (
-    <div className="pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden" style={{ left: sidebar ? 284 : 12, right: 452 }}>
+    <div className="left-chrome right-panel pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden">
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
         <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>

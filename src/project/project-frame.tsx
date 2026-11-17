@@ -19,6 +19,7 @@ import type { Plan } from "./consolidate"
 const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "./types"
 import { SOFT, SOLID } from "@/lib/tones"
+import { storageKey } from "@/lib/storage"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
 /** `viewports`: the widths this result covers (a width with no findings passed there). */
@@ -546,7 +547,7 @@ export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult):
 /* ── where a component shown in place was found ── */
 
 const screenKey = (s: { base: string; drive: string[] }) => `${s.base}>${s.drive.join(">")}`
-const FOUND = "motioncn:found-on"
+const FOUND = storageKey("found-on")
 function foundMap(): Record<string, string> {
   try {
     return JSON.parse(localStorage.getItem(FOUND) ?? "{}")

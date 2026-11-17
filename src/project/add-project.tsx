@@ -7,12 +7,13 @@ import { useEffect, useState } from "react"
 import { Check, CircleAlert, LoaderCircle, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { projectPath } from "./routes"
+import { storageKey } from "@/lib/storage"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
 
 /** The project being added, so closing the panel or reloading the page does not lose track of it. */
-const JOB = "motioncn:onboarding"
+const JOB = storageKey("onboarding")
 const remembered = () => {
   try {
     return JSON.parse(localStorage.getItem(JOB) ?? "null") as { id: string; url: string } | null
@@ -112,7 +113,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
           <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 rounded-md border px-2 py-1.5 font-mono text-xs" />
           <AiChoice available={aiAvailable} on={useAi} set={setUseAi} />
-          <button disabled={!url.trim() || starting} className="bg-foreground text-background flex h-8 items-center justify-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
+          <button disabled={!url.trim() || starting} className="bg-primary text-primary-foreground flex h-8 items-center justify-center gap-1 rounded-md px-2.5 font-medium disabled:opacity-40">
             {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}
           </button>
         </form>
@@ -182,7 +183,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                   <li key={i} className={i === 0 ? "font-medium" : "text-muted-foreground"}>{l}</li>
                 ))}
               </ul>
-              <a href={projectPath(st.id)} className="bg-foreground text-background mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
+              <a href={projectPath(st.id)} className="bg-primary text-primary-foreground mt-2 inline-flex rounded-md px-2.5 py-1 font-medium">Open its canvas</a>
             </div>
           )}
         </div>

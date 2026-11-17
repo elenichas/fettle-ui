@@ -68,6 +68,7 @@
 
   /* layout: the sidebar, and the gap the floating chrome keeps from the window's edges */
   --sidebar-width: 260px;
+  --panel-width: 420px;
   --chrome-gap: 0.75rem;
 }
 
@@ -122,6 +123,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 
   --spacing-sidebar: var(--sidebar-width);
+  --spacing-panel: var(--panel-width);
 }
 
 /* Where the floating chrome starts: past the sidebar while it is open (the canvas shell sets data-sidebar). */
@@ -130,6 +132,10 @@
 }
 @utility pl-chrome {
   padding-left: var(--chrome-left, var(--chrome-gap));
+}
+/* Clear of the details panel on the right. */
+@utility right-panel {
+  right: calc(var(--panel-width) + 2 * var(--chrome-gap));
 }
 /* Below the toolbar, whose height project-toolbar publishes as --canvas-top. */
 @utility top-canvas {

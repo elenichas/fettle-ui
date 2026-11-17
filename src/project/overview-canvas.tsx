@@ -4,16 +4,13 @@
  * saved live checks, drafts and branches), so it never says more than they do.
  */
 import { useEffect, useMemo, useState } from "react"
-import { AnimatePresence } from "motion/react"
-import { ArrowRight, CheckCircle2, CircleDashed, GitBranch, GitMerge, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, GitBranch, GitMerge, GitCommitHorizontal, ListChecks, PenLine, ShieldCheck, Trash2, Wand2 } from "lucide-react"
 import { buttonGroups } from "./consolidate"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { useToolbarHeight } from "./project-toolbar"
-import { sidebarStartsOpen } from "./store"
 import { useAudit } from "./audit-data"
 import { PRIORITY_STYLE, type Priority } from "./audit"
 import { HealthList, healthOf, lintStatus } from "./project-health"
@@ -22,6 +19,7 @@ import { useOutbox } from "./outbox"
 import { duplicatePairs } from "./merges"
 import type { Applied } from "./review-model"
 import { projectPath } from "./routes"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
 
 type Props = { project: Project; setCanvas: (c: CanvasId) => void }
 type Result = { viewports?: string[]; themes?: string[]; issues?: number; unseen?: boolean; findings?: Array<{ check: string; level: string }> }
@@ -62,7 +60,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const audit = useAudit(project)
   const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
-  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [drafts, setDrafts] = useState<string[]>([])
   const [applied, setApplied] = useState<Applied[]>([])
   const [gapsOnly, setGapsOnly] = useState(true)
@@ -86,6 +84,8 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const widths = [...new Set(coverage.flatMap((c) => c.widths))]
   const themes = [...new Set(coverage.flatMap((c) => c.themes))]
   const next = nextStep({ setup: problems.length, open: open.length, fixable, drafts: drafts.length, branches: live.length, unmerged, waiting: count("waiting") })
+  /** The stage of the strip the next step acts on, left to right as a fix travels (-1: none). */
+  const stage = unmerged ? 3 : drafts.length ? 2 : fixable ? 1 : open.length ? 0 : merged ? 4 : -1
   const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=changed`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
   const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
@@ -109,16 +109,14 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   }
 
   return (
-    <div className="bg-muted/30 relative h-full w-full">
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="overview" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
-          <CanvasSwitch project={project} current="overview" set={setCanvas} />
-        </div>
-      </div>
+    <CanvasShell project={project} canvas="overview" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
+      <ToolbarRow ref={toolbar}>
+        <ToolbarGroup>
+          <CanvasNav project={project} current="overview" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        </ToolbarGroup>
+      </ToolbarRow>
 
-      <main className="absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200" style={{ paddingLeft: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>
+      <main className="pl-chrome top-canvas absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200">
         <div className="mx-auto max-w-5xl space-y-5 px-4 pb-24">
           <header>
             <p className="text-muted-foreground text-sm">
@@ -134,7 +132,7 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
 
           {/* the one thing to do next */}
           <section aria-label="Next step" className="bg-background flex flex-wrap items-center gap-3 rounded-xl border p-4 shadow-sm">
-            <span className="bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full">
+            <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-full">
               {next.to === "none" ? <CheckCircle2 className="size-5" /> : next.to === "branches" ? <GitBranch className="size-5" /> : next.to === "components" ? <PenLine className="size-5" /> : <Wand2 className="size-5" />}
             </span>
             <span className="min-w-0 flex-1">
@@ -143,25 +141,25 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               <span className="text-muted-foreground block text-ui leading-snug">{next.detail}</span>
             </span>
             {next.to !== "none" && next.to !== "setup" && (
-              <button onClick={go} className="bg-foreground text-background flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
+              <button onClick={go} className="bg-primary text-primary-foreground flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
                 {next.to === "audit" ? "Open the Audit" : next.to === "components" ? "Show the drafts" : "Open Components"} <ArrowRight className="size-4" />
               </button>
             )}
           </section>
 
           {/* where the work stands: one row, left to right, the way a fix travels */}
-          <section aria-label="Where the work stands" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Stat icon={<ListChecks className="size-4" />} n={open.length} label="open issues" onClick={() => setCanvas("audit")}>
+          <section aria-label="Where the work stands" className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-xl border shadow-sm md:grid-cols-5">
+            <Stat current={stage === 0} icon={<ListChecks className="size-4" />} n={open.length} label="open issues" onClick={() => setCanvas("audit")}>
               <span className="flex flex-wrap gap-1">
                 {byPriority.filter((x) => x.n).map((x) => (
                   <span key={x.p} className={cn("rounded px-1 text-2xs font-semibold tabular-nums", PRIORITY_STYLE[x.p])}>{x.p} {x.n}</span>
                 ))}
               </span>
             </Stat>
-            <Stat icon={<Wand2 className="size-4" />} n={fixable} label="the rules can fix" onClick={() => setCanvas("audit")}>no AI</Stat>
-            <Stat icon={<PenLine className="size-4" />} n={drafts.length} label={`change${drafts.length === 1 ? "" : "s"} not sent`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=changed`)}>not in the repo yet</Stat>
-            <Stat icon={<GitBranch className="size-4" />} n={unmerged} label={`sent, not merged`} onClick={() => setCanvas("components")}>in a pull request</Stat>
-            <Stat icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
+            <Stat current={stage === 1} icon={<Wand2 className="size-4" />} n={fixable} label="the rules can fix" onClick={() => setCanvas("audit")}>no AI</Stat>
+            <Stat current={stage === 2} icon={<PenLine className="size-4" />} n={drafts.length} label={`change${drafts.length === 1 ? "" : "s"} not sent`} onClick={() => (location.href = `${projectPath(manifest.id, "components")}?show=changed`)}>not in the repo yet</Stat>
+            <Stat current={stage === 3} icon={<GitBranch className="size-4" />} n={unmerged} label={`sent, not merged`} onClick={() => setCanvas("components")}>in a pull request</Stat>
+            <Stat current={stage === 4} icon={<ShieldCheck className="size-4" />} n={merged} label="merged and verified">by the canvas, on main</Stat>
           </section>
 
           {/* the library: how much of the UI comes from it, and what would bring more of it in */}
@@ -179,8 +177,8 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
               {health.share !== null && (
                 <div className="px-4 pt-3" aria-hidden="true">
                   <div className="bg-muted flex h-2 overflow-hidden rounded-full">
-                    <span className="bg-foreground" style={{ width: `${health.share}%` }} />
-                    <span className="bg-warning/70" style={{ width: `${100 - health.share}%` }} />
+                    <span className="bg-primary" style={{ width: `${health.share}%` }} />
+                    <span className="bg-warning/60" style={{ width: `${100 - health.share}%` }} />
                   </div>
                 </div>
               )}
@@ -324,19 +322,20 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
           )}
         </div>
       </main>
-    </div>
+    </CanvasShell>
   )
 }
 
-function Stat({ icon, n, label, children, onClick }: { icon: React.ReactNode; n: number; label: string; children?: React.ReactNode; onClick?: () => void }) {
+/** One stage of the strip: how many are there, and whether the work is at this stage now. */
+function Stat({ icon, n, label, children, onClick, current }: { icon: React.ReactNode; n: number; label: string; children?: React.ReactNode; onClick?: () => void; current?: boolean }) {
   const Tag = onClick ? "button" : "div"
   return (
-    <Tag onClick={onClick} className={cn("bg-background flex flex-col items-start gap-1 rounded-xl border p-3 text-left shadow-sm", onClick && "hover:border-foreground/30 transition-colors")}>
-      <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+    <Tag onClick={onClick} aria-current={current ? "step" : undefined} className={cn("bg-card flex flex-col items-start gap-1 border-t-2 p-3.5 text-left transition-colors", current ? "border-primary" : "border-transparent", !current && n === 0 && "text-muted-foreground", onClick && "hover:bg-accent")}>
+      <span className={cn("flex items-center gap-1.5 text-xs", current ? "text-primary" : "text-muted-foreground")}>
         {icon}
-        {n === 0 ? <CircleDashed className="size-3 opacity-0" /> : null}
+        {current && <span className="font-medium">Now</span>}
       </span>
-      <span className="text-2xl leading-none font-semibold tabular-nums">{n}</span>
+      <span className={cn("text-2xl leading-none font-semibold tabular-nums", current && "text-primary")}>{n}</span>
       <span className="text-ui leading-tight font-medium">{label}</span>
       <span className="text-muted-foreground text-xs leading-tight">{children}</span>
     </Tag>

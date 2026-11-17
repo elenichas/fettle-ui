@@ -233,7 +233,7 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
 
 function Option({ on, onClick, title, sub }: { on?: boolean; onClick: () => void; title: string; sub: string }) {
   return (
-    <button onClick={onClick} className={cn("flex flex-col items-start gap-0.5 rounded-lg border p-2.5 text-left transition-colors", on ? "border-foreground bg-foreground text-background" : "hover:bg-accent")}>
+    <button onClick={onClick} className={cn("flex flex-col items-start gap-0.5 rounded-lg border p-2.5 text-left transition-colors", on ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent")}>
       <span className="text-ui font-semibold">{title}</span>
       <span className={cn("text-xs leading-snug", on ? "opacity-80" : "text-muted-foreground")}>{sub}</span>
     </button>

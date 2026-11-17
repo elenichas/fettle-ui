@@ -94,7 +94,7 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
           </button>
         )}
         {approved && inReview && placeable(entry) && !placement && (
-          <button onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn(pill, "bg-foreground text-background")} title="Move it out of Review onto a library page">
+          <button onClick={() => setPlacing(value(suggestPlacement(entry, pages)))} className={cn(pill, "bg-primary text-primary-foreground")} title="Move it out of Review onto a library page">
             <Layers className="size-3.5" /> Add to library
           </button>
         )}

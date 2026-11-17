@@ -4,15 +4,12 @@
  * intentional or filed, and the whole list can be handed to an agent as files.
  */
 import { setUrlParams, urlParam } from "./url-state"
-import { sidebarStartsOpen } from "./store"
 import { useEffect, useMemo, useState } from "react"
-import { AnimatePresence } from "motion/react"
 import { Wand2, ArrowUpRight, ChevronRight, CircleCheck, ExternalLink, FileCode2, Network, RotateCcw, Search } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import { Sidebar, SidebarToggle } from "./sidebar"
 import { useRepoStatus } from "./repo-status"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { useToolbarHeight } from "./project-toolbar"
 import { ROUTE } from "./issues"
 import { KIND_LABEL, type FindingKind } from "./review-model"
@@ -27,6 +24,7 @@ import { PoliciesMenu, openFixGuide, usePolicies } from "./policies-panel"
 import { FamilyDecision } from "./family-decision"
 import { ExportForAgents } from "./agent-export-button"
 import { HealthList, healthOf, lintStatus } from "./project-health"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "./chrome"
 
 type Props = {
   project: Project
@@ -51,7 +49,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   const repo = useRepoStatus()
   const lintState = lintStatus(project)
   const toolbar = useToolbarHeight()
-  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   // the filters and the open issue live in the address: a link shows the same list, opened at the same issue
   const [filter, setFilter] = useState<AuditFilter>(() => ({
     priority: (urlParam("pr") ?? "").split(",").filter((p): p is Priority => /^P[1-4]$/.test(p)),
@@ -85,15 +83,13 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
   const open = filterIssues(all, { status: "open" })
 
   return (
-    <div className="bg-muted/30 relative h-full w-full">
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="audit" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
+    <CanvasShell project={project} canvas="audit" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
 
-      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
-          <CanvasSwitch project={project} current="audit" set={setCanvas} />
-        </div>
-        <div className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+      <ToolbarRow ref={toolbar}>
+        <ToolbarGroup>
+          <CanvasNav project={project} current="audit" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        </ToolbarGroup>
+        <ToolbarGroup>
           <PoliciesMenu
             project={project.manifest.id}
             styling={(project.config.autofix as { styling?: "tailwind" | "css-in-js" | "css" } | undefined)?.styling ?? "tailwind"}
@@ -101,10 +97,10 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           />
           <AiActivity project={project.manifest.id} />
           <ExportForAgents project={project} audit={audit} />
-        </div>
-      </div>
+        </ToolbarGroup>
+      </ToolbarRow>
 
-      <main className="absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200" style={{ paddingLeft: sidebarOpen ? 284 : 12, top: "var(--canvas-top, 64px)" }}>
+      <main className="pl-chrome top-canvas absolute inset-x-0 bottom-0 overflow-y-auto transition-[padding] duration-200">
         <div className="mx-auto max-w-5xl px-4 pb-24">
           <header className="mb-5">
             <p className="text-muted-foreground text-sm">
@@ -210,7 +206,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
           </div>
         </div>
       </main>
-    </div>
+    </CanvasShell>
   )
 }
 

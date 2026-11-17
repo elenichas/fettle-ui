@@ -75,7 +75,7 @@ export function ActionsTab(p: Props) {
                     }}
                     className={cn(
                       "relative flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50",
-                      on ? "border-foreground bg-foreground text-background" : "hover:bg-accent",
+                      on ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent",
                     )}
                   >
                     {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
@@ -147,7 +147,7 @@ function Step({ n, title, state, status, children }: { n: number; title: string;
   return (
     <li className={cn("rounded-xl border", state === "current" && "border-foreground/25 shadow-sm")} aria-current={state === "current" ? "step" : undefined}>
       <header className="flex items-center gap-2.5 px-3 py-2.5">
-        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", state === "done" ? "bg-success text-on-status" : state === "current" ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
+        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", state === "done" ? "bg-success text-on-status" : state === "current" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
           {state === "done" ? <Check className="size-3.5" aria-label="Done" /> : n}
         </span>
         <h3 className={cn("text-ui font-semibold", state === "locked" && "text-muted-foreground")}>{title}</h3>
@@ -244,7 +244,7 @@ function Versions(p: Props) {
               onClick={() => go({ action: "goto", to: i })}
               aria-current={i === h.index ? "step" : undefined}
               title={`${v.label} · ${new Date(v.at).toLocaleString()}`}
-              className={cn("rounded-full border px-2 py-0.5 text-xs", i === h.index ? "border-foreground bg-foreground text-background" : "hover:bg-accent", i > h.index && "opacity-50")}
+              className={cn("rounded-full border px-2 py-0.5 text-xs", i === h.index ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent", i > h.index && "opacity-50")}
             >
               {v.label}
             </button>

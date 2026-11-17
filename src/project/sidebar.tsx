@@ -10,6 +10,7 @@ import { screenGraph } from "./map"
 import { componentPages } from "./pages"
 import type { Project } from "@/projects"
 import { projectPath } from "./routes"
+import { APP_NAME, LogoMark } from "./logo"
 
 type Props = {
   current: string
@@ -98,9 +99,9 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-sidebar flex-col rounded-xl border shadow-sm backdrop-blur"
       aria-label="Canvases"
     >
-      <div className="px-4 pt-4 pb-2">
-        <div className="text-sm font-semibold">motioncn</div>
-        <div className="text-muted-foreground text-xs">Canvases</div>
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-2">
+        <LogoMark className="size-6 shrink-0" />
+        <span className="text-sm font-semibold tracking-tight">{APP_NAME}</span>
       </div>
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <div className="flex items-center justify-between px-2 pt-2 pb-1">
@@ -135,22 +136,24 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         ))}
       </nav>
       {projects[current] && (
-        <div className="border-t p-3 text-xs">
-          <div className="flex items-center gap-2 font-medium">
-            <Dot s={s} busy={scanning === current} /> {s?.error ? "Not connected" : "Live: following " + (s?.watch ?? "main")}
+        // one line: following main, and a way to check now; what "following" does is in the tooltip
+        <div className="border-t p-2 text-xs">
+          <div
+            className="flex items-center gap-2 rounded-md py-1 pr-1 pl-2"
+            title={`New commits on ${s?.watch ?? "main"} are pulled (fast-forward only) and rescanned; new components show under Review. Checked every ${projects[current].config.watch?.intervalSec ?? 30}s.`}
+          >
+            <Dot s={s} busy={scanning === current} />
+            <span className="min-w-0 flex-1 truncate font-medium">{s?.error ? "Not connected" : `Following ${s?.watch ?? "main"}`}</span>
+            <button onClick={checkNow} aria-label={s?.error ? "Retry" : "Check now"} title={s?.error ? "Retry" : "Check for new commits now"} className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
+              <RefreshCw className="size-3.5" />
+            </button>
           </div>
           {s?.error && (
-            <details className="text-muted-foreground mt-1">
+            <details className="text-muted-foreground px-2 pb-1">
               <summary className="cursor-pointer">{problemOf(s.error)} Details</summary>
               <code className="mt-1 block font-mono text-xs break-all">{s.error}</code>
             </details>
           )}
-          <p className="text-muted-foreground mt-1 leading-snug">
-            New commits on {s?.watch ?? "main"} are pulled (fast-forward only) and rescanned; new components show under Review. Checked every {projects[current].config.watch?.intervalSec ?? 30}s.
-          </p>
-          <button onClick={checkNow} className="hover:bg-accent mt-2 flex h-7 items-center gap-1.5 rounded-md border px-2 font-medium">
-            <RefreshCw className="size-3.5" /> {s?.error ? "Retry" : "Check now"}
-          </button>
         </div>
       )}
     </motion.aside>
@@ -175,7 +178,7 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
             title={tabTitle(c)}
             className={cn(
               "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-ui",
-              c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
             {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}
@@ -198,7 +201,7 @@ export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () 
       aria-expanded={open}
       title={open ? "Hide the canvases" : "Show the canvases"}
       onClick={onToggle}
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-4", open ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
+      className={cn("flex size-8 shrink-0 items-center justify-center rounded-md transition-colors [&_svg]:size-4", open ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}
     >
       <PanelLeft />
     </button>

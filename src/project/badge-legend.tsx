@@ -7,6 +7,7 @@ import { useState } from "react"
 import { ChevronDown, Info } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { BadgeView, type Badge, type Tone } from "./badges"
+import { storageKey } from "@/lib/storage"
 
 /** One badge: its chip, a few words, and the full meaning on hover. */
 type Row = { b: Badge; short: string; /** the merge chip: outlined, says what went into what */ merge?: boolean }
@@ -45,7 +46,7 @@ const GROUPS: Array<{ title: string; rows: Row[] }> = [
   },
 ]
 
-const KEY = "motioncn:badge-legend"
+const KEY = storageKey("badge-legend")
 const readOpen = () => {
   try {
     return localStorage.getItem(KEY) === "1"
@@ -54,7 +55,7 @@ const readOpen = () => {
   }
 }
 
-export function BadgeLegend({ right = 12 }: { right?: number }) {
+export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }) {
   const [open, setOpenState] = useState(readOpen)
   const setOpen = (on: boolean) => {
     setOpenState(on)
@@ -65,7 +66,7 @@ export function BadgeLegend({ right = 12 }: { right?: number }) {
     }
   }
   return (
-    <div className="absolute bottom-3 z-10 transition-[right] duration-200" style={{ right }}>
+    <div className={cn("absolute bottom-3 z-10 transition-[right] duration-200", clearOfPanel ? "right-panel" : "right-3")}>
       {open ? (
         <section aria-label="What the badges mean" className="bg-background/95 w-[min(300px,calc(100vw-24px))] rounded-xl border p-2.5 shadow-lg backdrop-blur">
           <header className="mb-1.5 flex items-center gap-1.5">

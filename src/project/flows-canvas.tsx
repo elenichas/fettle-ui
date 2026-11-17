@@ -4,7 +4,6 @@
  * double-click to open that component on the Components canvas.
  */
 import { setUrlParams } from "./url-state"
-import { sidebarStartsOpen } from "./store"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Wand2, ArrowUpRight, CornerDownRight, Flag, FileCode2, Monitor, Smartphone, Tablet, X } from "lucide-react"
@@ -13,19 +12,19 @@ import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Located, type Page, type ProjectTheme, type Viewport } from "./types"
 import { entriesByComponent, screenKey, untraced, viaState, type Flow, type FlowScreen } from "./flows"
-import { Sidebar, SidebarToggle } from "./sidebar"
-import { useRepoStatus } from "./repo-status"
 import { ChecksSwitch, useChecksShown } from "./checks-switch"
 import { ZoomWidget } from "./zoom-widget"
-import { CanvasSwitch, type CanvasId } from "./canvas-switch"
+import { type CanvasId } from "./canvas-switch"
 import { ScreenChecks, ScreenFrame, useApprovedFixes, useScreenStates, type Pinned, type ScreenState } from "./screen-frame"
 import { canvasTop, useToolbarHeight } from "./project-toolbar"
 import { useAudit } from "./audit-data"
 import { nodePriorities, type Priority } from "./audit"
 import { screenGraph } from "./map"
 import { PriorityChip } from "./audit-canvas"
+import { storageKey } from "@/lib/storage"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
+import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 
-const SIDEBAR = 272
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
 
@@ -40,7 +39,7 @@ type Props = {
 
 export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComponents, setCanvas }: Props) {
   const { manifest, flows } = project
-  const key = `motioncn:project:${manifest.id}`
+  const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
   // where the canvas is looking is not state of this page: panning and zooming must not render it again (canvas.tsx)
   const view = useViewStore({ x: 320, y: 120, z: 0.3 })
@@ -50,7 +49,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const theme = manifest.themes.find((t) => t.id === themeId) ?? manifest.themes[0]
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
-  const [sidebarOpen, setSidebarOpen] = useState(sidebarStartsOpen)
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
   const [showA11y, setShowA11y] = useChecksShown("flows")
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
@@ -66,7 +65,6 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   // the selected screen is in the address, so a link (or a reload) opens it again
   useEffect(() => setUrlParams({ s: selected }), [selected])
   const [pinned, setPinned] = useState<Pinned | null>(null)
-  const repo = useRepoStatus()
   const toolbar = useToolbarHeight()
   // Fixes made on the Components canvas (draft code) are swapped into every screen here.
   const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
@@ -95,7 +93,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         y1 = Math.max(y1, (r.bottom - wr.top) / scale)
       }
       setViewState(() => {
-        const left = sidebarOpen ? SIDEBAR : 0
+        const left = sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0
         const vw = window.innerWidth - left - (keys && !keys[0].startsWith("flow:") ? 400 : 0)
         const vh = window.innerHeight
         const flowRow = keys?.length === 1 && keys[0].startsWith("flow:")
@@ -135,7 +133,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const total = flows.reduce((n, f) => n + f.screens.length, 0)
 
   return (
-    <div className="relative h-full w-full">
+    <CanvasShell project={project} canvas="flows" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
       <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="flex flex-col gap-72 p-10" style={{ width: "max-content" }}>
           <header data-fit="__header" className="max-w-6xl">
@@ -175,44 +173,41 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
         </div>
       </Canvas>
 
-      <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={manifest.id} canvas="flows" setCanvas={setCanvas} {...repo} />}</AnimatePresence>
-
-      <div ref={toolbar} className="pointer-events-none absolute top-3 right-3 z-10 flex flex-wrap items-start justify-between gap-2 transition-[left] duration-200" style={{ left: sidebarOpen ? 284 : 12 }}>
-        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
-          <SidebarToggle open={sidebarOpen} onToggle={() => (localStorage.setItem("motioncn:sidebar", String(!sidebarOpen)), setSidebarOpen(!sidebarOpen))} />
-          <CanvasSwitch project={project} current="flows" set={setCanvas} />
-          <span className="bg-border mx-1 h-6 w-px" />
+      <ToolbarRow ref={toolbar}>
+        <ToolbarGroup>
+          <CanvasNav project={project} current="flows" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <ToolbarDivider />
           <select aria-label="Jump to a flow" value="" onChange={(e) => (setSelected(null), fit([`flow:${e.target.value}`]))} className="hover:bg-accent h-8 max-w-56 min-w-0 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
             <option value="" disabled>Jump to a flow…</option>
             {flows.map((f, i) => (
               <option key={f.id} value={f.id}>{i + 1}. {f.title}</option>
             ))}
           </select>
-        </div>
-        <div className="bg-background/90 pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur">
+        </ToolbarGroup>
+        <ToolbarGroup>
           <label className="flex items-center gap-1.5 pl-1.5 text-sm">
             <span className="text-muted-foreground text-xs">Theme</span>
             <select value={theme.id} onChange={(e) => (localStorage.setItem(`${key}:theme`, JSON.stringify(e.target.value)), setThemeId(e.target.value))} className="hover:bg-accent h-8 rounded-md bg-transparent px-1.5 text-sm font-medium outline-none">
               {manifest.themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </label>
-          <span className="bg-border mx-0.5 h-5 w-px" />
+          <ToolbarDivider />
           {([["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const).map(([id, Icon]) => (
-            <TB key={id} label={`${id} width`} active={vpId === id} onClick={() => setVpId(id)}><Icon /></TB>
+            <IconToggle key={id} label={`${id} width`} active={vpId === id} onClick={() => setVpId(id)}><Icon /></IconToggle>
           ))}
-          <span className="bg-border mx-0.5 h-5 w-px" />
+          <ToolbarDivider />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap", withFixes ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}>
+            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={toggleClass(withFixes)}>
               <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
             </button>
           )}
           <ChecksSwitch on={showA11y} set={setShowA11y} />
-          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium transition-colors [&_svg]:size-4", showPriority ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={toggleClass(showPriority)}>
             <Flag /> Priorities
           </button>
-        </div>
-      </div>
-      <ZoomWidget view={view} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" left={sidebarOpen ? 284 : 12} />
+        </ToolbarGroup>
+      </ToolbarRow>
+      <ZoomWidget view={view} fit={() => fit()} fitLabel="Fit all flows (Shift+1)" />
 
       <AnimatePresence>
         {sel && (
@@ -231,17 +226,10 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
           />
         )}
       </AnimatePresence>
-    </div>
+    </CanvasShell>
   )
 }
 
-function TB({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
-  return (
-    <button aria-label={label} title={label} aria-pressed={active} onClick={onClick} className={cn("flex size-8 items-center justify-center rounded-md transition-colors [&_svg]:size-4", active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
-      {children}
-    </button>
-  )
-}
 
 /* ───────────────────────── one flow ───────────────────────── */
 

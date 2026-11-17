@@ -5,8 +5,9 @@
 import { useState } from "react"
 import { Accessibility } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { storageKey } from "@/lib/storage"
 
-const KEY = (canvas: string) => `motioncn:${canvas}:checks`
+const KEY = (canvas: string) => storageKey(canvas, "checks")
 
 export function useChecksShown(canvas: "flows" | "map"): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(() => {

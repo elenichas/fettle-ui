@@ -3,6 +3,7 @@ import { Hand, Mouse } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PresenceBar, PresenceLayer } from "./presence"
 import { Notices } from "./notice"
+import { storageKey } from "@/lib/storage"
 
 export type View = { x: number; y: number; z: number }
 export const MIN_Z = 0.06
@@ -72,7 +73,7 @@ export function fitView(world: HTMLElement | null, vw: number, vh: number, ids?:
  * is a setting, kept for this browser. Pinch or Ctrl/⌘ + scroll always zooms; dragging always pans.
  */
 export type WheelMode = "zoom" | "pan"
-const WHEEL_KEY = "motioncn:wheel"
+const WHEEL_KEY = storageKey("wheel")
 const wheelListeners = new Set<() => void>()
 let wheelMode: WheelMode = (() => {
   try {

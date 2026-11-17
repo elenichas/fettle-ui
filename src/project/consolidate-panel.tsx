@@ -290,7 +290,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
           <button
             disabled={!o.decided}
             onClick={() => setConfirmed(!confirmed, summary, !o.targets.length && !o.removed)}
-            className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-xs font-medium disabled:opacity-40", confirmed ? "bg-success text-on-status" : "bg-foreground text-background")}
+            className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md text-xs font-medium disabled:opacity-40", confirmed ? "bg-success text-on-status" : "bg-primary text-primary-foreground")}
             title="Marks the group as decided. Then add the plan to Send to repo, or copy it here."
           >
             <Check className="size-3.5" /> {confirmed ? "Plan confirmed" : "Confirm plan"}

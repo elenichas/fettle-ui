@@ -195,7 +195,7 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
 
 function Choice({ on, onClick, title, sub }: { on: boolean; onClick: () => void; title: string; sub: string }) {
   return (
-    <button onClick={onClick} className={cn("flex flex-col items-start gap-0.5 rounded-md border p-2 text-left transition-colors", on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-accent")}>
+    <button onClick={onClick} className={cn("flex flex-col items-start gap-0.5 rounded-md border p-2 text-left transition-colors", on ? "border-primary bg-primary/10 text-primary" : "bg-background hover:bg-accent")}>
       <span className="text-xs font-semibold">{title}</span>
       <span className={cn("text-xs leading-snug", on ? "opacity-80" : "text-muted-foreground")}>{sub}</span>
     </button>
