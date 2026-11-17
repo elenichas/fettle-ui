@@ -6,6 +6,10 @@
  * them as tabs instead.
  */
 import { forwardRef, useEffect, useState, type ComponentProps, type ReactNode } from "react"
+import type { LucideIcon } from "lucide-react"
+import { Toggle } from "@/components/ui/toggle"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { AnimatePresence } from "motion/react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -72,16 +76,34 @@ export function ToolbarDivider() {
 }
 
 /** A toolbar button that stays pressed (a mode, a filter). */
-export function toggleClass(on: boolean) {
-  return cn("flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium whitespace-nowrap transition-colors [&_svg]:size-4", on ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground")
+export function ToolbarToggle({ pressed, onPressedChange, hint, children }: { pressed: boolean; onPressedChange: (on: boolean) => void; hint: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Toggle size="sm" pressed={pressed} onPressedChange={onPressedChange} className="px-2 text-sm">
+          {children}
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">{hint}</TooltipContent>
+    </Tooltip>
+  )
 }
 
-/** An icon-only toolbar button that stays pressed. */
-export function IconToggle({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
+/** The width the screens are shown at: one of three. */
+export function ViewportSwitch<V extends string>({ value, onChange, options }: { value: V; onChange: (v: V) => void; options: ReadonlyArray<readonly [V, LucideIcon]> }) {
   return (
-    <button aria-label={label} title={label} aria-pressed={active} onClick={onClick} className={cn(toggleClass(!!active), "size-8 justify-center px-0")}>
-      {children}
-    </button>
+    <ToggleGroup type="single" size="sm" value={value} onValueChange={(v) => v && onChange(v as V)} aria-label="Width of the screens">
+      {options.map(([id, Icon]) => (
+        <Tooltip key={id}>
+          <TooltipTrigger asChild>
+            <ToggleGroupItem value={id} aria-label={`${id} width`}>
+              <Icon />
+            </ToggleGroupItem>
+          </TooltipTrigger>
+          <TooltipContent>{id[0].toUpperCase() + id.slice(1)} width</TooltipContent>
+        </Tooltip>
+      ))}
+    </ToggleGroup>
   )
 }
 

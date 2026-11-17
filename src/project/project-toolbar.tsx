@@ -8,7 +8,6 @@ import type { Entry, Page, ProjectTheme } from "./types"
 import { agentBrief, collectDrafts, decisionsFile, type Decisions } from "./decisions"
 import { type CanvasId } from "./canvas-switch"
 import { readPlan } from "./consolidate"
-import type { Row } from "./work-list"
 import { SendMenu, type SendCandidate } from "./send-menu"
 import { AiActivity } from "./ai-activity"
 import { PoliciesMenu } from "./policies-panel"
@@ -48,7 +47,6 @@ type Props = {
   entries: Entry[]
   drafts: Set<string>
   setCanvas: (c: CanvasId) => void
-  rows: Row[]
   openEntry: (id: string) => void
   openEntryByKey: (draftKey: string) => void
   applied: Applied[]

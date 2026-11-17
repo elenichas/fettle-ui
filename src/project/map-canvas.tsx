@@ -23,7 +23,7 @@ import { useAudit } from "./audit-data"
 import { nodePriorities } from "./audit"
 import { PriorityChip } from "./audit-canvas"
 import { storageKey } from "@/lib/storage"
-import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
+import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, ToolbarToggle, ViewportSwitch, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
 import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
@@ -227,19 +227,17 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
             </select>
           </label>
           <ToolbarDivider />
-          {([["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const).map(([id, Icon]) => (
-            <IconToggle key={id} label={`${id} width`} active={vpId === id} onClick={() => setVpId(id)}><Icon /></IconToggle>
-          ))}
+          <ViewportSwitch value={vpId} onChange={setVpId} options={[["phone", Smartphone], ["tablet", Tablet], ["desktop", Monitor]] as const} />
           <ToolbarDivider />
           {!!approved.length && (
-            <button onClick={() => setWithFixes(!withFixes)} aria-pressed={withFixes} title={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."} className={toggleClass(withFixes)}>
-              <Wand2 className="size-3.5" /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
-            </button>
+            <ToolbarToggle pressed={withFixes} onPressedChange={setWithFixes} hint={withFixes ? "Screens show the fixes you made on the canvas. Click to see the app as the repo has it." : "Screens show the app as the repo has it. Click to show your canvas fixes."}>
+              <Wand2 /> {withFixes ? `With ${approved.length} canvas fix${approved.length > 1 ? "es" : ""}` : "As in the repo"}
+            </ToolbarToggle>
           )}
           <ChecksSwitch on={showA11y} set={setShowA11y} />
-          <button aria-pressed={showPriority} onClick={() => setShowPriority(!showPriority)} title="Show each screen's highest open issue (from the Audit)" className={toggleClass(showPriority)}>
+          <ToolbarToggle pressed={showPriority} onPressedChange={setShowPriority} hint="Show each screen's highest open issue (from the Audit)">
             <Flag /> Priorities
-          </button>
+          </ToolbarToggle>
         </ToolbarGroup>
       </ToolbarRow>
       <ZoomWidget

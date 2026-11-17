@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ownerIn } from "./decisions"
-import { tabKeys } from "./tab-keys"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
 import { motion } from "motion/react"
 import { FileCode2, Layers, ListChecks, PenTool, Wrench, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
@@ -190,29 +191,28 @@ export function DetailPanel(p: Props) {
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} checked={!!(fixed ? a11y?.draft : a11y?.current)} />
         </div>
-        <div role="tablist" aria-label="Panel" onKeyDown={tabKeys} className="mt-3 -mb-px flex gap-4 border-b">
-          {(
-            [
-              { id: "checks", label: "Checks", icon: ListChecks, badge: open },
-              { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
-              { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
-              // a library component with values to merge (Button's variants) gets its own tab
-              ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
-            ] as Array<{ id: PanelTab; label: string; icon: typeof Layers; badge: number }>
-          ).map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={panelTab === t.id}
-              tabIndex={panelTab === t.id ? 0 : -1}
-              onClick={() => setPanelTab(t.id)}
-              className={cn("flex items-center gap-1.5 border-b-2 pb-2 text-ui font-medium", panelTab === t.id ? "border-foreground text-foreground" : "text-muted-foreground hover:text-foreground border-transparent")}
-            >
-              <t.icon className="size-3.5" /> {t.label}
-              {!!t.badge && <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", t.id === "edit" ? "bg-primary/10 text-primary" : "bg-danger text-on-status")} title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>{t.badge}</span>}
-            </button>
-          ))}
-        </div>
+        <Tabs value={panelTab} onValueChange={(v) => setPanelTab(v as PanelTab)} className="mt-3">
+          <TabsList variant="line" aria-label="Panel" className="h-9 w-full justify-start border-b">
+            {(
+              [
+                { id: "checks", label: "Checks", icon: ListChecks, badge: open },
+                { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
+                { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
+                // a library component with values to merge (Button's variants) gets its own tab
+                ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
+              ] as Array<{ id: PanelTab; label: string; icon: typeof Layers; badge: number }>
+            ).map((t) => (
+              <TabsTrigger key={t.id} value={t.id} className="flex-none text-ui">
+                <t.icon /> {t.label}
+                {!!t.badge && (
+                  <Badge variant={t.id === "edit" ? "brand" : "danger"} className="px-1.5 tabular-nums" title={t.id === "edit" ? `${t.badge} edited element${t.badge > 1 ? "s" : ""}` : undefined}>
+                    {t.badge}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </header>
 
       <div className={cn("flex-1 overflow-y-auto", panelTab !== "edit" && "p-4")}>

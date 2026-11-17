@@ -781,7 +781,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         entries={all}
         drafts={drafts}
         setCanvas={setCanvas}
-        rows={all.map((e) => ({ entry: e, status: statusFor(e), page: pageOf(e.id)?.title ?? "" }))}
         openEntry={(id) => (setIsolate([]), openEntry(id))}
         openEntryByKey={(k) => {
           const e = all.find((x) => draftKey(x.id) === k)
