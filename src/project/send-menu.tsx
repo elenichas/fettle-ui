@@ -18,6 +18,7 @@ import { confirmDialog } from "@/components/confirm"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -207,7 +208,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                       {r.title}
                                     </Button>
                                   )}
-                                  {r.key in ai && (ai[r.key] ? <span className="shrink-0 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">AI</span> : <span className="shrink-0 rounded bg-success/10 px-1 text-2xs font-semibold text-success">No AI</span>)}
+                                  {r.key in ai && (ai[r.key] ? <Badge variant="brand" className="shrink-0 text-2xs">AI</Badge> : <Badge variant="success" className="shrink-0 text-2xs">No AI</Badge>)}
                                 </span>
                                 {r.group === "theme" ? (
                                   <ul className="mt-0.5 space-y-0.5">
@@ -352,9 +353,9 @@ function History({ sends }: { sends: SendRecord[] }) {
             <li key={s.id} className="px-2.5 py-2 text-xs">
               <p className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate font-mono">{s.branch}</span>
-                <span className={cn("shrink-0 rounded-full px-1.5 text-xs font-semibold", s.state === "error" ? "bg-danger/10 text-danger" : s.merged ? "bg-success/10 text-success" : s.closed ? "bg-muted text-muted-foreground" : "bg-warning/12 text-warning")}>
+                <Badge variant="plain" className={cn("shrink-0 px-1.5", s.state === "error" ? "bg-danger/10 text-danger" : s.merged ? "bg-success/10 text-success" : s.closed ? "bg-muted text-muted-foreground" : "bg-warning/12 text-warning")}>
                   {s.state === "error" ? "Failed" : s.merged ? "Merged" : s.closed ? "Closed" : "Open"}
-                </span>
+                </Badge>
               </p>
               <p className="text-muted-foreground mt-0.5">
                 {new Date(s.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {s.items.filter((i) => i.state === "done").length} change{s.items.filter((i) => i.state === "done").length === 1 ? "" : "s"}

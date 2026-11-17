@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
@@ -141,7 +142,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
                 {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-info" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-success" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" />}
                 <span>
                   <span className="font-medium">{s.name.replace(/ \(AI\)$/, "")}</span>
-                  {/ \(AI\)$/.test(s.name) && <span className="ml-1 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary" title="This step uses AI: Claude Code on this machine">AI</span>}
+                  {/ \(AI\)$/.test(s.name) && <Badge variant="brand" className="ml-1 text-2xs" title="This step uses AI: Claude Code on this machine">AI</Badge>}
                   {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
                     <span className="block text-xs leading-snug text-danger">
                       {plainFailure(s.detail)}

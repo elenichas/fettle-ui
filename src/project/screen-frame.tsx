@@ -13,6 +13,7 @@ import { useDispositions } from "./decisions"
 import { listDrafts } from "./draft-api"
 import { Routing, routeFindings } from "./routing"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 
 export type ScreenState = { a11y?: { issues: number; warnings: number; findings: LiveFinding[] }; driven?: { ok: boolean; done: number; wanted?: string }; error?: string; notShown?: string[] }
 export type Pinned = { key: string; chain: Located[]; label: string }
@@ -154,14 +155,14 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
           {title}
         </span>
         {chips}
-        {failed && <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</span>}
+        {failed && <Badge variant="danger">Could not reach: no “{state.driven!.wanted?.replace(/^tab:/, "")}” to press</Badge>}
         {showA11y && ready && !failed && a && (
-          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", a.issues ? "bg-danger/10 text-danger" : a.warnings ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>
+          <Badge variant="plain" className={cn("flex shrink-0 items-center gap-1", a.issues ? "bg-danger/10 text-danger" : a.warnings ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>
             {a.issues ? <CircleX className="size-3" /> : a.warnings ? <TriangleAlert className="size-3" /> : <CircleCheck className="size-3" />}
             {a.issues ? `${a.issues} a11y issue${a.issues > 1 ? "s" : ""}` : a.warnings ? `${a.warnings} to check by eye` : "No failures"}
-          </span>
+          </Badge>
         )}
-        {!!state.notShown?.length && <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</span>}
+        {!!state.notShown?.length && <Badge variant="danger" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</Badge>}
         {component && <span className="text-muted-foreground shrink-0 font-mono text-xs">{component}</span>}
       </div>
       <div ref={box} className={cn("bg-background relative overflow-hidden rounded-xl border shadow-sm", (failed || state.error) && "border-2 border-danger/60", selected && "ring-3 ring-selection")} style={{ width: vp.w, height: vp.h }}>

@@ -9,7 +9,8 @@
  * - incoming: new from main, not reviewed yet
  * - neutral: not checked, not known, nothing to do
  *
- * Soft is the default: a tint and coloured text. Solid is for the one thing on a screen that must be seen first.
+ * Soft is the default: a tint and coloured text (and the Badge's tone variants). Solid is for the one thing on a
+ * screen that must be seen first.
  * Class names are written out in full so Tailwind finds them.
  */
 export type Tone = "danger" | "warning" | "success" | "info" | "brand" | "incoming" | "neutral"
@@ -32,26 +33,4 @@ export const SOLID: Record<Tone, string> = {
   brand: "bg-primary text-primary-foreground",
   incoming: "bg-incoming text-on-status",
   neutral: "bg-foreground text-background",
-}
-
-/** A status dot. */
-export const DOT: Record<Tone, string> = {
-  danger: "bg-danger",
-  warning: "bg-warning",
-  success: "bg-success",
-  info: "bg-info",
-  brand: "bg-primary",
-  incoming: "bg-incoming",
-  neutral: "bg-muted-foreground/40",
-}
-
-/** Text alone in a tone (a sentence that says something failed, or passed). */
-export const TEXT: Record<Tone, string> = {
-  danger: "text-danger",
-  warning: "text-warning",
-  success: "text-success",
-  info: "text-info",
-  brand: "text-primary",
-  incoming: "text-incoming",
-  neutral: "text-muted-foreground",
 }

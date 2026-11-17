@@ -21,6 +21,7 @@ import { toSelect, fromSelect } from "@/lib/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -178,7 +179,7 @@ function AutofixResult(p: Props) {
     <div className="rounded-lg border p-3 text-xs">
       <div className="mb-2 flex items-center gap-2 text-ui font-medium">
         {r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}` : "Nothing left that the rules can fix."}
-        {left && <span className={cn("ml-auto rounded-full px-2 py-0.5 text-xs font-semibold", left.issues ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</span>}
+        {left && <Badge variant="plain" className={cn("ml-auto", left.issues ? "bg-warning/12 text-warning" : "bg-success/10 text-success")}>{left.issues ? `${left.issues} still open` : "passes the checks"}</Badge>}
       </div>
       {byRule.map((g) => (
         <Collapsible key={g.rule} className="group mb-1">
@@ -327,12 +328,12 @@ function RepoSection(p: Props) {
   const failing = p.hasCode ? (p.a11y?.draft?.issues ?? 0) : 0
   const how1 = direct ? (
     <>
-      <span className="mr-1 rounded bg-success/10 px-1 text-2xs font-semibold text-success">No AI</span>
+      <Badge variant="success" className="mr-1 text-2xs">No AI</Badge>
       When sent, the fix is written in as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}.
     </>
   ) : (
     <span title="Claude Code on this machine (your Claude account) writes the change when you send; each call is listed under AI activity.">
-      <span className="mr-1 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">Uses AI</span>
+      <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
       When sent, Claude writes it into the code{p.manual.length ? `, with your ${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : ""}{how?.reason && isFix && !p.manual.length ? ` (it cannot be written in as it is: ${how.reason})` : ""}.
       {how?.claude === false ? " The Claude Code CLI is not installed here: copy the brief for whoever makes the change." : ""}
     </span>
@@ -351,7 +352,7 @@ function RepoSection(p: Props) {
             {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-warning" /> : <GitBranch className="size-4" />}
             <span className="truncate font-mono text-xs">{applied.branch}</span>
             {applied.sha && <span className="text-muted-foreground font-mono text-xs">@ {applied.sha}</span>}
-            {applied.merged ? <span className="ml-auto rounded-full bg-success px-2 py-0.5 text-xs font-semibold text-on-status">Merged</span> : applied.state === "done" && <span className="ml-auto rounded-full bg-warning/12 px-2 py-0.5 text-xs font-semibold text-warning">Sent · not merged</span>}
+            {applied.merged ? <Badge variant="plain" className="ml-auto bg-success text-on-status">Merged</Badge> : applied.state === "done" && <Badge variant="warning" className="ml-auto">Sent · not merged</Badge>}
           </div>
           {applied.state === "running" ? (
             <p className="text-muted-foreground mt-1.5 text-xs">Being written onto the branch you are sending. Send to repo shows how it goes.</p>
@@ -487,7 +488,7 @@ function Promote(p: Props & { live: boolean }) {
             </Select>
           </label>
           <p className="text-muted-foreground text-xs">
-            <span className="mr-1 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">Uses AI</span>
+            <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
             Promoting adds the move to Send to repo; when you send, Claude moves the code on your branch and the repo&apos;s checks run. Once merged, it arrives on Review as a new library component.
           </p>
           {clash && <p className="text-warning">{to.split("/").pop()} already has a component called {name}. Choose another file, or merge the two instead (Shift-click both on the canvas).</p>}

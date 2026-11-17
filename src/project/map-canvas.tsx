@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ANY, toSelect, fromSelect } from "@/lib/select"
+import { Badge } from "@/components/ui/badge"
 
 const PANEL = 400
 /** Room between columns for the arrow and its label. */
@@ -293,9 +294,9 @@ const matches = (g: ScreenGraph, e: MapEdge, kind: ScreenKind) => [e.from, e.to]
 function KindChip({ node }: { node: MapNode }) {
   if (node.kind === "page" && node.kindGuessed) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", node.kindGuessed ? "border border-dashed border-input text-muted-foreground" : "bg-muted text-foreground")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
+    <Badge variant="plain" className={cn("", node.kindGuessed ? "border border-dashed border-input text-muted-foreground" : "bg-muted text-foreground")} title={node.kindGuessed ? "Guessed from the state change that opens it. Set kind on the flow screen if it is wrong." : "Set on the flow screen"}>
       {SCREEN_KIND_LABEL[node.kind]}
-    </span>
+    </Badge>
   )
 }
 

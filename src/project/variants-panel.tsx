@@ -13,6 +13,7 @@ import { openSend } from "./outbox"
 import type { VariantsState } from "@/preview/merges"
 import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Badge } from "@/components/ui/badge"
 
 type Uses = { default: string | null; counts: Record<string, number>; unknown: Array<{ file: string; line: number; expr?: string }> }
 
@@ -178,7 +179,7 @@ function PropVariants({ project, info, merges, setMerge }: { project: Project; i
         <ul className="mt-2.5 divide-y rounded-lg border">
           {mine.map((m) => (
             <li key={m.from} className="flex items-center gap-2 px-2.5 py-2 text-xs">
-              <span className="rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-xs font-semibold text-primary">{mergeLabel(m)}</span>
+              <Badge variant="plain" className="border border-primary/40 bg-primary/5 text-primary">{mergeLabel(m)}</Badge>
               <span className="text-muted-foreground min-w-0 flex-1 truncate">
                 {m.mode === "pick" ? "a look made of both" : `as “${m.into}” is`} · {n(m.from) ?? "…"} use{n(m.from) === 1 ? "" : "s"} move
               </span>

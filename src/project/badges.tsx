@@ -12,25 +12,19 @@ import { cn } from "@/lib/utils"
 import type { Note } from "./types"
 import type { Status } from "./review-model"
 import { kindOf } from "./finding-kinds"
-import { SOFT } from "@/lib/tones"
+import { Badge } from "@/components/ui/badge"
 
 export type Tone = "green" | "red" | "blue" | "purple" | "cyan" | "grey"
-export type Badge = { tone: Tone; text: string; hint: string }
+export type BadgeInfo = { tone: Tone; text: string; hint: string }
 
-const TONE: Record<Tone, string> = {
-  green: SOFT.success,
-  red: SOFT.danger,
-  blue: SOFT.info,
-  purple: SOFT.brand,
-  cyan: SOFT.incoming,
-  grey: SOFT.neutral,
-}
+/** Each tone is one of the Badge's variants (components/ui/badge.tsx). */
+const VARIANT = { green: "success", red: "danger", blue: "info", purple: "brand", cyan: "incoming", grey: "neutral" } as const satisfies Record<Tone, string>
 
-const purple = (text: string, hint: string): Badge => ({ tone: "purple", text, hint })
-const grey = (hint: string): Badge => ({ tone: "grey", text: "Not checked", hint: `${hint} Lint (read from the code) still shows.` })
+const purple = (text: string, hint: string): BadgeInfo => ({ tone: "purple", text, hint })
+const grey = (hint: string): BadgeInfo => ({ tone: "grey", text: "Not checked", hint: `${hint} Lint (read from the code) still shows.` })
 
 /** The state badge for a status (and the decision taken on it), or null when the issue badges say it all. */
-export function stateBadge(status: Status, decision?: { status?: string | null; note?: string }): Badge | null {
+export function stateBadge(status: Status, decision?: { status?: string | null; note?: string }): BadgeInfo | null {
   const d = decision?.status
   switch (status) {
     case "ok":
@@ -74,7 +68,7 @@ const AFTER: Partial<Record<Status, string>> = {
 }
 
 /** The red and blue badges for what is open. */
-export function issueBadges(notes: Note[], status?: Status): Badge[] {
+export function issueBadges(notes: Note[], status?: Status): BadgeInfo[] {
   const n = { render: 0, fail: 0, eye: 0, lint: 0, theme: 0 }
   for (const x of notes) {
     const k = kindOf(x)
@@ -86,7 +80,7 @@ export function issueBadges(notes: Note[], status?: Status): Badge[] {
     else if (k === "code" || k === "review") n.lint++
   }
   const after = (status && AFTER[status]) ?? ""
-  const out: Badge[] = []
+  const out: BadgeInfo[] = []
   if (n.render) out.push({ tone: "red", text: "Broken", hint: `The preview throws an error, so nothing else about it could be checked.${after}` })
   else if (n.fail + n.eye)
     out.push({
@@ -99,26 +93,26 @@ export function issueBadges(notes: Note[], status?: Status): Badge[] {
   return out
 }
 
-export function BadgeView({ b, className }: { b: Badge; className?: string }) {
+export function BadgeView({ b, className }: { b: BadgeInfo; className?: string }) {
   return (
-    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[b.tone], className)} title={b.hint}>
+    <Badge variant={VARIANT[b.tone]} className={cn("shrink-0", className)} title={b.hint}>
       {b.text}
-    </span>
+    </Badge>
   )
 }
 
-const NO_ISSUES: Badge = { tone: "green", text: "No issues", hint: "Every check passes, or what was found was settled. Nothing to fix." }
+const NO_ISSUES: BadgeInfo = { tone: "green", text: "No issues", hint: "Every check passes, or what was found was settled. Nothing to fix." }
 
 /**
  * Every badge that applies, side by side: the state (purple), then what is open (red, blue), or No issues (green)
  * when it was checked and nothing is open, or Not checked (grey) when nothing could be measured.
  * checked: a check result exists for what is shown (the fix, when there is one).
  */
-export function badgesFor(status: Status, decision: { status?: string | null; note?: string } | undefined, notes: Note[], checked: boolean): Badge[] {
+export function badgesFor(status: Status, decision: { status?: string | null; note?: string } | undefined, notes: Note[], checked: boolean): BadgeInfo[] {
   const state = stateBadge(status, decision)
   const issues = issueBadges(notes, status)
   // purple and grey say where it stands; they show with what is open (a component not checked can still have lint)
-  const list: Badge[] = state && state.tone !== "green" ? [state] : []
+  const list: BadgeInfo[] = state && state.tone !== "green" ? [state] : []
   // a decision to merge it or keep it as a variant always shows, next to where its change stands (Changed, Sent…)
   const d = decision?.status
   const decided = d === "merge" ? purple("Merge", `To be merged${decision?.note ? `: ${decision.note}` : " into another component"}. It goes with your next Send to repo.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}. It goes with your next Send to repo.`) : null

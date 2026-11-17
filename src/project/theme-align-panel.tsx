@@ -18,6 +18,7 @@ import { componentPages } from "./pages"
 import { PART, focusTheme, openEntryOnCanvas, placeOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 const code = "font-mono text-xs"
 
@@ -216,7 +217,7 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
             {left ? <span className="font-normal text-warning">· {left} left</span> : null}
           </span>
         ) : (
-          <span className="shrink-0 rounded-full bg-danger/10 px-2 py-0.5 text-xs font-semibold text-danger tabular-nums">{places(items)}</span>
+          <Badge variant="danger" className="shrink-0 tabular-nums">{places(items)}</Badge>
         )}
       </button>
       {open && (
@@ -273,7 +274,7 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
               <code className={cn(code, "rounded bg-success/10 px-1 text-success")}>{it.to}</code>
             </>
           ) : (
-            <span className="rounded bg-warning/12 px-1.5 text-xs font-medium text-warning">{it.near?.length === 2 ? `${it.near[0]} or ${it.near[1]}?` : "your choice"}</span>
+            <Badge variant="warning" className="px-1.5">{it.near?.length === 2 ? `${it.near[0]} or ${it.near[1]}?` : "your choice"}</Badge>
           )}
         </span>
       </button>

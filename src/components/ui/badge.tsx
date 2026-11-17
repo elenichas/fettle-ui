@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
+import { SOFT } from "@/lib/tones"
 import { Slot } from "radix-ui"
 
 const badgeVariants = cva(
@@ -18,13 +19,15 @@ const badgeVariants = cva(
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
         /* Fettle UI's tones (src/lib/tones.ts): a tint and coloured text */
-        danger: "bg-danger/10 text-danger",
-        warning: "bg-warning/12 text-warning",
-        success: "bg-success/10 text-success",
-        info: "bg-info/10 text-info",
-        brand: "bg-primary/10 text-primary",
-        incoming: "bg-incoming/10 text-incoming",
-        neutral: "bg-muted text-muted-foreground",
+        danger: SOFT.danger,
+        warning: SOFT.warning,
+        success: SOFT.success,
+        info: SOFT.info,
+        brand: SOFT.brand,
+        incoming: SOFT.incoming,
+        neutral: SOFT.neutral,
+        /* the colour comes with the className (a tone computed from state) */
+        plain: "",
       },
     },
     defaultVariants: {

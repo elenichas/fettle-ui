@@ -6,12 +6,13 @@
 import { useState } from "react"
 import { ChevronDown, Info } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { BadgeView, type Badge, type Tone } from "./badges"
+import { BadgeView, type BadgeInfo, type Tone } from "./badges"
 import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 
 /** One badge: its chip, a few words, and the full meaning on hover. */
-type Row = { b: Badge; short: string; /** the merge chip: outlined, says what went into what */ merge?: boolean }
+type Row = { b: BadgeInfo; short: string; /** the merge chip: outlined, says what went into what */ merge?: boolean }
 const row = (tone: Tone, text: string, short: string, means: string): Row => ({ b: { tone, text, hint: means }, short })
 
 const GROUPS: Array<{ title: string; rows: Row[] }> = [
@@ -84,7 +85,7 @@ export function BadgeLegend({ clearOfPanel = false }: { clearOfPanel?: boolean }
                 {g.rows.map((r) => (
                   <Item key={r.b.text} hint={r.b.hint} label={r.short}>
                     {r.merge ? (
-                      <span className="rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-primary">{r.b.text}</span>
+                      <Badge variant="plain" className="border border-primary/40 bg-primary/5 text-primary">{r.b.text}</Badge>
                     ) : (
                       <BadgeView b={r.b} className="text-xs" />
                     )}

@@ -11,6 +11,7 @@ import type { Audit } from "./audit-data"
 import { FAMILY_CHOICES, familyKey, familyOfCheck, type FamilyChoiceId } from "./families"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 type Deviation = { family: string; label: string; prop: string; value: string; majority: string; agree: number; of: number; file: string; line: number }
 
@@ -42,7 +43,7 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
       </p>
       {chosen ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-primary/10 px-1.5 text-xs font-semibold text-primary">Decided: {label(chosen.choice).label}</span>
+          <Badge variant="brand" className="px-1.5">Decided: {label(chosen.choice).label}</Badge>
           {chosen.variant && <span className="font-mono text-xs">{chosen.variant}</span>}
           {chosen.note && <span className="text-muted-foreground">“{chosen.note}”</span>}
           <Button variant="outline" size="compact" onClick={() => audit.setFamily(key, null)} className="gap-1 px-2 text-xs" title="Undo the decision: the family follows the project's consistency policy again.">

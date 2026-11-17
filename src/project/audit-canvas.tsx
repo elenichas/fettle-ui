@@ -31,6 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ANY, toSelect, fromSelect } from "@/lib/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 type Props = {
   project: Project
@@ -279,9 +280,9 @@ function UnmatchedDecisions({ audit }: { audit: Audit }) {
 export function PriorityChip({ p }: { p?: { level: Priority; count: number } }) {
   if (!p) return null
   return (
-    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", PRIORITY_STYLE[p.level])} title={`${p.count} open issue${p.count > 1 ? "s" : ""} on this screen; the highest is ${p.level}. See the Audit canvas.`}>
+    <Badge variant="plain" className={cn("tabular-nums", PRIORITY_STYLE[p.level])} title={`${p.count} open issue${p.count > 1 ? "s" : ""} on this screen; the highest is ${p.level}. See the Audit canvas.`}>
       {p.level} · {p.count} open
-    </span>
+    </Badge>
   )
 }
 
@@ -360,14 +361,14 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
       <div className="flex items-start gap-2 px-3 py-2.5">
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 flex-1 items-start gap-2 text-left">
           <ChevronRight className={cn("text-muted-foreground mt-1 size-4 shrink-0 transition-transform", open && "rotate-90")} />
-          <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-xs font-semibold", PRIORITY_STYLE[g.priority])}>{g.priority}</span>
+          <Badge variant="plain" className={cn("mt-0.5 shrink-0 px-1.5", PRIORITY_STYLE[g.priority])}>{g.priority}</Badge>
           <span className="min-w-0 flex-1">
             <span className="block text-md font-semibold">{g.title}</span>
             <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <span>
                 <b className="text-foreground tabular-nums">{g.places}</b> place{g.places === 1 ? "" : "s"} in <b className="text-foreground tabular-nums">{g.components}</b> component{g.components === 1 ? "" : "s"}
               </span>
-              {!g.consolidation && <span className={cn("rounded-full px-1.5 text-xs font-medium", R.className)} title={R.hint}>{R.label}</span>}
+              {!g.consolidation && <Badge variant="plain" className={cn("px-1.5", R.className)} title={R.hint}>{R.label}</Badge>}
               {underway > 0 && <BadgeView b={{ tone: "purple", text: `${underway} in progress`, hint: "Components changed on the canvas, sent, or being re-checked after a merge." }} />}
             </span>
           </span>
@@ -408,7 +409,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
   return (
     <li data-issue={x.id} className={cn("scroll-mt-40 max-sm:scroll-mt-4", expanded && "bg-accent/30")}>
       <div className="flex items-start gap-3 px-3 py-2.5">
-        <span className={cn("mt-0.5 shrink-0 rounded px-1.5 text-xs font-semibold tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</span>
+        <Badge variant="plain" className={cn("mt-0.5 shrink-0 px-1.5 tabular-nums", PRIORITY_STYLE[x.priority.level])} title={x.priority.rationale}>{x.priority.level}</Badge>
         <button onClick={() => setOpenId(expanded ? null : x.id)} aria-expanded={expanded} className="min-w-0 flex-1 text-left">
           <span className="block text-sm font-medium">{x.title}</span>
           <span className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -440,9 +441,9 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
 function TriageChip({ issue: x }: { issue: AuditIssue }) {
   if (!x.triage) return null
   return x.triage.state === "filed" ? (
-    <span className="rounded-full bg-info/10 px-1.5 text-xs font-semibold text-info">Filed</span>
+    <Badge variant="info" className="px-1.5">Filed</Badge>
   ) : (
-    <span className="rounded-full bg-muted-foreground/15 px-1.5 text-xs font-semibold text-foreground" title={x.triage.note}>Intentional</span>
+    <Badge variant="plain" className="bg-muted-foreground/15 px-1.5 text-foreground" title={x.triage.note}>Intentional</Badge>
   )
 }
 

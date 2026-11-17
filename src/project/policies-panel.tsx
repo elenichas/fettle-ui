@@ -78,7 +78,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                 return (
                   <div key={route}>
                     <p className="mb-1 flex items-center gap-1.5">
-                      <span className={cn("rounded-full px-1.5 text-xs font-semibold", ROUTE[route].className)}>{ROUTE[route].label}</span>
+                      <Badge variant="plain" className={cn("px-1.5", ROUTE[route].className)}>{ROUTE[route].label}</Badge>
                       <span className="text-muted-foreground text-xs">{list.length}</span>
                     </p>
                     <ul className="text-xs leading-relaxed" title={ROUTE[route].hint}>
@@ -125,13 +125,13 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                           <div className="min-w-0 flex-1">
                             <p className="text-ui font-semibold">
                               {p.title}
-                              {own && <span className="ml-1.5 rounded bg-warning/12 px-1 text-xs font-semibold text-warning">this theme&apos;s own</span>}
+                              {own && <Badge variant="warning" className="ml-1.5">this theme&apos;s own</Badge>}
                             </p>
                             <p className="text-muted-foreground text-xs leading-snug">{p.problem}</p>
                           </div>
-                          <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-semibold", p.autofix ? "bg-info/10 text-info" : "bg-primary/10 text-primary")}>
+                          <Badge variant="plain" className={cn("flex shrink-0 items-center gap-1 px-1.5", p.autofix ? "bg-info/10 text-info" : "bg-primary/10 text-primary")}>
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}
-                          </span>
+                          </Badge>
                         </div>
                         <RadioGroup value={now} onValueChange={(v) => choose(p.id, v)} aria-label={p.title} className="mt-2 min-w-0 gap-1">
                           {p.options.map((o) => (

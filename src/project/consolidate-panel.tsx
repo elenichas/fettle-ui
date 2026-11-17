@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ANY, toSelect, fromSelect } from "@/lib/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 
 type Props = {
   project: Project
@@ -349,7 +350,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                 </Button>
                 {direct ? (
                   <p className="text-muted-foreground mt-1">
-                    <span className="mr-1 rounded bg-success/10 px-1 text-2xs font-semibold text-success">No AI</span>
+                    <Badge variant="success" className="mr-1 text-2xs">No AI</Badge>
                     {changing.length === 1 ? "This button is" : `These ${changing.length} buttons are`} replaced by an edit when you send: the tag, its props and the import; classes that say where it sits are kept. Then the repo&apos;s checks run.{" "}
                     {(() => {
                       const differ = changing.filter((b) => proven(b) && !proven(b)!.identical).length
@@ -359,7 +360,7 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
                   </p>
                 ) : (
                   <p className="text-muted-foreground mt-1">
-                    <span className="mr-1 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">Uses AI</span>
+                    <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
                     When you send, Claude changes every button as planned on your branch, then the repo&apos;s checks run. {byHand.length} of {changing.length} cannot be done by an edit alone: {byHand.length === 1 ? "it has" : "they have"} states in code, could not be measured, {byHand.length === 1 ? "is" : "are"} removed, or {byHand.length === 1 ? "needs" : "need"} something new in the library.
                   </p>
                 )}

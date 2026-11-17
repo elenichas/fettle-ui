@@ -119,9 +119,9 @@ export function ProjectToolbar(p: Props) {
           {review &&
             tab(
               review,
-              <span className={cn("rounded-full px-1.5 text-xs font-semibold tabular-nums", p.reviewCount ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
+              <Badge variant="plain" className={cn("px-1.5 tabular-nums", p.reviewCount ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")} title={`${p.reviewCount} waiting for a decision`}>
                 {p.reviewCount}
-              </span>,
+              </Badge>,
             )}
         </nav>
         {sep}

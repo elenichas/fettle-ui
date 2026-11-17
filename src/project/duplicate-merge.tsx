@@ -14,6 +14,7 @@ import { openSend } from "./outbox"
 import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Badge } from "@/components/ui/badge"
 
 export const OPEN_MERGE = "canvas:open-merge"
 /** Opens the merge view for a pair of duplicates (by its id) from anywhere. */
@@ -134,7 +135,7 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
               return (
                 <div key={k} ref={cards[k]} className={cn("rounded-xl border p-3", gone && "opacity-40 grayscale", existing && !gone && "border-primary/40 ring-2 ring-primary/25")}>
                   <p className="mb-2 flex items-center gap-2 text-xs">
-                    <span className="bg-foreground text-background rounded-full px-1.5 text-2xs font-semibold">{k.toUpperCase()}</span>
+                    <Badge variant="plain" className="bg-foreground text-background px-1.5 text-2xs">{k.toUpperCase()}</Badge>
                     <span className="truncate font-medium">{label(sides[k])}</span>
                     <span className="text-muted-foreground ml-auto shrink-0">used {usage(sides[k])}×</span>
                   </p>
@@ -149,7 +150,7 @@ export function DuplicateMerge({ project, pair, merges, setMerge, onClose }: { p
           {existing || done ? (
             <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-ui">
               <p className="font-medium">
-                <span className="mr-2 rounded-full border border-primary/40 bg-card px-2 py-0.5 text-xs font-semibold text-primary">{existing ? mergeLabel(existing) : "…"}</span>
+                <Badge variant="plain" className="mr-2 border border-primary/40 bg-card text-primary">{existing ? mergeLabel(existing) : "…"}</Badge>
                 Merged on the canvas{existing?.mode === "pick" ? `, ${existing.keep.name} taking ${COMPONENT_ASPECTS.filter((a) => existing.picks?.[a.id] === "drop").map((a) => a.label.toLowerCase()).join(", ") || "nothing"} from ${existing.drop.name}` : ""}.
               </p>
               <p className="text-muted-foreground mt-1 text-xs">It waits in Send to repo. When sent, Claude replaces every use of {existing?.drop.name} with {existing?.keep.name} and removes {existing?.drop.name} (this uses AI).</p>
