@@ -43,6 +43,8 @@ export type ProjectSetup = {
   entries?: Array<{ id: string; title: string }>
   notes?: string[]
   failed?: Record<string, string>
+  /** The app's own pages, each shown as a screen: its page file first, then the layouts around it. */
+  screens?: Array<{ id: string; title?: string; route?: string; files?: string[]; component?: string }>
   review?: SetupReview
   /** Who wrote the flows: read from the links in the code, or traced by the AI step */
   flowsBy?: "code" | "ai"

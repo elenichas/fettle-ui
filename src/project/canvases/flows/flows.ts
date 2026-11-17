@@ -140,12 +140,15 @@ export function withFound(project: Project, pages: Page[]): Page[] {
   const used = new Set(project.scan.usage.map((u) => u.name))
   const seen = new Set<string>()
   const entries: Entry[] = []
+  // A page's own component (the one its route names) is a screen, and the Screens page shows it: it is not a helper
+  // found inside one.
+  const pageComponents = new Set((project.setup?.screens ?? []).filter((s) => s.component && s.files?.[0]).map((s) => `${s.files![0]}~${s.component}`))
   // Files the canvas shows a stand-in for (3D scenes: config.stubs). What they declare (meshes, lights, a camera rig)
   // is never drawn here, so it can never be found on a screen or checked: left out, and counted in the blurb.
   const standIns = new Set(Object.keys((project.config as { stubs?: Record<string, string> }).stubs ?? {}))
   let notDrawn = 0
   for (const c of project.scan.components) {
-    if (c.library || have[c.name] || seen.has(c.name) || !used.has(c.name) || /Provider$/.test(c.name)) continue
+    if (c.library || have[c.name] || seen.has(c.name) || !used.has(c.name) || /Provider$/.test(c.name) || pageComponents.has(`${c.file}~${c.name}`)) continue
     if (standIns.has(c.file)) {
       notDrawn++
       continue

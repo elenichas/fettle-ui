@@ -3,13 +3,15 @@
  * hand-written buttons grouped by type, approved components on the page they were placed on, and the local
  * components found on flow screens. Shared by the Components canvas and the audit, so both see the same entries.
  */
-import { autoId, type Project } from "@/projects"
+import { autoId, draftKey, type Project } from "@/projects"
 import type { Entry, Note, Page, Section } from "../../model/types"
 import type { Placement } from "./placements"
 import { withButtonGroups } from "../../fixes/consolidate"
 import { withFound } from "../flows/flows"
 import { fixedValues } from "../../model/workspace"
-import { consistencyNotes, hasLint, lintNotes, type ScanDeviation, type ScanLint } from "../../model/lint"
+import { draftCodesOf, lineHas } from "../../model/draft-codes"
+import { consistencyNotes, hasLint, lintNotes, within, type ScanDeviation, type ScanLint } from "../../model/lint"
+import type { DriftItem } from "../../fixes/theme-align"
 
 /** Components that arrived from main since the scan before last, as Review entries rendered with no props. */
 export function newFromMain(project: Project): Section | null {
@@ -151,18 +153,97 @@ export function withThemeDrift(pages: Page[], drift: Note[] | undefined, /** val
   return pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s, entries: s.entries.map((e) => (e.id === "themes" ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e)) })) }))
 }
 
-export function componentPages(project: Project, placements: Placement[]): Page[] {
-  const pages = withThemeDrift(pagesOf(project, placements), (project.scan as unknown as { themeDrift?: Note[] }).themeDrift, fixedValues(project.manifest.id))
-  const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }>; duplicates?: Duplicate[][] }
-  if (!hasLint(scan.lint) && !scan.consistency?.deviations.length && !scan.duplicates?.length) return pages
-  const components = scan.components ?? []
+/** What one value off the theme is, said for the component or screen that has it. */
+const DRIFT_TEXT: Record<string, (it: DriftItem) => string> = {
+  "theme-type-sizes": (it) => `Off the theme: text size ${it.value} is not on the theme's type scale${it.to ? ` (its nearest step is ${it.to})` : ""}.`,
+  "theme-radii": (it) => `Off the theme: corner ${it.value} is not on the theme's radius scale${it.to ? ` (its nearest step is ${it.to})` : ""}.`,
+  "theme-colours": (it) => `Off the theme: colour ${it.value} is not in the theme's palette${it.to ? ` (the theme has ${it.to})` : ": choose the theme colour it should be"}.`,
+  "theme-button-corners": (it) => `Off the theme: the button${it.label ? ` “${it.label}”` : ""} has ${it.value} corners${it.to ? `; the library's button has ${it.to}` : ""}.`,
+}
+
+/**
+ * What breaks the theme inside one component or screen: the Theme entry's findings (scripts/theme.mjs), each value
+ * with only its places in this code. The same deviation the Theme counts shows where it is written, under the same
+ * name, and leaves both once it is fixed on the canvas.
+ */
+export function driftNotes(drift: Note[] | undefined, components: Array<{ file: string; line: number }>, where: string | undefined, files: string[] | undefined, fixed: Map<string, Set<string>> = new Map()): Note[] {
+  const out: Note[] = []
+  for (const n of drift ?? []) {
+    const say = DRIFT_TEXT[n.check ?? ""]
+    if (!say) continue
+    for (const it of n.items ?? []) {
+      if (fixed.get(n.check!)?.has(it.value)) continue
+      const at = (it.at ?? []).filter((p) => {
+        const m = /^(.*):(\d+)$/.exec(p)
+        return !!m && within({ file: m[1], line: Number(m[2]) }, components, where, files)
+      })
+      if (!at.length) continue
+      out.push({ level: n.level, check: n.check, text: say(it), where: at[0], items: [{ ...it, count: at.length, at, files: [...new Set(at.map((p) => p.replace(/:\d+$/, "")))] }] })
+    }
+  }
+  return out
+}
+
+/** Which of a screen's files are its own: its page's, or (a layout several pages share) the shortest route's. */
+function screenFilesOf(project: Project): Map<string, string[]> {
   // each file is one screen's: its own page's, or (a layout several pages share) the shortest route's, so what is in a
   // shared layout is reported once, not on every page under it
-  const screens = ((project.setup as { screens?: Array<{ id: string; route?: string; files?: string[] }> } | undefined)?.screens ?? []).filter((s) => s.files?.length)
+  const screens = (project.setup?.screens ?? []).filter((s) => s.files?.length)
   const ownerOf = new Map<string, string>()
   for (const s of screens) ownerOf.set(s.files![0], s.id)
   for (const s of [...screens].sort((a, b) => (a.route ?? "").length - (b.route ?? "").length)) for (const f of s.files!.slice(1)) if (!ownerOf.has(f)) ownerOf.set(f, s.id)
-  const screenFiles = new Map(screens.map((s) => [s.id, s.files!.filter((f) => ownerOf.get(f) === s.id)]))
+  return new Map(screens.map((s) => [s.id, s.files!.filter((f) => ownerOf.get(f) === s.id)]))
+}
+
+/**
+ * The Theme's findings as they stand with the fixes made on the canvas: a value a component's or a screen's fix no
+ * longer has is not open there any more, so it leaves the Theme's count too (before the fix is sent and main
+ * rescanned). Each value keeps only the places still open.
+ */
+function driftWithFixes(project: Project, pages: Page[], drift: Note[] | undefined): Note[] | undefined {
+  const codes = draftCodesOf(project.manifest.id)
+  if (!drift?.length || !Object.keys(codes).length) return drift
+  const components = (project.scan as unknown as { components?: Array<{ file: string; line: number }> }).components ?? []
+  const screenFiles = screenFilesOf(project)
+  const done = new Set<string>()
+  for (const e of pages.flatMap((p) => p.sections.flatMap((s) => s.entries))) {
+    const code = codes[draftKey(e.id)]
+    if (!code || e.inPlace || e.id === "themes") continue
+    const files = screenFiles.get(e.id)
+    for (const n of driftNotes(drift, components, files ? undefined : e.where, files)) {
+      const it = n.items![0]
+      // (a button with no corners written has no class to look for: it stays until main is rescanned)
+      if (!it.add && !lineHas(code, [it.value])) for (const p of it.at ?? []) done.add(`${n.check}\0${it.value}\0${p}`)
+    }
+  }
+  if (!done.size) return drift
+  return drift
+    .map((n) => ({
+      ...n,
+      items: n.items?.flatMap((it) => {
+        if (!it.at?.length) return [it]
+        const at = it.at.filter((p) => !done.has(`${n.check}\0${it.value}\0${p}`))
+        return at.length ? [{ ...it, at, count: at.length, files: [...new Set(at.map((p) => p.replace(/:\d+$/, "")))] }] : []
+      }),
+    }))
+    .filter((n) => !n.items || n.items.length)
+}
+
+/** What breaks the theme now: the scan's findings, less what the fixes on the canvas took care of. */
+export function themeDriftNow(project: Project): Note[] {
+  const drift = (project.scan as unknown as { themeDrift?: Note[] }).themeDrift
+  return driftWithFixes(project, pagesOf(project, []), drift) ?? []
+}
+
+export function componentPages(project: Project, placements: Placement[]): Page[] {
+  const drift = (project.scan as unknown as { themeDrift?: Note[] }).themeDrift
+  const fixed = fixedValues(project.manifest.id)
+  const base = pagesOf(project, placements)
+  const pages = withThemeDrift(base, driftWithFixes(project, base, drift), fixed)
+  const scan = project.scan as unknown as { lint?: ScanLint; consistency?: { deviations: ScanDeviation[] }; components?: Array<{ file: string; line: number }>; duplicates?: Duplicate[][] }
+  if (!hasLint(scan.lint) && !scan.consistency?.deviations.length && !scan.duplicates?.length && !drift?.length) return pages
+  const components = scan.components ?? []
+  const screenFiles = screenFilesOf(project)
   // an exported constant (EASE, a list of options) that onboarding listed next to the components is not one: the scan
   // knows which names are components
   const isComponent = new Set((scan.components ?? []).map((c) => (c as { name?: string }).name))
@@ -173,9 +254,15 @@ export function componentPages(project: Project, placements: Placement[]): Page[
       ...s,
       entries: s.entries.filter((e) => !constant(e)).map((e) => {
         const dup = duplicateNotes(scan.duplicates, e)
-        if (e.inPlace) return dup.length ? { ...e, findings: [...(e.findings ?? []), ...dup] } : e
+        if (e.inPlace || e.id === "themes") return dup.length ? { ...e, findings: [...(e.findings ?? []), ...dup] } : e
         const files = screenFiles.get(e.id)
-        const notes = [...dup, ...lintNotes(scan.lint, components, files ? undefined : e.where, files), ...consistencyNotes(scan.consistency?.deviations, components, files ? undefined : e.where, files)]
+        const off = driftNotes(drift, components, files ? undefined : e.where, files, fixed)
+        // the linter reports the same typed value ("text-[10px]" hardcodes…): it is said once, as what it is. That
+        // holds once the value is fixed on the canvas from the Theme too: the linter's copy of it leaves with it,
+        // or a colour just aligned with the theme would come back as a lint finding with nothing left to point at.
+        const known = driftNotes(drift, components, files ? undefined : e.where, files)
+        const same = (n: Note) => known.some((d) => d.items![0].at!.includes(n.where ?? "") && n.text.includes(`"${d.items![0].value}"`))
+        const notes = [...dup, ...off, ...lintNotes(scan.lint, components, files ? undefined : e.where, files).filter((n) => !same(n)), ...consistencyNotes(scan.consistency?.deviations, components, files ? undefined : e.where, files)]
         return notes.length ? { ...e, findings: [...(e.findings ?? []), ...notes] } : e
       }),
     })),

@@ -19,6 +19,8 @@ export type Picked = {
   text?: string
   /** Its layer name: the component it is the outside of, else its tag. */
   name: string
+  /** Selected with it (Shift-click in the edit layer): what the Editor changes goes to all of them. */
+  also?: Array<{ selector: string; label: string; tag: string }>
   /** The elements holding it, outermost first, up to the component's: select one to work on it. */
   path: Array<{ selector: string; name: string }>
   /** Text contrast against what is behind it, when the element holds text. */

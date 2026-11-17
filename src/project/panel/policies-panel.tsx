@@ -22,7 +22,7 @@ export function usePolicies(project: string) {
  * `themes`: an app with several themes can let one theme choose differently (a dense developer panel used with a
  * mouse, say): its choices are saved as "<policy>@<theme>" and apply to that theme's components.
  */
-/** Opens the Fix guide from anywhere (the Actions tab's results), scrolled to these policies and highlighting them. */
+/** Opens the Fix guide from anywhere (a fix's results), scrolled to these policies and highlighting them. */
 const OPEN_FIX_GUIDE = "canvas:open-fix-guide"
 export function openFixGuide(policies: string[] = []) {
   window.dispatchEvent(new CustomEvent(OPEN_FIX_GUIDE, { detail: { policies } }))

@@ -67,6 +67,8 @@ function sourceOf(entry: Entry): { file: string; line: number } | null {
 
 /** Why Autofix cannot run on an entry, or null when it can. */
 export function autofixBlocked(entry: Entry): string | null {
+  // a screen that is one of the app's own pages: the dev server finds its page component (drafts.ts › screenWhere)
+  if (entry.pageFile) return null
   if (!entry.where) return "this has no source file. Use AI fix."
   if (/·/.test(entry.where)) return "this points to more than one component (duplicates), and merging them takes judgment. Use AI fix."
   if (!sourceOf(entry)) return "this is not a single component file (it is a stylesheet or a summary). Use AI fix or Manual edit."
@@ -79,20 +81,6 @@ export function needsRedesign(entry: Entry, a11y?: FrameA11y) {
   const issues = notes.filter((n) => n.level === "issue")
   const offSystem = notes.some((n) => /none of the theme'?s tokens|imports nothing from the component library/i.test(n.text))
   return offSystem && issues.filter((n) => kindOf(n) === "tokens").length >= 2 && issues.length >= 4
-}
-
-/**
- * Findings Autofix's rules can act on: hard-coded values, inline styles, sizes off the scale, clickable divs,
- * missing labels and alt text. Contrast on token classes, keyboard behaviour and missing states are not among them.
- */
-const autofixable = (n: Note) => /hard-coded colou?r|inline style|sets its own font|12px minimum|type scale|clickable div|without alt text|none of the theme'?s tokens/i.test(n.text)
-
-/** Where to start: Autofix when its rules can act on something open, else AI fix. */
-export function recommendedFix(entry: Entry, a11y?: FrameA11y): FixType | null {
-  const notes = actionable(entry, a11y)
-  if (!notes.length) return null
-  if (!autofixBlocked(entry) && notes.some(autofixable)) return "autofix"
-  return "ai"
 }
 
 /* ───────────────────────── open findings ───────────────────────── */

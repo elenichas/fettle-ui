@@ -44,6 +44,27 @@ export function smallTargets(project: string, entries: Array<string | undefined>
   }
 }
 
+/**
+ * The hand-written buttons the Theme counts as off its button shape (scan.json › themeDrift), inside one component:
+ * from its line to the next component's in the file.
+ */
+export function buttonCornersFor(project: string, where: string | undefined): Array<{ value: string; to?: string; how?: string; add?: boolean; label?: string }> {
+  const m = /^(.*):(\d+)$/.exec(where ?? "")
+  if (!m) return []
+  try {
+    const scan = JSON.parse(fs.readFileSync(path.join(root, "src/projects", project, "scan.json"), "utf8")) as {
+      components?: Array<{ file: string; line: number }>
+      themeDrift?: Array<{ check?: string; items?: Array<{ value: string; to?: string; how?: string; add?: boolean; label?: string; at?: string[] }> }>
+    }
+    const from = Number(m[2])
+    const next = (scan.components ?? []).filter((c) => c.file === m[1] && c.line > from).map((c) => c.line).sort((a, b) => a - b)[0] ?? Infinity
+    const inside = (p: string) => p.startsWith(`${m[1]}:`) && Number(p.slice(m[1].length + 1)) >= from && Number(p.slice(m[1].length + 1)) < next
+    return (scan.themeDrift ?? []).filter((n) => n.check === "theme-button-corners").flatMap((n) => n.items ?? []).filter((it) => (it.at ?? []).some(inside))
+  } catch {
+    return []
+  }
+}
+
 /** The design-system linter's findings in a component's source file (scan.json › lint), for Autofix's lint rule. */
 export function lintFor(project: string, where: string | undefined): LintFinding[] {
   const file = where?.replace(/:\d+$/, "")

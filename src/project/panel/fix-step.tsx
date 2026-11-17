@@ -1,5 +1,5 @@
 /**
- * AI fix for the Actions tab (Claude, re-checked by the canvas), and the shape of an Autofix report. Both fixes change
+ * AI fix, for the AI fix tab (Claude, re-checked by the canvas), and the shape of an Autofix report. Both fixes change
  * the component on the canvas, never the repo. Changing it yourself is the Editor (editor-panel.tsx), a tool of its own.
  */
 import { useEffect, useRef, useState } from "react"

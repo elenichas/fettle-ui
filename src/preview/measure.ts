@@ -233,6 +233,8 @@ export function createTools(host: ToolsHost) {
   let hovered: Element | null = null
   let pinned: Element | null = null
   let selected: Element | null = null
+  /** Selected with it (Shift-click): the Editor's changes go to all of them, so several texts take one colour at once. */
+  let also: Element[] = []
   let lens: Box | null = null
   let alt = false
   let drag: Drag | null = null
@@ -296,7 +298,9 @@ export function createTools(host: ToolsHost) {
             const y = c.startsWith("n") ? b.top : b.bottom
             html.push(`<div data-handle="${c}" style="position:absolute;left:${x - 4}px;top:${y - 4}px;width:8px;height:8px;background:#fff;border:1.5px solid ${C.sel};border-radius:1px;box-sizing:border-box;pointer-events:auto;cursor:${c === "nw" || c === "se" ? "nwse" : "nesw"}-resize;transform:scale(var(--s))"></div>`)
           }
-        html.push(pill((b.left + b.right) / 2, b.bottom + 7, sizeOf(b), C.sel, "t"))
+        const more = also.filter((a) => a.isConnected)
+        for (const a of more) html.push(abs(boxOf(a), `outline:1.5px solid ${C.sel};outline-offset:-1px`))
+        html.push(pill((b.left + b.right) / 2, b.bottom + 7, more.length ? `${more.length + 1} selected` : sizeOf(b), C.sel, "t"))
         if (alt && hovered && hovered !== sel && !drag) html.push(abs(boxOf(hovered), `outline:1px dashed ${C.dist};outline-offset:-1px`), distanceLines(b, boxOf(hovered)))
         else if (alt && sel.parentElement && !drag) html.push(distanceLines(b, boxOf(sel.parentElement)))
       }
@@ -409,11 +413,11 @@ export function createTools(host: ToolsHost) {
       // a click closes the lens, and pins what is under the pointer (again: unpins), or in Edit selects it
       lens = null
       const el = at(e.clientX, e.clientY)
-      if (tool === "edit") select(el ?? d.target)
+      if (tool === "edit") select(el ?? d.target, e.shiftKey)
       else pinned = el && el !== pinned ? el : null
     } else if (d.kind === "edit-move") {
       if (d.moved) host.onEdit(d.el, { translate: `${Math.round(d.start.x + e.clientX - d.x)}px ${Math.round(d.start.y + e.clientY - d.y)}px` })
-      else select(d.target)
+      else select(d.target, e.shiftKey)
     } else if (d.kind === "edit-size" && d.last) host.onEdit(d.el, { width: `${d.last.w}px`, height: `${d.last.h}px`, "box-sizing": "border-box" })
     else if (d.kind === "click") select(d.target)
     redraw()
@@ -456,10 +460,17 @@ export function createTools(host: ToolsHost) {
   addEventListener("scroll", redraw, true)
   addEventListener("resize", redraw)
 
-  function select(el: Element | null) {
+  /** add (Shift-click): select it with what is selected, or take it out again; a plain click selects it alone. */
+  function select(el: Element | null, add = false) {
     if (tool !== "edit" || !el) return
-    selected = el
-    host.onSelect(el)
+    // adding a part of what is selected (the whole card, selected when Edit opens) starts the selection with that part
+    if (add && selected && selected !== el && !selected.contains(el) && !el.contains(selected)) {
+      also = also.includes(el) ? also.filter((a) => a !== el) : [...also.filter((a) => !a.contains(el) && !el.contains(a)), el]
+    } else if (!(add && selected === el)) {
+      selected = el
+      also = []
+    }
+    host.onSelect(selected!)
     redraw()
   }
 
@@ -470,6 +481,10 @@ export function createTools(host: ToolsHost) {
     get selected() {
       return selected
     },
+    /** What is selected with it (Shift-click), still on the page. */
+    get also() {
+      return also.filter((a) => a.isConnected)
+    },
     set(next: Tool, zoom = 1) {
       // labels keep a readable size when the canvas is zoomed out
       scale = Math.min(3, Math.max(1, 1 / (zoom || 1)))
@@ -479,7 +494,7 @@ export function createTools(host: ToolsHost) {
         hovered = pinned = null
         lens = null
         drag = null
-        if (next !== "edit") selected = null
+        if (next !== "edit") (selected = null), (also = [])
         live.textContent = ""
       }
       tool = next
@@ -491,6 +506,7 @@ export function createTools(host: ToolsHost) {
     select(el: Element | null) {
       if (!el) return
       selected = el
+      also = []
       host.onSelect(el)
       redraw()
     },

@@ -4,7 +4,7 @@
  * or keep them all as variants of the first.
  */
 import { useState } from "react"
-import { Check, Layers, PenTool, Trash2, Undo2, Wrench } from "lucide-react"
+import { Check, Layers, PenTool, Trash2, Undo2, Wrench, Columns2 } from "lucide-react"
 import type { Project } from "@/projects"
 import type { Entry, Page } from "../../model/types"
 import { placeable, suggestPlacement, targets, type Placements } from "./placements"
@@ -22,6 +22,9 @@ type Props = {
   selection: string[]
   decisions: Decisions
   hasFix: boolean
+  /** The fix next to the original, side by side on the canvas. */
+  showOriginal: boolean
+  setShowOriginal: (on: boolean) => void
   setSelected: (id: string | null) => void
   setPanelTab: (t: PanelTab) => void
   setTab: (t: FixType | null) => void
@@ -36,7 +39,7 @@ type Props = {
 }
 
 
-export function CanvasActions({ entry, selection, decisions, hasFix, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
+export function CanvasActions({ entry, selection, decisions, hasFix, showOriginal, setShowOriginal, setSelected, setPanelTab, placements, pages, inReview, version, failing }: Props) {
   const d = decisions.get(entry.id)
   const [placing, setPlacing] = useState<string | null>(null)
   const options = targets(pages)
@@ -127,12 +130,18 @@ export function CanvasActions({ entry, selection, decisions, hasFix, setSelected
             <Undo2 className="size-3.5" /> Back to review
           </Button>
         )}
-        <Button variant="quiet" size="compact" onClick={() => setPanelTab("actions")} className="rounded-full" title="Fix it (Shift-click another component to compare the two)">
+        <Button variant="quiet" size="compact" onClick={() => setPanelTab("checks")} className="rounded-full" title="Fix it: its findings, each with its fix (Shift-click another component to compare the two)">
           <Wrench className="size-3.5" /> Fix
         </Button>
         <Button variant="quiet" size="compact" onClick={() => setPanelTab("edit")} className="rounded-full" title="Change it yourself, and measure its spacing: the Edit tab">
           <PenTool className="size-3.5" /> Edit
         </Button>
+        {/* a fix: look at it next to what the repo has, as often as you like. A view, not a step. */}
+        {hasFix && (
+          <Button variant={showOriginal ? "secondary" : "quiet"} size="compact" aria-pressed={showOriginal} onClick={() => setShowOriginal(!showOriginal)} className="rounded-full" title={showOriginal ? "Back to the fix alone" : "Compare the fix with the original, side by side on the canvas"}>
+            <Columns2 className="size-3.5" /> Compare
+          </Button>
+        )}
         {/* away from Approve: marking for removal is a decision the repo acts on */}
         <span className="bg-border mx-0.5 h-4 w-px" />
         <Button variant={removed ? "destructive" : "danger-ghost"} size="compact" onClick={() => decisions.set(entry.id, removed ? null : "deprecate")} className="rounded-full" title={removed ? "Undo: keep it" : "Mark it for removal: your next Send to repo removes it and its uses. Press again to undo."}>

@@ -21,8 +21,20 @@ export const autofix = {
 }
 
 /** Autofix: rule-based code fixes on the draft (created from the source if needed). No AI. */
-export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string }) =>
+export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string; /** one finding alone: the classes it is about */ only?: string[][]; /** a name for the one control that has none: only that is written */ name?: string }) =>
   call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; left?: string[] }>("POST", "/__canvas/autofix-code", body)
+
+/**
+ * The Edit tab's changes, written into the component's code by rule where a class says the same (a theme colour, a
+ * weight, a size on the scale). Answers what is left as visual edits, and which are on an element another component
+ * drew (`foreign`: for that component, or to keep here).
+ */
+export const bakeEditsApi = (body: { project: string; entry: string; where?: string; title: string; edits: import("./manual").ManualEdit[]; elements: Record<string, { tag: string; cls: string; author?: string }> }) =>
+  call<{ baked: number; edits: import("./manual").ManualEdit[]; foreign: Array<{ selector: string; author: string }> }>("POST", "/__canvas/bake-edits", body)
+
+/** Takes back what a fix did for some findings (their classes): those lines go back to the source's. */
+export const revertFixApi = (body: { project: string; entry: string; where?: string; title: string; only: string[][] }) =>
+  call<{ reverted: boolean; left: boolean }>("POST", "/__canvas/revert-fix", body)
 
 /** One change for the repo, as the canvas asks for it (server/api/send/state.ts › SendItem). */
 export type RepoChange = {

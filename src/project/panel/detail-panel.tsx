@@ -3,28 +3,41 @@ import { ownerIn } from "../model/decisions"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { motion } from "motion/react"
-import { FileCode2, Layers, ListChecks, PenTool, Wrench, X } from "lucide-react"
+import { Component, FileCode2, Layers, LoaderCircle, Monitor, ListChecks, PenTool, Sparkles, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
-import type { Decision, Entry } from "../model/types"
+import type { Decision, Entry, Note } from "../model/types"
+import { suggestName } from "../fixes/mark-finding"
 import type { FrameA11y } from "../frames/project-frame"
 import type { DecisionRecord, Dispositions } from "../model/decisions"
-import { autofixCodeApi } from "../model/draft-api"
+import { autofixCodeApi, bakeEditsApi, revertFixApi } from "../model/draft-api"
+import { describeElements } from "../fixes/edit-elements"
+import { confirmDialog, promptDialog } from "@/components/confirm"
 import { useAiFixer, type AutofixReport } from "./fix-step"
 import { autofixBlocked, openFindings, type Applied, type FixType, type Status } from "../model/review-model"
 import type { ManualEdit, Picked } from "../model/manual"
 import { EditorTab } from "./editor-panel"
 import { ChecksTab, type AutofixPreview } from "./panel-checks"
 import { Badges } from "../canvases/components/badges"
-import { ActionsTab } from "./panel-actions"
+import { ActionsTab, UndoRedo } from "./panel-actions"
 import type { ResponsiveResult } from "../model/responsive"
 import type { RoutingInfo } from "./panel-checks"
 import { VariantsTab } from "./variants-panel"
+import { scopeOf } from "../fixes/scope"
+import { remainingIn, useFixCheck } from "./fix-remaining"
 import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "../fixes/merges"
 import { openMerge } from "./duplicate-merge"
 import { Button } from "@/components/ui/button"
 
 /** The panel's tabs: what the canvas found, the fixes, and changing it yourself. */
+/** The edits someone was already asked about (here only, or the component too), per project and entry: asked once. */
+const ASKED = new Map<string, Set<string>>()
+const askedHere = (project: string, entry: string) => {
+  const k = `${project}/${entry}`
+  if (!ASKED.has(k)) ASKED.set(k, new Set())
+  return ASKED.get(k)!
+}
+
 export type PanelTab = "checks" | "actions" | "edit" | "variants"
 
 type Props = {
@@ -70,7 +83,7 @@ type Props = {
 
 /**
  * The panel for the selected component: a header with its status, then two tabs.
- * Checks: only what the canvas found. Actions: the three ways to fix, versions, and applying to the repo.
+ * Checks: only what the canvas found. AI fix: Claude, for what the rules cannot fix. Autofix runs from Checks; undo and redo are in the header.
  * Removing and choosing between components happen on the canvas itself.
  */
 export function DetailPanel(p: Props) {
@@ -101,7 +114,7 @@ export function DetailPanel(p: Props) {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a11y?.draft?.at])
-  const runAutofix = async () => {
+  const runAutofix = async (only?: string[][]) => {
     setAutofixBusy(true)
     setAutofixError(null)
     p.setShowOriginal(false)
@@ -109,7 +122,7 @@ export function DetailPanel(p: Props) {
     const started = Date.now()
     const before = (p.hasCode ? a11y?.draft?.issues : a11y?.current?.issues) ?? 0
     try {
-      const report = await autofixCodeApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title })
+      const report = await autofixCodeApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, ...(only?.length ? { only } : {}) })
       await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - started))))
       setAutofixReport(report)
       if (report.changes.length) guard.current = { before, at: started }
@@ -119,6 +132,103 @@ export function DetailPanel(p: Props) {
     } finally {
       setAutofixBusy(false)
       p.setFixing(null)
+    }
+  }
+  // Edit opened from a finding starts on the element the finding is about. The edit layer's frame is still loading
+  // when the tab opens, so the pick is asked for until the frame reports it (or a few seconds pass).
+  const [wantPick, setWantPick] = useState<string | null>(null)
+  const pickedNow = p.picked?.selector
+  useEffect(() => {
+    if (!wantPick || panelTab !== "edit") return
+    if (pickedNow === wantPick) return setWantPick(null)
+    let tries = 0
+    p.pick(wantPick)
+    const t = setInterval(() => (++tries > 8 ? setWantPick(null) : p.pick(wantPick)), 600)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantPick, panelTab, pickedNow])
+  useEffect(() => setWantPick(null), [entry.id])
+  // A change made in the Edit tab is a fix like any other: once the hand is off it, the rules write it into the
+  // component's code where a class says the same (a theme colour, a weight, a size on the scale), so every screen that
+  // shows the component gets it. An edit on an element another component drew asks where it belongs.
+  const manualKey = JSON.stringify(p.manual)
+  const baking = useRef(false)
+  useEffect(() => {
+    if (panelTab !== "edit" || !p.manual.length || baking.current) return
+    const t = setTimeout(async () => {
+      if (baking.current) return
+      baking.current = true
+      try {
+        const id = project.manifest.id
+        const elements = describeElements(project, entry.id, p.manual.map((m) => m.selector))
+        const r = await bakeEditsApi({ project: id, entry: draftKey(entry.id), where: entry.where, title: entry.title, edits: p.manual, elements })
+        let edits = r.edits
+        // drawn by another component: this place only, or the component (and so every screen that shows it)
+        const asked = askedHere(id, entry.id)
+        for (const author of [...new Set(r.foreign.filter((f) => !asked.has(f.selector)).map((f) => f.author))]) {
+          const theirs = r.foreign.filter((f) => f.author === author && !asked.has(f.selector)).map((f) => f.selector)
+          const owner = p.routing.entries[author]
+          for (const sel of theirs) asked.add(sel)
+          if (!owner) continue
+          const others = scopeOf(project, owner)?.screens.filter((x) => x !== entry.title) ?? []
+          const here = scope?.kind === "screen" ? "this screen" : entry.title
+          const both = await confirmDialog({
+            title: `Update ${author} too?`,
+            description: `This is part of the ${author} component. Updating ${author} changes it everywhere it is used${others.length ? `: ${others.join(", ")}` : ""}. Otherwise only ${here} changes.`,
+            action: `Update ${author}`,
+            cancel: `Only ${here}`,
+          })
+          if (!both) continue
+          const mine = edits.filter((e) => theirs.includes(e.selector))
+          const o = await bakeEditsApi({ project: id, entry: draftKey(owner.id), where: owner.where, title: owner.title, edits: mine, elements: Object.fromEntries(theirs.map((sel) => [sel, elements[sel]])) })
+          // what the rules wrote into the component is no longer an edit of this place
+          if (o.baked) edits = [...edits.filter((e) => !theirs.includes(e.selector)), ...o.edits]
+        }
+        if (r.baked || edits !== r.edits) {
+          const keep = p.picked?.selector
+          p.setManual(edits)
+          p.onDraftsChanged()
+          // the frame redraws with the new code: stay on what was selected
+          if (keep) setWantPick(keep)
+        }
+      } catch {
+        // the edits stay as they are: visual, written in when they are sent
+      } finally {
+        baking.current = false
+      }
+    }, 900)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualKey, panelTab, entry.id])
+  // one fix taken back: its lines go back to the source's, the rest of the fix stays
+  const revertOne = async (classes: string[]) => {
+    setAutofixError(null)
+    setAutofixReport(null)
+    await revertFixApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, only: [classes] })
+    p.onDraftsChanged()
+  }
+  // A control with no name: a person says what it does, and that is written as its label where the control is drawn
+  // (the component that owns it, when this is a screen showing that component). No AI.
+  const nameIt = async (note: Note) => {
+    const owner = ownerOf(note.text)
+    const target = owner && owner !== (p.routing.self ?? entry.inPlace?.component ?? entry.title) ? p.routing.entries[owner] : undefined
+    const name = await promptDialog({
+      title: "What does this control do?",
+      description: `A screen reader announces it as just “button”. Give it a short name that says what it does (“Show password”, “Close”).${target ? ` It is drawn by ${owner}, so the name is written there: every screen that shows ${owner} gets it.` : ""}`,
+      placeholder: "Show password",
+      initial: suggestName(entry.id, note),
+      action: "Name it",
+      required: true,
+    })
+    if (!name?.trim()) return
+    const to = target ?? entry
+    setAutofixError(null)
+    setAutofixReport(null)
+    try {
+      await autofixCodeApi({ project: project.manifest.id, entry: draftKey(to.id), where: to.where, title: to.title, name: name.trim() })
+      p.onDraftsChanged()
+    } catch (e) {
+      setAutofixError(String((e as Error).message))
     }
   }
   // Autofix dry run: what the rules would change on the version shown, so routes are honest before anything runs.
@@ -158,10 +268,15 @@ export function DetailPanel(p: Props) {
   const ownerOf = (t: string) =>
     ownerIn([...(a11y?.current?.findings ?? []), ...(a11y?.draft?.findings ?? [])], t, entry.inPlace?.component ?? entry.title)
   const disposition = (t: string) => p.dispositions.get(entry.id, t, ownerOf(t))
-  const openNotes = openFindings({ entry: fixed ? { ...entry, findings: [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition })
+  // a fix: what it leaves open is what the original had, minus what the fix's code no longer has (fix-remaining.ts)
+  const fixCheck = useFixCheck(project, entry, fixed, a11y?.draft?.at)
+  const left = fixed && !reviewClosed ? remainingIn(entry.findings ?? [], fixCheck) : null
+  const openNotes = openFindings({ entry: fixed ? { ...entry, findings: left ? [...left.kept, ...left.introduced] : [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition })
   // what breaks the theme counts its places in the code, as its badge does (one finding is a kind of value)
   const open = openNotes.reduce((n, x) => n + (x.items?.reduce((c, i) => c + i.count, 0) || 1), 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
+
+  const scope = scopeOf(project, entry)
 
   return (
     <motion.aside
@@ -177,10 +292,18 @@ export function DetailPanel(p: Props) {
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold">{entry.title}</h2>
-            {entry.where && (
+            {(entry.where ?? entry.pageFile) && (
               <p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 font-mono text-xs">
                 <FileCode2 className="size-3.5 shrink-0" />
-                <span className="truncate">{entry.where}</span>
+                <span className="truncate">{entry.where ?? entry.pageFile}</span>
+              </p>
+            )}
+            {scope && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-snug" data-scope={scope.kind}>
+                {scope.kind === "screen" ? <Monitor className="mt-px size-3.5 shrink-0" /> : <Component className="mt-px size-3.5 shrink-0" />}
+                <span>
+                  <b className="font-semibold">{scope.short}.</b> <span className="text-muted-foreground">{scope.text}</span>
+                </span>
               </p>
             )}
           </div>
@@ -190,13 +313,16 @@ export function DetailPanel(p: Props) {
         </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           <Badges status={status} decision={p.decision ? { status: p.decision.status, note: p.decision.note } : undefined} notes={openNotes} checked={!!(fixed ? a11y?.draft : a11y?.current)} />
+          {/* every fix is a version: step back and forth between them, from any tab */}
+          <UndoRedo project={project} entry={entry} onDraftsChanged={p.onDraftsChanged} setShowOriginal={p.setShowOriginal} onVersion={() => (setAutofixReport(null), setAutofixError(null))} />
         </div>
+        {p.applied?.state === "error" && <p className="mt-2 text-xs text-danger">The last send left it out: {p.applied.error}</p>}
         <Tabs value={panelTab} onValueChange={(v) => setPanelTab(v as PanelTab)} className="mt-3">
           <TabsList variant="line" aria-label="Panel" className="h-9 w-full justify-start border-b">
             {(
               [
                 { id: "checks", label: "Checks", icon: ListChecks, badge: open },
-                { id: "actions", label: "Actions", icon: Wrench, badge: 0 },
+                { id: "actions", label: "AI fix", icon: Sparkles, badge: 0 },
                 { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
                 // a library component with values to merge (Button's variants) gets its own tab
                 ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
@@ -222,6 +348,14 @@ export function DetailPanel(p: Props) {
           <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} />
         ) : panelTab === "checks" ? (
           <>
+          {/* Autofix runs here, where the findings are: what it is doing, and why when it changed nothing */}
+          {autofixBusy ? (
+            <p className="text-muted-foreground mb-3 flex items-center gap-2 text-xs"><LoaderCircle className="size-3.5 animate-spin" /> Autofix is fixing it…</p>
+          ) : autofixError ? (
+            <p className="mb-3 rounded-lg border border-danger/30 bg-danger/5 p-2.5 text-xs text-danger">{autofixError}</p>
+          ) : autofixReport && !autofixReport.changes.length ? (
+            <p className="text-muted-foreground mb-3 rounded-lg border p-2.5 text-xs">Autofix&apos;s rules had nothing to change for this. Use AI fix, change it yourself in the Edit tab, or settle it.</p>
+          ) : null}
           {pair && (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
               <span className="min-w-0 flex-1">
@@ -247,18 +381,26 @@ export function DetailPanel(p: Props) {
             newSince={p.newSince}
             preview={preview}
             logs={p.logs}
-            onSuggest={(t) => {
-              // Autofix is instant, rule-based and can be undone: pressing it here runs it, and Actions shows what it
-              // changed, with Compare and send next. AI fix (it costs a Claude call) opens its tool
-              // there, ready to start.
+            onRevert={revertOne}
+            onName={(n) => void nameIt(n)}
+            ownerOf={(text) => {
+              const name = ownerOf(text)
+              const e = name && name !== (p.routing.self ?? entry.inPlace?.component ?? entry.title) ? p.routing.entries[name] : undefined
+              return e ? { name: name!, reach: scopeOf(project, e)?.short ?? "a shared component", open: () => p.routing.openEntry(e.id) } : null
+            }}
+            onSuggest={(t, only, select) => {
+              // Autofix is instant, rule-based and can be undone: it runs here, and what it fixed moves to Fixed in
+              // this list. AI fix opens its own tab, to say what Claude should do.
+              if (t === "autofix") return void runAutofix(only)
+              // a small visual change: the Edit tab, to make it by hand
+              if (t === "manual") return setWantPick(select ?? null), setPanelTab("edit")
               p.setTab(t)
-              if (t === "autofix") void runAutofix()
               setPanelTab("actions")
             }}
           />
           </>
         ) : (
-          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={runAutofix} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
       <footer className="text-muted-foreground border-t px-4 py-2 text-xs">

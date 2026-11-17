@@ -88,16 +88,20 @@ export function planThemeAlign(drift: DriftNote[], choice: (policy: string) => s
  * them: they can be put on it), and files with no component the scan knows.
  */
 export type UsedIn = {
+  /** in a component's code: a fix there changes every use of the component */
   components: Array<{ id: string; title: string; count: number }>
+  /** written in a screen's own file: a fix there changes that screen alone */
+  screens: Array<{ id: string; title: string; count: number }>
   unplaced: Array<{ name: string; file: string; line: number; count: number }>
   files: Array<{ file: string; count: number }>
 }
 
 /**
  * Which components use a value, from its places (file:line): the canvas entry that starts nearest above each place in
- * the same file is the one it is in. A place in a file the canvas shows nothing of is named by its file.
+ * the same file is the one it is in. A place in a screen's own page file, outside any component, is that screen's. A
+ * place in a file the canvas shows nothing of is named by its file.
  */
-export function usedIn(at: string[], entries: Array<{ id: string; title: string; where?: string }>, /** the repo's components, from the scan */ known: Array<{ name: string; file: string; line: number }> = []): UsedIn {
+export function usedIn(at: string[], entries: Array<{ id: string; title: string; where?: string; pageFile?: string }>, /** the repo's components, from the scan */ known: Array<{ name: string; file: string; line: number }> = []): UsedIn {
   const byFile = new Map<string, Array<{ id: string; title: string; line: number }>>()
   for (const e of entries) {
     const m = e.where?.match(/^(.*):(\d+)$/)
@@ -105,6 +109,8 @@ export function usedIn(at: string[], entries: Array<{ id: string; title: string;
     byFile.set(m[1], [...(byFile.get(m[1]) ?? []), { id: e.id, title: e.title, line: Number(m[2]) }])
   }
   const comps = new Map<string, { id: string; title: string; count: number }>()
+  const screenOf = new Map(entries.filter((e) => e.pageFile).map((e) => [e.pageFile!, e]))
+  const screens = new Map<string, { id: string; title: string; count: number }>()
   const unplaced = new Map<string, { name: string; file: string; line: number; count: number }>()
   const files = new Map<string, number>()
   for (const place of at) {
@@ -118,6 +124,13 @@ export function usedIn(at: string[], entries: Array<{ id: string; title: string;
       comps.set(owner.id, c)
       continue
     }
+    const screen = screenOf.get(m[1])
+    if (screen) {
+      const c = screens.get(screen.id) ?? { id: screen.id, title: screen.title, count: 0 }
+      c.count++
+      screens.set(screen.id, c)
+      continue
+    }
     const repo = known.filter((c) => c.file === m[1] && c.line <= line).sort((a, b) => b.line - a.line)[0]
     if (repo) {
       const k = `${repo.file}~${repo.name}`
@@ -127,5 +140,5 @@ export function usedIn(at: string[], entries: Array<{ id: string; title: string;
     } else files.set(m[1], (files.get(m[1]) ?? 0) + 1)
   }
   const byCount = <T extends { count: number }>(l: T[]) => l.sort((a, b) => b.count - a.count)
-  return { components: byCount([...comps.values()]), unplaced: byCount([...unplaced.values()]), files: byCount([...files].map(([file, count]) => ({ file, count }))) }
+  return { components: byCount([...comps.values()]), screens: byCount([...screens.values()]), unplaced: byCount([...unplaced.values()]), files: byCount([...files].map(([file, count]) => ({ file, count }))) }
 }

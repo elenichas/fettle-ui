@@ -92,7 +92,8 @@ export function tailwindRoles(repo, config, tokens) {
     minText: 12,
     radius: steps(radii, 1).length ? steps(radii, 1) : [8, 12, 16],
     grid: 4,
-    page: surface[0] ?? "white",
+    // the page's own colour: the theme's token for it when it has one by name (the most used fill is often a button's)
+    page: names.find((n) => /^(background|page|canvas|app-background|bg)$/.test(n)) ?? surface[0] ?? "white",
   }
 }
 

@@ -21,6 +21,11 @@ export type Entry = {
   w?: number
   /** Not in the repo: a proposal drawn from existing tokens and parts. */
   proposal?: boolean
+  /**
+   * A screen built from one of the app's own pages: its page file ("src/screens/confirmation.tsx"). What is written
+   * in that file belongs to this screen alone, not to a component other screens share.
+   */
+  pageFile?: string
   /** Rendered inside the whole running app: a fixed copy of one part cannot be swapped in, so Autofix is off. */
   inApp?: boolean
   /**

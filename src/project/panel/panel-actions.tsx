@@ -1,25 +1,21 @@
 /**
- * The Actions tab: two ways to fix (Autofix, AI fix), the versions you can step between (undo / redo), and comparing
- * the fix with the original. Every change waits in Send to repo; nothing here writes to the repo.
+ * The AI fix tab: Claude, for what the rules cannot fix (Autofix runs from Checks, where the findings are), written
+ * instructions for what has no file to draft, and promoting a component to the library. Undo and redo sit in the
+ * panel's header (UndoRedo). Every change waits in Send to repo; nothing here writes to the repo.
  */
 import { useEffect, useState } from "react"
-import { BookOpenCheck, Check, ChevronDown, ClipboardCopy, ExternalLink, GitBranch, LibraryBig, LoaderCircle, PenTool, Redo2, Send, Sparkles, Undo2, Wand2 } from "lucide-react"
+import { ChevronDown, LibraryBig, LoaderCircle, Redo2, Send, Undo2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
-import { DECISIONS } from "../model/types"
 import type { AutofixPreview } from "./panel-checks"
-import { POLICIES } from "../fixes/policies"
-import { openFixGuide } from "./policies-panel"
 import { openSend } from "../model/outbox"
 import { repoApi } from "../model/draft-api"
-import { autofixBlocked, recommendedFix, type Applied, type FixType } from "../model/review-model"
+import type { Applied } from "../model/review-model"
 import { AiTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 
@@ -43,189 +39,39 @@ type Props = FixProps & {
   openEditor: () => void
 }
 
-const TOOLS: Array<{ id: FixType; label: string; sub: string; icon: typeof Wand2 }> = [
-  { id: "autofix", label: "Autofix", sub: "Rules for hard-coded values, sizes, labels and alt text. Instant, no AI", icon: Wand2 },
-  { id: "ai", label: "AI fix", sub: "Claude, for redesigns and anything that needs judgment", icon: Sparkles },
-]
-
 export function ActionsTab(p: Props) {
-  const { entry, a11y, tab: tool, setTab: setTool, fixer, autofixBusy } = p
-  // Start with Autofix when its rules would change something; AI fix for what is left.
-  const settled = p.hasCode && !!a11y?.draft && !a11y.draft.issues
-  const rec = p.preview?.changes.length && !autofixBlocked(entry) ? "autofix" : settled ? null : recommendedFix(entry, a11y) ? "ai" : null
+  const { entry } = p
   const fixable = entry.confidence !== "not-rendered" && import.meta.env.DEV
-  const blocked = autofixBlocked(entry)
-
-  const hasFix = p.hasCode
   const live = !!p.applied && (p.applied.state === "done" || p.applied.state === "running") && !p.applied.retired
-  const failing = p.a11y?.draft?.issues ?? 0
-  const s1: StepState = hasFix || live ? "done" : "current"
-  const s2: StepState = live ? (p.applied?.merged ? "done" : "current") : hasFix ? "current" : "locked"
-
+  const plan = applyPlan(p)
   return (
-    <ol className="space-y-3">
-      <Step n={1} title="Fix it" state={s1} status={hasFix ? "A fix is drafted" : fixable ? "Pick a way to fix it" : "Not on the canvas"}>
-        {fixable ? (
-          <>
-            <div className="grid grid-cols-2 gap-2">
-              {TOOLS.map((t) => {
-                const busy = (t.id === "autofix" && autofixBusy) || (t.id === "ai" && fixer.busy)
-                const on = tool === t.id
-                return (
-                  <button
-                    key={t.id}
-                    aria-pressed={on}
-                    disabled={(t.id === "autofix" && (autofixBusy || !!blocked)) || (t.id === "ai" && fixer.cli === false)}
-                    title={t.id === "autofix" && blocked ? `Autofix is off: ${blocked}` : t.sub}
-                    onClick={() => {
-                      setTool(t.id)
-                      if (t.id === "autofix") p.runAutofix()
-                    }}
-                    className={cn(
-                      "relative flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors disabled:opacity-50",
-                      on ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent",
-                    )}
-                  >
-                    {busy ? <LoaderCircle className="size-4 animate-spin" /> : <t.icon className="size-4" />}
-                    <span className="text-ui font-semibold">{t.label}</span>
-                    {t.id === rec && <span className={cn("absolute top-1.5 right-1.5 rounded-full px-1.5 text-2xs font-semibold", on ? "bg-background/20" : "bg-success/10 text-success")}><span className="sr-only">: </span>start here</span>}
-                  </button>
-                )
-              })}
-            </div>
-            {blocked ? (
-              <p className="text-muted-foreground mt-2 text-xs leading-snug">Autofix is off: {blocked}</p>
-            ) : (
-              p.preview &&
-              !tool && (
-                <p className="text-muted-foreground mt-2 text-xs leading-snug">
-                  {p.preview.changes.length
-                    ? `Autofix would make ${p.preview.changes.length} change${p.preview.changes.length > 1 ? "s" : ""} here. Start with it; use AI fix for what is left.`
-                    : "Autofix's rules have nothing to change here: use AI fix, or settle what is not real in Checks."}
-                </p>
-              )
-            )}
-            <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-1 text-xs leading-snug">
-              Rather change it yourself?
-              <Button variant="link" size="inline" onClick={p.openEditor}>
-                <PenTool className="size-3" /> Use the Edit tab
-              </Button>
-              <span>: size, text, colours, borders, checked as you go.</span>
-            </p>
-            {tool && tool !== "manual" && (
-              <div className="mt-3">
-                {tool === "autofix" && <AutofixResult {...p} />}
-                {tool === "ai" && <AiTab {...p} />}
-              </div>
-            )}
-            <Versions {...p} />
-          </>
-        ) : (
-          <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>
-        )}
-      </Step>
-
-      <Step n={2} title="Compare and send" state={s2} status={live ? (p.applied?.merged ? "Merged" : p.applied?.state === "running" ? "Sending…" : "Sent") : hasFix ? "Changed, not sent" : "After a fix"}>
-        {s2 === "locked" ? (
-          <p className="text-muted-foreground text-xs">Once it is fixed, compare it with the original here, as often as you like. Every change waits in Send to repo until you send it.</p>
-        ) : (
-          <div className="space-y-3">
-            {hasFix && !live && (
-              <div className="space-y-1.5">
-                <label className="flex items-center gap-2 text-ui">
-                  <Checkbox checked={p.showOriginal} onCheckedChange={(c) => p.setShowOriginal(c === true)} />
-                  Compare with the original (side by side on the canvas)
-                </label>
-                {p.a11y?.draft && <p className={cn("text-xs", failing ? "text-warning" : "text-success")}>{failing ? `The fix still fails ${failing} check${failing > 1 ? "s" : ""}: see Checks.` : "The fix passes the checks."}</p>}
-              </div>
-            )}
-            <RepoSection {...p} />
-          </div>
-        )}
-      </Step>
-      <Promote {...p} live={live} />
-    </ol>
-  )
-}
-
-type StepState = "done" | "current" | "locked"
-
-/** One step of the Actions tab: its number (a tick once done), title and where it stands, then what to do in it. */
-function Step({ n, title, state, status, children }: { n: number; title: string; state: StepState; status: string; children: React.ReactNode }) {
-  return (
-    <li className={cn("rounded-xl border", state === "current" && "border-foreground/25 shadow-sm")} aria-current={state === "current" ? "step" : undefined}>
-      <header className="flex items-center gap-2.5 px-3 py-2.5">
-        <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold", state === "done" ? "bg-success text-on-status" : state === "current" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
-          {state === "done" ? <Check className="size-3.5" aria-label="Done" /> : n}
-        </span>
-        <h3 className={cn("text-ui font-semibold", state === "locked" && "text-muted-foreground")}>{title}</h3>
-        <span className="text-muted-foreground ml-auto text-xs">{status}</span>
-      </header>
-      <div className={cn("border-t px-3 py-3", state === "locked" && "opacity-70")}>{children}</div>
-    </li>
-  )
-}
-
-/* ── autofix result ── */
-
-function AutofixResult(p: Props) {
-  const { autofixReport: r, autofixBusy, autofixError, a11y } = p
-  if (autofixBusy) return <p className="text-muted-foreground flex items-center gap-2 text-ui"><LoaderCircle className="size-3.5 animate-spin" /> Fettling…</p>
-  if (autofixError) return <p className="text-ui text-danger">{autofixError}</p>
-  if (!r) return null
-  const byRule = [...new Set(r.changes.map((c) => c.rule))].map((rule) => ({ rule, items: r.changes.filter((c) => c.rule === rule) }))
-  const left = a11y?.draft
-  return (
-    <div className="rounded-lg border p-3 text-xs">
-      <div className="mb-2 flex items-center gap-2 text-ui font-medium">
-        {r.changes.length ? `${r.changes.length} change${r.changes.length > 1 ? "s" : ""}` : "Nothing left that the rules can fix."}
-        {left && <Badge variant={left.issues ? "warning" : "success"} className="ml-auto">{left.issues ? `${left.issues} still open` : "passes the checks"}</Badge>}
-      </div>
-      {byRule.map((g) => (
-        <Collapsible key={g.rule} className="group mb-1">
-          <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 font-medium">
-            <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> {g.rule} <span className="text-muted-foreground font-normal">{g.items.length}</span>
-          </CollapsibleTrigger><CollapsibleContent>
-          <ul className="text-muted-foreground mt-1 space-y-0.5 pl-5">
-            {g.items.map((c, i) => (
-              <li key={i}>
-                {c.detail}
-                {c.policy && <span className="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground" title="The fix policy this change followed (toolbar › Fix guide)">{POLICIES.find((x) => x.id === c.policy)?.title ?? c.policy}</span>}
-              </li>
-            ))}
-          </ul>
-        </CollapsibleContent></Collapsible>
-      ))}
-      {!!r.left?.length && (
-        <p className="mt-2 text-warning" title={r.left.join(" ")}>
-          {r.left.length} raw palette colour{r.left.length > 1 ? "s were" : " was"} left as {r.left.length > 1 ? "they are" : "it is"} ({r.left.slice(0, 4).join(", ")}{r.left.length > 4 ? "…" : ""}): the theme has no token for {r.left.length > 1 ? "these hues" : "this hue"}, and the nearest one could mean something else. Add a token for it to the theme, or use AI fix.
-        </p>
+    <div className="space-y-4">
+      {fixable ? <AiTab {...p} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
+      {/* what has no single file to draft (the theme, a refactor): written instructions, followed by Claude when sent */}
+      {"blocked" in plan && !p.manual.length && !p.hasCode && !live && (
+        <Instruct {...p} />
       )}
-      {!!left?.issues && <p className="mt-2 text-warning">Rules cannot fix the rest. Use AI fix, or change it yourself in the Edit tab.</p>}
-      <div className="mt-2 flex items-start gap-2">
-        <p className="text-muted-foreground flex-1">Each change follows one of the project&apos;s fix policies. Change a policy and run Autofix again to get the other fix.</p>
-        <Button variant="outline" size="compact"
-          onClick={() => openFixGuide([...new Set(r.changes.map((c) => c.policy).filter((x): x is string => !!x))])}
-          className="text-xs"
-          title="Open the Fix guide at the policies these changes followed"
-        >
-          <BookOpenCheck className="size-3.5" /> Open policies
-        </Button>
-      </div>
+      <ul>
+        <Promote {...p} live={live} />
+      </ul>
     </div>
   )
 }
 
-/* ── versions (undo / redo) ── */
+/* ── undo and redo ── */
 
 type HistoryView = { index: number; versions: Array<{ label: string; at: string; original: boolean }> }
 
-function Versions(p: Props) {
-  const { project, entry, onDraftsChanged } = p
+/**
+ * Undo and redo for a component's fixes, in the panel's header: every fix (Autofix, an AI fix, one taken back) is a
+ * version, and these step between them. Shown once there is something to step to.
+ */
+export function UndoRedo({ project, entry, onDraftsChanged, setShowOriginal, onVersion }: Pick<Props, "project" | "entry" | "onDraftsChanged" | "setShowOriginal" | "onVersion">) {
   const key = draftKey(entry.id)
   const [h, setH] = useState<HistoryView>({ index: 0, versions: [] })
   const load = () => fetch(`/__canvas/history?project=${encodeURIComponent(project.manifest.id)}&entry=${encodeURIComponent(key)}`).then((r) => r.json()).then(setH, () => {})
   useEffect(() => {
+    setH({ index: 0, versions: [] })
     load()
     const hot = import.meta.hot
     const on = (d: { project: string; entry: string }) => d.project === project.manifest.id && d.entry === key && load()
@@ -233,41 +79,29 @@ function Versions(p: Props) {
     return () => hot?.off("canvas:history", on)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.manifest.id, key])
-  const go = async (body: { action: "undo" | "redo" | "goto"; to?: number }) => {
-    const next = await fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: key, ...body }) }).then((r) => r.json())
+  const go = async (action: "undo" | "redo") => {
+    const next = await fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: key, action }) }).then((r) => r.json())
     setH(next)
-    p.setShowOriginal(false)
-    p.onVersion()
+    setShowOriginal(false)
+    onVersion()
     onDraftsChanged()
   }
   if (h.versions.length < 2) return null
+  const at = h.versions[h.index]
+  const back = h.versions[h.index - 1]
+  const forward = h.versions[h.index + 1]
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3">
-      <span className="text-muted-foreground mr-1 text-xs" title="Every fix is a version: step back and forth between them">History</span>
-      <ol className="flex flex-wrap items-center gap-1">
-        {h.versions.map((v, i) => (
-          <li key={i} className="flex items-center gap-1">
-            {i > 0 && <span className="text-muted-foreground text-xs">→</span>}
-            <Button variant="outline" size="xs"
-              onClick={() => go({ action: "goto", to: i })}
-              aria-current={i === h.index ? "step" : undefined}
-              title={`${v.label} · ${new Date(v.at).toLocaleString()}`}
-              className={cn("rounded-full", i > h.index && "opacity-50")}
-            >
-              {v.label}
-            </Button>
-          </li>
-        ))}
-      </ol>
-      <span className="ml-auto flex gap-1">
-        <Button variant="outline" size="icon-compact" disabled={h.index <= 0} onClick={() => go({ action: "undo" })} tooltip="Undo the last fix" aria-label="Undo">
-          <Undo2 className="size-3.5" />
-        </Button>
-        <Button variant="outline" size="icon-compact" disabled={h.index >= h.versions.length - 1} onClick={() => go({ action: "redo" })} tooltip="Redo" aria-label="Redo">
-          <Redo2 className="size-3.5" />
-        </Button>
+    <span className="ml-auto flex shrink-0 items-center gap-1" role="group" aria-label="Undo and redo">
+      <span className="text-muted-foreground mr-0.5 text-xs tabular-nums" title={h.versions.map((v, i) => `${i === h.index ? "● " : "○ "}${v.label}`).join("\n")}>
+        {at?.label ?? "Original"} · {h.index + 1}/{h.versions.length}
       </span>
-    </div>
+      <Button variant="outline" size="icon-compact" disabled={!back} onClick={() => void go("undo")} tooltip={back ? `Undo: back to ${back.label}` : "Nothing to undo"} aria-label="Undo">
+        <Undo2 className="size-3.5" />
+      </Button>
+      <Button variant="outline" size="icon-compact" disabled={!forward} onClick={() => void go("redo")} tooltip={forward ? `Redo: ${forward.label}` : "Nothing to redo"} aria-label="Redo">
+        <Redo2 className="size-3.5" />
+      </Button>
+    </span>
   )
 }
 
@@ -294,111 +128,7 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
   // the fix on the canvas is what goes, as it is shown
   if (hasDraft) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Send the fix" }
   if (entry.proposal) return { blocked: "There is no code yet. Draft it with AI fix above." }
-  return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it in step 1 first (Autofix, AI fix or the Edit tab); the change then waits in Send to repo." : "Nothing to send: it is as the repo has it." }
-}
-
-/**
- * Where this component's change stands with the repo. The panel never writes to the repo: every change waits in Send
- * to repo (toolbar), which sends everything ticked as one branch and pull request when you say so. Once sent, this
- * shows the branch and its pull request.
- */
-function RepoSection(p: Props) {
-  const { project, entry, applied, decision, status } = p
-  const key = draftKey(entry.id)
-  const repo = project.config.repo.replace(/^\.\.\//, "")
-  const [copied, setCopied] = useState(false)
-  const plan = applyPlan(p)
-  // How the fix will reach the repo. A page project's fix is its files, merged as they are. A React fix is written in
-  // as it is when it only changes code inside what the file already declares (the server says: /apply-plan); anything
-  // more, and visual edits, are written by Claude.
-  const isFix = "blocked" in plan || plan.kind === "fix"
-  const [how, setHow] = useState<Awaited<ReturnType<typeof repoApi.plan>>>(null)
-  useEffect(() => {
-    let live = true
-    if (project.config.kind === "page" || !p.hasCode || !isFix) return setHow(null)
-    void repoApi.plan(project.manifest.id, key).then((h) => live && setHow(h))
-    return () => void (live = false)
-    // p.preview changes with every version of the fix (Autofix, undo, an AI fix landing)
-  }, [project, key, p.hasCode, isFix, p.preview, applied?.state])
-  const direct = isFix && !p.manual.length && (project.config.kind === "page" || !!how?.direct)
-  const findings = openNow(p)
-  const brief = `Apply the canvas decision for ${entry.title}${entry.where ? ` (${entry.where})` : ""} in ${repo}: ${DECISIONS.find((d) => d.id === decision?.status)?.label ?? "review"}.${decision?.note ? ` ${decision.note}` : ""}${p.hasDraft ? ` The approved version is in motioncn/src/projects/${project.manifest.id}/drafts/${key}.tsx.` : ""}\n${findings.map((f) => `- ${f.text}`).join("\n")}`
-  const copy = () => navigator.clipboard.writeText(brief).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))
-  const live = applied && (applied.state === "done" || applied.state === "running") && !applied.retired
-  const failing = p.hasCode ? (p.a11y?.draft?.issues ?? 0) : 0
-  const how1 = direct ? (
-    <>
-      <Badge variant="success" className="mr-1 text-2xs">No AI</Badge>
-      When sent, the fix is written in as it is{how?.names?.length ? `: it only changes ${how.names.join(", ")} in ${how.file}` : ""}.
-    </>
-  ) : (
-    <span title="Claude Code on this machine (your Claude account) writes the change when you send; each call is listed under AI activity.">
-      <Badge variant="brand" className="mr-1 text-2xs">Uses AI</Badge>
-      When sent, Claude writes it into the code{p.manual.length ? `, with your ${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : ""}{how?.reason && isFix && !p.manual.length ? ` (it cannot be written in as it is: ${how.reason})` : ""}.
-      {how?.claude === false ? " The Claude Code CLI is not installed here: copy the brief for whoever makes the change." : ""}
-    </span>
-  )
-
-  return (
-    <section className="space-y-2">
-      {applied?.retired && applied.merged && (
-        <p className="flex items-center gap-1.5 rounded-lg bg-success/5 p-2.5 text-xs text-success">
-          <Check className="size-3.5 shrink-0" /> {applied.branch} @ {applied.sha} is merged in main. Main was rescanned, so the canvas now shows main&apos;s code.
-        </p>
-      )}
-      {live ? (
-        <div className="rounded-lg border p-3">
-          <div className="flex items-center gap-2 text-ui font-medium">
-            {applied.state === "running" ? <LoaderCircle className="size-4 animate-spin text-warning" /> : <GitBranch className="size-4" />}
-            <span className="truncate font-mono text-xs">{applied.branch}</span>
-            {applied.sha && <span className="text-muted-foreground font-mono text-xs">@ {applied.sha}</span>}
-            {applied.merged ? <Badge variant="success" className="ml-auto">Merged</Badge> : applied.state === "done" && <Badge variant="warning" className="ml-auto">Sent · not merged</Badge>}
-          </div>
-          {applied.state === "running" ? (
-            <p className="text-muted-foreground mt-1.5 text-xs">Being written onto the branch you are sending. Send to repo shows how it goes.</p>
-          ) : (
-            <>
-              {applied.summary && <p className="mt-1.5 text-xs">{applied.summary}</p>}
-              {applied.checks && <p className={cn("mt-1.5 text-xs font-medium", applied.checks.ok ? "text-success" : "text-danger")}>{applied.checks.ok ? "The repo's checks pass on the branch." : "The repo's checks fail on the branch: see Send to repo."}</p>}
-              <p className="mt-1.5 text-xs">
-                {applied.pushed?.pr ? (
-                  <a href={applied.pushed.pr} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
-                    Pull request <ExternalLink className="size-3" />
-                  </a>
-                ) : (
-                  (applied.pushed?.note ?? "Not pushed.")
-                )}{" "}
-                {!applied.merged && "Merge it there: the canvas sees the merge by itself."}
-              </p>
-            </>
-          )}
-        </div>
-      ) : "blocked" in plan && !p.manual.length ? (
-        <>
-          <p className="text-muted-foreground text-xs">{plan.blocked}</p>
-          {!p.hasCode && <Instruct {...p} />}
-        </>
-      ) : (
-        <>
-          {applied?.state === "error" && <p className="text-xs text-danger">The last send left it out: {applied.error}</p>}
-          <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
-            <p className="font-medium">Changed on the canvas · not sent</p>
-            <p className="text-muted-foreground mt-0.5 leading-snug">
-              What goes: {[status === "removal" ? "removing it and its uses" : "", p.hasCode ? "the fix" : "", p.manual.length ? `${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : "", "blocked" in plan ? "" : plan.kind === "brief" && status !== "removal" ? plan.label.toLowerCase() : ""].filter(Boolean).join(", ")}. It waits in Send to repo with your other changes; nothing reaches the repo until you send.
-            </p>
-            {!!failing && <p className="mt-1 text-warning">The fix still fails {failing} check{failing > 1 ? "s" : ""} (see Checks): it starts unticked in Send to repo.</p>}
-            <Button variant="outline" size="sm" onClick={openSend} className="mt-2">
-              <Send className="size-3.5" /> Open Send to repo
-            </Button>
-          </div>
-          {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
-          <Button variant="link-quiet" size="inline" onClick={copy} className="text-xs">
-            {copied ? <Check className="size-3" /> : <ClipboardCopy className="size-3" />} Copy a brief instead, for someone else to make the change
-          </Button>
-        </>
-      )}
-    </section>
-  )
+  return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it first (Autofix in Checks, AI fix or the Edit tab); the change then waits in Send to repo." : "Nothing to send: it is as the repo has it." }
 }
 
 /**

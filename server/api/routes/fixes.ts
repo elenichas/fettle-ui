@@ -8,7 +8,11 @@ import { type ManualEdit, draftFromSource, draftPath, manualPath, pageParseError
 import { afterFix, beforeFix, historyOf, moveHistory } from "../../history.ts"
 import { createPageDraft, isPage, pageDraftHash } from "../../page-draft.ts"
 import { root, run, stateDir } from "../../paths.ts"
-import { deviationsToAlign, lintFor, pageComponent, readPolicies, readScan, smallTargets } from "../../project-files.ts"
+import { alignButtonCorners } from "../../autofix/button-corners.ts"
+import { onlyLinesWith, restoreLinesWith } from "../../autofix/only.ts"
+import { nameControl } from "../../autofix/name-control.ts"
+import { bakeEdits, type EditedElement } from "../../autofix/edit-classes.ts"
+import { buttonCornersFor, deviationsToAlign, lintFor, pageComponent, readPolicies, readScan, smallTargets } from "../../project-files.ts"
 import { autofixPrompt, flowReviewPrompt, pagePrompt } from "../../prompts.ts"
 import type { ApiContext, Routes } from "../context.ts"
 import { live, readBody } from "../http.ts"
@@ -137,7 +141,8 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
         const three = alignToFamilies(two.code, deviationsToAlign(p.id, policies))
         const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name), Object.fromEntries(tokens.map((t) => [t.name, t.value])))
         const five = growTargets(four.code, smallTargets(p.id, [body.entry, body.id], four.code), policies)
-        return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes], left: four.left })
+        const six = alignButtonCorners(five.code, buttonCornersFor(p.id, where), policies)
+        return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes, ...six.changes], left: four.left })
       }
       beforeFix(p.id, body.entry)
       if (created && copied) {
@@ -148,6 +153,19 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       const before = fs.readFileSync(file, "utf8")
       const policies = readPolicies(p.id)
       const cssInJs = cfgFile.autofix.styling === "css-in-js"
+      // A name for a control that has none: the one thing asked for, and nothing else. No rule runs with it.
+      const name = (body as unknown as { name?: unknown }).name
+      if (typeof name === "string") {
+        const named = nameControl(before, name)
+        if (!named.changes.length) {
+          if (created) fs.rmSync(file)
+          return send(422, { error: named.why ?? "Nothing to name here." })
+        }
+        fs.writeFileSync(file, named.code)
+        afterFix(p.id, body.entry, "Named a control")
+        live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
+        return send(200, { created, changes: named.changes })
+      }
       const first = cssInJs ? autofixCssInJs(before, scanJson.tokens, p.id) : autofixCode(before, scanJson.tokens, cfgFile.autofix, policies)
       // then, if the theme-alignment policy says so, give inline-styled elements the app's styling for their role
       const second = !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] }
@@ -157,7 +175,20 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name), Object.fromEntries(scanJson.tokens.map((t) => [t.name, t.value]))) : { code: third.code, changes: [], left: [] as string[] }
       // then the controls the live check measured as too small to tap
       const fifth = !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] }
-      const result = { code: fifth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes] }
+      // then the hand-written buttons the Theme counts as off its button shape: the library button's corners
+      const sixth = !cssInJs ? alignButtonCorners(fifth.code, buttonCornersFor(p.id, where), policies) : { code: fifth.code, changes: [] }
+      let result = { code: sixth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes, ...sixth.changes] }
+      // some findings only: of everything the rules would change, only the lines that carry one finding's classes
+      const asked = (body as unknown as { only?: unknown }).only
+      const only = (Array.isArray(asked) ? (asked as unknown[]) : []).map((x) => (Array.isArray(x) ? x.filter((c): c is string => typeof c === "string" && !!c) : [])).filter((x) => x.length)
+      if (only.length) {
+        const kept = onlyLinesWith(before, result.code, only)
+        if (!kept) {
+          if (created) fs.rmSync(file)
+          return send(422, { error: "The rules cannot change this on its own: the fix moves other lines too. Run Autofix from Actions instead: it fixes everything the rules can." })
+        }
+        result = { code: kept, changes: result.changes.filter((c) => only.some((classes) => classes.every((t) => c.detail.includes(t)))) }
+      }
       const broken = result.code !== before ? await parseError(result.code, file) : null
       if (broken) {
         if (created) fs.rmSync(file)
@@ -169,6 +200,70 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       afterFix(p.id, body.entry, "Autofix")
       live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
       return send(200, { created: created && result.code !== before, changes: result.changes, left: fourth.left })
+    },
+    "/bake-edits": async ({ req, server, send }) => {
+      if (req.method !== "POST") return
+      // The Edit tab's changes, written into the component's code by rule (server/autofix/edit-classes.ts): a fix to
+      // the component like any other, so every screen that shows it gets it. No AI. What has no class stays an edit.
+      const body = (await readBody(req)) as unknown as { project?: string; entry?: string; where?: string; title?: string; edits?: ManualEdit[]; elements?: Record<string, EditedElement> }
+      const p = projects.find((x) => x.id === body.project)
+      if (!p || !/^[\w-]+$/.test(body.entry ?? "") || !Array.isArray(body.edits) || !body.elements) return send(400, { error: "unknown project or entry" })
+      const cfg = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "config.json"), "utf8")) as { autofix?: AutofixConfig }
+      const nothing = { baked: 0, edits: body.edits, foreign: [] }
+      // Tailwind classes are what the rules write; any other styling is left to the send
+      if (isPage(p) || !cfg.autofix || cfg.autofix.styling === "css-in-js") return send(200, nothing)
+      const file = draftPath(p.id, body.entry!)
+      const created = !fs.existsSync(file)
+      let before: string
+      try {
+        const where = body.where && /:\d+$/.test(body.where) ? body.where : screenWhere(p, body.entry!)
+        if (created && !where) return send(200, nothing)
+        before = created ? draftFromSource(p, where!, body.title ?? body.entry!) : fs.readFileSync(file, "utf8")
+      } catch {
+        return send(200, nothing)
+      }
+      // the component this code is: what its draft replaces on the canvas
+      const component = /export const parts = \{\s*([A-Z]\w*)/.exec(before)?.[1] ?? ""
+      const tokens = (JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { tokens: Array<{ name: string }> }).tokens.map((t) => t.name)
+      const r = bakeEdits(before, component, body.edits, body.elements, { tokens, typeSteps: cfg.autofix.typeSteps ?? {} })
+      if (!r.baked || r.code === before) return send(200, { baked: 0, edits: body.edits, foreign: r.foreign })
+      if (await parseError(r.code, file)) return send(200, { baked: 0, edits: body.edits, foreign: r.foreign })
+      beforeFix(p.id, body.entry!)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, r.code)
+      afterFix(p.id, body.entry!, "Edit")
+      live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
+      return send(200, { baked: r.baked, edits: r.remaining, foreign: r.foreign })
+    },
+    "/revert-fix": async ({ req, server, send }) => {
+      if (req.method !== "POST") return
+      // Takes back what a fix did for some findings only: their lines go back to the source's. The rest of the fix stays.
+      const body = await readBody(req)
+      const p = projects.find((x) => x.id === body.project)
+      if (!p || !/^[\w-]+$/.test(body.entry ?? "")) return send(400, { error: "unknown project or entry" })
+      const asked = (body as unknown as { only?: unknown }).only
+      const only = (Array.isArray(asked) ? (asked as unknown[]) : []).map((x) => (Array.isArray(x) ? x.filter((c): c is string => typeof c === "string" && !!c) : [])).filter((x) => x.length)
+      const file = draftPath(p.id, body.entry)
+      if (isPage(p) || !only.length || !fs.existsSync(file)) return send(400, { error: "There is no fix here to take back." })
+      let original: string
+      try {
+        const where = body.where && /:\d+$/.test(body.where) ? body.where : screenWhere(p, body.entry)
+        if (!where) return send(400, { error: "The source of this fix cannot be found." })
+        original = draftFromSource(p, where, body.title ?? body.entry)
+      } catch (e) {
+        return send(400, { error: String((e as Error).message) })
+      }
+      const fixed = fs.readFileSync(file, "utf8")
+      const next = restoreLinesWith(original, fixed, only)
+      if (next === null) return send(422, { error: "This one cannot be taken back on its own: the fix added or removed lines. Go back to an earlier version in Actions (History), or discard the fix." })
+      if (next === fixed) return send(200, { reverted: false, left: true })
+      beforeFix(p.id, body.entry)
+      // nothing of the fix is left: there is no fix
+      if (next === original) fs.rmSync(file)
+      else fs.writeFileSync(file, next)
+      afterFix(p.id, body.entry, "Reverted one fix")
+      live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
+      return send(200, { reverted: true, left: next !== original })
     },
     "/flow-review": async ({ req, url, send }) => {
       // AI review of the flows' logic (Map and User flows): suggestions only, labelled as AI, saved per project

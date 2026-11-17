@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 // @ts-expect-error: a plain .mjs script, with no types
 import { driftOf, shapesOf, themeOf, toPx } from "../../../scripts/theme.mjs"
-import { withThemeDrift } from "../canvases/components/pages"
+import { driftNotes, withThemeDrift } from "../canvases/components/pages"
 import { issueOf } from "./issues"
 import { planThemeAlign, usedIn } from "./theme-align"
 import { tokenOf } from "./theme-focus"
@@ -186,11 +186,31 @@ describe("who breaks the theme, and which token", () => {
         { id: "b", title: "Footer", count: 2 },
         { id: "a", title: "Header", count: 1 },
       ],
+      screens: [],
       unplaced: [],
       files: [{ file: "z.tsx", count: 1 }],
     })
+    // a value typed in a screen's own file is that screen's, not a component's; a component in that file keeps its own
+    const withScreen = [...entries, { id: "screen-done", title: "/done", pageFile: "s.tsx" }, { id: "row", title: "Row", where: "s.tsx:30" }]
+    const r = usedIn(["s.tsx:18", "s.tsx:35", "x.tsx:12"], withScreen, [{ name: "Done", file: "s.tsx", line: 8 }])
+    expect(r.screens).toEqual([{ id: "screen-done", title: "/done", count: 1 }])
+    expect(r.components.map((c) => c.id).sort()).toEqual(["a", "row"])
+    expect(r.unplaced).toEqual([])
     // a component of the repo the canvas does not show yet is named, so it can be put on the canvas
     expect(usedIn(["z.tsx:9"], entries, [{ name: "Panel", file: "z.tsx", line: 4 }]).unplaced).toEqual([{ name: "Panel", file: "z.tsx", line: 4, count: 1 }])
+  })
+  it("shows a deviation on the component or screen that has it, with only its places there", () => {
+    const drift = [{ level: "warn" as const, check: "theme-type-sizes", text: "Text sizes off the scale", items: [{ value: "text-[10px]", count: 3, files: ["s.tsx", "c.tsx"], at: ["s.tsx:18", "c.tsx:5", "c.tsx:40"], to: "text-xs" }] }]
+    const components = [{ file: "c.tsx", line: 3 }, { file: "c.tsx", line: 30 }]
+    // a screen: what is in its own file
+    const onScreen = driftNotes(drift, components, undefined, ["s.tsx"])
+    expect(onScreen).toHaveLength(1)
+    expect(onScreen[0]).toMatchObject({ check: "theme-type-sizes", where: "s.tsx:18", items: [{ value: "text-[10px]", count: 1, at: ["s.tsx:18"], files: ["s.tsx"] }] })
+    expect(onScreen[0].text).toContain("text-xs")
+    // a component: from its line to the next component's in the file
+    expect(driftNotes(drift, components, "c.tsx:3", undefined)[0].items![0].at).toEqual(["c.tsx:5"])
+    // fixed on the canvas from the theme: gone from the component too
+    expect(driftNotes(drift, components, "c.tsx:3", undefined, new Map([["theme-type-sizes", new Set(["text-[10px]"])]]))).toEqual([])
   })
   it("names the theme token a fix writes", () => {
     expect(tokenOf("theme-radii", "rounded-t-3xl")).toBe("rounded-3xl")

@@ -20,8 +20,6 @@ import {
   ArrowDown,
   ArrowRight,
   ChevronRight,
-  CircleCheck,
-  CircleX,
   Component as ComponentIcon,
   Eye,
   EyeOff,
@@ -100,7 +98,11 @@ function useSwatches(project: Project) {
     const tokens = new Map(project.scan.tokens.map((t) => [t.name, t.value]))
     // the theme's own variables (what the frames are given), for tokens that point at them
     for (const [k, v] of Object.entries(project.manifest.themes[0]?.vars ?? {})) if (!tokens.has(k)) tokens.set(k, v)
-    const list = (names: string[] = []) => themeColours(names, tokens, toHex)
+    // every colour the theme has, for every role: the ones the code already uses for that role first (they are the
+    // likely choice), then the rest. A colour the app never used yet (an accent) is still the theme's, and must be
+    // on offer, or the only way to use it would be to type it by hand.
+    const every = project.scan.tokens.map((t) => t.name).filter((n) => !/^(radius|font|shadow|spacing|breakpoint|ease|animate|text|leading|tracking|z)(-|$)/.test(n))
+    const list = (names: string[] = []) => themeColours([...names, ...every.filter((n) => !names.includes(n))], tokens, toHex).filter((c) => c.hex)
     return { text: list(cfg?.text), surface: list(cfg?.surface), border: list(cfg?.border), type: cfg?.typeScale ?? [12, 14, 15, 17, 22, 26, 38], radius: cfg?.radius ?? [8, 12, 16, 24] }
   }, [project, cfg])
 }
@@ -294,7 +296,7 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
 /* ── the tab ── */
 
 export function EditorTab(p: Props) {
-  const { project, a11y, manual, picked } = p
+  const { project, manual, picked } = p
   const sw = useSwatches(project)
   // undo: each change is a step back; a run of changes to the same thing (scrubbing, the colour picker) is one step
   const past = useRef<ManualEdit[][]>([])
@@ -323,20 +325,25 @@ export function EditorTab(p: Props) {
     return () => window.removeEventListener("keydown", onKey)
   })
 
-  const set = (styles: Record<string, string | null>) => picked && commit(applyEdit(manual, { selector: picked.selector, label: picked.label, styles }), `${picked.selector}|${Object.keys(styles).join(",")}`)
+  // several selected (Shift-click on the canvas): a change to its look goes to every one of them, as one step to undo
+  const targets = picked ? [{ selector: picked.selector, label: picked.label }, ...(picked.also ?? [])] : []
+  const set = (styles: Record<string, string | null>) =>
+    picked && commit(targets.reduce((m, t) => applyEdit(m, { selector: t.selector, label: t.label, styles }), manual), `${targets.map((t) => t.selector).join("+")}|${Object.keys(styles).join(",")}`)
   const setText = (text: string | null) => picked && commit(applyEdit(manual, { selector: picked.selector, label: picked.label, text }))
   const own = picked ? manual.find((m) => m.selector === picked.selector) : undefined
 
   return (
     <div className="text-xs">
-      <div className="flex items-start gap-1 border-b px-3 pt-1 pb-2.5">
-        <div className="min-w-0 flex-1">
-          <EditChecks a11y={a11y} edits={manual.length} hasCode={p.hasCode} openDetails={p.openChecks} />
-        </div>
-        <Button variant="quiet" size="icon-xs" onClick={undo} disabled={!past.current.length} className={cn("rounded-xs", "mt-2")} tooltip="Undo (⌘Z)" aria-label="Undo">
+      <div className="flex items-center justify-end gap-1 border-b px-3 py-1">
+        <Button variant="quiet" size="icon-xs" onClick={undo} disabled={!past.current.length} className="rounded-xs" tooltip="Undo (⌘Z)" aria-label="Undo">
           <Undo2 className="size-3.5" />
         </Button>
       </div>
+      {!!picked?.also?.length && (
+        <p className="border-b bg-selection/10 px-3 py-1.5 text-xs leading-snug">
+          <b className="font-semibold">{picked.also.length + 1} layers selected.</b> <span className="text-muted-foreground">Colour, size and other changes apply to all of them; the fields show the first. Shift-click one to take it out, click anywhere to start over.</span>
+        </p>
+      )}
       {!picked ? (
         <p className="text-muted-foreground flex items-center gap-2 p-4 text-xs">
           <LoaderCircle className="size-3.5 animate-spin" /> Selecting the component…
@@ -577,68 +584,6 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
         ) : null}
       </Section>
     </>
-  )
-}
-
-/**
- * What the edits did to the checks: the edit layer is checked like any version, and compared with the original.
- * New failures are the edits' doing; failures gone are what they fixed.
- */
-function EditChecks({ a11y, edits, hasCode, openDetails }: { a11y?: FrameA11y; edits: number; hasCode: boolean; openDetails: () => void }) {
-  const diff = useMemo(() => {
-    const fails = (r?: FrameA11y["current"]) => new Map((r?.findings ?? []).filter((f) => f.level === "fail").map((f) => [`${f.check}|${f.what}`, f]))
-    const before = fails(a11y?.current)
-    const after = fails(a11y?.draft)
-    return {
-      caused: [...after].filter(([k]) => !before.has(k)).map(([, f]) => f),
-      fixed: [...before].filter(([k]) => !after.has(k)).map(([, f]) => f),
-      failing: after.size,
-    }
-  }, [a11y?.current, a11y?.draft])
-  if (!a11y?.draft)
-    return (
-      <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-xs">
-        <LoaderCircle className="size-3.5 animate-spin" /> Checking the edit layer…
-      </p>
-    )
-  return (
-    <div className="mt-2 space-y-1.5 text-xs">
-      <button onClick={openDetails} className={cn("flex w-full items-center gap-1.5 rounded-xs px-2 py-1 text-left font-medium", diff.failing ? "bg-danger/10 text-danger" : "bg-success/10 text-success")} title="See every check">
-        {diff.failing ? <CircleX className="size-3.5" /> : <CircleCheck className="size-3.5" />}
-        {diff.failing ? `${diff.failing} failing check${diff.failing > 1 ? "s" : ""}` : "Passes the checks"}
-        {!!edits && <span className="text-muted-foreground ml-auto font-normal">{hasCode ? "drafted fix + your edits" : "with your edits"}</span>}
-      </button>
-      {!!diff.caused.length && (
-        <div>
-          <p className="font-semibold text-danger">{hasCode ? "Failing now, not in the original" : "Your edits broke"}</p>
-          <ul className="mt-0.5 space-y-0.5">
-            {diff.caused.slice(0, 5).map((f) => (
-              <li key={`${f.check}|${f.what}`} className="flex gap-1.5">
-                <CircleX className="mt-0.5 size-3 shrink-0 text-danger" />
-                <span>
-                  {f.check} {f.value} on {f.what}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {!!diff.fixed.length && (
-        <div>
-          <p className="font-semibold text-success">{hasCode ? "Fixed since the original" : "Your edits fixed"}</p>
-          <ul className="mt-0.5 space-y-0.5">
-            {diff.fixed.slice(0, 5).map((f) => (
-              <li key={`${f.check}|${f.what}`} className="flex gap-1.5">
-                <CircleCheck className="mt-0.5 size-3 shrink-0 text-success" />
-                <span>
-                  {f.check} on {f.what}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
   )
 }
 

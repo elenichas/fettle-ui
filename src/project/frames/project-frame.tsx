@@ -298,7 +298,9 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
                       project={project}
                       entry={entry}
                       draft={v === "draft"}
-                      fixes={entry.inApp ? fixes : undefined}
+                      // a fix to a component shows wherever the component is drawn: on the screens of the app, and
+                      // in any other component's sample that holds it. Its own fix is the Fix frame's, not the Original's.
+                      fixes={(entry.inApp ? fixes : fixes?.filter((k) => !k.startsWith("screen-")))?.filter((k) => v === "draft" || k !== draftKey(entry.id))}
                       plan={plan}
                       merges={compare && v === "current" ? undefined : merges?.key || undefined}
                       mergeView={merges?.view}
@@ -320,7 +322,8 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
                         if (v === kind) onRendered()
                       }}
                       onLayout={(m) => setLayout((x) => ({ ...x, [v]: { ...x[v], [f.vp?.label ?? "Frame"]: m } }))}
-                      onSwapped={v === kind ? setNotShown : undefined}
+                      // (which fixes it could not take is only a question for the running app: a sample draws one component)
+                      onSwapped={v === kind && entry.inApp ? setNotShown : undefined}
                       onUnseen={() => onA11y(entry.id, { unseen: true })}
                     />
                   ))}

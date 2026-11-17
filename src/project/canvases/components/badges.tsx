@@ -39,7 +39,7 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
     case "applying":
       return purple("Sending", "Being written onto the branch you are sending.")
     case "apply-failed":
-      return purple("Not sent", "The last send left it out: Actions says why. Send it again.")
+      return purple("Not sent", "The last send left it out: its panel says why. Send it again.")
     case "in-branch":
       return purple("Sent", "On a branch you sent. Merge its pull request; the canvas notices the merge.")
     case "merged":

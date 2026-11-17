@@ -5,8 +5,8 @@ One path for every component, whichever canvas you start from.
 | Step | Where | What happens |
 |---|---|---|
 | 1. Find | **Audit**, or **Components** with *Show: Needs a fix* | The Audit groups the same problem across components. *Show* (Components toolbar) lists the components at one stage. |
-| 2. Fix | Actions, step 1 | **Autofix** runs the project's fix policies (no AI, can be undone). **AI fix** is for what needs judgment. To change it yourself, use the **Edit** tab (below). The component is now **Changed**: the repo is unchanged. |
-| 3. Compare | Actions, step 2 | Tick *Compare with the original*, as often as you like. Checks re-run on the fix. It is a view, not a step. |
+| 2. Fix | **Checks**, on the finding | **Autofix** on a finding fixes that one by the project's fix policies (no AI); **Autofix all** fixes its group. The list stays as it is: what was fixed moves to **Fixed**, where **Revert** takes one fix back. **AI fix** (its own tab) is for what needs judgment. To change it yourself, use the **Edit** tab (below). The component is now **Changed**: the repo is unchanged. |
+| 3. Undo, redo | The panel's header | Every fix is a version: the two arrows step back and forth between them, from any tab. |
 | 4. Send | **Send to repo** (toolbar) | Every change waits there, with a line each: tick what goes, name the branch, send. One branch, one pull request (below). The component is **Sent**. |
 | 5. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
 
@@ -14,12 +14,14 @@ A component is in one of four places: as the repo has it, **Changed** on the can
 in main once that is merged. There is no separate approval: making a change is the choice, and Send to repo is where
 you decide what goes.
 
-## The component's panel: Checks, Actions, Edit
+## The component's panel: Checks, AI fix, Edit
 
 Click a component and its panel opens with three tabs:
 
-- **Checks**: what the canvas found.
-- **Actions**: the fixes (Autofix, AI fix), comparing with the original, and where the change stands with the repo.
+- **Checks**: what the canvas found, each finding with its fix. Point at a finding to mark what it is about on the
+  canvas, in red.
+- **AI fix**: Claude, for what the rules cannot fix: say what it should do, or leave it to the findings. Also written
+  instructions for what has no file to draft, and promoting a component to the library.
 - **Edit**: change it visually, and measure it. Opening the tab selects the component itself; its frame shows the
   edit layer (a magenta border). The tab is laid out like a design tool's design panel: the layer path (select any
   element holding the selection), *Position and size* (X, Y, W, H, rotation, scale, corner radius), *Auto layout*
@@ -35,6 +37,32 @@ Edits are visual on the canvas: nothing in the Edit tab changes the code until y
 them. They are kept with the project (`drafts/<component>.manual.json`) and wait in **Send to repo**; when you send,
 Claude writes them into the component's code (with its fix, when it has one). They also go out with the decisions
 (the export and the agent brief).
+
+## A screen or a component: how far a fix reaches
+
+Every finding is fixed where its code is written, and the canvas says which of two it is:
+
+- **Component** (`Component · 2 screens`): the code is inside a shared component. A fix changes it on every screen
+  that shows it; the panel names them.
+- **This screen only**: the code is typed in the screen's own file, outside any component (a one-off text size, a
+  border added to one use of a card). A fix changes that screen and nothing else.
+
+The same words show under the title in the panel, in the theme's *Used in* list (two groups: in a component, written
+on a screen) and on each row of Send to repo. Autofix and AI fix work on both.
+
+How a fix travels is the same whichever tool made it (Autofix, AI fix, the Edit tab, or several of them):
+
+| Fixed on | Reaches | Asks first |
+|---|---|---|
+| The Theme | Every component and screen that breaks the theme in that way | No |
+| A component | Every screen that shows it, and every other component's sample that holds it, on the canvas at once | No |
+| A screen | That screen. When a component draws what you changed, it asks *Update Notice too?*: *Update Notice* (every screen showing it changes; the question names them) or *Only this screen* | Yes |
+
+A change made in the Edit tab becomes part of the component's code as soon as a class says the same thing: a theme
+colour, a weight, a text size on the scale. Three samples of one component are one line of code, so changing one
+changes all three. What has no class (a custom colour, moving or resizing by dragging, new words) stays a visual
+edit, written in by Claude when you send. In Checks, a finding that another component draws says so (*in Notice*),
+with a link to it.
 
 ## Send to repo
 
@@ -58,7 +86,7 @@ Each line says whether Claude writes it (**AI**) or the canvas writes it in as i
    every change and what the checks said.
 
 The panel follows it as it runs and keeps earlier sends under *Sent before*, with their pull requests and whether
-they are merged. A component that was sent shows its branch and pull request in its Actions tab.
+they are merged. Where each send went (its branch and pull request) is listed in Send to repo.
 
 ## When sending needs AI, and when it does not
 
@@ -71,8 +99,7 @@ Send to repo says which for each change before you send.
   it a variant, promote it to the library), or it carries visual edits. Claude Code writes it, and the panel gives
   the reason.
 
-Without the Claude Code CLI the first kind still works end to end, and the second cannot be ticked: its Actions tab
-offers *Copy a brief instead*, and visual edits go out with the decisions.
+Without the Claude Code CLI the first kind still works end to end, and the second cannot be ticked; visual edits go out with the decisions.
 
 ## What the rules act on
 

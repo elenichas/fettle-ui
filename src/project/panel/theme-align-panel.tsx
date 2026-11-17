@@ -5,8 +5,11 @@
  * project's policies, on a separate branch of the app's repo; main is untouched until it is merged. No AI.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowUpRight, Check, ChevronRight, Crosshair, Undo2, Wand2 } from "lucide-react"
+import { ArrowUpRight, Check, ChevronRight, Undo2, Wand2 } from "lucide-react"
 import type { Project } from "@/projects"
+import type { Entry } from "../model/types"
+import { scopeOf } from "../fixes/scope"
+import { ROUTE } from "../fixes/issues"
 import { cn } from "@/lib/utils"
 import { chosen } from "../fixes/policies"
 import { usePolicies } from "./policies-panel"
@@ -14,7 +17,8 @@ import { openSend } from "../model/outbox"
 import { useWorkspace, workspaceApi, workspaceOf, type WorkspaceChange } from "../model/workspace"
 import { closest, colourIn, hueName, rgbOf } from "../fixes/colour"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote, type SwapOp } from "../fixes/theme-align"
-import { componentPages } from "../canvases/components/pages"
+import { componentPages, themeDriftNow } from "../canvases/components/pages"
+import { useDraftCodes } from "../model/draft-codes"
 import { PART, focusTheme, openEntryOnCanvas, placeOnCanvas, tokenOf, type ThemeFocus } from "../fixes/theme-focus"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -38,7 +42,10 @@ export function AutofixTheme({ project, only, label = "Autofix" }: { project: Pr
   const id = project.manifest.id
   const { choices } = usePolicies(id)
   const ws = useWorkspace(id)
-  const drift = ((project.scan as unknown as { themeDrift?: DriftNote[] }).themeDrift ?? []) as DriftNote[]
+  // what is still open: a value a component's or a screen's fix already took care of is not the Theme's to fix again
+  const fixCodes = useDraftCodes(id)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const drift = useMemo(() => themeDriftNow(project) as DriftNote[], [project, fixCodes])
   const checks = (only ?? drift.map((n) => n.check ?? "")).filter((c) => PART[c])
   const plans = useMemo(() => checks.map((check) => ({ check, plan: planThemeAlign(drift, (p) => chosen(choices, p), [check]) })).filter((x) => x.plan.uses), [drift, choices, checks.join()])
   const done = ws.changes.filter((c) => c.check && checks.includes(c.check))
@@ -69,17 +76,14 @@ export function AutofixTheme({ project, only, label = "Autofix" }: { project: Pr
   return (
     <span className="contents">
       {todo.length > 0 && (
-        <Button variant="outline" size="compact" onClick={fix} disabled={busy} title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it (Send to repo).">
-          <Wand2 className="size-3.5" /> {busy ? "Fixing…" : label}
+        <Button variant="ghost" size="xs" onClick={fix} disabled={busy} className={ROUTE.autofix.className} title="Changes them to the theme's values on the canvas, now. Nothing goes to the repo until you send it (Send to repo).">
+          <Wand2 className="size-3" /> {busy ? "Fixing…" : label}
         </Button>
       )}
       {done.length > 0 && !todo.length && (
-        <span className="flex items-center gap-1.5 text-xs text-success">
-          <Check className="size-3.5" /> Fixed on the canvas: {fixed} place{fixed === 1 ? "" : "s"}
-          <Button variant="link-quiet" size="inline" onClick={undo} disabled={busy} className="ml-1">
-            <Undo2 className="size-3" /> Undo
-          </Button>
-        </span>
+        <Button variant="quiet" size="xs" onClick={undo} disabled={busy} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" title={`Take back what Autofix changed here: ${fixed} place${fixed === 1 ? "" : "s"} go back to what the repo has`}>
+          <Undo2 className="size-3" /> Undo
+        </Button>
       )}
       {err && <span className="basis-full text-xs text-danger">{err}</span>}
     </span>
@@ -127,7 +131,7 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
   const total = parts.reduce((n, p) => n + places(p.items!), 0)
   const plan = useMemo(() => planThemeAlign(parts, (p) => chosen(choices, p)), [parts, choices])
   const ws = useWorkspace(project.manifest.id)
-  const fixedHere = ws.changes.filter((c) => c.check && PART[c.check]).reduce((n, c) => n + c.swapped, 0)
+  const fixedHere = ws.changes.filter((c) => c.check && PART[c.check.split(":")[0]]).reduce((n, c) => n + c.swapped, 0)
   const entries = useMemo(
     () => componentPages(project, []).flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => e.id !== "themes" && !e.id.startsWith("buttons~")),
     [project],
@@ -146,33 +150,40 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
   }
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border p-3">
+      <section className="space-y-1 rounded-lg border p-3">
         {remaining ? (
           <p className="text-ui leading-snug">
             <b className="text-xl font-semibold tabular-nums text-danger">{remaining}</b> place{remaining === 1 ? "" : "s"} in the code {fixedHere ? "still " : ""}break{remaining === 1 ? "s" : ""} the theme{fixedHere ? "" : <>, in <b>{parts.length}</b> of its parts</>}.
           </p>
         ) : (
-          <p className="flex items-center gap-1.5 text-ui font-medium text-success">
-            <Check className="size-4" /> Nothing on the canvas breaks the theme now.
+          <p className="flex items-center gap-1.5 text-ui leading-snug font-medium text-success">
+            <Check className="size-4 shrink-0" /> Nothing on the canvas breaks the theme now.
           </p>
         )}
-        {!fixedHere && (
-          <p className="text-muted-foreground mt-1 text-xs">
-            Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
-          </p>
-        )}
-        {fixedHere > 0 && (
-          <p className="mt-1.5 text-xs text-success">
-            <b className="tabular-nums">{fixedHere}</b> fixed on the canvas, not in the repo yet.{" "}
-            <Button variant="link" size="inline" onClick={openSend}>
-              Send them with Send to repo
-            </Button>{" "}
-            when you are ready.
-          </p>
-        )}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <AutofixTheme project={project} label="Autofix all" />
-          {settle?.(parts.map((p) => p.text))}
+        <p className="text-muted-foreground text-xs leading-snug">
+          {fixedHere ? (
+            <>
+              <b className="text-foreground tabular-nums">{fixedHere}</b> place{fixedHere === 1 ? "" : "s"} fixed on the canvas, not in the repo yet.
+            </>
+          ) : !remaining ? (
+            "What was open is fixed where it is written, on its components and screens. Nothing is in the repo until you send."
+          ) : (
+            <>
+              Autofix can align <b className="text-foreground tabular-nums">{plan.uses}</b> by rules; <b className="text-foreground tabular-nums">{total - plan.uses}</b> need your choice. Open a part to see it on the theme.
+            </>
+          )}
+        </p>
+        {/* one row: where the fixes go (left), what can be done here (right) */}
+        <div className="flex flex-wrap items-center gap-2 pt-2">
+          {fixedHere > 0 && (
+            <Button variant="link" size="inline" onClick={openSend} className="text-xs">
+              Open Send to repo
+            </Button>
+          )}
+          <span className="ml-auto flex items-center gap-2">
+            {remaining > 0 && settle?.(parts.filter((p) => left(p) > 0).map((p) => p.text))}
+            <AutofixTheme project={project} label="Autofix all" />
+          </span>
         </div>
       </section>
       {ordered.map((p) => (
@@ -182,7 +193,7 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
   )
 }
 
-function Part({ note, open, onToggle, entries, project, settle }: { note: DriftNote; open: boolean; onToggle: () => void; entries: Array<{ id: string; title: string; where?: string }>; project: Project; settle?: (texts: string[]) => ReactNode }) {
+function Part({ note, open, onToggle, entries, project, settle }: { note: DriftNote; open: boolean; onToggle: () => void; entries: Entry[]; project: Project; settle?: (texts: string[]) => ReactNode }) {
   const check = note.check!
   const part = PART[check]
   const items = note.items!
@@ -222,10 +233,6 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
       </button>
       {open && (
         <div className="border-t">
-          <p className="text-muted-foreground flex items-center gap-1.5 px-3 pt-2 text-xs">
-            <Crosshair className={cn("size-3.5", clean ? "text-success" : "text-danger")} />
-            {clean ? "Its tokens are marked green on the theme: every place now uses them, on the canvas." : done ? "Red on the theme: still open. Green: fixed on the canvas." : "Marked in red on the theme. Pick a value to see its token and who uses it."}
-          </p>
           <ul className="divide-y">
             {shown.map((it, i) => (
               <ValueRow key={`${it.value}${i}`} item={it} check={check} items={items} project={project} fix={fixOf(fixed, it)} done={isDone(fixed, it)} open={row === i} onPick={() => pick(i)} entries={entries} />
@@ -236,9 +243,9 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
               {all ? "Show fewer" : `Show ${items.length - 10} more`}
             </button>
           )}
-          <div className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2">
-            <AutofixTheme project={project} only={[check]} label={`Autofix ${part.title.toLowerCase()}`} />
-            {settle?.([note.text])}
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
+            {!clean && settle?.([note.text])}
+            <AutofixTheme project={project} only={[check]} label={items.length > 1 ? "Autofix all" : "Autofix"} />
           </div>
         </div>
       )}
@@ -246,9 +253,9 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
   )
 }
 
-function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, project }: { item: DriftItem; open: boolean; onPick: () => void; entries: Array<{ id: string; title: string; where?: string }>; /** fixed on the canvas */ done?: boolean; fix?: WorkspaceChange; check: string; items: DriftItem[]; project: Project }) {
+function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, project }: { item: DriftItem; open: boolean; onPick: () => void; entries: Entry[]; /** fixed on the canvas */ done?: boolean; fix?: WorkspaceChange; check: string; items: DriftItem[]; project: Project }) {
   const known = (project.scan as unknown as { components?: Array<{ name: string; file: string; line: number }> }).components
-  const used = useMemo(() => (open ? usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries, known) : null), [open, it, entries, known])
+  const used = useMemo(() => usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries, known), [it, entries, known])
   // what a person chose for it on the canvas (another theme colour, or one added to the theme)
   const swappedTo = fix?.ops.flatMap((o) => (o.op === "swap-classes" ? o.swaps : [])).find((w) => w.from === it.value)?.to
   return (
@@ -278,7 +285,7 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
           )}
         </span>
       </button>
-      {open && used && (
+      {(!done || open) && (
         <div className="space-y-1.5 px-3 pb-2.5">
           {!it.to && !done && <p className="text-xs text-warning">{it.why}</p>}
           {it.halfway && (
@@ -288,15 +295,45 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
           )}
           {it.label && <p className="text-muted-foreground text-xs">Its corners are <code className={code}>{it.value}</code>.</p>}
           {check === "theme-colours" && colourIn(it.value) && <ColourChoice project={project} item={it} items={items} fix={fix} />}
-          <p className="text-muted-foreground text-xs">Used in</p>
+          {used.components.length > 0 && (
+            <>
+              <p className="text-muted-foreground text-xs">
+                In a component: <span className="text-foreground">a fix changes every screen that shows it</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {used.components.map((c) => {
+                  const e = entries.find((x) => x.id === c.id)
+                  const on = e ? (scopeOf(project, e)?.screens ?? []) : []
+                  return (
+                    <Button variant="link" size="inline" className="text-xs underline underline-offset-2" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Go to ${c.title} on the canvas${on.length ? `. Shown on ${on.join(", ")}` : ""}`}>
+                      {c.title}
+                      <span className="text-muted-foreground tabular-nums">×{c.count}</span>
+                      {on.length > 0 && <span className="text-muted-foreground">· {on.length} screen{on.length === 1 ? "" : "s"}</span>}
+                      <ArrowUpRight className="text-muted-foreground size-3" />
+                    </Button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+          {used.screens.length > 0 && (
+            <>
+              <p className="text-muted-foreground text-xs">
+                Written on a screen: <span className="text-foreground">a fix changes that screen only</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {used.screens.map((c) => (
+                  <Button variant="link" size="inline" className="text-xs underline underline-offset-2" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Go to the ${c.title} screen on the canvas`}>
+                    {c.title}
+                    <span className="text-muted-foreground tabular-nums">×{c.count}</span>
+                    <ArrowUpRight className="text-muted-foreground size-3" />
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+          {used.unplaced.length + used.files.length > 0 && <p className="text-muted-foreground text-xs">Not on the canvas</p>}
           <div className="flex flex-wrap gap-1.5">
-            {used.components.map((c) => (
-              <Button variant="outline" size="xs" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Fly to ${c.title} on the canvas`}>
-                {c.title}
-                <span className="text-muted-foreground tabular-nums">×{c.count}</span>
-                <ArrowUpRight className="text-muted-foreground size-3" />
-              </Button>
-            ))}
             {used.unplaced.map((c) => (
               <Button variant="outline" size="xs" key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="border-dashed" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
                 {c.name}

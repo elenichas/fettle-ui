@@ -28,7 +28,7 @@ checked). While a component is changed, red, blue and green describe the change,
 |---|---|
 | **Changed** | Changed on the canvas: a fix (Autofix, AI fix), your edits in the Edit tab, or a decision. It waits in **Send to repo**; the repo does not have it yet. |
 | **Sending** | It is being written onto the branch you are sending: as it is when it only changes the component's own code (no AI), by Claude otherwise. |
-| **Not sent** | The last send left it out (the reason is in its Actions tab). Send it again. |
+| **Not sent** | The last send left it out (the reason is at the top of its panel). Send it again. |
 | **Sent** | On a branch you sent. Merge its pull request; the canvas notices the merge. |
 | **Merged** | Main has the fix; the canvas is rescanning. It turns green once main passes. |
 | **dark → sulphur** (outlined) | A merge made on the canvas: what went → what it went into. Two values of a component (its Variants tab), or two duplicate components (**Line → Row**). Shows next to **Changed** until it is sent. |

@@ -33,6 +33,8 @@ import type { CanvasId } from "../../shell/canvas-switch"
 import { buttonGroups, groupId, isGroup, useConsolidation } from "../../fixes/consolidate"
 import { ConsolidatePanel } from "../../panel/consolidate-panel"
 import { useWorkspace } from "../../model/workspace"
+import { scopeOf } from "../../fixes/scope"
+import { draftCodes, useDraftCodes } from "../../model/draft-codes"
 import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type ToPlace } from "../../fixes/theme-focus"
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, useSidebarOpen } from "../../shell/chrome"
@@ -93,7 +95,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const placements = usePlacements(manifest.id)
   // what was fixed on the canvas is not open any more (workspace.ts)
   const workspace = useWorkspace(manifest.id)
-  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list, workspace])
+  // nor is what a component's or a screen's fix no longer has (draft-codes.ts): the Theme counts those too
+  const fixCodes = useDraftCodes(manifest.id)
+  const pages: Page[] = useMemo(() => componentPages(project, placements.list), [project, placements.list, workspace, fixCodes])
   const pageOf = (id: string) => pages.find((p) => p.sections.some((s) => s.entries.some((e) => e.id === id)))
   const [pageId, setPageId] = useState(() => (focusEntry && pageOf(focusEntry)?.id) || routePage || pages[0].id)
   /** An entry to select and zoom to once its page is on screen. */
@@ -164,7 +168,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 
   const [versions, setVersions] = useState<Record<string, string>>({})
   const refreshDrafts = useCallback(
-    () => Promise.all([listDrafts(manifest.id).then((d) => setDrafts(new Set(d))), draftVersions(manifest.id).then(setVersions)]),
+    () => Promise.all([listDrafts(manifest.id).then((d) => setDrafts(new Set(d))), draftVersions(manifest.id).then(setVersions), draftCodes.load(manifest.id)]),
     [manifest.id],
   )
   // any fix that rewrites a draft (AI fix finishing, undo, redo) can change its version
@@ -383,13 +387,14 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       if (d?.status && ["merge", "variant", "deprecate"].includes(d.status)) decisions.set(e.id, null)
       await refreshDrafts()
     }
-    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, change: { ...base, kind: "edits", edits: true }, on: true, discard } : null
+    const scope = scopeOf(project, e)?.short
+    if ("blocked" in plan) return n ? { key: k, title: e.title, group: "edits", what: editLine, scope, change: { ...base, kind: "edits", edits: true }, on: true, discard } : null
     const change = { ...base, kind: plan.kind, brief: plan.brief, removes: plan.removes, ...(n ? { edits: true } : {}) }
-    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), change, on: true, discard }
-    const file = e.where?.split(":")[0]
+    if (plan.kind === "brief") return { key: k, title: e.title, group: "decisions", what: [plan.label, d?.note, n ? `with ${editLine}` : ""].filter(Boolean).join(" · "), scope, change, on: true, discard }
+    const file = e.where?.split(":")[0] ?? e.pageFile
     const failing = a11y[e.id]?.draft?.issues ?? 0
     const what = [plan.kind === "new" ? "New library component" : `Fix${file ? ` in ${file}` : ""}`, n ? `with ${editLine}` : ""].filter(Boolean).join(" · ")
-    return { key: k, title: e.title, group: "fixes", what, change, on: !failing, failing, discard }
+    return { key: k, title: e.title, group: "fixes", what, scope, change, on: !failing, failing, discard }
   }
   useEffect(() => writeLocal(`${key}:theme`, themeId), [key, themeId])
   useEffect(() => writeLocal(`${key}:viewport`, viewport), [key, viewport])
@@ -747,7 +752,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     offset={moves.offsets[e.id]}
                     onDrag={(ev) => startDrag(ev, view.get().z, moves.offsets[e.id], (o) => moves.set(e.id, o), moves.commit)}
                     overlap={overlapping.get(e.id)?.map(entryTitle)}
-                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
+                    actions={selection[selection.length - 1] === e.id && !isGroup(e.id) ? <CanvasActions {...{ project, entry: e, selection, decisions, hasFix: hasFix(e.id), showOriginal, setShowOriginal, setSelected, setPanelTab, setTab: setFixTab, placements, pages, inReview: page.kind === "review", version: versions[draftKey(e.id)], failing: drafts.has(draftKey(e.id)) ? (a11y[e.id]?.draft?.issues ?? 0) : 0 }} /> : undefined}
                     onFocus={() => fit([e.id])}
                     onA11y={onA11y}
                     onResponsive={onResponsive}
@@ -909,7 +914,7 @@ function ToolHint({ onExit }: { onExit: () => void }) {
     <div className="left-chrome right-panel pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden">
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
-        <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select · drag it to move, corners to resize · double-click text · Alt: distances</span>
+        <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select, Shift-click to select several · drag it to move, corners to resize · double-click text · Alt: distances</span>
         <Button variant="outline" size="xs" onClick={onExit} className="rounded-full">
           Done
         </Button>

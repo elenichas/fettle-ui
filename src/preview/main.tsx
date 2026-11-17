@@ -438,6 +438,7 @@ function reportPicked() {
     computed: Object.fromEntries(PICKED_PROPS.map((p) => [p, cs.getPropertyValue(p)])),
     text: textOnly(picked) ? (picked.textContent ?? "") : undefined,
     name: layerName(picked),
+    also: tools.also.map((el) => ({ selector: selectorOf(el), label: edits.find((e) => e.selector === selectorOf(el))?.label ?? labelOf(el), tag: el.tagName.toLowerCase() })),
     path: (() => {
       const out: Array<{ selector: string; name: string }> = []
       for (let n = picked.parentElement; n && n.id !== "root" && n !== document.body && out.length < 6; n = n.parentElement) out.unshift({ selector: selectorOf(n), name: layerName(n) })

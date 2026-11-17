@@ -27,6 +27,8 @@ export type SendCandidate = {
   group: "fixes" | "edits" | "decisions" | "merges"
   /** what it changes, in a few words */
   what: string
+  /** how far it reaches: "This screen only", "Component · 3 screens" (fixes/scope.ts) */
+  scope?: string
   change: RepoChange
   /** ticked to start with: everything, except a fix that still fails its checks */
   on: boolean
@@ -38,7 +40,7 @@ export type SendCandidate = {
   discard: () => Promise<void>
 }
 
-type Row = { key: string; title: string; what: string; group: "fixes" | "edits" | "decisions" | "merges" | "theme"; change: RepoChange; on: boolean; failing?: number; ai?: boolean; discard: () => Promise<void> }
+type Row = { key: string; title: string; what: string; scope?: string; group: "fixes" | "edits" | "decisions" | "merges" | "theme"; change: RepoChange; on: boolean; failing?: number; ai?: boolean; discard: () => Promise<void> }
 
 const GROUPS: Array<{ id: Row["group"]; label: string }> = [
   { id: "fixes", label: "Fixes" },
@@ -224,7 +226,10 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                     ))}
                                   </ul>
                                 ) : (
-                                  <span className="text-muted-foreground line-clamp-2 leading-snug">{r.what}</span>
+                                  <span className="text-muted-foreground line-clamp-2 leading-snug">
+                                    {r.scope && <span className="text-foreground">{r.scope} · </span>}
+                                    {r.what}
+                                  </span>
                                 )}
                                 {!!r.failing && <span className="block text-warning">Still fails {r.failing} check{r.failing === 1 ? "" : "s"}: open it to look, or tick it to send it anyway.</span>}
                                 {!usable(r) && <span className="block text-warning">Needs Claude Code to be written into the code, and it is not installed here. Export it with the decisions instead.</span>}

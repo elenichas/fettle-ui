@@ -65,7 +65,7 @@ export function lintNotes(lint: ScanLint | undefined, components: Array<{ file: 
 export type ScanDeviation = { family: string; label: string; prop: string; value: string; majority: string; agree: number; of: number; file: string; line: number; cls: string }
 
 /** Which findings sit in a component's code (from its line to the next component's) or in whole files (a screen's). */
-function within(f: { file: string; line: number }, components: Array<{ file: string; line: number }>, where?: string, files?: string[]) {
+export function within(f: { file: string; line: number }, components: Array<{ file: string; line: number }>, where?: string, files?: string[]) {
   if (files?.includes(f.file)) return true
   if (!where) return false
   const [file, at] = [where.replace(/:\d+$/, ""), Number(where.match(/:(\d+)$/)?.[1] ?? 1)]

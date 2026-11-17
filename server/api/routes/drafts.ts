@@ -89,6 +89,13 @@ export function draftsRoutes({ projects }: ApiContext): Routes {
       const { createHash } = await import("node:crypto")
       return send(200, fs.existsSync(dir) ? Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith(".tsx")).map((f) => [f.slice(0, -4), createHash("sha1").update(fs.readFileSync(path.join(dir, f))).digest("hex").slice(0, 10)])) : {})
     },
+    "/draft-codes": async ({ url, send }) => {
+      // Every fix's code, by draft key: the canvas reads what each fix no longer has (a value off the theme, fixed)
+      const id = url.searchParams.get("project") ?? ""
+      if (!/^[\w-]+$/.test(id) || pageProjects.has(id)) return send(200, {})
+      const dir = path.join(root, "src/projects", id, "drafts")
+      return send(200, fs.existsSync(dir) ? Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith(".tsx")).map((f) => [f.slice(0, -4), fs.readFileSync(path.join(dir, f), "utf8")])) : {})
+    },
     "/drafts": async ({ url, send }) => {
       const dir = path.join(root, "src/projects", url.searchParams.get("project") ?? "", "drafts")
       if (pageProjects.has(url.searchParams.get("project") ?? "")) return send(200, fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => isPageDraft(path.join(dir, f))) : [])

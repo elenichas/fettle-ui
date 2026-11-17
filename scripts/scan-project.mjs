@@ -601,7 +601,9 @@ function offBrand(file, source = file) {
     tokens.some((t) => t.export && new RegExp(`\\b${t.export}\\b`).test(text))
   if (!usesTokens) findings.push({ level: "issue", text: "Uses none of the theme's tokens, so a theme change does not reach it." })
   // a library component (or a draft of one) is the library: it does not import itself
-  if (!/from\s+["'][^"']*\/ui["']/.test(text) && !config.library.includes(source)) findings.push({ level: "warn", text: "Imports nothing from the component library." })
+  // (the library is the files onboarding found, wherever they are: components/button.tsx as much as components/ui)
+  const fromLibrary = config.library.some((f) => new RegExp(`from\\s+["'][^"']*/${f.replace(/\.(t|j)sx?$/, "").split("/").pop().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`).test(text))
+  if (!/from\s+["'][^"']*\/ui["']/.test(text) && !fromLibrary && !config.library.includes(source)) findings.push({ level: "warn", text: "Imports nothing from the component library." })
   return findings
 }
 
