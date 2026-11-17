@@ -224,7 +224,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
         </div>
       </Canvas>
 
-      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : CHROME_GAP} />
+      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} />
       <ToolbarRow ref={toolbar}>
         <ToolbarGroup>
           <CanvasNav project={project} current="map" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
@@ -372,7 +372,7 @@ function Edges({ edges, view, dim }: { edges: ReturnType<typeof layout>["edges"]
 /** Somewhere a flow leads that the canvas cannot show. */
 function EndNode({ node, box, selected, overlap, onSelect }: { node: MapNode; box: Box; selected: boolean; overlap?: string[]; onSelect: () => void }) {
   return (
-    <div data-frame={node.id} onPointerDown={onSelect} className="text-muted-foreground grid place-items-center p-6 text-center" style={{ height: box.h, ...frameOutline(selected, overlap?.length ? "overlap" : "idle"), outlineStyle: overlap?.length ? "solid" : "dashed", outlineWidth: overlap?.length ? 3 : 2 }} title={overlap?.length ? `On top of ${overlap.join(", ")}: move it apart` : undefined}>
+    <div data-frame={node.id} onPointerDown={onSelect} className={cn("text-muted-foreground grid place-items-center p-6 text-center", frameOutline(selected, overlap?.length ? "overlap" : "idle", true))} style={{ height: box.h }} title={overlap?.length ? `On top of ${overlap.join(", ")}: move it apart` : undefined}>
       <div style={{ transform: `scale(min(calc(${labelScaleCss(2.4)} / 1.6), 1.8))` }}>
         <div className="text-2xl leading-snug font-semibold text-foreground">{node.title}</div>
         <div className="mt-1 text-md">Not on the canvas</div>

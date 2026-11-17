@@ -2,14 +2,17 @@
  * The logic checks on the Map and User flows canvases (see flow-logic.ts): a toolbar menu with every finding, a chip
  * on each screen, and a section in the screen's panel. Code finds them; Claude's review is optional and labelled.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Check, ChevronDown, CircleX, Info, Loader2, Signpost, Sparkles, TriangleAlert, Undo2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { ScreenGraph } from "../map/map"
 import type { ScreenControls } from "../../model/types"
 import { LEVEL_ORDER, LOGIC_CHECKS, aiFindings, byNode, flowLogic, reviewContext, type AiReview, type LogicFinding, type LogicLevel } from "./flow-logic"
-import { SOFT } from "@/lib/tones"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { storageKey } from "@/lib/storage"
 
 const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")
@@ -77,7 +80,7 @@ export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<
 export type FlowLogic = ReturnType<typeof useFlowLogic>
 
 const worst = (fs: LogicFinding[]): LogicLevel | null => (fs.length ? fs.reduce((a, b) => (LEVEL_ORDER[b.level] < LEVEL_ORDER[a.level] ? b : a)).level : null)
-const TONE: Record<LogicLevel, string> = { issue: SOFT.danger, warn: SOFT.warning, info: SOFT.info }
+const TONE: Record<LogicLevel, "danger" | "warning" | "info"> = { issue: "danger", warn: "warning", info: "info" }
 const ICON: Record<LogicLevel, typeof CircleX> = { issue: CircleX, warn: TriangleAlert, info: Info }
 const SOURCE: Record<LogicFinding["source"], string> = { map: "From the map", screen: "On the live screen", ai: "AI suggestion" }
 
@@ -87,35 +90,41 @@ export function LogicChip({ findings }: { findings?: LogicFinding[] }) {
   if (!w || !findings) return null
   const Icon = ICON[w]
   return (
-    <span className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold", TONE[w])} title={findings.map((f) => f.title).join("\n")}>
-      <Icon className="size-3" /> {findings.length} logic
-    </span>
+    <Badge variant={TONE[w]} title={findings.map((f) => f.title).join("\n")}>
+      <Icon /> {findings.length} logic
+    </Badge>
   )
 }
 
 function FindingRow({ f, where, onGo, onAside, asideLabel = "Fine as it is" }: { f: LogicFinding; where?: string; onGo?: () => void; onAside?: () => void; asideLabel?: string }) {
   const Icon = ICON[f.level]
   return (
-    <li className="rounded-lg px-2 py-2 hover:bg-accent">
+    <li className="hover:bg-accent rounded-lg px-2 py-2">
       <div className="flex items-start gap-2">
         <Icon className={cn("mt-0.5 size-3.5 shrink-0", f.level === "issue" ? "text-danger" : f.level === "warn" ? "text-warning" : "text-info")} />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-snug font-medium">
+          <p className="text-ui leading-snug font-medium">
             {f.title}
-            {f.source === "ai" && <span className={cn("ml-1.5 rounded px-1 py-px align-[1px] text-2xs font-semibold", SOFT.brand)}>AI</span>}
+            {f.source === "ai" && (
+              <span className="ml-1.5 inline-flex align-middle">
+                <Badge variant="brand">AI</Badge>
+              </span>
+            )}
           </p>
-          <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">{f.detail}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px]">
+          <p className="text-muted-foreground mt-0.5 text-xs leading-snug">{f.detail}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
             {where && onGo && (
-              <button onClick={onGo} className="font-medium text-primary hover:underline">
+              <Button variant="link" size="inline" onClick={onGo}>
                 On {where}
-              </button>
+              </Button>
             )}
             <span className="text-muted-foreground">{f.check === "ai-review" ? SOURCE.ai : `${LOGIC_CHECKS[f.check].label} · ${SOURCE[f.source].toLowerCase()}`}</span>
             {onAside && (
-              <button onClick={onAside} className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-1" title="It is right as it is: hide it on this canvas (remembered in this browser)">
-                {asideLabel === "Fine as it is" ? <Check className="size-3" /> : <Undo2 className="size-3" />} {asideLabel}
-              </button>
+              <span className="ml-auto">
+                <Button variant="quiet" size="inline" onClick={onAside} title="It is right as it is: hide it on this canvas (remembered in this browser)">
+                  {asideLabel === "Fine as it is" ? <Check className="size-3" /> : <Undo2 className="size-3" />} {asideLabel}
+                </Button>
+              </span>
             )}
           </div>
         </div>
@@ -126,16 +135,15 @@ function FindingRow({ f, where, onGo, onAside, asideLabel = "Fine as it is" }: {
 
 /** In a screen's panel: its logic findings. */
 export function LogicSection({ findings, logic, live }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean }) {
-  const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   return (
     <section>
-      <h3 className={h}>Logic · can the user get on and back</h3>
+      <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">Logic · can the user get on and back</h3>
       {findings?.length ? (
         <ul className="-mx-2 space-y-0.5">
           {findings.map((f) => <FindingRow key={f.id} f={f} onAside={() => logic.toggleAside(f.id)} />)}
         </ul>
       ) : (
-        <p className="flex items-center gap-1.5 text-[13px] font-medium text-success">
+        <p className="text-success flex items-center gap-1.5 text-ui font-medium">
           <Check className="size-3.5" /> {live ? "No logic problems found." : "Nothing found on the map. The live checks run once the screen has loaded."}
         </p>
       )}
@@ -143,18 +151,25 @@ export function LogicSection({ findings, logic, live }: { findings?: LogicFindin
   )
 }
 
+/** A section of the menu that opens and closes. */
+function Fold({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="m-1.5">
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button variant="quiet" size="inline">
+            <ChevronDown className="size-3.5 -rotate-90 transition-transform in-data-[state=open]:rotate-0" /> {label}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>{children}</CollapsibleContent>
+      </Collapsible>
+    </div>
+  )
+}
+
 /** The toolbar button and its menu: every finding, the optional AI review, and what is checked. */
 export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; graph: ScreenGraph; onGo: (node: string) => void; hint: string }) {
   const [open, setOpen] = useState(false)
-  const [showAside, setShowAside] = useState(false)
-  const [showHow, setShowHow] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    window.addEventListener("pointerdown", close)
-    return () => window.removeEventListener("pointerdown", close)
-  }, [open])
   const { findings, checked, total, ai } = logic
   const code = findings.filter((f) => f.source !== "ai")
   const fromAi = findings.filter((f) => f.source === "ai")
@@ -162,83 +177,75 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
   const title = (id?: string) => graph.nodes.find((n) => n.id === id)?.title
   const go = (id?: string) => id && (() => (setOpen(false), onGo(id)))
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="hover:bg-accent flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium" title="Logic checks: can the user get where they want, and back">
-        <Signpost className="size-4" /> Logic
-        <span className={cn("rounded-full px-1.5 text-[12px] font-semibold tabular-nums", w ? TONE[w] : SOFT.success)}>{code.length}</span>
-      </button>
-      {open && (
-        <div className="bg-popover text-popover-foreground absolute top-full left-0 z-20 mt-2 flex max-h-[75vh] w-[min(36rem,calc(100vw-24px))] flex-col rounded-xl border whitespace-normal shadow-lg">
-          <div className="border-b p-3">
-            <p className="text-sm font-semibold">{code.length ? `${code.length} logic problem${code.length > 1 ? "s" : ""} to look at` : "No logic problems found"}</p>
-            <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
-              Whether the user can get where they want and back, not how screens look. Found by code, no AI: the map's arrows, and what {checked} of {total} screens offer when they run. {checked < total && hint}
-            </p>
-          </div>
-          <div className="flex-1 overflow-y-auto p-1.5">
-            {!!code.length && (
-              <ul className="space-y-0.5">
-                {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="toolbar" title="Logic checks: can the user get where they want, and back">
+          <Signpost /> Logic
+          <Badge variant={w ? TONE[w] : "success"}>{code.length}</Badge>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex max-h-below-toolbar w-144 max-w-viewport flex-col p-0 whitespace-normal">
+        <div className="border-b p-3">
+          <p className="text-sm font-semibold">{code.length ? `${code.length} logic problem${code.length > 1 ? "s" : ""} to look at` : "No logic problems found"}</p>
+          <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
+            Whether the user can get where they want and back, not how screens look. Found by code, no AI: the map's arrows, and what {checked} of {total} screens offer when they run. {checked < total && hint}
+          </p>
+        </div>
+        <div className="flex-1 overflow-y-auto p-1.5">
+          {!!code.length && (
+            <ul className="space-y-0.5">
+              {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
+            </ul>
+          )}
+          <div className="border-primary/20 bg-primary/5 m-1.5 mt-3 rounded-lg border p-2.5">
+            <div className="flex items-start gap-2">
+              <Sparkles className="text-primary mt-0.5 size-4 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-ui font-semibold">Ask AI what code cannot judge</p>
+                <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
+                  Claude reads the flows' goals, what each checked screen offers and the findings above, and suggests missing steps and actions (a review before paying, a way to edit or undo). It can read the repo, changes nothing, and usually takes under a minute. Its suggestions are labelled AI.
+                </p>
+                {ai.available === false ? (
+                  <p className="text-muted-foreground mt-1.5 text-xs">Claude Code is not installed here. The code checks above work without it.</p>
+                ) : (
+                  <div className="mt-2">
+                    <Button size="compact" onClick={() => void ai.run()} disabled={ai.running || ai.available === null}>
+                      {ai.running ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                      {ai.running ? "Claude is reviewing the flows…" : ai.review ? "Review again with AI" : "Review the flows with AI"}
+                    </Button>
+                  </div>
+                )}
+                {ai.error && <p className="text-danger mt-1.5 text-xs">{ai.error}</p>}
+                {ai.review && <p className="text-muted-foreground mt-1.5 text-xs">Last review {new Date(ai.review.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}: {ai.review.findings.length} suggestion{ai.review.findings.length === 1 ? "" : "s"}.</p>}
+              </div>
+            </div>
+            {!!fromAi.length && (
+              <ul className="mt-2 space-y-0.5">
+                {fromAi.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
               </ul>
             )}
-            <div className="m-1.5 mt-3 rounded-lg border border-primary/20 bg-primary/5 p-2.5">
-              <div className="flex items-start gap-2">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold">Ask AI what code cannot judge</p>
-                  <p className="text-muted-foreground mt-0.5 text-[12px] leading-snug">
-                    Claude reads the flows' goals, what each checked screen offers and the findings above, and suggests missing steps and actions (a review before paying, a way to edit or undo). It can read the repo, changes nothing, and usually takes under a minute. Its suggestions are labelled AI.
-                  </p>
-                  {ai.available === false ? (
-                    <p className="text-muted-foreground mt-1.5 text-[12px]">Claude Code is not installed here. The code checks above work without it.</p>
-                  ) : (
-                    <button onClick={() => void ai.run()} disabled={ai.running || ai.available === null} className="mt-2 flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-                      {ai.running ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                      {ai.running ? "Claude is reviewing the flows…" : ai.review ? "Review again with AI" : "Review the flows with AI"}
-                    </button>
-                  )}
-                  {ai.error && <p className="mt-1.5 text-[12px] text-danger">{ai.error}</p>}
-                  {ai.review && <p className="text-muted-foreground mt-1.5 text-[12px]">Last review {new Date(ai.review.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}: {ai.review.findings.length} suggestion{ai.review.findings.length === 1 ? "" : "s"}.</p>}
-                </div>
-              </div>
-              {!!fromAi.length && (
-                <ul className="mt-2 space-y-0.5">
-                  {fromAi.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
-                </ul>
-              )}
-            </div>
-            {!!logic.setAside.length && (
-              <div className="m-1.5">
-                <button onClick={() => setShowAside((s) => !s)} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-[12px] font-medium">
-                  <ChevronDown className={cn("size-3.5 transition-transform", !showAside && "-rotate-90")} /> {logic.setAside.length} set aside as fine
-                </button>
-                {showAside && (
-                  <ul className="mt-1 space-y-0.5 opacity-70">
-                    {logic.setAside.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onAside={() => logic.toggleAside(f.id)} asideLabel="Show again" />)}
-                  </ul>
-                )}
-              </div>
-            )}
-            <div className="m-1.5">
-              <button onClick={() => setShowHow((s) => !s)} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-[12px] font-medium">
-                <ChevronDown className={cn("size-3.5 transition-transform", !showHow && "-rotate-90")} /> What is checked, and how
-              </button>
-              {showHow && (
-                <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12px] leading-snug">
-                  {Object.values(LOGIC_CHECKS).map((c) => (
-                    <div key={c.label} className="contents">
-                      <dt className="font-medium">{c.label}</dt>
-                      <dd className="text-muted-foreground">
-                        {c.how} <span className="italic">{c.source === "map" ? "From the map." : "From the live screens."}</span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
           </div>
+          {!!logic.setAside.length && (
+            <Fold label={`${logic.setAside.length} set aside as fine`}>
+              <ul className="mt-1 space-y-0.5 opacity-70">
+                {logic.setAside.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onAside={() => logic.toggleAside(f.id)} asideLabel="Show again" />)}
+              </ul>
+            </Fold>
+          )}
+          <Fold label="What is checked, and how">
+            <dl className="mt-1.5 space-y-1.5 text-xs leading-snug">
+              {Object.values(LOGIC_CHECKS).map((c) => (
+                <div key={c.label}>
+                  <dt className="font-medium">{c.label}</dt>
+                  <dd className="text-muted-foreground">
+                    {c.how} <span className="italic">{c.source === "map" ? "From the map." : "From the live screens."}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Fold>
         </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

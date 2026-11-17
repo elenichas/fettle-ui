@@ -173,7 +173,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {!!state.notShown?.length && <Badge variant="danger" title="The running app could not take these canvas fixes, so this screen shows the repo's version of them">Fix not shown: {state.notShown.join(", ")}</Badge>}
         {component && <span className="text-muted-foreground shrink-0 font-mono text-xs">{component}</span>}
       </div>
-      <div ref={box} className="relative overflow-hidden" style={{ width: vp.w, height: vp.h, ...frameOutline(selected, overlap?.length ? "overlap" : failed || state.error ? "attention" : "idle") }}>
+      <div ref={box} className={cn("relative overflow-hidden", frameOutline(selected, overlap?.length ? "overlap" : failed || state.error ? "attention" : "idle"))} style={{ width: vp.w, height: vp.h }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out

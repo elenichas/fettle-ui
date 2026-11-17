@@ -762,7 +762,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         </div>
       </Canvas>
 
-      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} left={sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : CHROME_GAP} />
+      <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} />
       <ProjectToolbar
         project={project}
         pages={pages}

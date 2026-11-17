@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react"
 import { RotateCcw, TriangleAlert } from "lucide-react"
 import { storageKey } from "@/lib/storage"
+import { Button } from "@/components/ui/button"
 
 export type Offset = { x: number; y: number }
 export type Offsets = Record<string, Offset>
@@ -134,23 +135,23 @@ export function useOverlaps(world: RefObject<HTMLElement | null>, key: unknown):
 
 const same = (a: Map<string, string[]>, b: Map<string, string[]>) => a.size === b.size && [...a].every(([k, v]) => b.get(k)?.join() === v.join())
 
-/** Says how many frames were moved and how many overlap, with a way to put them all back. */
-export function MovedBar({ moved, overlapping, onReset, left = 12 }: { moved: number; overlapping: number; onReset: () => void; left?: number }) {
+/** Says how many frames were moved and how many overlap, with a way to put them all back. Clear of the sidebar (left-chrome). */
+export function MovedBar({ moved, overlapping, onReset }: { moved: number; overlapping: number; onReset: () => void }) {
   if (!moved && !overlapping) return null
   return (
-    <div className="pointer-events-none absolute bottom-4 flex justify-center" style={{ left, right: 12 }}>
-      <div className="bg-background/95 pointer-events-auto flex items-center gap-2 rounded-xl border p-1 pl-3 text-[13px] shadow-sm backdrop-blur">
+    <div className="left-chrome pointer-events-none right-3 absolute bottom-4 flex justify-center transition-[left] duration-200">
+      <div className="bg-background/95 pointer-events-auto flex items-center gap-2 rounded-xl border p-1 pl-3 text-ui shadow-sm backdrop-blur">
         {!!overlapping && (
-          <span className="flex items-center gap-1.5 font-semibold text-danger">
+          <span className="text-danger flex items-center gap-1.5 font-semibold">
             <TriangleAlert className="size-4" aria-hidden="true" /> {overlapping} frames overlap
           </span>
         )}
         {!!moved && !!overlapping && <span className="bg-border h-4 w-px" />}
         {!!moved && <span className="text-muted-foreground">{moved} moved</span>}
         {!!moved && (
-          <button onClick={onReset} className="hover:bg-accent flex h-7 items-center gap-1 rounded-md px-2 font-medium" title="Put every frame back where the canvas laid it out">
-            <RotateCcw className="size-3.5" aria-hidden="true" /> Put back
-          </button>
+          <Button variant="ghost" size="compact" onClick={onReset} title="Put every frame back where the canvas laid it out">
+            <RotateCcw aria-hidden="true" /> Put back
+          </Button>
         )}
       </div>
     </div>

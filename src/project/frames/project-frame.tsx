@@ -1,5 +1,5 @@
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { SparkleCloud } from "./sparkle-cloud"
 import { judgeResponsive, type ResponsiveResult } from "../model/responsive"
@@ -21,11 +21,14 @@ import type { Offset } from "@/canvas/move"
  * like UI from the app. Muted by default, the selection colour when selected, the brand colour for a fix, warning for
  * something to look at, danger for a frame on top of another (docs/user-guide/badges.md › Frames).
  */
-const FRAME = { idle: "var(--muted-foreground)", select: "var(--selection)", fix: "var(--primary)", attention: "var(--warning)", overlap: "var(--danger)" } as const
-export type FrameTone = "idle" | "fix" | "attention" | "overlap"
-/** The outline of a frame (outside the box, so the preview inside keeps its size). An overlap wins over all; then selection. */
-export const frameOutline = (selected: boolean, tone: FrameTone = "idle"): CSSProperties =>
-  tone === "overlap" ? { outline: `3px solid ${FRAME.overlap}` } : selected ? { outline: `2px solid ${FRAME.select}` } : tone === "idle" ? { outline: `1px solid ${FRAME.idle}` } : { outline: `2px solid ${FRAME[tone]}` }
+type FrameTone = "idle" | "fix" | "attention" | "overlap"
+const FRAME: Record<FrameTone, string> = { idle: "outline-1 outline-muted-foreground", fix: "outline-2 outline-primary", attention: "outline-2 outline-warning", overlap: "outline-3 outline-danger" }
+/**
+ * The outline of a frame, as classes (outside the box, so the preview inside keeps its size). An overlap wins over
+ * all; then selection. `empty` draws it dashed: a frame with nothing to show.
+ */
+export const frameOutline = (selected: boolean, tone: FrameTone = "idle", empty = false) =>
+  cn(tone === "overlap" ? FRAME.overlap : selected ? "outline-2 outline-selection" : FRAME[tone], empty && tone !== "overlap" && "outline-dashed")
 
 /** A card's label keeps a readable size when the canvas is zoomed out (never more than twice its size). */
 const LABEL_SCALE = labelScaleCss(2)
@@ -278,7 +281,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
       {merges?.into && <p className="mb-2 -mt-1 text-xs font-medium text-primary">Merged into {merges.into} on the canvas: its uses will use {merges.into}.</p>}
 
       {entry.confidence === "not-rendered" ? (
-        <div className="text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center" style={{ ...frameOutline(selected, overlap?.length ? "overlap" : "idle"), outlineStyle: overlap?.length ? "solid" : "dashed" }}>
+        <div className={cn("text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center", frameOutline(selected, overlap?.length ? "overlap" : "idle", true))}>
           <EyeOff className="size-7 opacity-60" />
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
         </div>
@@ -495,8 +498,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
       )}
       <div
         ref={boxRef}
-        className="relative overflow-hidden"
-        style={{ width: w, height: h ?? autoH, ...frameOutline(selected, overlap ? "overlap" : error ? "attention" : draft ? "fix" : "idle") }}
+        className={cn("relative overflow-hidden", frameOutline(selected, overlap ? "overlap" : error ? "attention" : draft ? "fix" : "idle"))}
+        style={{ width: w, height: h ?? autoH }}
       >
         {mounted && <iframe
           key={reloads}
