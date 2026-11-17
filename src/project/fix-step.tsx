@@ -14,6 +14,7 @@ import { needsRedesign, openFindings, type FixType, type Status } from "./review
 import type { ManualEdit } from "./manual"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Textarea } from "@/components/ui/textarea"
 
 export const MAX_ATTEMPTS = 3
 
@@ -32,16 +33,6 @@ export type FixProps = {
   setTab: (t: FixType | null) => void
 }
 
-export const Btn = ({ primary, danger, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; danger?: boolean }) => (
-  <Button variant="ghost" size="sm"
-    {...props}
-    className={cn(
-      "gap-1.5 px-2.5 text-ui",
-      primary ? "bg-primary text-primary-foreground hover:bg-primary/90" : danger ? "text-destructive hover:bg-destructive/10" : "hover:bg-accent border",
-      className,
-    )}
-  />
-)
 
 /* ───────────────────────── AI fix with the canvas re-check ───────────────────────── */
 
@@ -166,9 +157,9 @@ export function AutofixTab(p: FixProps & { runAutofix: () => void; autofixBusy: 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Btn primary disabled={autofixBusy || !p.entry.where} onClick={p.runAutofix}>
+        <Button size="sm" disabled={autofixBusy || !p.entry.where} onClick={p.runAutofix}>
           {autofixBusy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} {p.hasDraft ? "Run autofix on the draft" : "Run autofix"}
-        </Btn>
+        </Button>
         <span className="text-muted-foreground text-xs">{p.entry.where ? "Instant. No AI." : "Needs a source file to work on."}</span>
       </div>
       {autofixError && <p className="text-xs text-danger">{autofixError}</p>}
@@ -221,18 +212,18 @@ export function AiTab(p: FixProps & { fixer: AiFixer }) {
     <div className="space-y-2.5">
       <label className="block">
         <span className="text-muted-foreground mb-1 block text-xs">What should Claude do? Optional: the findings are always sent.</span>
-        <textarea
+        <Textarea
           value={instruction}
           onChange={(e) => setInstruction(e.target.value)}
           rows={3}
           placeholder="e.g. Add loading and error states. Match the Card component. Keep the photo."
-          className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-ui outline-none focus-visible:ring-2"
+          className="w-full resize-y px-2.5 py-2 text-ui"
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn primary disabled={fixer.busy} onClick={() => fixer.run(instruction)} className="bg-primary text-primary-foreground hover:bg-primary">
+        <Button size="sm" disabled={fixer.busy} onClick={() => fixer.run(instruction)}>
           {fixer.busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />} {p.hasDraft ? "Improve with AI" : "AI fix"}
-        </Btn>
+        </Button>
         <span className="text-muted-foreground text-xs">
           {count} finding{count === 1 ? "" : "s"}
           {manual.length ? ` · keeps your ${manual.length} manual edit${manual.length > 1 ? "s" : ""}` : ""} · re-checked, up to {MAX_ATTEMPTS} attempts

@@ -11,6 +11,7 @@ import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 
 type Step = { name: string; state: "running" | "done" | "failed"; detail?: string }
 type Status = { id: string; state: "running" | "done" | "failed" | "choose"; steps: Step[]; notes: string[]; log: string[]; summary?: string[]; error?: string; apps?: Array<{ dir: string; name: string; kind: string }> }
@@ -114,7 +115,7 @@ export function AddProject({ onClose }: { onClose: () => void }) {
       {!id && (
         <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex flex-col gap-1.5">
           <label htmlFor="repo-link" className="sr-only">Repo link</label>
-          <input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 rounded-md border px-2 py-1.5 font-mono text-xs" />
+          <Input id="repo-link" value={url} onChange={(e) => setUrl(e.target.value)} disabled={starting} placeholder="https://github.com/owner/repo" className="bg-background w-full min-w-0 px-2 py-1.5 font-mono text-xs" />
           <AiChoice available={aiAvailable} on={useAi} set={setUseAi} />
           <Button size="sm" disabled={!url.trim() || starting} className="gap-1 px-2.5">
             {starting && <LoaderCircle className="size-3 animate-spin" />} {starting ? "Starting…" : err ? "Try again" : "Add"}

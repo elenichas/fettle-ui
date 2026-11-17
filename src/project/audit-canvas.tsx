@@ -30,6 +30,7 @@ import { promptDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ANY, toSelect, fromSelect } from "@/lib/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Input } from "@/components/ui/input"
 
 type Props = {
   project: Project
@@ -172,7 +173,7 @@ export function AuditCanvas({ project, openEntry, openOnMap, setCanvas }: Props)
             </Select>
             <label className="ml-auto flex h-7 items-center gap-1.5 rounded-md border px-2">
               <Search className="text-muted-foreground size-3.5" />
-              <input value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 bg-transparent text-ui outline-none" />
+              <Input value={filter.q} onChange={(e) => set({ q: e.target.value })} placeholder="Component or file" aria-label="Find a component or file" className="w-40 bg-transparent text-ui outline-none h-auto px-0 py-0 border-0 shadow-none focus-visible:ring-0 dark:bg-transparent" />
             </label>
           </div>
 
@@ -532,7 +533,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
           </div>
         ) : mode ? (
           <form onSubmit={(e) => (e.preventDefault(), save())} className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -540,7 +541,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
               aria-label={mode === "filed" ? "Link to the ticket" : "Why it is intended"}
               type={mode === "filed" ? "url" : "text"}
               required
-              className="bg-background h-8 min-w-64 flex-1 rounded-md border px-2 text-ui"
+              className="bg-background h-8 min-w-64 flex-1 px-2 text-ui"
             />
             <Button size="sm" type="submit" disabled={!text.trim()} title={!text.trim() ? (mode === "filed" ? "Paste the ticket's link" : "Say why, so the next person knows it was a choice") : undefined} className="px-3 text-ui">
               {mode === "filed" ? "Mark filed" : "Mark intentional"}

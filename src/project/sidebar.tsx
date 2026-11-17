@@ -11,6 +11,7 @@ import { componentPages } from "./pages"
 import type { Project } from "@/projects"
 import { projectPath } from "./routes"
 import { APP_NAME, LogoMark } from "./logo"
+import { ThemeMenu } from "./theme-menu"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
@@ -101,9 +102,10 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-sidebar flex-col rounded-xl border shadow-sm backdrop-blur"
       aria-label="Canvases"
     >
-      <div className="flex items-center gap-2.5 px-4 pt-4 pb-2">
+      <div className="flex items-center gap-2.5 pt-3 pr-2 pb-2 pl-4">
         <LogoMark className="size-6 shrink-0" />
-        <span className="text-sm font-semibold tracking-tight">{APP_NAME}</span>
+        <span className="flex-1 text-sm font-semibold tracking-tight">{APP_NAME}</span>
+        <ThemeMenu />
       </div>
       <nav ref={nav} className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         <div className="flex items-center justify-between px-2 pt-2 pb-1">
@@ -173,14 +175,16 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
     <ul className="mt-0.5 mb-1 ml-4 space-y-0.5 border-l pl-2">
       {tabs.map((c) => (
         <li key={c.id}>
-          <button
+          <Button
+            variant="ghost"
+            size="compact"
             onClick={() => !c.pending && setCanvas(c.id)}
             aria-current={c.id === canvas ? "page" : undefined}
             aria-disabled={c.pending ? true : undefined}
             title={tabTitle(c)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-ui",
-              c.pending ? "text-muted-foreground/60 cursor-default" : c.id === canvas ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              "h-8 w-full justify-start gap-2 px-2 font-normal",
+              c.pending ? "text-muted-foreground/60 cursor-default hover:bg-transparent" : c.id === canvas ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary font-medium" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {c.pending ? <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" /> : <c.icon className="size-3.5 shrink-0" />}
@@ -189,7 +193,7 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
               <BusyMark c={c} />
             </span>
             <span className="text-xs opacity-70">{c.pending ? "Tracing…" : <span className="tabular-nums">{countOf(p, c.id)}</span>}</span>
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

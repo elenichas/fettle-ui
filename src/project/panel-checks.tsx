@@ -18,6 +18,7 @@ import { ThemeChecks } from "./theme-align-panel"
 import { Button } from "@/components/ui/button"
 import { promptDialog } from "@/components/confirm"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 export type RoutingInfo = {
   /** The repo component this entry shows, when it is exactly one. */
@@ -58,32 +59,30 @@ function ruleSource(text: string): "WCAG" | "Product rule" | null {
 
 /** Settle a finding that a fix will not change: looked at by eye, accepted on purpose, or not a real problem. */
 function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; settle: Settler; label?: string; button?: string }) {
-  const [open, setOpen] = useState(false)
   const pick = async (state: Disposition["state"]) => {
     const note = state === "checked" ? "" : await promptDialog({ title: state === "accepted" ? "Why is this accepted?" : "Why is this not a real problem?", description: "Everyone sees the reason.", placeholder: "The reason", action: "Settle", required: true })
     if (note === null) return
     if (state !== "checked" && !note.trim()) return
     for (const text of texts) settle.set(text, { state, note: note.trim() })
-    setOpen(false)
   }
   return (
-    <span className="relative shrink-0">
-      <button onClick={() => setOpen((o) => !o)} className={button ?? "text-muted-foreground hover:bg-accent hover:text-foreground rounded px-1.5 py-0.5 text-xs font-medium"} aria-expanded={open} title="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
-        {label}
-      </button>
-      {open && (
-        <span className="bg-popover absolute top-full right-0 z-10 mt-1 flex w-56 flex-col rounded-lg border p-1 shadow-lg">
-          {(["checked", "accepted", "not-an-issue"] as const).map((st) => (
-            <button key={st} onClick={() => pick(st)} className="hover:bg-accent rounded-md px-2 py-1.5 text-left text-xs">
-              <span className="block font-medium">{DISPOSITION_LABEL[st]}</span>
-              <span className="text-muted-foreground block text-xs leading-snug">
-                {st === "checked" ? "I looked at it at every width; it reads fine." : st === "accepted" ? "A real gap, kept on purpose. Needs a reason." : "The check is wrong here. Needs a reason."}
-              </span>
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="xs" className={cn("text-muted-foreground shrink-0 data-[state=open]:bg-accent", button)} tooltip="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
+          {label}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {(["checked", "accepted", "not-an-issue"] as const).map((st) => (
+          <DropdownMenuItem key={st} onSelect={() => void pick(st)} className="flex-col items-start gap-0">
+            <span className="font-medium">{DISPOSITION_LABEL[st]}</span>
+            <span className="text-muted-foreground text-xs leading-snug">
+              {st === "checked" ? "I looked at it at every width; it reads fine." : st === "accepted" ? "A real gap, kept on purpose. Needs a reason." : "The check is wrong here. Needs a reason."}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

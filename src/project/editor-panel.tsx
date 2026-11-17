@@ -50,6 +50,9 @@ import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
 
 type Props = {
   project: Project
@@ -151,7 +154,7 @@ function Num({ icon, label, value, onCommit, step = 1, min, max, suffix, title, 
       <span onPointerDown={scrub} className="text-muted-foreground flex w-3.5 shrink-0 cursor-ew-resize items-center justify-center text-2xs select-none">
         {icon ?? label}
       </span>
-      <input
+      <Input
         inputMode="decimal"
         aria-label={title}
         value={shown}
@@ -165,7 +168,7 @@ function Num({ icon, label, value, onCommit, step = 1, min, max, suffix, title, 
             commit(String((parseFloat(shown) || 0) + (e.key === "ArrowUp" ? 1 : -1) * step * (e.shiftKey ? 10 : 1)))
           }
         }}
-        className="w-full min-w-0 bg-transparent text-xs tabular-nums outline-none"
+        className="w-full min-w-0 bg-transparent text-xs tabular-nums outline-none h-auto px-0 py-0 border-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
       {suffix && <span className="text-muted-foreground shrink-0 text-2xs">{suffix}</span>}
     </label>
@@ -236,13 +239,10 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
       {open && (
         <div className="bg-popover mt-1.5 space-y-2 rounded-lg border p-2 shadow-md">
           <div className="flex items-center gap-1">
-            <div className="bg-muted/70 grid flex-1 grid-cols-2 gap-0.5 rounded-xs p-0.5" role="tablist" aria-label={`${label}: from`}>
-              {(["theme", "custom"] as const).map((m) => (
-                <button key={m} role="tab" aria-selected={mode === m} disabled={m === "theme" && !tokens.length} onClick={() => setMode(m)} className={cn("h-5.5 rounded-xs text-2xs font-medium disabled:opacity-40", mode === m ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                  {m === "theme" ? "Theme" : "Custom"}
-                </button>
-              ))}
-            </div>
+            <ToggleGroup type="single" size="sm" value={mode} onValueChange={(v) => v && setMode(v as typeof mode)} aria-label={`${label}: from`} className="bg-muted/70 grid flex-1 grid-cols-2 gap-0.5 rounded-xs p-0.5">
+              <ToggleGroupItem value="theme" disabled={!tokens.length} className="h-5.5 rounded-xs text-2xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm">Theme</ToggleGroupItem>
+              <ToggleGroupItem value="custom" className="h-5.5 rounded-xs text-2xs data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm">Custom</ToggleGroupItem>
+            </ToggleGroup>
             <Button variant="ghost" size="icon-xs" onClick={() => setOpen(false)} className="text-muted-foreground rounded-xs" aria-label="Close the picker">
               <X className="size-3.5" />
             </Button>
@@ -270,14 +270,14 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
                 </label>
                 <label className={cn(field, "flex-1")}>
                   <span className="text-muted-foreground font-mono text-2xs">#</span>
-                  <input
+                  <Input
                     aria-label={`${label} (hex)`}
                     value={draft ?? hex?.slice(1).toUpperCase() ?? ""}
                     placeholder="RRGGBB"
                     onChange={(e) => setDraft(e.target.value)}
                     onBlur={(e) => draft !== null && applyHex(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && applyHex((e.target as HTMLInputElement).value)}
-                    className="w-full min-w-0 bg-transparent font-mono text-xs uppercase outline-none"
+                    className="w-full min-w-0 bg-transparent font-mono text-xs uppercase outline-none h-auto px-0 py-0 border-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
                   />
                 </label>
               </div>
@@ -478,7 +478,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
 
       {picked.text !== undefined && (
         <Section title="Text">
-          <textarea
+          <Textarea
             key={picked.selector + (own?.text ?? "")}
             defaultValue={picked.text}
             aria-label="Text"
@@ -661,9 +661,9 @@ function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
               <span className="block truncate font-medium">{m.label}</span>
               <span className="text-muted-foreground block truncate text-2xs">{describeEdit(m)}</span>
             </button>
-            <button aria-label={`Undo the changes to ${m.label}`} onClick={() => commit(manual.filter((x) => x.selector !== m.selector))} className="text-muted-foreground hover:text-destructive mt-0.5 opacity-0 group-hover:opacity-100 focus:opacity-100">
+            <Button variant="ghost" size="icon-xs" aria-label={`Undo the changes to ${m.label}`} onClick={() => commit(manual.filter((x) => x.selector !== m.selector))} className="text-muted-foreground hover:text-destructive mt-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
               <X className="size-3.5" />
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

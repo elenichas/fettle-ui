@@ -104,9 +104,9 @@ export function ExportForAgents({ project, audit }: { project: Project; audit: A
                       <div className="mt-2 rounded-md border border-warning/40 bg-warning/5 p-2 text-xs leading-snug text-warning" role="status">
                         Newer results arrived since: the Audit now has {open} open issue{open === 1 ? "" : "s"}
                         {audit.live.checked !== snap.checked ? ` and live checks for ${audit.live.checked} of ${audit.live.total} components` : ""}. This export does not include them.
-                        <button onClick={() => void run()} className="mt-1.5 block rounded-md border border-warning/40 bg-card px-2 py-1 font-medium hover:bg-warning/10">
+                        <Button variant="outline" size="xs" onClick={() => void run()} className="border-warning/40 hover:bg-warning/10 mt-1.5 flex">
                           Export again
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </>

@@ -19,6 +19,8 @@ import { matchProps, buttonKey, consolidationBrief, describe, lookName, mainLook
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ANY, toSelect, fromSelect } from "@/lib/select"
+import { Textarea } from "@/components/ui/textarea"
+import { Input } from "@/components/ui/input"
 
 type Props = {
   project: Project
@@ -210,18 +212,18 @@ export function ConsolidatePanel({ project, entry, group: g, consolidation, conf
           </div>
           <label className="mt-2 flex items-center gap-2 text-xs">
             <span className="text-muted-foreground shrink-0">New component name</span>
-            <input value={name} onChange={(e) => setName(e.target.value.replace(/[^\w]/g, ""))} className="h-7 min-w-0 flex-1 rounded-md border bg-transparent px-2 font-mono" />
+            <Input value={name} onChange={(e) => setName(e.target.value.replace(/[^\w]/g, ""))} className="h-7 min-w-0 flex-1 px-2 font-mono" />
           </label>
         </section>
 
         <section>
           <h3 className={h}>Rule for the repo</h3>
-          <textarea
+          <Textarea
             value={plan.rules[g.kind] ?? ""}
             onChange={(e) => setRule(g.kind, e.target.value)}
             rows={2}
             placeholder="In your words, for whoever writes the next one. For example: a primary action is black, a secondary one is white; never grey."
-            className="w-full resize-y rounded-md border bg-transparent p-2 text-xs leading-snug"
+            className="w-full resize-y p-2 text-xs leading-snug"
           />
         </section>
 

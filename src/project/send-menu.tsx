@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { confirmDialog } from "@/components/confirm"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Input } from "@/components/ui/input"
 
 /** A component's change the canvas knows about, offered for the next send (project-canvas.tsx makes these). */
 export type SendCandidate = {
@@ -201,9 +203,9 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                                   {r.group === "theme" || r.group === "merges" ? (
                                     <span className="truncate font-medium">{r.title}</span>
                                   ) : (
-                                    <button data-send-keep onClick={() => openEntryByKey(r.key)} className="truncate text-left font-medium hover:underline">
+                                    <Button variant="link" size="inline" data-send-keep onClick={() => openEntryByKey(r.key)} className="text-foreground min-w-0 justify-start truncate font-medium">
                                       {r.title}
-                                    </button>
+                                    </Button>
                                   )}
                                   {r.key in ai && (ai[r.key] ? <span className="shrink-0 rounded bg-primary/10 px-1 text-2xs font-semibold text-primary">AI</span> : <span className="shrink-0 rounded bg-success/10 px-1 text-2xs font-semibold text-success">No AI</span>)}
                                 </span>
@@ -242,9 +244,9 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                             {g.label} <span className="font-normal">{list.length}</span>
                           </span>
                           {list.length > 1 && (
-                            <button onClick={() => void discard(list)} className="hover:text-foreground ml-auto text-xs font-medium normal-case tracking-normal">
+                            <Button variant="link" size="inline" onClick={() => void discard(list)} className="text-muted-foreground hover:text-foreground ml-auto text-xs font-medium normal-case tracking-normal">
                               Discard all
-                            </button>
+                            </Button>
                           )}
                         </h3>
                         {body}
@@ -256,12 +258,12 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
                   <div className="space-y-2 rounded-lg border p-2.5">
                     <label className="block">
                       <span className="mb-1 block text-xs font-medium">Branch name</span>
-                      <input
+                      <Input
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
                         placeholder={`canvas/${today()}`}
                         spellCheck={false}
-                        className="focus-visible:ring-ring h-8 w-full rounded-md border bg-transparent px-2 font-mono text-xs outline-none focus-visible:ring-2"
+                        className="h-8 w-full px-2 font-mono text-xs"
                       />
                     </label>
                     <Button onClick={send} disabled={busy || !chosen.length} className="w-full gap-1.5 text-ui">
@@ -292,9 +294,9 @@ function SendResult({ rec, onClose }: { rec: SendRecord; onClose?: () => void })
         {rec.state === "running" ? <LoaderCircle className="size-3.5 animate-spin" /> : rec.state === "done" ? <Check className="size-3.5 text-success" /> : <TriangleAlert className="size-3.5 text-danger" />}
         <span className="truncate font-mono text-xs">{rec.branch}</span>
         {onClose && (
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground ml-auto text-xs">
+          <Button variant="link" size="inline" onClick={onClose} className="text-muted-foreground hover:text-foreground ml-auto text-xs">
             Close
-          </button>
+          </Button>
         )}
       </p>
       {rec.step && <p className="text-muted-foreground mt-1">{rec.step}…</p>}
@@ -339,11 +341,12 @@ function History({ sends }: { sends: SendRecord[] }) {
   const [open, setOpen] = useState(false)
   if (!sends.length) return null
   return (
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
     <section>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs font-medium">
+      <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs font-medium">
         <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} /> Sent before ({sends.length})
-      </button>
-      {open && (
+      </CollapsibleTrigger>
+      <CollapsibleContent>
         <ul className="mt-1.5 divide-y rounded-lg border">
           {sends.map((s) => (
             <li key={s.id} className="px-2.5 py-2 text-xs">
@@ -368,7 +371,8 @@ function History({ sends }: { sends: SendRecord[] }) {
             </li>
           ))}
         </ul>
-      )}
+      </CollapsibleContent>
     </section>
+    </Collapsible>
   )
 }

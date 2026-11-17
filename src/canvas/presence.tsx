@@ -10,6 +10,7 @@ import { byPerson, colorFor, initials, projectOf, roomLabel, toScreen, toWorld, 
 import { cn } from "@/lib/utils"
 import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 /* ─── who I am: one per browser, kept; one session per tab ─── */
 
@@ -256,7 +257,7 @@ export function PresenceBar() {
           }}
         >
           <Avatar name={draft || self.name} color={self.color} />
-          <input autoFocus aria-label="Your name" value={draft} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} className="h-7 w-36 rounded-md border bg-transparent px-2 text-xs outline-none" />
+          <Input autoFocus aria-label="Your name" value={draft} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={() => setEditing(false)} onKeyDown={(e) => e.key === "Escape" && setEditing(false)} className="h-7 w-36 px-2 text-xs" />
         </form>
       ) : (
         <Button variant="ghost" size="xs" disabled={self.signedIn} onClick={() => (setDraft(self.name), setEditing(true))} title={self.signedIn ? `You, signed in as ${self.name}` : "This is you. Press to change your name."} aria-label={`You: ${self.name}. Change your name`} className="gap-1.5 rounded-lg pr-2">

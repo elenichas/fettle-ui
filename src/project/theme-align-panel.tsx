@@ -17,6 +17,7 @@ import { planThemeAlign, usedIn, type DriftItem, type DriftNote, type SwapOp } f
 import { componentPages } from "./pages"
 import { PART, focusTheme, openEntryOnCanvas, placeOnCanvas, tokenOf, type ThemeFocus } from "./theme-focus"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 const code = "font-mono text-xs"
 
@@ -427,7 +428,7 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
             Name it
             <span className="mt-1 flex items-center gap-1 font-mono text-xs">
               --
-              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} className="h-7 min-w-0 flex-1 rounded-md border px-1.5" />
+              <Input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} className="h-7 min-w-0 flex-1 px-1.5" />
             </span>
           </label>
           <p className="text-muted-foreground text-xs">

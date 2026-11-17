@@ -24,6 +24,7 @@ import { AddProject } from "./add-project"
 import { withFound } from "./flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./types"
+import { Button } from "@/components/ui/button"
 
 // the app was called motioncn: its saved settings move to the new name once, before anything reads them
 migrateStorage()
@@ -74,9 +75,9 @@ class Recover extends Component<{ children: ReactNode }, { error: Error | null }
           Something it reads did not have the shape it expects. That is often a review file in <code>src/projects/{parsePath(location.pathname).project}/review/</code> edited by hand or by another tool. Nothing was changed.
         </p>
         <pre className="bg-muted mt-3 overflow-auto rounded-md p-2 font-mono text-xs whitespace-pre-wrap">{this.state.error.message}</pre>
-        <button onClick={() => location.reload()} className="bg-primary text-primary-foreground mt-3 rounded-md px-3 py-1.5 font-medium">
+        <Button onClick={() => location.reload()} className="mt-3">
           Reload
-        </button>
+        </Button>
       </div>
     )
   }

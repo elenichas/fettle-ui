@@ -13,13 +13,14 @@ import { openFixGuide } from "./policies-panel"
 import { openSend } from "./outbox"
 import { repoApi } from "./draft-api"
 import { autofixBlocked, recommendedFix, type Applied, type FixType } from "./review-model"
-import { AiTab, Btn, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
+import { AiTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Textarea } from "@/components/ui/textarea"
 
 type Props = FixProps & {
   /** A draft file with code exists (hasDraft also covers manual edits and picking). */
@@ -385,9 +386,9 @@ function RepoSection(p: Props) {
               What goes: {[status === "removal" ? "removing it and its uses" : "", p.hasCode ? "the fix" : "", p.manual.length ? `${p.manual.length} visual edit${p.manual.length > 1 ? "s" : ""}` : "", "blocked" in plan ? "" : plan.kind === "brief" && status !== "removal" ? plan.label.toLowerCase() : ""].filter(Boolean).join(", ")}. It waits in Send to repo with your other changes; nothing reaches the repo until you send.
             </p>
             {!!failing && <p className="mt-1 text-warning">The fix still fails {failing} check{failing > 1 ? "s" : ""} (see Checks): it starts unticked in Send to repo.</p>}
-            <Btn onClick={openSend} className="mt-2">
+            <Button variant="outline" size="sm" onClick={openSend} className="mt-2">
               <Send className="size-3.5" /> Open Send to repo
-            </Btn>
+            </Button>
           </div>
           {!("blocked" in plan) || p.manual.length ? <p className="text-muted-foreground text-xs leading-snug">{how1}</p> : null}
           <Button variant="link" size="inline" onClick={copy} className="text-muted-foreground gap-1 text-xs underline underline-offset-2">
@@ -490,9 +491,9 @@ function Promote(p: Props & { live: boolean }) {
             Promoting adds the move to Send to repo; when you send, Claude moves the code on your branch and the repo&apos;s checks run. Once merged, it arrives on Review as a new library component.
           </p>
           {clash && <p className="text-warning">{to.split("/").pop()} already has a component called {name}. Choose another file, or merge the two instead (Shift-click both on the canvas).</p>}
-          <Btn primary disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component was sent already (step 2): merge its pull request first." : undefined}>
+          <Button size="sm" disabled={busy || p.live || clash} onClick={go} title={p.live ? "This component was sent already (step 2): merge its pull request first." : undefined}>
             {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <LibraryBig className="size-3.5" />} Promote {name}
-          </Btn>
+          </Button>
           {err && <p className="text-xs text-danger">{err}</p>}
         </div>
       )}
@@ -526,13 +527,13 @@ function Instruct(p: Props) {
     <div className="mt-2 space-y-2 rounded-lg border p-2.5">
       <label className="block">
         <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? It waits in Send to repo; when you send, Claude follows it on your branch.</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="focus-visible:ring-ring w-full resize-y rounded-md border bg-transparent px-2.5 py-2 text-xs outline-none focus-visible:ring-2" />
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full resize-y px-2.5 py-2 text-xs" />
       </label>
       <div className="flex gap-2">
-        <Btn primary disabled={!text.trim()} onClick={go}>
+        <Button size="sm" disabled={!text.trim()} onClick={go}>
           <Send className="size-3.5" /> Add to Send to repo
-        </Btn>
-        <Btn onClick={() => setOpen(false)}>Cancel</Btn>
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
       {err && <p className="text-xs text-danger">{err}</p>}
     </div>

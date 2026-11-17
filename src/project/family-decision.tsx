@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import type { Audit } from "./audit-data"
 import { FAMILY_CHOICES, familyKey, familyOfCheck, type FamilyChoiceId } from "./families"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 
 type Deviation = { family: string; label: string; prop: string; value: string; majority: string; agree: number; of: number; file: string; line: number }
 
@@ -51,14 +52,14 @@ export function FamilyDecision({ project, audit, check }: { project: Project; au
         </div>
       ) : mode ? (
         <form onSubmit={(e) => (e.preventDefault(), text.trim() && decide(mode, text.trim()))} className="mt-1.5 flex flex-wrap items-center gap-2">
-          <input
+          <Input
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={mode === "keep" ? "Why they differ (shown to everyone)" : "The variant's name, like bordered"}
             aria-label={mode === "keep" ? "Why the difference is kept" : "The variant's name"}
             required
-            className="bg-background h-8 min-w-56 flex-1 rounded-md border px-2 text-ui"
+            className="bg-background h-8 min-w-56 flex-1 px-2 text-ui"
           />
           <Button size="sm" type="submit" disabled={!text.trim()} className="px-3 text-ui">
             {mode === "keep" ? "Keep for the family" : "Make it a variant"}
