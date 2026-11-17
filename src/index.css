@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 /* Project canvases bring their own Tailwind build (src/projects/<id>/preview.css). */
 @source not "./projects";
@@ -19,31 +21,68 @@
   }
 }
 
-/* Default tokens (shadcn "neutral", light). Themes are applied at runtime by
-   writing the same variables inline — globally on <html> or per canvas frame. */
+/*
+ * Fettle UI's own theme: the app's chrome only. Previews of a project render in their own frames, with the project's
+ * theme, and never read these.
+ *
+ * Every colour the chrome uses is one of these tokens (docs/theme.md):
+ * - neutrals, tinted slightly toward the brand plum: background, card, muted, border…
+ * - one brand colour, plum (primary): the current place, the primary action, and work done on the canvas (drafts, AI);
+ * - four status colours, each readable as text on the background and as a fill under white text:
+ *   danger (fails), warning (needs a look), success (passes), info (in progress, lint).
+ * Soft fills are the same token with opacity: bg-danger/10, border-success/30.
+ */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+
+  --background: oklch(0.99 0.002 330);
+  --foreground: oklch(0.21 0.012 330);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.21 0.012 330);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.21 0.012 330);
+  --primary: oklch(0.47 0.15 345);
+  --primary-foreground: oklch(0.99 0.004 345);
+  --secondary: oklch(0.965 0.005 330);
+  --secondary-foreground: oklch(0.21 0.012 330);
+  --muted: oklch(0.962 0.005 330);
+  --muted-foreground: oklch(0.5 0.014 330);
+  --accent: oklch(0.95 0.007 330);
+  --accent-foreground: oklch(0.21 0.012 330);
+  --border: oklch(0.915 0.006 330);
+  --input: oklch(0.87 0.008 330);
+  --ring: oklch(0.62 0.13 345);
+
+  --danger: oklch(0.53 0.19 27);
+  --warning: oklch(0.56 0.12 62);
+  --success: oklch(0.5 0.11 158);
+  --info: oklch(0.5 0.12 245);
+  --on-status: oklch(0.99 0 0);
+  --destructive: var(--danger);
+
+  /* the canvas's own surfaces */
+  --canvas: oklch(0.975 0.004 330);
+  --canvas-dot: oklch(0.82 0.01 330);
+  /* the outline of what is selected on the canvas */
+  --selection: oklch(0.62 0.16 345);
+
+  /* layout: the sidebar, and the gap the floating chrome keeps from the window's edges */
+  --sidebar-width: 260px;
+  --chrome-gap: 0.75rem;
 }
 
 @theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* type scale: Tailwind's, plus the two sizes dense chrome needs between them */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.375rem;
+
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
   @keyframes caret-blink {
     0%, 70%, 100% { opacity: 1; }
@@ -67,10 +106,37 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-on-status: var(--on-status);
+  --color-canvas: var(--canvas);
+  --color-canvas-dot: var(--canvas-dot);
+  --color-selection: var(--selection);
+
+  --radius-xs: calc(var(--radius) - 6px);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --spacing-sidebar: var(--sidebar-width);
+}
+
+/* Where the floating chrome starts: past the sidebar while it is open (the canvas shell sets data-sidebar). */
+@utility left-chrome {
+  left: var(--chrome-left, var(--chrome-gap));
+}
+@utility pl-chrome {
+  padding-left: var(--chrome-left, var(--chrome-gap));
+}
+/* Below the toolbar, whose height project-toolbar publishes as --canvas-top. */
+@utility top-canvas {
+  top: var(--canvas-top, 4rem);
+}
+@utility max-h-below-toolbar {
+  max-height: calc(100vh - var(--canvas-top, 4rem) - 1rem);
 }
 
 @layer base {
@@ -84,8 +150,14 @@
     overflow: hidden;
   }
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  [data-sidebar="open"] {
+    --chrome-left: calc(var(--sidebar-width) + 2 * var(--chrome-gap));
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
   }
 }
 
