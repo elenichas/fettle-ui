@@ -71,3 +71,10 @@ npm run lint:ui -- --all # every finding
 
 What it still reports, on purpose: `calc()` widths and `transition-[left]` (no scale to move to), and inline styles that
 carry measured values (positions and sizes on the canvas, colours being edited).
+
+## Motion
+
+One flourish: selecting a new component, screen or map node throws a short burst of sparks from the pointer (or from
+the focused frame, by keyboard), like a file on a fresh casting. `src/canvas/sparks.tsx`: plain DOM and the Web
+Animations API, drawn from the theme's magenta and yellow, about 0.6s, and nothing at all under
+`prefers-reduced-motion`. Pressing the selected component again, or shift-adding one to a comparison, stays quiet.

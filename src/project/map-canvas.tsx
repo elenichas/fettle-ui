@@ -25,6 +25,7 @@ import { PriorityChip } from "./audit-canvas"
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
+import { sparks } from "@/canvas/sparks"
 
 const PANEL = 400
 /** Room between columns for the arrow and its label. */
@@ -136,7 +137,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
     return () => window.removeEventListener("keydown", onKey)
   }, [fit, centre, selected, setView])
 
-  const select = (id: string) => setSelected(id)
+  const select = (id: string) => (id !== selected && sparks(), setSelected(id))
   const go = (id: string) => (setSelected(id), setTimeout(() => centre(id), 30))
   const sel = selected ? graph.nodes.find((n) => n.id === selected) : undefined
   const open = (name: string) => entries[name] && openEntry(entries[name].id)

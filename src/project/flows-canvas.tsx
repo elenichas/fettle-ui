@@ -24,6 +24,7 @@ import { PriorityChip } from "./audit-canvas"
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, IconToggle, toggleClass, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "./layout"
+import { sparks } from "@/canvas/sparks"
 
 const ARROW = 260
 const clampZ = (z: number) => Math.min(3, Math.max(0.06, z))
@@ -150,7 +151,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               index={i + 1}
               flow={f}
               {...{ project, vp, theme, selected, showA11y, states: shownStates, report, pinned, entries, open, priorities }}
-              onSelect={setSelected}
+              onSelect={(k: string | null) => (k && k !== selected && sparks(), setSelected(k))}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
               goScreen={goScreen}

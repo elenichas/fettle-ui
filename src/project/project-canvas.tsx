@@ -37,6 +37,7 @@ import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type 
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, useSidebarOpen } from "./chrome"
 import { CHROME_GAP, PANEL_EDGE, PANEL_WIDTH, SIDEBAR_WIDTH } from "./layout"
+import { sparks } from "@/canvas/sparks"
 
 /** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
 const NO_EDITS: ManualEdit[] = []
@@ -118,6 +119,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const selected = selection.length === 1 ? selection[0] : null
   const setSelected = (id: string | null) => setSelection(id ? [id] : [])
   const select = (id: string, add: boolean) => {
+    // a new component under the file: a burst of sparks (not when adding to a comparison, or pressing it again)
+    if (!add && selected !== id) sparks()
     setSelection((s) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]))
     // the details panel opens over the right of the canvas: slide the frame clear of it (and of the sidebar)
     setTimeout(() => reveal(id), 60)

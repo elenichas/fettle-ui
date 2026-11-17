@@ -14,6 +14,7 @@ import { Sidebar, SidebarToggle } from "./sidebar"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { useRepoStatus } from "./repo-status"
 import { sidebarStartsOpen } from "./store"
+import { SparkLayer } from "@/canvas/sparks"
 
 const SIDEBAR_KEY = storageKey("sidebar")
 
@@ -46,6 +47,7 @@ export function CanvasShell({ project, canvas, setCanvas, sidebarOpen, className
   return (
     <div data-sidebar={sidebarOpen ? "open" : "closed"} className={cn("bg-canvas relative h-full w-full", className)}>
       {children}
+      <SparkLayer />
       <AnimatePresence>{sidebarOpen && <Sidebar key="sidebar" current={project.manifest.id} canvas={canvas} setCanvas={setCanvas} {...repo} />}</AnimatePresence>
     </div>
   )
