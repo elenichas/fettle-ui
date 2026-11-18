@@ -1,9 +1,0 @@
-[
-  {
-    "selector": "#root > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > span:nth-child(1)",
-    "label": "<span> “Disabled”",
-    "styles": {
-      "color": "var(--foreground)"
-    }
-  }
-]
