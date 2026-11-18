@@ -86,7 +86,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const toolbar = useToolbarHeight()
   // Fixes made on the Components canvas (draft code) are swapped into every screen here.
-  const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
+  const { approved, withFixes, setWithFixes, fixes, loaded: fixesLoaded } = useApprovedFixes(project, pages)
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const notMapped = useMemo(() => untraced(project), [project])
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
@@ -178,6 +178,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
             <FlowRow
               key={`${f.id}-${vpId}-${fixes}`}
               fixes={fixes}
+              fixesLoaded={fixesLoaded}
               index={i + 1}
               flow={f}
               {...{ project, vp, theme, selected, showA11y, showLogic: checks.logic, offsets: moves.offsets, drag, overlapOf: (k: string) => overlapping.get(k)?.map(titleOfKey), states: shownStates, report, pinned, entries, open, priorities, logicOf }}
@@ -280,6 +281,8 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
 type RowProps = {
   /** Comma-separated draft keys swapped into the screens. */
   fixes: string
+  /** The fixes have been listed: screens load only then. */
+  fixesLoaded: boolean
   project: Project
   flow: Flow
   index: number
@@ -304,7 +307,7 @@ type RowProps = {
   logicOf: (k: string) => LogicFinding[] | undefined
 }
 
-function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, showLogic, offsets, drag, overlapOf, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
+function FlowRow({ fixes, fixesLoaded, project, flow, index, vp, theme, selected, showA11y, showLogic, offsets, drag, overlapOf, states, report, pinned, entries, open, onSelect, onFocus, onLocated, goScreen, priorities, logicOf }: RowProps) {
   return (
     <section data-fit={`flow:${flow.id}`}>
       <div className="mb-56">
@@ -340,6 +343,7 @@ function FlowRow({ fixes, project, flow, index, vp, theme, selected, showA11y, s
               <div>
                 <ScreenFrame
                   {...{ project, vp, theme, showA11y, fixes }}
+                  canMount={fixesLoaded}
                   frameKey={k}
                   title={s.title}
                   label={`${flow.title}: ${s.title}`}

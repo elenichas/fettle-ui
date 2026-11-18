@@ -88,7 +88,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   useEffect(() => setUrlParams({ s: selected }), [selected])
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const toolbar = useToolbarHeight()
-  const { approved, withFixes, setWithFixes, fixes } = useApprovedFixes(project, pages)
+  const { approved, withFixes, setWithFixes, fixes, loaded: fixesLoaded } = useApprovedFixes(project, pages)
   const { report, shown, dispositions } = useScreenStates(manifest.id)
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
@@ -207,7 +207,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
                     drive={n.drive}
                     component={n.component}
                     chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}</>}
-                    canMount={live}
+                    canMount={live && fixesLoaded}
                     selected={selected === n.id}
                     overlap={overlapping.get(n.id)?.map(titleOf)}
                     state={shown[n.id] ?? {}}

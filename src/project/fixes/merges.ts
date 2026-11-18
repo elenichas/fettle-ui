@@ -93,7 +93,7 @@ export function mergeSentence(m: Merge, uses?: number): string {
 
 /** The merges, saved in the project. */
 export function useMerges(project: string) {
-  const [stored, setStored] = useStored<Merges>(project, "merges", {})
+  const [stored, setStored, loaded] = useStored<Merges>(project, "merges", {})
   const merges = useMemo(() => stored ?? {}, [stored])
   const set = useCallback((id: string, m: Merge | null) => setStored((all) => {
     const next = { ...(all ?? {}) }
@@ -101,7 +101,7 @@ export function useMerges(project: string) {
     else delete next[id]
     return next
   }), [setStored])
-  return { merges, set }
+  return { merges, set, loaded }
 }
 
 /** Merges that touch a component (by its name). */

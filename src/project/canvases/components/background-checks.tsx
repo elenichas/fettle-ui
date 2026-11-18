@@ -18,7 +18,7 @@ import type { A11yResult } from "../../frames/project-frame"
 import { usePlacements } from "./placements"
 import { componentPages } from "./pages"
 import { canvasBusy, whenIdle } from "../../frames/frame-queue"
-import { foundOn, rememberFound } from "../../frames/project-frame"
+import { foundOn, probeScreen, rememberFound, screenKey } from "../../frames/locate"
 import { setPending } from "../../shell/pending"
 import { Button } from "@/components/ui/button"
 import { useOnboarding } from "../../shell/onboarding-status"
@@ -41,40 +41,6 @@ export function srcOf(project: Project, e: Entry, screen = 0) {
     if (e.responsive) p.set("fixed", "1")
   }
   return `/preview.html?${p}`
-}
-
-const screenKey = (s: { base: string; drive: string[] }) => `${s.base}>${s.drive.join(">")}`
-
-/**
- * Which of these components a screen shows, at a width: one hidden copy of the app, driven to the screen, answers for
- * all of them. (Before, each component shown in place opened the app on each screen it might be on, at phone and then
- * desktop width, until one had it: up to eight copies of the app for one component, most of them to learn it was not
- * there.)
- */
-function probeScreen(project: Project, screen: { base: string; drive: string[] }, names: string[], host: HTMLElement, w: number): Promise<string[]> {
-  return new Promise((resolve) => {
-    const f = document.createElement("iframe")
-    f.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${PHONE.h}px;border:0;opacity:0.001;z-index:-1;pointer-events:none`
-    f.setAttribute("aria-hidden", "true")
-    f.tabIndex = -1
-    const done = (found: string[]) => {
-      clearTimeout(cap)
-      window.removeEventListener("message", on)
-      f.remove()
-      resolve(found)
-    }
-    const on = (m: MessageEvent<FromPreview & { __preview?: boolean }>) => {
-      if (m.source !== f.contentWindow || !m.data?.__preview) return
-      if (m.data.type === "probe") done(m.data.found)
-      // the frame could not render at all: nothing is on it
-      else if (m.data.type === "error") done([])
-    }
-    const cap = setTimeout(() => done([]), 14000)
-    window.addEventListener("message", on)
-    const p = new URLSearchParams({ p: project.manifest.id, theme: project.manifest.themes[0]?.id ?? "", id: screen.base, fixed: "1", drive: JSON.stringify(screen.drive), probe: names.join(",") })
-    f.src = `/preview.html?${p}`
-    host.append(f)
-  })
 }
 
 /** One hidden frame: resolves with its last check once the frame has been quiet for a moment (null: not on screen). */
@@ -217,7 +183,7 @@ function RunChecks({ project }: { project: Project }) {
         const shows = new Map<string, Set<string>>()
         await pool([...asked], async ([k, x], w) => {
           now(w, `“${x.screen.title}” at ${label.toLowerCase()} width, looking for ${x.names.size} component${x.names.size === 1 ? "" : "s"} on it`)
-          shows.set(k, new Set(await probeScreen(project, x.screen, [...x.names], frames(), width)))
+          shows.set(k, new Set(await probeScreen(project, x.screen, [...x.names], width, PHONE.h, frames())))
         })
         const found = left.flatMap((e) => {
           const hit = candidates(e).find(({ s }) => shows.get(screenKey(s))?.has(e.inPlace!.component))

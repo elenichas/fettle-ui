@@ -176,8 +176,10 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
       <div ref={box} className={cn("relative overflow-hidden", frameOutline(selected, overlap?.length ? "overlap" : failed || state.error ? "attention" : "idle"))} style={{ width: vp.w, height: vp.h }}>
         {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
         {(!mounted || !ready) && (
-          // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out
-          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background/80 backdrop-blur-sm" : "bg-muted/60 text-5xl leading-tight font-semibold text-muted-foreground")} style={mounted ? { fontSize: `min(calc(20px * ${LABEL_SCALE}), 56px)` } : undefined}>
+          // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out. Opaque, over the
+          // app: its splash and the screens it passes on the way are not this screen (the frame below keeps drawing: one
+          // hidden outright is throttled by the browser, and its drive stalls)
+          <div className={cn("text-muted-foreground absolute inset-0 grid place-items-center p-6 text-center", mounted ? "bg-background" : "bg-muted/60 text-5xl leading-tight font-semibold text-muted-foreground")} style={mounted ? { fontSize: `min(calc(20px * ${LABEL_SCALE}), 56px)` } : undefined}>
             {mounted ? (
               drive.length ? (
                 <span className="flex w-full max-w-xs flex-col items-center gap-3">
@@ -202,13 +204,16 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
 export function useApprovedFixes(project: Project, pages: Page[]) {
   const id = project.manifest.id
   const [drafts, setDrafts] = useState<Set<string>>(new Set())
-  useEffect(() => void listDrafts(id).then((d) => setDrafts(new Set(d))), [id])
+  // until the fixes are listed, screens wait: one that loaded first would load again once they arrived (the flows
+  // are keyed by them)
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => void listDrafts(id).then((d) => setDrafts(new Set(d))).finally(() => setLoaded(true)), [id])
   const [withFixes, setWithFixes] = useState(true)
   const approved = useMemo(
     () => pages.flatMap((p) => p.sections.flatMap((s) => s.entries)).filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id)),
     [pages, drafts],
   )
-  return { approved, withFixes, setWithFixes, fixes: withFixes ? approved.join(",") : "" }
+  return { approved, withFixes, setWithFixes, fixes: withFixes ? approved.join(",") : "", loaded }
 }
 
 /**

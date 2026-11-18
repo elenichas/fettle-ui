@@ -1,4 +1,5 @@
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
+import { foundOn, locate, rememberFound, screenKey } from "./locate"
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { SparkleCloud } from "./sparkle-cloud"
@@ -33,7 +34,6 @@ export const frameOutline = (selected: boolean, tone: FrameTone = "idle", empty 
 const LABEL_SCALE = labelScaleCss(2)
 import { type Decision, type Entry, type FromPreview, type Level, type ProjectTheme, type Viewport } from "../model/types"
 import { SOFT } from "@/lib/tones"
-import { storageKey } from "@/lib/storage"
 import { Button } from "@/components/ui/button"
 
 /** A live scan result. `at` is when the canvas received it, so a re-check can ignore results from before a new draft. */
@@ -96,6 +96,11 @@ type Props = {
   merges?: { key: string; /** this card is the component whose variants were merged: its frame shows them */ view?: string; labels: Array<{ text: string; hint: string }>; /** this card's component was merged into another */ into?: string }
   /** The responsiveness verdict, when the component is shown at two or more widths. */
   onResponsive?: (id: string, r: ResponsiveResult | null) => void
+  /**
+   * What decides which version a frame shows (the fixes, edits and merges on the canvas) has been read. Until then no
+   * frame loads: one that did would load the repo's version, then load again with the fix once the list arrived.
+   */
+  ready?: boolean
 }
 
 /** Accessibility results for a frame: the current version, and the draft fix when there is one. */
@@ -138,7 +143,7 @@ function InfoTip({ lines }: { lines: string[] }) {
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -283,6 +288,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
                       selected={selected}
                       overlap={!!overlap?.length}
                       cloud={v === kind ? cloud : null}
+                      ready={ready}
                       onA11y={(r) => {
                         setResults((m) => ({ ...m, [v]: { ...m[v], [f.vp?.label ?? "Frame"]: { ...r, at: Date.now() } } }))
                         if (v === kind) onRendered()
@@ -309,7 +315,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null; ready: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -318,22 +324,33 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
   const [error, setError] = useState<string | null>(null)
   /** For a page app: where its API answers came from, shown on the frame (recorded data is not the live app). */
   const [data, setData] = useState<{ recorded: number; live: number; missing: string[] } | null>(null)
-  // A component shown in place: the screens that may have it are tried in order until one does.
+  // A component shown in place: it opens on the screen it was found on last time; otherwise that screen is found first,
+  // out of sight (locate.ts), and the frame opens straight on it (it used to try each candidate screen in view).
   const place = entry.inPlace
-  // the screen it was found on last time is tried first, instead of replaying the app on every candidate again
-  const [attempt, setAttempt] = useState(() => Math.max(0, place?.screens.findIndex((x) => foundOn(project.manifest.id, entry.id) === screenKey(x)) ?? 0))
+  const [attempt, setAttempt] = useState<number | null>(() => {
+    if (!place) return null
+    const i = place.screens.findIndex((x) => foundOn(project.manifest.id, entry.id) === screenKey(x))
+    return i >= 0 ? i : null
+  })
   const [missing, setMissing] = useState(false)
+  const [locating, setLocating] = useState(false)
   const tried = useRef(new Set<number>())
-  const at = place?.screens[attempt]
+  const at = place && attempt !== null ? place.screens[attempt] : undefined
+  const atRef = useRef(at)
+  atRef.current = at
+  /** Where the drive to its screen is (a component in place, opening). */
+  const [step, setStep] = useState<{ at: number; of: number } | null>(null)
   // The theme in the URL is only the starting one; later changes are posted, so frames keep their state.
   const [startTheme] = useState(theme.id)
   const applied = (fixes?.length ? `&fixes=${fixes.join(",")}` : "") + (merges ? `&merges=${merges}${mergeView ? `&mergeview=${encodeURIComponent(mergeView)}` : ""}` : "")
-  const src = at
+  const src = place && !at
+    ? null
+    : at
     ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
     : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
   // until the preview says it rendered, the frame says it is loading (a white box looks like an empty component)
   const [painted, setPainted] = useState<null | "ok" | "blank" | "error">(null)
-  useEffect(() => setPainted(null), [src])
+  useEffect(() => (setPainted(null), setStep(null)), [src])
 
   // Loaded only near the view, six at a time (frame-queue), and unloaded after half a minute far away: a page of a
   // hundred components is not a hundred copies of the app at once. The selected frame, a fix and a fix being made stay.
@@ -357,7 +374,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
     return () => (io.disconnect(), clearTimeout(far))
   }, [])
   useEffect(() => {
-    if ((near || keep) && !mounted) {
+    if ((near || keep) && !mounted && ready && src) {
       const r = takeFrameSlot(() => setMounted(true))
       release.current = r
       return () => (mounted ? undefined : r())
@@ -369,7 +386,21 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
       setPainted(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [near, keep, mounted])
+  }, [near, keep, mounted, ready, !!src])
+  // in view, a component in place with no screen yet: find the one that shows it at this width
+  useEffect(() => {
+    if (!place || attempt !== null || missing || !ready || !(near || keep)) return
+    let stop = false
+    setLocating(true)
+    void locate(project, entry, w, h ?? 844, tried.current).then((i) => {
+      if (stop) return
+      setLocating(false)
+      if (i === null) (setMissing(true), onUnseenRef.current?.())
+      else setAttempt(i)
+    })
+    return () => void (stop = true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, missing, ready, near, keep])
   useEffect(() => () => release.current?.(), [])
   const done = () => (release.current?.(), (release.current = null))
   // a frame that has not drawn after 20s says so, with a way to try again (a slow frame and a stuck one look alike)
@@ -401,16 +432,20 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
       if (e.data.type === "size" && !h) (setAutoH(e.data.h), rememberHeight(heightKey, e.data.h))
       else if (e.data.type === "a11y") report.current(e.data)
       else if (e.data.type === "error") (setError(e.data.message), setPainted("error"), done())
-      else if (e.data.type === "painted") (setPainted(e.data.blank ? "blank" : "ok"), done(), at && rememberFound(project.manifest.id, entry.id, screenKey(at)))
+      else if (e.data.type === "painted") (setPainted(e.data.blank ? "blank" : "ok"), done(), atRef.current && rememberFound(project.manifest.id, entry.id, screenKey(atRef.current)))
+      else if (e.data.type === "step") setStep({ at: e.data.at, of: e.data.of })
       else if (e.data.type === "layout") layoutRef.current?.(e.data.metrics)
       else if (e.data.type === "swapped") swappedRef.current?.(e.data.missing)
       else if (e.data.type === "recordings") setData({ recorded: e.data.recorded, live: e.data.live, missing: e.data.missing })
-      else if (e.data.type === "focus" && !e.data.found) (rememberFound(project.manifest.id, entry.id, null), setAttempt((n) => {
-        // every candidate once, the remembered one first
-        tried.current.add(n)
-        const next = place?.screens.findIndex((_, i) => !tried.current.has(i)) ?? -1
-        return next >= 0 ? next : (setMissing(true), onUnseenRef.current?.(), n)
-      }))
+      else if (e.data.type === "focus" && !e.data.found) {
+        // not on this screen after all (the one remembered from last time, or the app drew it later than the probe
+        // looked): find it again among the others, out of sight
+        rememberFound(project.manifest.id, entry.id, null)
+        if (atRef.current) tried.current.add(place!.screens.indexOf(atRef.current))
+        done()
+        setMounted(false)
+        setAttempt(null)
+      }
       else if (e.data.type === "picked") {
         const { type: _t, ...p } = e.data
         picked.current?.(p as Picked)
@@ -469,7 +504,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
         className={cn("relative overflow-hidden", frameOutline(selected, overlap ? "overlap" : error ? "attention" : draft ? "fix" : "idle"))}
         style={{ width: w, height: h ?? autoH }}
       >
-        {mounted && <iframe
+        {mounted && src && <iframe
           key={reloads}
           ref={ref}
           src={src}
@@ -481,8 +516,11 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
           tabIndex={selected ? 0 : -1}
           style={{ pointerEvents: selected ? "auto" : "none" }}
         />}
+        {/* Opaque until it has drawn: the app's splash, the presses that lead to its screen and the scroll to the component
+            are not the component (seen through, they read as the frame flashing through other screens). The frame
+            below keeps drawing: one hidden outright (opacity 0) is throttled by the browser, and its drive stalls. */}
         {(painted === null || painted === "blank") && !missing && (
-          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-ui", painted === null ? "bg-muted/60 text-muted-foreground animate-pulse" : "text-muted-foreground")}>
+          <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-ui", painted === null ? "bg-muted text-muted-foreground" : "text-muted-foreground")}>
             {painted === null && slow ? (
               <span className="pointer-events-auto flex flex-col items-center gap-2">
                 Still loading after 20 seconds.
@@ -490,7 +528,11 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
                   Reload this preview
                 </Button>
               </span>
-            ) : painted === null ? (!mounted ? (near || keep ? "Waiting to load…" : "Loads when in view") : at ? `Opening ${at.title}…` : "Loading preview…") : "Rendered, but nothing on it is visible"}
+            ) : painted === null ? (
+              <span className="animate-pulse">{
+              !mounted ? (locating && place ? `Finding ${place.component} on the app's screens…` : near || keep ? "Waiting to load…" : "Loads when in view") : at ? `Opening ${at.title}${step && step.of > 0 ? ` · step ${Math.min(step.at + 1, step.of)} of ${step.of}` : ""}…` : "Loading preview…"
+              }</span>
+            ) : "Rendered, but nothing on it is visible"}
           </div>
         )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (
@@ -519,28 +561,5 @@ export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult):
   return { ...next, findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length, viewports: [...new Set([...covered, ...(prev.viewports ?? prev.findings.map(vp))])] }
 }
 
-/* ── where a component shown in place was found ── */
-
-const screenKey = (s: { base: string; drive: string[] }) => `${s.base}>${s.drive.join(">")}`
-const FOUND = storageKey("found-on")
-function foundMap(): Record<string, string> {
-  try {
-    return JSON.parse(localStorage.getItem(FOUND) ?? "{}")
-  } catch {
-    return {}
-  }
-}
-/** The screen a component shown in place was last found on (tried first next time), or null when it was not. */
-export const foundOn = (project: string, entry: string): string | null => foundMap()[`${project}/${entry}`] ?? null
-export function rememberFound(project: string, entry: string, screen: string | null) {
-  const m = foundMap()
-  const k = `${project}/${entry}`
-  if ((m[k] ?? null) === screen) return
-  if (screen) m[k] = screen
-  else delete m[k]
-  try {
-    localStorage.setItem(FOUND, JSON.stringify(m))
-  } catch {
-    /* only a nicety */
-  }
-}
+/* where a component shown in place was found: kept with the locator, which also uses it */
+export { foundOn, rememberFound } from "./locate"

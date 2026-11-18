@@ -152,6 +152,8 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const [responsive, setResponsive] = useState<Record<string, ResponsiveResult | null>>({})
   const onResponsive = useCallback((id: string, r: ResponsiveResult | null) => setResponsive((m) => ({ ...m, [id]: r })), [])
   const [drafts, setDrafts] = useState<Set<string>>(new Set())
+  /** The fixes on the canvas have been listed (until then "no fixes" is not known: see ready, below). */
+  const [draftsLoaded, setDraftsLoaded] = useState(false)
   const decisions = useDecisions(manifest.id)
   const dispositions = useDispositions(manifest.id)
   const consolidation = useConsolidation(manifest.id)
@@ -159,7 +161,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // what was decided for the buttons built on screens goes to the repo as one change (fixes/buttons-change.ts)
   useButtonsChange(project, consolidation.plan, outbox)
   // merges made on the canvas (variants of a component, duplicate components), and the merge view for duplicates
-  const { merges, set: setMerge } = useMerges(manifest.id)
+  const { merges, set: setMerge, loaded: mergesLoaded } = useMerges(manifest.id)
   const mKey = mergesKey(merges)
   const pairs = useMemo(() => duplicatePairs(project), [project])
   const [mergePair, setMergePair] = useState<string | null>(() => urlParam("merge"))
@@ -171,7 +173,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 
   const [versions, setVersions] = useState<Record<string, string>>({})
   const refreshDrafts = useCallback(
-    () => Promise.all([listDrafts(manifest.id).then((d) => setDrafts(new Set(d))), draftVersions(manifest.id).then(setVersions), draftCodes.load(manifest.id)]),
+    () => Promise.all([listDrafts(manifest.id).then((d) => setDrafts(new Set(d))).finally(() => setDraftsLoaded(true)), draftVersions(manifest.id).then(setVersions), draftCodes.load(manifest.id)]),
     [manifest.id],
   )
   // any fix that rewrites a draft (AI fix finishing, undo, redo) can change its version
@@ -212,6 +214,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   }, [refreshApplied, refreshDrafts, manifest.id])
   // Manual edits per draft key (drafts/<key>.manual.json), the inspect toggle, and the element picked in a fix frame.
   const [manual, setManualState] = useState<Record<string, ManualEdit[]>>({})
+  const [manualLoaded, setManualLoaded] = useState(false)
   // Several people can edit one component: what the server last confirmed (per draft key) and what this tab has
   // now. A save sends the property changes between the two (manualOps), and the server merges them with everyone's.
   const confirmedManual = useRef<Record<string, ManualEdit[]>>({})
@@ -228,7 +231,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     manualApi.list(manifest.id).then(async (keys) => {
       const all = await Promise.all(keys.map(async (k) => [k, await manualApi.get(manifest.id, k)] as const))
       for (const [k, edits] of all) takeManual(k, edits)
-    })
+    }).finally(() => setManualLoaded(true))
   }, [manifest.id, takeManual])
   const titleOf = (key: string) => all.find((e) => draftKey(e.id) === key)?.title ?? "a component"
   const manualTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
@@ -676,6 +679,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       setPageId(target.id)
     } else setTimeout(() => fit([id]), 120)
   }
+  // Which version each frame shows (a fix replaces the original; screens of the app show the fixes swapped in; merges
+  // change what renders) is only known once fixes, edits and merges are read: frames wait for them, instead of loading
+  // the repo's version and then loading again with the fix.
+  const framesReady = draftsLoaded && manualLoaded && mergesLoaded
   // Fixes on the canvas (draft code): screens of the real app show them swapped in.
   const approvedFixes = onlyMain ? [] : all.filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
   const fixesKey = approvedFixes.join(",")
@@ -761,6 +768,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     onResponsive={onResponsive}
                     reviewClosed={applied[draftKey(e.id)]?.merged && applied[draftKey(e.id)]?.retired ? applied[draftKey(e.id)].sha : undefined}
                     merges={frameMerges(e)}
+                    ready={framesReady}
                   />
                 ))}
               </div>
