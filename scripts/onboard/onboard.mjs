@@ -506,6 +506,9 @@ try {
 
   /* 7 ── summary ── */
   rescan()
+  // Live-check results saved while onboarding ran describe samples it has since rewritten (a sample that did not
+  // render, a button with no name): the canvas checks everything afresh once it opens the finished project.
+  fs.rmSync(path.join(stateDir, "results", `${config.id}.json`), { force: true })
   status.state = "done"
   status.ms = Date.now() - Date.parse(status.startedAt)
   status.summary = summarise(dir, config, info)

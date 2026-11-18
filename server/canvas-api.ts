@@ -16,6 +16,7 @@ import { createWatcher } from "./api/watcher.ts"
 import { servePage } from "./page-draft.ts"
 import { root } from "./paths.ts"
 import { type LoadedProject, pageProjects } from "./projects.ts"
+import { onboardingRunning, projectOfFile } from "./onboarding.ts"
 
 export function canvasApi(projects: LoadedProject[]): Plugin {
   const { status, check } = createWatcher()
@@ -26,6 +27,17 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   return {
     name: "canvas-api",
     apply: "serve",
+    // While a project is being onboarded, its files changing reloads nothing: the canvas reloads once, when it is done
+    // (src/project/shell/onboarding-panel.tsx). The changed modules are still invalidated, so that reload is fresh.
+    // (hotUpdate, not handleHotUpdate: only it is told of new and deleted files, which onboarding mostly makes; last,
+    // so a glob import's own update is held back too)
+    hotUpdate: {
+      order: "post",
+      handler({ file }) {
+        const id = projectOfFile(file)
+        if (id && onboardingRunning(id)) return []
+      },
+    },
     configureServer(server) {
       ;(globalThis as { __canvasServer?: ViteDevServer }).__canvasServer = server
       // a page project's draft is files, not a module: tell the frames that show it to reload

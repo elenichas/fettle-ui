@@ -30,8 +30,12 @@ function closedMenu(): HTMLElement | null {
 function find(step: string): HTMLElement | null {
   const tab = step.startsWith("tab:")
   const want = norm(tab ? step.slice(4) : step)
-  const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'], [role='checkbox'], [role='switch']")].filter(visible)
-  const name = (el: HTMLElement) => norm(el.getAttribute("aria-label") ?? el.textContent ?? "")
+  const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'], [role='checkbox'], [role='switch'], input[type='checkbox'], input[type='radio'], input[type='submit'], input[type='button']")].filter(visible)
+  // a native checkbox or radio is named by its <label> (a form's "I agree to the house rules"), a submit by its value
+  const name = (el: HTMLElement) => {
+    const input = el instanceof HTMLInputElement ? el : null
+    return norm(el.getAttribute("aria-label") ?? (input ? ([...(input.labels ?? [])].map((l) => l.textContent).join(" ") || input.value) : el.textContent) ?? "")
+  }
   // The topmost match wins: a sheet's button over one with the same name on the page under it.
   const onTop = (els: HTMLElement[]) =>
     els.find((el) => {

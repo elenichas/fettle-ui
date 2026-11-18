@@ -22,6 +22,7 @@ import { HealthNotice } from "./shell/project-health"
 import { canvasesOf, type CanvasId } from "./shell/canvas-switch"
 import { parsePath, projectPath } from "./shell/routes"
 import { AddProject } from "./shell/add-project"
+import { OnboardingPanel } from "./shell/onboarding-panel"
 import { withFound } from "./canvases/flows/flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./model/types"
@@ -37,6 +38,8 @@ followSystemTheme()
 import.meta.hot?.on("vite:beforeFullReload", (payload: { path?: string; triggeredBy?: string }) => {
   const cause = payload.triggeredBy ?? payload.path ?? ""
   if (/[\\/]projects[\\/][\w-]+[\\/](drafts[\\/]|preview\.css)/.test(cause)) payload.path = "/__canvas-skip-reload.html"
+  // the page is on its way somewhere else (a project was removed, and it goes to the start): reloading here would win
+  if ((window as { __canvasLeaving?: boolean }).__canvasLeaving) payload.path = "/__canvas-skip-reload.html"
 })
 
 
@@ -56,6 +59,7 @@ function Workspace({ project }: { project: Project }) {
         <BackgroundChecks project={project} />
         <HealthNotice project={project} />
       </Recover>
+      <OnboardingPanel />
       <SaveStatus />
     </>
   )

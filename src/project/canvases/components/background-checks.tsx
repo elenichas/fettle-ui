@@ -21,6 +21,7 @@ import { canvasBusy, whenIdle } from "../../frames/frame-queue"
 import { foundOn, rememberFound } from "../../frames/project-frame"
 import { setPending } from "../../shell/pending"
 import { Button } from "@/components/ui/button"
+import { useOnboarding } from "../../shell/onboarding-status"
 
 const AT_ONCE = 4
 const PHONE = { w: 390, h: 844 }
@@ -113,7 +114,15 @@ function checkOne(project: Project, e: Entry, host: HTMLElement, screen: number,
   })
 }
 
+/**
+ * Not while the project is being onboarded: its samples are still being written and repaired, and results saved now
+ * would describe ones it then replaces (onboarding clears them when it is done, and the canvas reloads to check afresh).
+ */
 export function BackgroundChecks({ project }: { project: Project }) {
+  return useOnboarding(project.manifest.id)?.state === "running" ? null : <RunChecks project={project} />
+}
+
+function RunChecks({ project }: { project: Project }) {
   const id = project.manifest.id
   const placements = usePlacements(id)
   const entries = useMemo(

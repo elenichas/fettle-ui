@@ -43,6 +43,18 @@ export function AddProject({ onClose }: { onClose?: () => void }) {
     fetch("/__canvas/ai").then((r) => r.json()).then((d: { available: boolean }) => setAiAvailable(d.available), () => setAiAvailable(false))
   }, [])
 
+  // an onboarding started somewhere else (the terminal, another tab, another person): show it instead of an empty form
+  useEffect(() => {
+    if (id) return
+    fetch("/__canvas/onboard")
+      .then((r) => (r.ok ? (r.json() as Promise<Array<{ id: string; state: string; source?: string }>>) : []))
+      .then((all) => {
+        const running = all.find((x) => x.state === "running")
+        if (running) (setId(running.id), setUrl(running.source ?? ""))
+      })
+      .catch(() => {})
+  }, [id])
+
   useEffect(() => {
     if (!id) return
     let stop = false
@@ -139,28 +151,7 @@ export function AddProject({ onClose }: { onClose?: () => void }) {
       </div>
       {st && (
         <div className="mt-3 space-y-2">
-          <ol className="space-y-1">
-            {st.steps.map((s, i) => (
-              <li key={i} className="flex gap-1.5">
-                {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-info" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-success" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" />}
-                <span>
-                  <span className="font-medium">{s.name.replace(/ \(AI\)$/, "")}</span>
-                  {/ \(AI\)$/.test(s.name) && <Badge variant="brand" className="ml-1 text-2xs" title="This step uses AI: Claude Code on this machine">AI</Badge>}
-                  {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
-                    <span className="block text-xs leading-snug text-danger">
-                      {plainFailure(s.detail)}
-                      <Collapsible className="text-muted-foreground mt-0.5">
-                        <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">What it said</CollapsibleTrigger><CollapsibleContent>
-                        <code className="block font-mono text-xs break-all">{s.detail.slice(0, 600)}</code>
-                      </CollapsibleContent></Collapsible>
-                    </span>
-                  ) : (
-                    s.detail && <span className={cn("block text-xs leading-snug", s.state === "failed" ? "text-danger" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <OnboardSteps steps={st.steps} />
           {st.state === "running" && st.log.length > 0 && <p className="text-muted-foreground truncate font-mono text-xs">{st.log[st.log.length - 1]}</p>}
           {st.state === "failed" && (
             <div className="text-danger">
@@ -235,4 +226,49 @@ function plainFailure(detail: string): string | null {
   if (/ENOSPC|no space left/i.test(detail)) return "The disk is full. Free some space, then try again."
   if (/ERESOLVE|peer dep|unable to resolve dependency tree/i.test(detail)) return "Its packages could not be installed as they are declared (conflicting versions)."
   return null
+}
+
+/** What each onboarding step does, in plain words, said under the step while it runs. */
+const STEP_HINTS: Record<string, string> = {
+  "Get the code": "Cloning the repo, or using the folder you gave.",
+  "Work out the stack": "Reading its framework, styling, theme and checks.",
+  "Install what it needs": "Installing its packages, so its components can render here.",
+  "Write the canvas setup": "Writing the project's canvas files: its components, screens and theme.",
+  "Scan it": "Reading every component and class it uses, for the audit.",
+  "Load it on the canvas": "Restarting the canvas so it can load the repo's code. This page reloads once now; the progress comes back.",
+  "Write sample content (AI)": "Claude writes sample content, so each component shows its states.",
+  "Check every component renders": "Opening every component and screen in a hidden browser, to make sure each one renders.",
+  "Repair what did not render (AI)": "Claude fixes the samples that did not render.",
+  "Trace the user flows (AI)": "Claude follows the links in the code to map the user flows.",
+  "Drive every flow screen": "Pressing through every flow at desktop and phone width, to check each screen can be reached.",
+  "Repair flow steps that failed (AI)": "Claude fixes the flow steps that could not be pressed.",
+}
+
+/** Onboarding's steps as they happen: done, running (with what it is doing) or failed. */
+export function OnboardSteps({ steps }: { steps: Step[] }) {
+  return (
+    <ol className="space-y-1">
+      {steps.map((s, i) => (
+        <li key={i} className="flex gap-1.5">
+          {s.state === "running" ? <LoaderCircle className="mt-px size-3.5 shrink-0 animate-spin text-info" /> : s.state === "done" ? <Check className="mt-px size-3.5 shrink-0 text-success" /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-danger" />}
+          <span>
+            <span className="font-medium">{s.name.replace(/ \(AI\)$/, "")}</span>
+            {/ \(AI\)$/.test(s.name) && <Badge variant="brand" className="ml-1 text-2xs" title="This step uses AI: Claude Code on this machine">AI</Badge>}
+            {s.detail && s.state === "failed" && plainFailure(s.detail) ? (
+              <span className="block text-xs leading-snug text-danger">
+                {plainFailure(s.detail)}
+                <Collapsible className="text-muted-foreground mt-0.5">
+                  <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left cursor-pointer">What it said</CollapsibleTrigger><CollapsibleContent>
+                  <code className="block font-mono text-xs break-all">{s.detail.slice(0, 600)}</code>
+                </CollapsibleContent></Collapsible>
+              </span>
+            ) : (
+              s.detail && <span className={cn("block text-xs leading-snug", s.state === "failed" ? "text-danger" : "text-muted-foreground")}>{s.detail.slice(0, 220)}</span>
+            )}
+            {s.state === "running" && STEP_HINTS[s.name] && <span className="text-muted-foreground block text-xs leading-snug">{STEP_HINTS[s.name]}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
 }

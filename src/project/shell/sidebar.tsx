@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { motion } from "motion/react"
-import { FolderGit2, LoaderCircle, PanelLeft, Plus, RefreshCw } from "lucide-react"
+import { Ellipsis, FolderGit2, LoaderCircle, PanelLeft, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { confirmDialog } from "@/components/confirm"
 import { AddProject } from "./add-project"
 import { projects } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -116,14 +118,15 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
         </div>
         {adding && <AddProject onClose={() => setAdding(false)} />}
         {Object.entries(projects).map(([id, p]) => (
-          <div key={id}>
+          <div key={id} className="group/project relative">
+          <ProjectMenu id={id} name={p.manifest.name} />
           <a
             href={projectPath(id, "overview")}
             aria-current={id === current ? "page" : undefined}
             className={cn("flex items-start gap-2.5 rounded-lg px-2 py-2", id === current ? "bg-accent" : "hover:bg-accent")}
           >
             <FolderGit2 className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 pr-6">
               <span className="flex items-center gap-2">
                 <span className="truncate text-sm font-medium">{p.manifest.name}</span>
                 <Dot s={status[id]} busy={scanning === id} />
@@ -211,5 +214,77 @@ export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () 
     >
       <PanelLeft />
     </Button>
+  )
+}
+
+/**
+ * A project's own actions: set it up again from its repo (the same steps as adding it, after taking the old setup off
+ * the canvas), or remove it from the canvas. Neither touches the repo itself.
+ */
+function ProjectMenu({ id, name }: { id: string; name: string }) {
+  const [busy, setBusy] = useState(false)
+  const post = async (route: string, body: object) => {
+    setBusy(true)
+    try {
+      const r = await fetch(`/__canvas${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const d = (await r.json().catch(() => ({}))) as { error?: string }
+      if (!r.ok) throw new Error(d.error ?? `The dev server answered ${r.status}.`)
+      return true
+    } catch (e) {
+      await confirmDialog({ title: "That did not work", description: String((e as Error).message ?? e), action: "OK", cancel: "Close" })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const redo = async () => {
+    const ok = await confirmDialog({
+      title: `Onboard ${name} again?`,
+      description:
+        "The canvas sets it up from its repo again: stack, setup, scan, sample content and flows. Its fixes that were not sent, its decisions and its history on the canvas are removed. The repo is not touched. Progress shows at the top of the canvas.",
+      action: "Onboard again",
+      destructive: true,
+    })
+    // the progress panel picks it up; the canvas reloads once the new setup is done
+    if (ok) await post("/onboard", { redo: id })
+  }
+  const remove = async () => {
+    const ok = await confirmDialog({
+      title: `Remove ${name} from the canvas?`,
+      description: "Its setup, fixes that were not sent, decisions and history on the canvas are removed. The repo and its branches are not touched; you can add it again later.",
+      action: "Remove",
+      destructive: true,
+    })
+    if (!ok) return
+    // its files going away would reload this page where it is (a project that no longer exists): go to the start instead
+    ;(window as { __canvasLeaving?: boolean }).__canvasLeaving = true
+    if (await post("/remove", { id })) location.assign("/")
+    else (window as { __canvasLeaving?: boolean }).__canvasLeaving = false
+  }
+  return (
+    // shown on hover or keyboard focus of the project's row, and while its menu is open
+    <span className="absolute top-2 right-1 z-10 opacity-0 group-hover/project:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="quiet" size="icon-xs" aria-label={`${name}: more`} tooltip="Onboard again, or remove">
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Ellipsis className="size-4" />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel>{name}</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={() => void redo()}>
+          <RotateCcw />
+          <span>
+            <span className="block font-medium">Onboard again</span>
+            <span className="text-muted-foreground block text-xs">Set it up from its repo, from the start</span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
+          <Trash2 /> Remove from the canvas
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    </span>
   )
 }
