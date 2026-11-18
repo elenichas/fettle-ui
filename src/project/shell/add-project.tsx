@@ -27,7 +27,8 @@ const remembered = () => {
   }
 }
 
-export function AddProject({ onClose }: { onClose: () => void }) {
+/** Without onClose (the empty state, where there is nothing to go back to) it has no close button. */
+export function AddProject({ onClose }: { onClose?: () => void }) {
   const [url, setUrl] = useState(() => remembered()?.url ?? "")
   const [id, setId] = useState<string | null>(() => remembered()?.id ?? null)
   const [st, setSt] = useState<Status | null>(null)
@@ -109,9 +110,11 @@ export function AddProject({ onClose }: { onClose: () => void }) {
     <div className="bg-muted/60 mx-2 rounded-lg p-3 text-xs">
       <div className="flex items-start justify-between gap-2">
         <p className="leading-snug">Paste a repo link. The canvas clones it, works out its stack, writes its setup, and checks every frame renders.</p>
-        <Button variant="quiet" size="xs" onClick={onClose} aria-label="Close" className="-m-1">
-          <X className="size-3.5" />
-        </Button>
+        {onClose && (
+          <Button variant="quiet" size="xs" onClick={onClose} aria-label="Close" className="-m-1">
+            <X className="size-3.5" />
+          </Button>
+        )}
       </div>
       {!id && (
         <form onSubmit={(e) => (e.preventDefault(), void start())} className="mt-2 flex flex-col gap-1.5">

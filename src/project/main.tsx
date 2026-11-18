@@ -7,7 +7,8 @@ import { migrateStorage } from "@/lib/storage"
 import { followSystemTheme } from "@/lib/theme"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { DialogHost } from "@/components/confirm"
-import { APP_NAME } from "./shell/logo"
+import { APP_NAME, LogoMark } from "./shell/logo"
+import { cn } from "@/lib/utils"
 import { projects } from "@/projects"
 import { useEffect, useState } from "react"
 import { ProjectCanvas } from "./canvases/components/project-canvas"
@@ -138,22 +139,74 @@ function ProjectRoute() {
 
 function NoProject({ id }: { id?: string }) {
   return (
-    <div className="p-8">
-      <h1 className="text-lg font-semibold">{id ? `No project “${id}”` : "No projects yet"}</h1>
-      {Object.keys(projects).length ? (
-        <ul className="mt-3 list-disc pl-5">
-          {Object.keys(projects).map((p) => (
-            <li key={p}>
-              <a className="underline" href={projectPath(p)}>{projects[p].manifest.name}</a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="mt-4 max-w-md rounded-xl border p-3">
-          <p className="text-muted-foreground mb-2 text-sm">Add a repo to review: its components, user flows and an audit of every issue.</p>
-          <AddProject onClose={() => {}} />
+    <div className="relative h-full min-h-screen w-full overflow-hidden">
+      <GhostCanvas />
+      <div className="bg-background/30 absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
+        <div role="dialog" aria-labelledby="no-project-title" className="bg-background w-full max-w-md rounded-2xl border p-5 shadow-xl">
+          <div className="mb-3 flex items-center gap-2.5">
+            <LogoMark className="size-7 shrink-0" />
+            <h1 id="no-project-title" className="text-lg font-semibold">{id ? `No project “${id}”` : "No projects yet"}</h1>
+          </div>
+          {Object.keys(projects).length ? (
+            <ul className="list-disc pl-5">
+              {Object.keys(projects).map((p) => (
+                <li key={p}>
+                  <a className="underline" href={projectPath(p)}>{projects[p].manifest.name}</a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <p className="text-muted-foreground mb-3 text-sm">Add a repo to review: its components, user flows and an audit of every issue.</p>
+              <AddProject />
+            </>
+          )}
         </div>
-      )}
+      </div>
+    </div>
+  )
+}
+
+/** What a project looks like (sidebar, toolbar, frames on the canvas), blurred behind the empty state: decoration only. */
+function GhostCanvas() {
+  const frames = [
+    "left-1/12 top-1/6 h-36 w-56",
+    "left-1/3 top-1/8 h-48 w-64",
+    "left-2/3 top-1/5 h-36 w-52",
+    "left-1/10 top-7/12 h-44 w-60",
+    "left-5/12 top-3/5 h-32 w-44",
+    "left-2/3 top-1/2 h-48 w-64",
+  ]
+  return (
+    <div aria-hidden="true" inert data-sidebar="open" className="canvas-dots pointer-events-none absolute inset-0 blur-xs select-none">
+      <div className="bg-background/95 absolute top-3 bottom-3 left-3 flex w-sidebar flex-col gap-2 rounded-xl border p-3 shadow-sm">
+        <div className="flex items-center gap-2.5 pb-2">
+          <LogoMark className="size-6 shrink-0" />
+          <span className="text-sm font-semibold tracking-tight">{APP_NAME}</span>
+        </div>
+        {["w-3/4", "bg-primary/20 w-1/2", "w-2/3", "w-3/5", "w-1/2"].map((w) => (
+          <div key={w} className={cn("bg-muted h-6 rounded-md", w)} />
+        ))}
+      </div>
+      <div className="left-chrome absolute top-3 right-3 flex justify-between gap-2">
+        <div className="bg-background/90 flex gap-1 rounded-xl border p-1 shadow-sm">
+          {["bg-primary/20 w-16", "w-14", "w-18", "w-12"].map((w) => <div key={w} className={cn("bg-muted h-7 rounded-md", w)} />)}
+        </div>
+        <div className="bg-background/90 flex gap-1 rounded-xl border p-1 shadow-sm">
+          <div className="bg-muted h-7 w-20 rounded-md" />
+          <div className="bg-primary/70 h-7 w-24 rounded-md" />
+        </div>
+      </div>
+      <div className="left-chrome absolute inset-y-0 right-0">
+        {frames.map((f, i) => (
+          <div key={f} className={cn("bg-background absolute rounded-lg border p-3 shadow-sm", f)}>
+            <div className="bg-muted mb-2 h-3 w-1/2 rounded" />
+            <div className="bg-muted/70 mb-1.5 h-2 w-full rounded" />
+            <div className="bg-muted/70 mb-3 h-2 w-4/5 rounded" />
+            <div className={cn("h-7 w-24 rounded-md", i % 2 ? "bg-primary/30" : "bg-muted")} />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

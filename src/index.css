@@ -193,6 +193,8 @@
 @utility canvas-dots {
   background-color: var(--canvas);
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  /* the canvas sets its own from the zoom; this is the grid where nothing does */
+  background-size: 20px 20px;
 }
 @utility max-h-viewport {
   max-height: calc(100vh - 4 * var(--chrome-gap));
