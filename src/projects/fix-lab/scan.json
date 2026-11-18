@@ -1,0 +1,956 @@
+{
+  "project": "fix-lab",
+  "repo": "../fix-lab",
+  "commit": "adac163",
+  "scannedAt": "2026-11-18T16:47:42.049Z",
+  "files": 15,
+  "tokens": [
+    {
+      "name": "radius",
+      "value": "0.5rem"
+    },
+    {
+      "name": "background",
+      "value": "oklch(0.97 0 0)"
+    },
+    {
+      "name": "foreground",
+      "value": "oklch(0.2 0 0)"
+    },
+    {
+      "name": "card",
+      "value": "oklch(1 0 0)"
+    },
+    {
+      "name": "card-foreground",
+      "value": "oklch(0.2 0 0)"
+    },
+    {
+      "name": "primary",
+      "value": "oklch(0.45 0.16 255)"
+    },
+    {
+      "name": "primary-foreground",
+      "value": "oklch(0.98 0 0)"
+    },
+    {
+      "name": "muted",
+      "value": "oklch(0.94 0 0)"
+    },
+    {
+      "name": "muted-foreground",
+      "value": "oklch(0.45 0 0)"
+    },
+    {
+      "name": "subtle",
+      "value": "oklch(0.78 0 0)"
+    },
+    {
+      "name": "border",
+      "value": "oklch(0.9 0 0)"
+    },
+    {
+      "name": "success",
+      "value": "oklch(0.5 0.13 150)"
+    },
+    {
+      "name": "destructive",
+      "value": "oklch(0.5 0.2 27)"
+    },
+    {
+      "name": "ring",
+      "value": "oklch(0.45 0.16 255)"
+    }
+  ],
+  "utilities": [],
+  "typeSizes": [
+    {
+      "value": "text-[11px]",
+      "count": 1,
+      "at": [
+        "src/components/stat-tile.tsx:8"
+      ],
+      "px": 11
+    },
+    {
+      "value": "text-[15px]",
+      "count": 1,
+      "at": [
+        "src/components/stat-tile.tsx:9"
+      ],
+      "px": 15
+    }
+  ],
+  "radii": [
+    {
+      "value": "rounded-full",
+      "count": 6,
+      "at": [
+        "src/components/guest-counter.tsx:13",
+        "src/components/guest-counter.tsx:17",
+        "src/components/hero.tsx:10",
+        "src/components/tag-strip.tsx:6",
+        "src/screens/booking.tsx:35",
+        "src/screens/profile.tsx:11"
+      ]
+    },
+    {
+      "value": "rounded-xl",
+      "count": 1,
+      "at": [
+        "src/components/hero.tsx:7"
+      ]
+    },
+    {
+      "value": "rounded-[3px]",
+      "count": 1,
+      "at": [
+        "src/components/promo-banner.tsx:7"
+      ]
+    },
+    {
+      "value": "rounded-[7px]",
+      "count": 1,
+      "at": [
+        "src/components/stat-tile.tsx:7"
+      ]
+    },
+    {
+      "value": "rounded-md",
+      "count": 1,
+      "at": [
+        "src/components/stay-card.tsx:11"
+      ]
+    }
+  ],
+  "theme": {
+    "colours": {
+      "palette": [
+        {
+          "name": "background",
+          "value": "oklch(0.97 0 0)",
+          "class": true
+        },
+        {
+          "name": "foreground",
+          "value": "oklch(0.2 0 0)",
+          "class": true
+        },
+        {
+          "name": "card",
+          "value": "oklch(1 0 0)",
+          "class": true
+        },
+        {
+          "name": "card-foreground",
+          "value": "oklch(0.2 0 0)",
+          "class": true
+        },
+        {
+          "name": "primary",
+          "value": "oklch(0.45 0.16 255)",
+          "class": true
+        },
+        {
+          "name": "primary-foreground",
+          "value": "oklch(0.98 0 0)",
+          "class": true
+        },
+        {
+          "name": "muted",
+          "value": "oklch(0.94 0 0)",
+          "class": true
+        },
+        {
+          "name": "muted-foreground",
+          "value": "oklch(0.45 0 0)",
+          "class": true
+        },
+        {
+          "name": "subtle",
+          "value": "oklch(0.78 0 0)",
+          "class": true
+        },
+        {
+          "name": "border",
+          "value": "oklch(0.9 0 0)",
+          "class": true
+        },
+        {
+          "name": "success",
+          "value": "oklch(0.5 0.13 150)",
+          "class": true
+        },
+        {
+          "name": "destructive",
+          "value": "oklch(0.5 0.2 27)",
+          "class": true
+        },
+        {
+          "name": "ring",
+          "value": "oklch(0.45 0.16 255)",
+          "class": true
+        }
+      ],
+      "roles": []
+    },
+    "typeScale": {
+      "from": "tailwind",
+      "steps": [
+        {
+          "name": "text-xs",
+          "px": 12,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-sm",
+          "px": 14,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-base",
+          "px": 16,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-lg",
+          "px": 18,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-xl",
+          "px": 20,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-2xl",
+          "px": 24,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-3xl",
+          "px": 30,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-4xl",
+          "px": 36,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-5xl",
+          "px": 48,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-6xl",
+          "px": 60,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-7xl",
+          "px": 72,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-8xl",
+          "px": 96,
+          "from": "tailwind"
+        },
+        {
+          "name": "text-9xl",
+          "px": 128,
+          "from": "tailwind"
+        }
+      ]
+    },
+    "radii": {
+      "from": "both",
+      "steps": [
+        {
+          "name": "rounded-none",
+          "px": 0,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-xs",
+          "px": 2,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-sm",
+          "px": 4,
+          "value": "calc(var(--radius) - 4px)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-md",
+          "px": 6,
+          "value": "calc(var(--radius) - 2px)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-lg",
+          "px": 8,
+          "value": "var(--radius)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-xl",
+          "px": 12,
+          "value": "calc(var(--radius) + 4px)",
+          "from": "app"
+        },
+        {
+          "name": "rounded-2xl",
+          "px": 16,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-3xl",
+          "px": 24,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-4xl",
+          "px": 32,
+          "from": "tailwind"
+        },
+        {
+          "name": "rounded-full",
+          "px": 9999,
+          "from": "tailwind"
+        }
+      ],
+      "base": {
+        "value": "0.5rem",
+        "px": 8
+      }
+    },
+    "fonts": [],
+    "shadows": [],
+    "easing": [],
+    "layers": [],
+    "spacing": [],
+    "breakpoints": [],
+    "other": [],
+    "utilities": [],
+    "appearances": [],
+    "darkVariant": false,
+    "shapes": [
+      {
+        "component": "Button",
+        "where": "src/components/button.tsx:11",
+        "corners": "rounded-md",
+        "sizes": [],
+        "variants": []
+      }
+    ]
+  },
+  "themeDrift": [
+    {
+      "level": "warn",
+      "check": "theme-type-sizes",
+      "text": "Text sizes off the theme's type scale: 2 uses of 2 sizes typed in px, in 1 file.",
+      "items": [
+        {
+          "value": "text-[11px]",
+          "px": 11,
+          "count": 1,
+          "at": [
+            "src/components/stat-tile.tsx:8"
+          ],
+          "files": [
+            "src/components/stat-tile.tsx"
+          ],
+          "library": true,
+          "to": "text-xs",
+          "how": "nearest"
+        },
+        {
+          "value": "text-[15px]",
+          "px": 15,
+          "count": 1,
+          "at": [
+            "src/components/stat-tile.tsx:9"
+          ],
+          "files": [
+            "src/components/stat-tile.tsx"
+          ],
+          "library": true,
+          "to": "text-base",
+          "how": "nearest",
+          "halfway": [
+            "text-sm",
+            "text-base"
+          ]
+        }
+      ]
+    },
+    {
+      "level": "warn",
+      "check": "theme-radii",
+      "text": "Corner radii off the theme's radius scale: 2 uses of 2 radii typed in px, in 2 files.",
+      "items": [
+        {
+          "value": "rounded-[3px]",
+          "px": 3,
+          "count": 1,
+          "at": [
+            "src/components/promo-banner.tsx:7"
+          ],
+          "files": [
+            "src/components/promo-banner.tsx"
+          ],
+          "to": "rounded-sm",
+          "how": "nearest",
+          "halfway": [
+            "rounded-xs",
+            "rounded-sm"
+          ]
+        },
+        {
+          "value": "rounded-[7px]",
+          "px": 7,
+          "count": 1,
+          "at": [
+            "src/components/stat-tile.tsx:7"
+          ],
+          "files": [
+            "src/components/stat-tile.tsx"
+          ],
+          "to": "rounded-lg",
+          "how": "nearest",
+          "halfway": [
+            "rounded-md",
+            "rounded-lg"
+          ]
+        }
+      ]
+    },
+    {
+      "level": "warn",
+      "check": "theme-colours",
+      "text": "Colours outside the theme: 3 uses of 3 colours the theme does not define, in 2 files.",
+      "items": [
+        {
+          "value": "bg-[#fdf2d0]",
+          "count": 1,
+          "at": [
+            "src/components/promo-banner.tsx:7"
+          ],
+          "files": [
+            "src/components/promo-banner.tsx"
+          ],
+          "why": "a colour the scan cannot compare: choose the theme colour it should be"
+        },
+        {
+          "value": "text-[#7a5200]",
+          "count": 1,
+          "at": [
+            "src/components/promo-banner.tsx:7"
+          ],
+          "files": [
+            "src/components/promo-banner.tsx"
+          ],
+          "why": "a colour the scan cannot compare: choose the theme colour it should be"
+        },
+        {
+          "value": "text-[#2e7d32]",
+          "count": 1,
+          "at": [
+            "src/screens/profile.tsx:15"
+          ],
+          "files": [
+            "src/screens/profile.tsx"
+          ],
+          "why": "a colour the scan cannot compare: choose the theme colour it should be"
+        }
+      ]
+    },
+    {
+      "level": "warn",
+      "check": "theme-button-corners",
+      "text": "Buttons with other corners than the library's Button (rounded-md, src/components/button.tsx:11): 1 hand-written button.",
+      "items": [
+        {
+          "value": "rounded-full",
+          "label": "Pay later",
+          "kind": "Pill button",
+          "count": 1,
+          "at": [
+            "src/screens/booking.tsx:35"
+          ],
+          "files": [
+            "src/screens/booking.tsx"
+          ],
+          "line": 35,
+          "to": "rounded-md",
+          "how": "library"
+        }
+      ]
+    }
+  ],
+  "surfaces": [],
+  "rawButtons": [
+    {
+      "file": "src/screens/booking.tsx",
+      "line": 35,
+      "label": "Pay later",
+      "base": "h-11 rounded-full bg-success px-6 text-sm font-semibold text-white",
+      "states": [],
+      "looks": [
+        {
+          "when": null,
+          "cls": "h-11 rounded-full bg-success px-6 text-sm font-semibold text-white",
+          "fill": "bg-success",
+          "text": "text-white",
+          "outline": "none",
+          "height": 44
+        }
+      ],
+      "disabled": false,
+      "cls": "h-11 rounded-full bg-success px-6 text-sm font-semibold text-white",
+      "kind": "Pill button",
+      "match": null
+    }
+  ],
+  "libraryButtons": [
+    {
+      "name": "Button",
+      "file": "src/components/button.tsx",
+      "line": 11,
+      "base": "inline-flex h-11 items-center justify-center rounded-md px-5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+      "props": {}
+    }
+  ],
+  "components": [
+    {
+      "name": "Button",
+      "file": "src/components/button.tsx",
+      "line": 11,
+      "exported": true,
+      "library": true,
+      "props": "Props"
+    },
+    {
+      "name": "Card",
+      "file": "src/components/card.tsx",
+      "line": 3,
+      "exported": true,
+      "library": true,
+      "props": "HTMLAttributes<HTMLDivElement>",
+      "sample": {
+        "className": "flex items-center gap-4"
+      }
+    },
+    {
+      "name": "GuestCounter",
+      "file": "src/components/guest-counter.tsx",
+      "line": 7,
+      "exported": true,
+      "library": true,
+      "props": ""
+    },
+    {
+      "name": "Hero",
+      "file": "src/components/hero.tsx",
+      "line": 5,
+      "exported": true,
+      "library": true,
+      "props": "{ title: string; place: string }",
+      "sample": {
+        "title": "Quiet weekends by the sea",
+        "place": "Cornwall"
+      }
+    },
+    {
+      "name": "NavBar",
+      "file": "src/components/nav-bar.tsx",
+      "line": 3,
+      "exported": true,
+      "library": true,
+      "props": ""
+    },
+    {
+      "name": "PromoBanner",
+      "file": "src/components/promo-banner.tsx",
+      "line": 5,
+      "exported": true,
+      "library": true,
+      "props": "{ text: string }",
+      "sample": {
+        "text": "Book two nights, get the third free until Sunday."
+      }
+    },
+    {
+      "name": "RoomPicker",
+      "file": "src/components/room-picker.tsx",
+      "line": 4,
+      "exported": true,
+      "library": true,
+      "props": "{ options: string[] }"
+    },
+    {
+      "name": "StatTile",
+      "file": "src/components/stat-tile.tsx",
+      "line": 5,
+      "exported": true,
+      "library": true,
+      "props": "{ label: string; value: string }",
+      "sample": {
+        "label": "Trips",
+        "value": "12"
+      }
+    },
+    {
+      "name": "StayCard",
+      "file": "src/components/stay-card.tsx",
+      "line": 8,
+      "exported": true,
+      "library": true,
+      "props": "{ name: string; nights: number; price: string }",
+      "sample": {
+        "name": "Harbour Loft",
+        "nights": 2,
+        "price": "£240"
+      }
+    },
+    {
+      "name": "TagStrip",
+      "file": "src/components/tag-strip.tsx",
+      "line": 2,
+      "exported": true,
+      "library": true,
+      "props": "{ tags: string[] }"
+    },
+    {
+      "name": "Booking",
+      "file": "src/screens/booking.tsx",
+      "line": 9,
+      "exported": true,
+      "library": false,
+      "props": ""
+    },
+    {
+      "name": "Explore",
+      "file": "src/screens/explore.tsx",
+      "line": 8,
+      "exported": true,
+      "library": false,
+      "props": ""
+    },
+    {
+      "name": "Profile",
+      "file": "src/screens/profile.tsx",
+      "line": 5,
+      "exported": true,
+      "library": false,
+      "props": ""
+    }
+  ],
+  "duplicates": [],
+  "usage": [
+    {
+      "name": "Card",
+      "file": "src/components/stay-card.tsx",
+      "line": 10,
+      "inside": "StayCard"
+    },
+    {
+      "name": "Explore",
+      "file": "src/main.tsx",
+      "line": 13,
+      "inside": null
+    },
+    {
+      "name": "Booking",
+      "file": "src/main.tsx",
+      "line": 14,
+      "inside": null
+    },
+    {
+      "name": "Profile",
+      "file": "src/main.tsx",
+      "line": 15,
+      "inside": null
+    },
+    {
+      "name": "NavBar",
+      "file": "src/screens/booking.tsx",
+      "line": 14,
+      "inside": "Booking"
+    },
+    {
+      "name": "Card",
+      "file": "src/screens/booking.tsx",
+      "line": 16,
+      "inside": "Booking"
+    },
+    {
+      "name": "RoomPicker",
+      "file": "src/screens/booking.tsx",
+      "line": 18,
+      "inside": "Booking"
+    },
+    {
+      "name": "GuestCounter",
+      "file": "src/screens/booking.tsx",
+      "line": 19,
+      "inside": "Booking"
+    },
+    {
+      "name": "Card",
+      "file": "src/screens/booking.tsx",
+      "line": 22,
+      "inside": "Booking"
+    },
+    {
+      "name": "Button",
+      "file": "src/screens/booking.tsx",
+      "line": 31,
+      "inside": "Booking"
+    },
+    {
+      "name": "Button",
+      "file": "src/screens/booking.tsx",
+      "line": 32,
+      "inside": "Booking"
+    },
+    {
+      "name": "NavBar",
+      "file": "src/screens/explore.tsx",
+      "line": 11,
+      "inside": "Explore"
+    },
+    {
+      "name": "Hero",
+      "file": "src/screens/explore.tsx",
+      "line": 12,
+      "inside": "Explore"
+    },
+    {
+      "name": "TagStrip",
+      "file": "src/screens/explore.tsx",
+      "line": 13,
+      "inside": "Explore"
+    },
+    {
+      "name": "PromoBanner",
+      "file": "src/screens/explore.tsx",
+      "line": 14,
+      "inside": "Explore"
+    },
+    {
+      "name": "StayCard",
+      "file": "src/screens/explore.tsx",
+      "line": 17,
+      "inside": "Explore"
+    },
+    {
+      "name": "StayCard",
+      "file": "src/screens/explore.tsx",
+      "line": 18,
+      "inside": "Explore"
+    },
+    {
+      "name": "NavBar",
+      "file": "src/screens/profile.tsx",
+      "line": 8,
+      "inside": "Profile"
+    },
+    {
+      "name": "Card",
+      "file": "src/screens/profile.tsx",
+      "line": 9,
+      "inside": "Profile"
+    },
+    {
+      "name": "StatTile",
+      "file": "src/screens/profile.tsx",
+      "line": 19,
+      "inside": "Profile"
+    },
+    {
+      "name": "StatTile",
+      "file": "src/screens/profile.tsx",
+      "line": 20,
+      "inside": "Profile"
+    },
+    {
+      "name": "StatTile",
+      "file": "src/screens/profile.tsx",
+      "line": 21,
+      "inside": "Profile"
+    },
+    {
+      "name": "Card",
+      "file": "src/screens/profile.tsx",
+      "line": 23,
+      "inside": "Profile"
+    },
+    {
+      "name": "Card",
+      "file": "src/screens/profile.tsx",
+      "line": 28,
+      "inside": "Profile"
+    },
+    {
+      "name": "Card",
+      "file": "src/screens/profile.tsx",
+      "line": 32,
+      "inside": "Profile"
+    }
+  ],
+  "navigation": [
+    {
+      "call": "navigate(\"/\")",
+      "file": "src/screens/booking.tsx",
+      "line": 31,
+      "inside": "Booking"
+    },
+    {
+      "call": "navigate(\"/profile\")",
+      "file": "src/screens/booking.tsx",
+      "line": 32,
+      "inside": "Booking"
+    },
+    {
+      "call": "navigate(\"/profile\")",
+      "file": "src/screens/booking.tsx",
+      "line": 35,
+      "inside": "Booking"
+    }
+  ],
+  "unusedKit": null,
+  "moved": {},
+  "consistency": {
+    "families": [
+      {
+        "id": "component-NavBar",
+        "label": "NavBar uses",
+        "kind": "component",
+        "size": 3
+      },
+      {
+        "id": "component-Card",
+        "label": "Card uses",
+        "kind": "component",
+        "size": 6
+      },
+      {
+        "id": "component-StatTile",
+        "label": "StatTile uses",
+        "kind": "component",
+        "size": 3
+      }
+    ],
+    "deviations": [
+      {
+        "family": "component-Card",
+        "label": "Card uses",
+        "prop": "border",
+        "value": "border border-border",
+        "majority": "its own border",
+        "agree": 4,
+        "of": 6,
+        "file": "src/screens/booking.tsx",
+        "line": 22,
+        "cls": "flex flex-col gap-2 border border-border"
+      },
+      {
+        "family": "component-Card",
+        "label": "Card uses",
+        "prop": "border",
+        "value": "border border-border",
+        "majority": "its own border",
+        "agree": 4,
+        "of": 6,
+        "file": "src/screens/profile.tsx",
+        "line": 28,
+        "cls": "flex flex-col gap-2 border border-border"
+      }
+    ]
+  },
+  "lint": {
+    "tool": "@shadcn/lint",
+    "findings": [
+      {
+        "file": "src/components/promo-banner.tsx",
+        "line": 7,
+        "column": 20,
+        "rule": "no-arbitrary-values",
+        "message": "\"rounded-[3px]\" hardcodes an off-token value. Nearest on the scale: rounded-xs (2px), rounded-sm (4px)."
+      },
+      {
+        "file": "src/components/promo-banner.tsx",
+        "line": 7,
+        "column": 20,
+        "rule": "no-arbitrary-values",
+        "message": "\"bg-[#fdf2d0]\" hardcodes a color. Nearest theme tokens: bg-background, bg-muted. Use one of those, or declare --color-<name> in src/index.css.",
+        "hint": "Replace with \"bg-background\"."
+      },
+      {
+        "file": "src/components/promo-banner.tsx",
+        "line": 7,
+        "column": 20,
+        "rule": "no-arbitrary-values",
+        "message": "\"text-[#7a5200]\" hardcodes a color. Nearest theme tokens: text-muted-foreground. Use one of those, or declare --color-<name> in src/index.css.",
+        "hint": "Replace with \"text-muted-foreground\"."
+      },
+      {
+        "file": "src/components/promo-banner.tsx",
+        "line": 7,
+        "column": 95,
+        "rule": "no-inline-styles",
+        "message": "Inline style sets fontFamily. Style through classes; use CSS custom properties for dynamic values."
+      },
+      {
+        "file": "src/components/promo-banner.tsx",
+        "line": 7,
+        "column": 125,
+        "rule": "no-inline-styles",
+        "message": "Inline style sets borderLeft. Style through classes; use CSS custom properties for dynamic values."
+      },
+      {
+        "file": "src/components/stat-tile.tsx",
+        "line": 7,
+        "column": 20,
+        "rule": "no-arbitrary-values",
+        "message": "\"rounded-[7px]\" hardcodes an off-token value. Nearest on the scale: rounded-md (6px), rounded-lg (8px)."
+      },
+      {
+        "file": "src/components/stat-tile.tsx",
+        "line": 7,
+        "column": 20,
+        "rule": "no-arbitrary-values",
+        "message": "\"p-[13px]\" hardcodes an off-token value. Use \"p-3.25\" instead (same value, on the scale).",
+        "hint": "Replace with \"p-3.25\" (same value, on the scale)."
+      },
+      {
+        "file": "src/components/stat-tile.tsx",
+        "line": 8,
+        "column": 23,
+        "rule": "no-arbitrary-values",
+        "message": "\"text-[11px]\" hardcodes an off-token value. Nearest on the scale: text-xs (12px), text-sm (14px)."
+      },
+      {
+        "file": "src/components/stat-tile.tsx",
+        "line": 9,
+        "column": 23,
+        "rule": "no-arbitrary-values",
+        "message": "\"text-[15px]\" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px)."
+      },
+      {
+        "file": "src/screens/profile.tsx",
+        "line": 15,
+        "column": 24,
+        "rule": "no-arbitrary-values",
+        "message": "\"text-[#2e7d32]\" hardcodes a color. Nearest theme tokens: text-success. Use one of those, or declare --color-<name> in src/index.css.",
+        "hint": "Replace with \"text-success\"."
+      }
+    ],
+    "ran": true,
+    "version": "0.2.5"
+  }
+}
