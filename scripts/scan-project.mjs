@@ -455,6 +455,29 @@ const duplicates = [...byProps.values()]
 const insideOf = (file, line) => components.filter((c) => c.file === file && c.line <= line).pop()?.name ?? null
 const names = new Set(components.map((c) => c.name))
 
+/**
+ * A JSX tag's props when every one is written out (strings, numbers, true/false, bare flags): the app's own words for
+ * the component. Null when any prop is an expression (a variable, a function, JSX) or there are none.
+ */
+function literalProps(text, from) {
+  const props = {}
+  let i = from
+  const re = /\s*(?:(\/?>)|([A-Za-z][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|\{\s*(-?\d+(?:\.\d+)?|true|false|"[^"]*")\s*\}|(\{)))?)/y
+  for (let n = 0; n < 40; n++) {
+    re.lastIndex = i
+    const m = re.exec(text)
+    if (!m) return null
+    if (m[1]) return Object.keys(props).length ? props : null
+    if (m[6]) return null
+    const [, , name, dq, sq, lit] = m
+    if (name === "key") (i = re.lastIndex)
+    else props[name] = dq ?? sq ?? (lit === undefined ? true : JSON.parse(lit))
+    i = re.lastIndex
+  }
+  return null
+}
+const samples = {}
+
 // Every JSX use of a known component: how far a change to it reaches, and what each composite is built from.
 const usage = []
 for (const [f, text] of Object.entries(src)) {
@@ -463,8 +486,15 @@ for (const [f, text] of Object.entries(src)) {
     if (!names.has(m[1])) continue
     const line = lineOf(text, m.index)
     usage.push({ name: m[1], file: rel(f), line, inside: insideOf(rel(f), line) })
+    // the app's own words for it: the first use whose props are all written out (time="09:00" title="Breakfast"),
+    // the sample a component shown alone gets instead of made-up content
+    if (!samples[m[1]]) {
+      const tag = literalProps(text, m.index + m[0].length - 1)
+      if (tag) samples[m[1]] = tag
+    }
   }
 }
+for (const c of components) if (samples[c.name]) c.sample = samples[c.name]
 
 // State changes that move the user somewhere: a setter called with a named state ("trip", "journal"),
 // something opened (setStayOpen(true)), or an app event. The flows canvas cites these, so a rescan can tell

@@ -7,6 +7,7 @@ import { autoId, draftKey, type Project } from "@/projects"
 import type { Entry, Note, Page, Section } from "../../model/types"
 import type { Placement } from "./placements"
 import { withFound } from "../flows/flows"
+import { withEverything } from "./coverage"
 import { fixedValues } from "../../model/workspace"
 import { readPlan } from "../../fixes/consolidate"
 import { draftCodesOf, lineHas } from "../../model/draft-codes"
@@ -96,7 +97,7 @@ function pagesOf(project: Project, placements: Placement[]): Page[] {
   const home = project.manifest.pages.find((p) => p.kind === "review") ?? project.manifest.pages.find((p) => p.id === "components") ?? project.manifest.pages.find((p) => p.id !== "foundations") ?? project.manifest.pages[0]
   let base = project.manifest.pages.map((p) => (p === home && fresh ? { ...p, sections: [fresh, ...p.sections] } : p))
   base = withPromoted(project, base)
-  if (!placements.length) return withFound(project, base).filter(shown)
+  if (!placements.length) return withEverything(project, withFound(project, base)).filter(shown)
   const placed = new Set(placements.map((p) => p.id))
   const known = new Map(base.flatMap((p) => p.sections.flatMap((s) => s.entries)).map((e) => [e.id, e]))
   base = base.map((p) => ({
@@ -122,7 +123,7 @@ function pagesOf(project: Project, placements: Placement[]): Page[] {
           },
     )
   }
-  return withFound(project, base).filter(shown)
+  return withEverything(project, withFound(project, base)).filter(shown)
 }
 
 /**

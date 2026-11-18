@@ -22,6 +22,7 @@ import { foundOn, probeScreen, rememberFound, screenKey } from "../../frames/loc
 import { setPending } from "../../shell/pending"
 import { Button } from "@/components/ui/button"
 import { useOnboarding } from "../../shell/onboarding-status"
+import { samplePropsOf } from "../../frames/project-frame"
 
 const AT_ONCE = 4
 const PHONE = { w: 390, h: 844 }
@@ -40,7 +41,8 @@ export function srcOf(project: Project, e: Entry, screen = 0) {
     p.set("id", e.id)
     if (e.responsive) p.set("fixed", "1")
   }
-  return `/preview.html?${p}`
+  // a component shown alone gets the same sample as its frame on the canvas (the app's own props for it)
+  return `/preview.html?${p}${at ? "" : samplePropsOf(project, e.id)}`
 }
 
 /** One hidden frame: resolves with its last check once the frame has been quiet for a moment (null: not on screen). */

@@ -101,6 +101,8 @@ type Props = {
    * frame loads: one that did would load the repo's version, then load again with the fix once the list arrived.
    */
   ready?: boolean
+  /** Rendered with sample data, said on this card (when most cards are, the canvas says it once instead). */
+  sampleNote?: boolean
 }
 
 /** Accessibility results for a frame: the current version, and the draft fix when there is one. */
@@ -143,7 +145,7 @@ function InfoTip({ lines }: { lines: string[] }) {
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true, sampleNote }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -243,6 +245,16 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
           notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
         />
         {/* what was merged into what, said in full on hover */}
+        {entry.unused && (
+          <span title="In the code, but nothing in the app renders it" className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", SOFT.neutral)}>
+            Unused
+          </span>
+        )}
+        {sampleNote && (
+          <span title="Rendered with sample data made for the canvas: in the app it shows real data, and may look a bit different" className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", SOFT.warning)}>
+            Sample data
+          </span>
+        )}
         {merges?.labels.map((l) => (
           <span key={l.text} title={l.hint} className="shrink-0 rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-primary">
             {l.text}
@@ -255,6 +267,12 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
         <div className={cn("text-muted-foreground flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center", frameOutline(selected, overlap?.length ? "overlap" : "idle", true))}>
           <EyeOff className="size-7 opacity-60" />
           <span className="text-foreground font-mono text-sm">{entry.where}</span>
+          {/* why there is nothing to draw (a provider, a 3D scene's parts, the app's shell, an unused kit) */}
+          {entry.findings?.filter((n) => n.level === "info").map((n) => (
+            <span key={n.text} className="max-w-sm text-sm leading-snug">
+              {n.text}
+            </span>
+          ))}
         </div>
       ) : (
         <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-3 outline-offset-8 outline-pending outline-dotted", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
@@ -343,11 +361,15 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
   // The theme in the URL is only the starting one; later changes are posted, so frames keep their state.
   const [startTheme] = useState(theme.id)
   const applied = (fixes?.length ? `&fixes=${fixes.join(",")}` : "") + (merges ? `&merges=${merges}${mergeView ? `&mergeview=${encodeURIComponent(mergeView)}` : ""}` : "")
-  const src = place && !at
+  // on none of its screens: shown alone instead, with sample data (it is in the code, so it is on the canvas)
+  const aloneId = place && entry.where ? `auto~${entry.where.split(":")[0]}~${place.component}` : null
+  const src = place && missing && aloneId
+    ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(aloneId)}&theme=${startTheme}${h ? "&fixed=1" : ""}${samplePropsOf(project, aloneId)}`
+    : place && !at
     ? null
     : at
     ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
-    : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}`
+    : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}${samplePropsOf(project, entry.id)}`
   // until the preview says it rendered, the frame says it is loading (a white box looks like an empty component)
   const [painted, setPainted] = useState<null | "ok" | "blank" | "error">(null)
   useEffect(() => (setPainted(null), setStep(null)), [src])
@@ -496,7 +518,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
         <div className="text-muted-foreground mb-2 flex items-baseline gap-2 text-sm">
           <span className="text-foreground font-medium">{vp.label}</span>
           <span className="tabular-nums">{vp.w} × {vp.h}</span>
-          {place && (missing || at) && <span className="truncate">· {missing ? "on none of its screens at this width" : `on ${at!.title}`}</span>}
+          {place && (missing || at) && <span className="truncate">· {missing ? "shown alone: on none of its screens at this width" : `on ${at!.title}`}</span>}
         </div>
       )}
       <div
@@ -519,7 +541,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
         {/* Opaque until it has drawn: the app's splash, the presses that lead to its screen and the scroll to the component
             are not the component (seen through, they read as the frame flashing through other screens). The frame
             below keeps drawing: one hidden outright (opacity 0) is throttled by the browser, and its drive stalls. */}
-        {(painted === null || painted === "blank") && !missing && (
+        {(painted === null || painted === "blank") && (
           <div className={cn("pointer-events-none absolute inset-0 flex items-center justify-center p-3 text-center text-ui", painted === null ? "bg-muted text-muted-foreground" : "text-muted-foreground")}>
             {painted === null && slow ? (
               <span className="pointer-events-auto flex flex-col items-center gap-2">
@@ -535,21 +557,23 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
             ) : "Rendered, but nothing on it is visible"}
           </div>
         )}
-        {/* On none of the screens the flows reach, at this width: say so in the frame, which is otherwise empty */}
+        {/* On none of the screens the flows reach, at this width: shown alone, with sample data, and said so on it */}
         {missing && (
-          <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center text-ui">
-            <EyeOff className="size-6 opacity-60" aria-hidden="true" />
-            <span className="text-foreground font-medium">{place?.component} is not on any of its {place?.screens.length} screens{vp ? ` at ${vp.label.toLowerCase()} width` : ""}</span>
-            <span className="leading-snug">
-              {vp && vp.w < 768 ? "It may only show on wider screens (try Desktop), or after a step the user flows do not take." : "It may only show after a step the user flows do not take: trace a flow that reaches it."}
+          <div className="bg-background/95 text-muted-foreground absolute inset-x-0 top-0 z-10 flex items-start gap-2 border-b p-2 text-xs leading-snug">
+            <EyeOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="text-foreground font-medium">Shown alone, with sample data.</span> It is on none of its {place?.screens.length} screens{vp ? ` at ${vp.label.toLowerCase()} width` : ""}:{" "}
+              {vp && vp.w < 768 ? "it may only show on wider screens, or after a step the user flows do not take." : "it may only show after a step the user flows do not take."} In the app it may look a bit different.
             </span>
-            <span className="pointer-events-auto">
+            <span className="pointer-events-auto shrink-0">
               <Button
                 variant="outline"
-                size="compact"
+                size="xs"
                 onClick={() => {
                   lookAgain(project, entry, w)
                   tried.current.clear()
+                  done()
+                  setMounted(false)
                   setMissing(false)
                 }}
               >
@@ -586,3 +610,15 @@ export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult):
 
 /* where a component shown in place was found: kept with the locator, which also uses it */
 export { foundOn, rememberFound } from "./locate"
+
+/**
+ * For a component shown alone ("auto~<file>~<name>"): the props the app itself writes out for it at one of its uses
+ * (the scan's sample: time="09:00" title="Breakfast on your terrace"), as the preview's props parameter. Its own words
+ * read truer than the name the preview falls back to.
+ */
+export function samplePropsOf(project: Project, id: string) {
+  const [kind, file, name] = id.split("~")
+  if (kind !== "auto") return ""
+  const c = (project.scan.components as Array<{ name: string; file: string; sample?: Record<string, unknown> }>).find((x) => x.file === file && x.name === name)
+  return c?.sample ? `&props=${encodeURIComponent(JSON.stringify(c.sample))}` : ""
+}

@@ -33,6 +33,8 @@ export type Entry = {
    * outlined, with the checks limited to it. The screens are tried in order until one shows it.
    */
   inPlace?: { component: string; screens: Array<{ title: string; base: string; drive: string[] }> }
+  /** In the code, but nothing in the app renders it (canvases/components/coverage.ts). */
+  unused?: boolean
 }
 
 export type Section = { title: string; blurb?: string; entries: Entry[] }
