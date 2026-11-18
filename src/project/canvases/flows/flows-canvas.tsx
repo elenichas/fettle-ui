@@ -28,7 +28,6 @@ import type { ScreenControls } from "../../model/types"
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, ToolbarToggle, ViewportSwitch, useSidebarOpen } from "../../shell/chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "../../shell/layout"
-import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
@@ -182,7 +181,7 @@ export function FlowsCanvas({ project, pages, focusScreen, openEntry: openOnComp
               index={i + 1}
               flow={f}
               {...{ project, vp, theme, selected, showA11y, showLogic: checks.logic, offsets: moves.offsets, drag, overlapOf: (k: string) => overlapping.get(k)?.map(titleOfKey), states: shownStates, report, pinned, entries, open, priorities, logicOf }}
-              onSelect={(k: string | null) => (k && k !== selected && sparks(), setSelected(k))}
+              onSelect={(k: string | null) => setSelected(k)}
               onFocus={(k) => fit([k])}
               onLocated={(k, d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
               goScreen={goScreen}

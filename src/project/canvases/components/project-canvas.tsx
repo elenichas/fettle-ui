@@ -2,7 +2,7 @@ import { setUrlParams, urlParam } from "../../shell/url-state"
 import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
-import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid, X } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, ChevronRight, LayoutGrid } from "lucide-react"
 import { Canvas, useViewStore, zoomAt } from "@/canvas/canvas"
 import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import { autoId, draftKey, type Project } from "@/projects"
@@ -24,8 +24,7 @@ import { applyEdit, applyManualOps, describeEdit, describeOps, manualApi, manual
 import { myName, presenceSession } from "@/canvas/presence"
 import { notify } from "@/canvas/notice"
 import { useOutbox } from "../../model/outbox"
-import { SAMPLE_DATA_ONCE, sampleData } from "./coverage"
-import { Notice } from "../../shell/save-status"
+import { sampleData } from "./coverage"
 import { componentBrief, duplicatePairs, entryMerges, mergeLabel, mergesKey, mergeSentence, useMerges, type ComponentMerge, type VariantMerge } from "../../fixes/merges"
 import { DuplicateMerge, OPEN_MERGE } from "../../panel/duplicate-merge"
 import type { SendCandidate } from "../../shell/send-menu"
@@ -41,7 +40,6 @@ import { OPEN_ENTRY, PLACE_ENTRY, THEME_FOCUS, markTheme, type ThemeFocus, type 
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, useSidebarOpen } from "../../shell/chrome"
 import { CHROME_GAP, PANEL_EDGE, PANEL_WIDTH, SIDEBAR_WIDTH } from "../../shell/layout"
-import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
 
 /** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
@@ -128,8 +126,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   const selected = selection.length === 1 ? selection[0] : null
   const setSelected = (id: string | null) => setSelection(id ? [id] : [])
   const select = (id: string, add: boolean) => {
-    // a new component under the file: a burst of sparks (not when adding to a comparison, or pressing it again)
-    if (!add && selected !== id) sparks()
     setSelection((s) => (add ? (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]) : [id]))
     // the details panel opens over the right of the canvas: slide the frame clear of it (and of the sidebar)
     setTimeout(() => reveal(id), 60)
@@ -685,10 +681,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // change what renders) is only known once fixes, edits and merges are read: frames wait for them, instead of loading
   // the repo's version and then loading again with the fix.
   const framesReady = draftsLoaded && manualLoaded && mergesLoaded
-  // Sample data: said on each card that has it, or once for the canvas when most of them do (not a hundred times)
-  const drawn = all.filter((e) => e.confidence !== "not-rendered")
-  const sampled = drawn.filter(sampleData).length
-  const sampleOnce = drawn.length > 0 && sampled / drawn.length >= SAMPLE_DATA_ONCE
+  // Sample data: said once, under the page's title, for the components on it rendered alone (not on every card)
+  const pageDrawn = page.sections.flatMap((s) => s.entries).filter((e) => e.confidence !== "not-rendered")
+  const pageSampled = pageDrawn.filter(sampleData).length
   // Fixes on the canvas (draft code): screens of the real app show them swapped in.
   const approvedFixes = onlyMain ? [] : all.filter((e) => drafts.has(draftKey(e.id))).map((e) => draftKey(e.id))
   const fixesKey = approvedFixes.join(",")
@@ -721,6 +716,12 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
               <h1 className="mt-2 text-8xl font-semibold tracking-tight">{page.title}</h1>
               <p className="text-muted-foreground mt-5 text-4xl">{page.blurb}</p>
+              {pageSampled > 0 && (
+                <p role="note" className="text-muted-foreground mt-6 border-l-8 border-warning pl-6 text-3xl leading-snug">
+                  <span className="text-warning font-semibold">Sample data.</span>{" "}
+                  {pageSampled === pageDrawn.length ? "The components on this page are" : `${pageSampled} of the ${pageDrawn.length} components on this page are`} rendered alone, with sample content made for the canvas (the app&apos;s own words where its code writes them out). In the app they show real data, so they may look a bit different. Screens, and parts shown inside them, are the app itself.
+                </p>
+              )}
             </header>
           )}
           {!isoEntry && !shownSections.length && (
@@ -775,7 +776,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     reviewClosed={applied[draftKey(e.id)]?.merged && applied[draftKey(e.id)]?.retired ? applied[draftKey(e.id)].sha : undefined}
                     merges={frameMerges(e)}
                     ready={framesReady}
-                    sampleNote={!sampleOnce && sampleData(e)}
                   />
                 ))}
               </div>
@@ -785,7 +785,6 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         </div>
       </Canvas>
 
-      {sampleOnce && <SampleDataNotice project={manifest.id} sampled={sampled} drawn={drawn.length} />}
       <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} />
       <ProjectToolbar
         project={project}
@@ -927,47 +926,5 @@ function ToolHint({ onExit }: { onExit: () => void }) {
         </Button>
       </div>
     </div>
-  )
-}
-
-/**
- * Said once for the canvas when most of its components are rendered with sample data (instead of on every card): in
- * the app they show real data, so lengths, images and states may differ. Closed, it stays closed for the project.
- */
-function SampleDataNotice({ project, sampled, drawn }: { project: string; sampled: number; drawn: number }) {
-  const key = `${storageKey("sample-data-seen")}:${project}`
-  const [closed, setClosed] = useState(() => {
-    try {
-      return localStorage.getItem(key) === "1"
-    } catch {
-      return false
-    }
-  })
-  if (closed) return null
-  return (
-    <Notice order={10}>
-      <div role="note" className="bg-background/95 text-muted-foreground flex max-w-2xl items-start gap-2 rounded-lg border border-warning/40 px-3 py-2 text-xs leading-snug shadow-sm">
-        <span>
-          <span className="text-warning font-semibold">Sample data.</span> {sampled} of {drawn} components are rendered alone, with sample content made for the canvas. In the app they show real data, so text, images and lengths may look a bit different. Screens, and parts shown inside them, are the app itself.
-        </span>
-        <span className="shrink-0">
-          <Button
-            variant="quiet"
-            size="xs"
-            aria-label="Close"
-            onClick={() => {
-              setClosed(true)
-              try {
-                localStorage.setItem(key, "1")
-              } catch {
-                /* it comes back next time, nothing worse */
-              }
-            }}
-          >
-            <X className="size-3.5" />
-          </Button>
-        </span>
-      </div>
-    </Notice>
   )
 }

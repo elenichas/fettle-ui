@@ -101,8 +101,6 @@ type Props = {
    * frame loads: one that did would load the repo's version, then load again with the fix once the list arrived.
    */
   ready?: boolean
-  /** Rendered with sample data, said on this card (when most cards are, the canvas says it once instead). */
-  sampleNote?: boolean
 }
 
 /** Accessibility results for a frame: the current version, and the draft fix when there is one. */
@@ -145,7 +143,7 @@ function InfoTip({ lines }: { lines: string[] }) {
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true, sampleNote }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -248,11 +246,6 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
         {entry.unused && (
           <span title="In the code, but nothing in the app renders it" className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", SOFT.neutral)}>
             Unused
-          </span>
-        )}
-        {sampleNote && (
-          <span title="Rendered with sample data made for the canvas: in the app it shows real data, and may look a bit different" className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap", SOFT.warning)}>
-            Sample data
           </span>
         )}
         {merges?.labels.map((l) => (
@@ -608,8 +601,6 @@ export function withOtherWidths(prev: A11yResult | undefined, next: A11yResult):
   return { ...next, findings, issues: findings.filter((f) => f.level === "fail").length, warnings: findings.filter((f) => f.level === "warn").length, viewports: [...new Set([...covered, ...(prev.viewports ?? prev.findings.map(vp))])] }
 }
 
-/* where a component shown in place was found: kept with the locator, which also uses it */
-export { foundOn, rememberFound } from "./locate"
 
 /**
  * For a component shown alone ("auto~<file>~<name>"): the props the app itself writes out for it at one of its uses

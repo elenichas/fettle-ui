@@ -30,7 +30,6 @@ import type { ScreenControls } from "../../model/types"
 import { storageKey } from "@/lib/storage"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, ToolbarDivider, ToolbarToggle, ViewportSwitch, useSidebarOpen } from "../../shell/chrome"
 import { CHROME_GAP, SIDEBAR_WIDTH } from "../../shell/layout"
-import { sparks } from "@/canvas/sparks"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -155,7 +154,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
     return () => window.removeEventListener("keydown", onKey)
   }, [fit, centre, selected, setView])
 
-  const select = (id: string) => (id !== selected && sparks(), setSelected(id))
+  const select = (id: string) => setSelected(id)
   const go = (id: string) => (setSelected(id), setTimeout(() => centre(id), 30))
   const sel = selected ? graph.nodes.find((n) => n.id === selected) : undefined
   const open = (name: string) => entries[name] && openEntry(entries[name].id)

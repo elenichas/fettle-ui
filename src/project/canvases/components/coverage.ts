@@ -9,7 +9,7 @@
  *   whole screens, which the Screens page and the User flows show).
  *
  * Shown alone means with sample data: in the app it shows real data, and may look a bit different. The canvas says so
- * (sampleData below), on the card, or once for the canvas when most cards are like that.
+ * once, under the page's title (sampleData below), not on every card.
  */
 import type { Project } from "@/projects"
 import type { Entry, Page } from "../../model/types"
@@ -135,6 +135,3 @@ export function withEverything(project: Project, pages: Page[]): Page[] {
  * a component shown alone). Screens and parts shown inside the running app use the app's own data.
  */
 export const sampleData = (e: Entry) => e.confidence !== "not-rendered" && !e.inApp && !e.inPlace && !/^screen-/.test(e.id) && e.id !== "themes" && !e.id.startsWith("variants~")
-
-/** Above this share of cards on sample data, the canvas says it once instead of on every card. */
-export const SAMPLE_DATA_ONCE = 0.5

@@ -114,7 +114,4 @@ classes (margins, widths) and for unstyled primitives (a Collapsible's trigger h
 
 ## Motion
 
-One flourish: selecting a new component, screen or map node throws a short burst of sparks from the pointer (or from
-the focused frame, by keyboard), like a file on a fresh casting. `src/canvas/sparks.tsx`: plain DOM and the Web
-Animations API, drawn from the theme's magenta and yellow, about 0.6s, and nothing at all under
-`prefers-reduced-motion`. Pressing the selected component again, or shift-adding one to a comparison, stays quiet.
+Selecting a component, screen or map node is quiet: the selection outline says it, with no animation.
