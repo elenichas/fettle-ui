@@ -718,8 +718,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
               <p className="text-muted-foreground mt-5 text-4xl">{page.blurb}</p>
               {pageSampled > 0 && (
                 <p role="note" className="text-muted-foreground mt-6 border-l-8 border-warning pl-6 text-3xl leading-snug">
-                  <span className="text-warning font-semibold">Sample data.</span>{" "}
-                  {pageSampled === pageDrawn.length ? "The components on this page are" : `${pageSampled} of the ${pageDrawn.length} components on this page are`} rendered alone, with sample content made for the canvas (the app&apos;s own words where its code writes them out). In the app they show real data, so they may look a bit different. Screens, and parts shown inside them, are the app itself.
+                  Sample data is used to render {pageSampled === pageDrawn.length ? "the components on this page" : `${pageSampled} of the ${pageDrawn.length} components on this page`}.
                 </p>
               )}
             </header>
