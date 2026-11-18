@@ -58,10 +58,12 @@ function misses(): Record<string, string> {
     return {}
   }
 }
-function rememberMiss(project: Project, entry: string, w: number, miss: boolean) {
+/** What a miss was: on none of these screens, at this commit (other screens to try, or new code, look again). */
+const missOf = (project: Project, entry: Entry) => `${project.scan.commit}|${entry.inPlace?.screens.map(screenKey).join(";") ?? ""}`
+function rememberMiss(project: Project, entry: Entry, w: number, miss: boolean) {
   const m = misses()
-  const k = missKey(project, entry, w)
-  if (miss) m[k] = project.scan.commit
+  const k = missKey(project, entry.id, w)
+  if (miss) m[k] = missOf(project, entry)
   else if (k in m) delete m[k]
   else return
   try {
@@ -69,6 +71,14 @@ function rememberMiss(project: Project, entry: string, w: number, miss: boolean)
   } catch {
     /* only a nicety */
   }
+}
+
+/** Forget that a component was on none of its screens, so it is looked for again (on every screen, afresh). */
+export function lookAgain(project: Project, entry: Entry, w: number) {
+  rememberMiss(project, entry, w, false)
+  const name = entry.inPlace?.component
+  if (!name) return
+  for (const [k, a] of asked) if (k.startsWith(`${project.manifest.id}|`) && k.endsWith(`|${w}`)) (a.names.delete(name), a.found.delete(name))
 }
 
 /* ── asking a screen which components it shows ── */
@@ -122,9 +132,9 @@ export function locate(project: Project, entry: Entry, w: number, h: number, exc
   if (!place?.screens.length) return Promise.resolve(null)
   const skip = new Set(exclude)
   // looked for on every screen at this commit already, and on none of them (a retry after a miss looks again)
-  if (!skip.size && misses()[missKey(project, entry.id, w)] === project.scan.commit) return Promise.resolve(null)
+  if (!skip.size && misses()[missKey(project, entry.id, w)] === missOf(project, entry)) return Promise.resolve(null)
   return new Promise((resolve) => {
-    const answer = (i: number | null) => (rememberMiss(project, entry.id, w, i === null && !skip.size), resolve(i))
+    const answer = (i: number | null) => (rememberMiss(project, entry, w, i === null && !skip.size), resolve(i))
     pending.push({ project, name: place.component, screens: place.screens, exclude: skip, w, h, resolve: answer })
     clearTimeout(timer)
     timer = setTimeout(run, 120)

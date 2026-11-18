@@ -1,5 +1,5 @@
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
-import { foundOn, locate, rememberFound, screenKey } from "./locate"
+import { foundOn, locate, lookAgain, rememberFound, screenKey } from "./locate"
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
 import { SparkleCloud } from "./sparkle-cloud"
@@ -496,7 +496,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
         <div className="text-muted-foreground mb-2 flex items-baseline gap-2 text-sm">
           <span className="text-foreground font-medium">{vp.label}</span>
           <span className="tabular-nums">{vp.w} × {vp.h}</span>
-          {at && <span className="truncate">· {missing ? "not visible on any mapped screen at this width" : `on ${at.title}`}</span>}
+          {place && (missing || at) && <span className="truncate">· {missing ? "on none of its screens at this width" : `on ${at!.title}`}</span>}
         </div>
       )}
       <div
@@ -533,6 +533,29 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
               !mounted ? (locating && place ? `Finding ${place.component} on the app's screens…` : near || keep ? "Waiting to load…" : "Loads when in view") : at ? `Opening ${at.title}${step && step.of > 0 ? ` · step ${Math.min(step.at + 1, step.of)} of ${step.of}` : ""}…` : "Loading preview…"
               }</span>
             ) : "Rendered, but nothing on it is visible"}
+          </div>
+        )}
+        {/* On none of the screens the flows reach, at this width: say so in the frame, which is otherwise empty */}
+        {missing && (
+          <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center text-ui">
+            <EyeOff className="size-6 opacity-60" aria-hidden="true" />
+            <span className="text-foreground font-medium">{place?.component} is not on any of its {place?.screens.length} screens{vp ? ` at ${vp.label.toLowerCase()} width` : ""}</span>
+            <span className="leading-snug">
+              {vp && vp.w < 768 ? "It may only show on wider screens (try Desktop), or after a step the user flows do not take." : "It may only show after a step the user flows do not take: trace a flow that reaches it."}
+            </span>
+            <span className="pointer-events-auto">
+              <Button
+                variant="outline"
+                size="compact"
+                onClick={() => {
+                  lookAgain(project, entry, w)
+                  tried.current.clear()
+                  setMissing(false)
+                }}
+              >
+                Look again
+              </Button>
+            </span>
           </div>
         )}
         {data && (data.recorded > 0 || data.missing.length > 0) && (

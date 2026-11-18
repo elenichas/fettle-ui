@@ -161,7 +161,14 @@ export function withFound(project: Project, pages: Page[]): Page[] {
     const sure = screens.filter((s) => s.component && builtFrom(project, s.component).has(c.name))
     // (the ones reached in fewest presses first: they are the app's main states)
     const tryThese = sure.length ? sure : [...screens].sort((a, b) => a.drive.length - b.drive.length)
-    const distinct = tryThese.filter((s, i) => tryThese.findIndex((x) => x.base === s.base && x.drive.join() === s.drive.join()) === i).slice(0, 8)
+    // The app's own pages that use it (its file, or a file that renders it) come first: a part of /viewer is on the
+    // /viewer screen, which no flow through the home page reaches (they were never tried, so it was "on no screen").
+    const usedIn = new Set([c.file, ...project.scan.usage.filter((u) => u.name === c.name).map((u) => u.file)])
+    const pageScreens = (project.setup?.screens ?? [])
+      .filter((s) => s.files?.some((f) => usedIn.has(f)))
+      .map((s) => ({ title: s.title ?? s.route ?? s.id, flow: "its page", base: s.id, drive: [] as string[] }))
+    const all = [...pageScreens, ...tryThese]
+    const distinct = all.filter((s, i) => all.findIndex((x) => x.base === s.base && x.drive.join() === s.drive.join()) === i).slice(0, 8)
     const uses = project.scan.usage.filter((u) => u.name === c.name).length
     entries.push({
       id: placeId(c.file, c.name),
