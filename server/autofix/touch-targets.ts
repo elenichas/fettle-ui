@@ -39,5 +39,47 @@ export function growTargets(code: string, names: string[], choices: PolicyChoice
     from = end - (selfClosing ? 2 : 1)
     changes.push({ rule: "Accessibility", detail: `${m[1] === "a" || /Link/.test(m[1]) ? "link" : "button"} “${name}” ${policy === "hit-area" ? "keeps its size, with a 44px hit area" : `gets a ${policy === "wcag" ? "24px" : "44px"} minimum size`} (the live check measured it too small)`, policy: "touch-target" })
   }
-  return { code: out + code.slice(from), changes }
+  return boxes(out + code.slice(from), wanted.filter((n) => !done.has(n)), changes)
+}
+
+/**
+ * Checkboxes and radio buttons the live check measured too small (a browser draws them about 13px): each becomes 24 by
+ * 24, the size WCAG 2.5.8 asks for, whatever the policy, since a 44px checkbox would look out of place (its label
+ * stays pressable too). Found by the words of the label around it, or the one that names it with htmlFor; the live
+ * check keeps a name's first 24 characters, so the label only has to start with them.
+ */
+function boxes(code: string, names: string[], changes: Change[]): { code: string; changes: Change[] } {
+  if (!names.length) return { code, changes }
+  // what a label says: expressions out first (an onChange={(e) => …} holds a ">"), then the tags
+  const words = (html: string) => {
+    let t = html
+    for (let prev = ""; prev !== t; ) [prev, t] = [t, t.replace(/\{[^{}]*\}/g, " ")]
+    return t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  }
+  const says = (text: string) => names.find((n) => text.startsWith(n))
+  // labels by what they say: around their input, or naming it by id
+  const around: Array<{ from: number; to: number; name: string }> = []
+  const byId = new Map<string, string>()
+  for (const l of code.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)) {
+    const name = says(words(l[2]))
+    if (!name) continue
+    const id = /htmlFor=["']([^"']+)["']/.exec(l[1])?.[1]
+    if (id) byId.set(id, name)
+    around.push({ from: l.index!, to: l.index! + l[0].length, name })
+  }
+  const edits: Array<{ at: number; end: number; attrs: string }> = []
+  for (const m of code.matchAll(/<input\b/g)) {
+    const { end, selfClosing } = tagEnd(code, m.index!)
+    const attrs = code.slice(m.index! + m[0].length, end - (selfClosing ? 2 : 1))
+    if (!/type=["'](checkbox|radio)["']/.test(attrs) || /\b(size|h|w)-(6|7|8|9|10|11|12)\b/.test(attrs)) continue
+    const id = /\bid=["']([^"']+)["']/.exec(attrs)?.[1]
+    const name = (id && byId.get(id)) ?? around.find((l) => l.from < m.index! && m.index! < l.to)?.name
+    if (!name) continue
+    const kind = /type=["']radio["']/.test(attrs) ? "radio button" : "checkbox"
+    edits.push({ at: m.index! + m[0].length, end: end - (selfClosing ? 2 : 1), attrs: addClassTo(attrs, "size-6 shrink-0") })
+    changes.push({ rule: "Accessibility", detail: `${kind} “${name}” gets 24×24 (the live check measured it too small)`, policy: "touch-target" })
+  }
+  let out = code
+  for (const e of edits.sort((a, b) => b.at - a.at)) out = out.slice(0, e.at) + e.attrs + out.slice(e.end)
+  return { code: out, changes }
 }

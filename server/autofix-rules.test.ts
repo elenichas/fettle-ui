@@ -40,6 +40,22 @@ describe("Autofix rules", () => {
   })
 })
 
+describe("small checkboxes and radio buttons", () => {
+  it("make a checkbox the live check measured too small 24 by 24, found by its label's first words", () => {
+    const form = `<label className="flex gap-2">\n  <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />\n  I agree to the house rules\n</label>\n<input type="checkbox" />`
+    const { code, changes } = growTargets(form, ["I agree to the house rul"])
+    expect(code).toContain(`<input className="size-6 shrink-0" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />`)
+    expect(code.match(/size-6/g)).toHaveLength(1)
+    expect(changes.map((c) => c.detail)).toEqual(["checkbox “I agree to the house rul” gets 24×24 (the live check measured it too small)"])
+  })
+  it("finds a radio button named by htmlFor, and leaves one that is big enough", () => {
+    const form = `<input type="radio" id="late" /><label htmlFor="late">Late check-out</label>`
+    expect(growTargets(form, ["Late check-out"]).code).toContain(`<input className="size-6 shrink-0" type="radio" id="late" />`)
+    const big = `<label><input type="checkbox" className="size-6" /> Late check-out</label>`
+    expect(growTargets(big, ["Late check-out"]).code).toBe(big)
+  })
+})
+
 describe("raw palette colours", () => {
   it("moves a grey to the theme's token for its job, and leaves a hue, saying which", () => {
     const code = `<p className="text-gray-900 bg-gray-50 hover:bg-gray-100 text-orange-500 border-gray-300">x</p>`
