@@ -13,6 +13,7 @@ import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/model/type
 import { ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
 import { drive } from "./drive"
 import { readControls } from "./controls"
+import { installPlay } from "./play"
 import { centre } from "./centre"
 import { declared, localComponent, overrides } from "./swap"
 import { ButtonGroupSpecimen } from "./button-groups"
@@ -35,6 +36,8 @@ const params = new URLSearchParams(location.search)
 const project = (await loadProject(params.get("p") ?? "")) as Project
 const id = params.get("id") ?? ""
 const post = (m: FromPreview) => parent !== window && parent.postMessage({ ...m, __preview: true }, location.origin)
+// Journeys › Play presses a flow through this frame (src/preview/play.ts)
+if (params.has("play") && parent !== window) installPlay()
 
 // Record what the app asked to focus, so the dialog check can tell "focus moved in" from "it never tried".
 // A frame the person is not using does not take the focus: an app focusing a field as it starts would pull the

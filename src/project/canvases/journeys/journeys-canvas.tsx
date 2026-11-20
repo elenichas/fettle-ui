@@ -19,6 +19,8 @@ import { builtFrom, entriesByComponent, screenKey, viaState, type Flow, type Flo
 import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type MapNode, type ScreenGraph } from "../map/map"
 import { fitBoxes, layout, type Box, type Layout } from "../map/map-layout"
 import { flowLens, rowEdgeOf, rowLayout, stepLabel } from "./lens"
+import { PlayerFrame, usePlayer } from "./player"
+import { FlowPanel } from "./flow-panel"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "../flows/checks-switch"
 import { ZoomWidget } from "../../shell/zoom-widget"
 import { type CanvasId } from "../../shell/canvas-switch"
@@ -180,6 +182,17 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     return () => window.removeEventListener("keydown", onKey)
   }, [fit, centre, selected, setView])
 
+  // Play: one live copy of the app that walks the picked flow, the view following it
+  const stepKey = useCallback((i: number) => (flow ? (row ? screenKey(flow.id, flow.screens[i]?.id) : graph.byScreen[screenKey(flow.id, flow.screens[i]?.id)]) : ""), [flow, row, graph])
+  const lineOf = useCallback((via: { file: string; call: string }) => project.scan.navigation.find((n) => n.file === via.file.replace(/:\d+$/, "") && n.call === via.call)?.line, [project])
+  const follow = useCallback((i: number) => {
+    setSelected(null)
+    setTimeout(() => latest.current.centre(stepKey(i)), 30)
+  }, [stepKey])
+  const player = usePlayer(project, flow, theme, fixes, follow, lineOf)
+  /** The step Play stopped at, on its frame. */
+  const brokenAt = player.mine.find((r) => !r.ok)?.index
+  const brokenKey = brokenAt !== undefined ? stepKey(brokenAt) : undefined
   const select = (id: string) => setSelected(id)
   /** Go to a map node: in a row, to its step in the picked flow when it has one, else back to the map. */
   const go = (id: string) => {
@@ -268,7 +281,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
                     drive={drive}
                     component={n.component}
                     step={step}
-                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}{stale && <Badge variant="danger">Changed in the repo: trace again</Badge>}</>}
+                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}{stale && <Badge variant="danger">Changed in the repo: trace again</Badge>}{brokenKey === k && <Badge variant="danger">Play stopped here</Badge>}</>}
                     canMount={(live || row) && fixesLoaded}
                     selected={selected === k}
                     overlap={overlapping.get(k)?.map(titleOf)}
@@ -283,6 +296,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
               </div>
             )
           })}
+          {flow && <PlayerFrame player={player} box={laid.boxes[stepKey(player.at)]} vp={vp} title={flow.screens[player.at]?.title ?? flow.title} />}
         </div>
       </Canvas>
 
@@ -362,7 +376,8 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       )}
 
       <AnimatePresence>
-        {sel && (
+        {flow && (!sel || player.active) && <FlowPanel key={`flow:${flow.id}`} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)} />}
+        {sel && !player.active && (
           <NodePanel
             key="panel"
             shows={panelShows(checks)}
