@@ -405,12 +405,16 @@ function buttonFill(el: HTMLElement, disabled = false): Check | null {
 }
 
 /** Quick scan of a whole frame: counts failing checks. */
-export type Finding = { what: string; check: string; value: string; level: Level }
+export type Finding = { what: string; check: string; value: string; level: Level; /** its rule (src/project/model/rules/a11y.ts) */ rule: string; severity?: "issue" | "warning" | "eye" }
+/** A check's rule id. A failed check is an issue; a warning is to check by eye, except text size (measured exactly). */
+const ruleOf = (c: Check) => `fettle/${c.id}`
+const severityOf = (c: Check) => (c.level === "fail" ? ("issue" as const) : c.id === "font" ? ("warning" as const) : ("eye" as const))
 /** `describe` adds fields to each finding from the element it is about (e.g. which component owns it). */
 /** Marks a caption the canvas adds around a component (a sample state's title): the checks leave it out. */
 const CANVAS_LABEL = "data-canvas-label"
 
-export function scan<X extends object = object>(root: Element, describe?: (el: Element, check: Check) => X): { issues: number; warnings: number; checked: number; findings: Array<Finding & Partial<X>> } {
+/** skip: check ids left out (the name check, while axe-core owns names). */
+export function scan<X extends object = object>(root: Element, describe?: (el: Element, check: Check) => X, skip?: ReadonlySet<string>): { issues: number; warnings: number; checked: number; findings: Array<Finding & Partial<X>> } {
   let issues = 0
   let warnings = 0
   let checked = 0
@@ -427,7 +431,7 @@ export function scan<X extends object = object>(root: Element, describe?: (el: E
   for (const f of structure(scope)) {
     if (f.check.level === "fail") issues++
     else warnings++
-    findings.push({ what: f.what, check: f.check.label, value: f.check.value, level: f.check.level, ...(describe?.(f.el, f.check) as Partial<X>) })
+    findings.push({ what: f.what, check: f.check.label, value: f.check.value, level: f.check.level, rule: ruleOf(f.check), severity: severityOf(f.check), ...(describe?.(f.el, f.check) as Partial<X>) })
   }
   for (const el of candidates) {
     const key = interactiveOf(el) ?? el
@@ -441,9 +445,10 @@ export function scan<X extends object = object>(root: Element, describe?: (el: E
     checked++
     const rep = inspect(el)
     for (const c of rep.checks) {
+      if (skip?.has(c.id)) continue
       if (c.level === "fail") issues++
       else if (c.level === "warn") warnings++
-      if (c.level === "fail" || c.level === "warn") findings.push({ what: `${rep.role}${rep.name ? ` “${rep.name.slice(0, 24)}”` : ""}`, check: c.label, value: c.value, level: c.level, ...(describe?.(el, c) as Partial<X>) })
+      if (c.level === "fail" || c.level === "warn") findings.push({ what: `${rep.role}${rep.name ? ` “${rep.name.slice(0, 24)}”` : ""}`, check: c.label, value: c.value, level: c.level, rule: ruleOf(c), severity: severityOf(c), ...(describe?.(el, c) as Partial<X>) })
     }
   }
   return { issues, warnings, checked, findings }

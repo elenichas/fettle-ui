@@ -3,7 +3,21 @@
 /** How sure the canvas is that a preview looks like the real thing. */
 type Confidence = "rendered" | "assumed" | "not-rendered"
 export type Level = "issue" | "warn" | "info"
-export type Note = { level: Level; text: string; where?: string; /** A stable id for what was checked ("hard-coded-colours"), when the source gives one. */ check?: string; /** each value behind it and where it is (what is off the theme: scripts/theme.mjs) */ items?: import("../fixes/theme-align").DriftItem[] }
+export type Note = {
+  level: Level
+  text: string
+  where?: string
+  /** A stable id for what was checked ("hard-coded-colours"), when the source gives one. */
+  check?: string
+  /** each value behind it and where it is (what is off the theme: scripts/theme.mjs) */
+  items?: import("../fixes/theme-align").DriftItem[]
+  /** The rule it is (src/project/model/rules), when its source says: "axe/label", "fettle/contrast". */
+  rule?: string
+  /** How bad it is, when its source says (axe's impact); otherwise worked out from its level (finding-groups.ts). */
+  severity?: import("./finding").FindingSeverity
+  /** A CSS selector for the element it is about, in the frame (axe's target), so it can be shown. */
+  target?: string
+}
 
 export type Entry = {
   /** Preview id: matches a key in the project's previews module. */
@@ -96,7 +110,18 @@ export type Located = { name: string; file: string; line: number; library: boole
  *   it was not made for. The fix is in `via`.
  */
 export type Ownership = { owner?: Located; via?: Located; scope?: "component" | "usage"; why?: string }
-export type LiveFinding = { what: string; check: string; value: string; level: string } & Ownership
+export type LiveFinding = {
+  what: string
+  check: string
+  value: string
+  level: string
+  /** The rule it is ("fettle/contrast", "axe/label"). */
+  rule?: string
+  /** Set by sources that know (axe's impact): otherwise worked out from its level. */
+  severity?: import("./finding").FindingSeverity
+  /** The element, as a selector in the frame (axe's target). */
+  target?: string
+} & Ownership
 
 export type FromPreview =
   | { type: "size"; h: number }

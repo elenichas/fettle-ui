@@ -1,27 +1,28 @@
 /**
- * The badges on a component, in six colours and as few words as possible (docs/user-guide/badges.md):
+ * The badges on a component, in seven colours and as few words as possible (docs/user-guide/badges.md):
  * - green  "No issues": nothing to fix;
- * - red    "2 a11y" / "Broken": the rendered component fails accessibility checks, or does not render; "Removed": gone from main;
- * - blue   "3 lint": its code breaks design-system rules;
+ * - red    "2 a11y" / "Broken": accessibility issues, or it does not render; "Removed": gone from main;
+ * - blue   "3 design": off the theme, library use, code hygiene;
+ * - amber  "2 a11y" / "1 design": only warnings or things to check by eye in that group;
  * - purple where a change stands: Changed, Sent, Merged, To remove…;
  * - cyan   "New": arrived with a commit on main, not reviewed yet;
  * - grey   "Not checked": nothing could be measured.
- * The explanation is on hover. Red and blue can show together, and with purple while a fix still has issues.
+ * The explanation is on hover. The groups show together, and with purple while a fix still has issues.
  */
 import { cn } from "@/lib/utils"
 import type { Note } from "../../model/types"
 import type { Status } from "../../model/review-model"
-import { kindOf } from "../../model/finding-kinds"
+import { SEVERITY, countGroups, type GroupCount } from "../../model/finding-groups"
 import { Badge } from "@/components/ui/badge"
 
-export type Tone = "green" | "red" | "blue" | "purple" | "cyan" | "grey"
+export type Tone = "green" | "red" | "amber" | "blue" | "purple" | "cyan" | "grey"
 export type BadgeInfo = { tone: Tone; text: string; hint: string }
 
 /** Each tone is one of the Badge's variants (components/ui/badge.tsx). */
-const VARIANT = { green: "success", red: "danger", blue: "info", purple: "brand", cyan: "incoming", grey: "neutral" } as const satisfies Record<Tone, string>
+const VARIANT = { green: "success", red: "danger", amber: "warning", blue: "info", purple: "brand", cyan: "incoming", grey: "neutral" } as const satisfies Record<Tone, string>
 
 const purple = (text: string, hint: string): BadgeInfo => ({ tone: "purple", text, hint })
-const grey = (hint: string): BadgeInfo => ({ tone: "grey", text: "Not checked", hint: `${hint} Lint (read from the code) still shows.` })
+const grey = (hint: string): BadgeInfo => ({ tone: "grey", text: "Not checked", hint: `${hint} Design findings read from the code still show.` })
 
 /** The state badge for a status (and the decision taken on it), or null when the issue badges say it all. */
 export function stateBadge(status: Status, decision?: { status?: string | null; note?: string }): BadgeInfo | null {
@@ -56,7 +57,7 @@ export function stateBadge(status: Status, decision?: { status?: string | null; 
       return grey("Kept as it is, but the canvas cannot render it, so its accessibility was not checked.")
     case "unseen":
       return grey("It lives inside a screen, and none of the traced flows reaches it at this width.")
-    // needs-fix, regressed, merged-failing: the red and blue badges say what is open; a decision still shows
+    // needs-fix, regressed, merged-failing: the group badges say what is open; a decision still shows
     default:
       return d === "merge" ? purple("Merge", `To be merged${decision?.note ? ` into ${decision.note}` : ""}.`) : d === "variant" ? purple("Variant", `To be kept as a named variant${decision?.note ? `: ${decision.note}` : ""}.`) : null
   }
@@ -67,29 +68,30 @@ const AFTER: Partial<Record<Status, string>> = {
   "merged-failing": " Your fix is merged, but main still fails these.",
 }
 
-/** The red and blue badges for what is open. */
+/** "3 issues, 1 warning, 2 to check by eye": what a group's count is made of, for its hover. */
+function split(c: GroupCount): string {
+  return (["issue", "warning", "eye", "decide"] as const)
+    .filter((k) => c[k])
+    .map((k) => `${c[k]} ${c[k] === 1 ? SEVERITY[k].one : SEVERITY[k].many}`)
+    .join(", ")
+}
+
+/**
+ * One badge per group with something open: Broken, N a11y, N design. The number is the group's issues, wherever they
+ * came from (Fettle's checks, axe-core, shadcn lint); a group with only warnings or things to check by eye shows how
+ * many, in amber. The hover splits it.
+ */
 export function issueBadges(notes: Note[], status?: Status): BadgeInfo[] {
-  const n = { render: 0, fail: 0, eye: 0, lint: 0, theme: 0 }
-  for (const x of notes) {
-    const k = kindOf(x)
-    if (k === "render") n.render++
-    else if (k === "a11y") n.fail++
-    else if (k === "eye") n.eye++
-    // what breaks the theme counts the places in the code, not its kinds
-    else if (k === "theme") n.theme += x.items?.reduce((c, i) => c + i.count, 0) || 1
-    else if (k === "code" || k === "review") n.lint++
-  }
   const after = (status && AFTER[status]) ?? ""
   const out: BadgeInfo[] = []
-  if (n.render) out.push({ tone: "red", text: "Broken", hint: `The preview throws an error, so nothing else about it could be checked.${after}` })
-  else if (n.fail + n.eye)
-    out.push({
-      tone: "red",
-      text: `${n.fail + n.eye} a11y`,
-      hint: `Accessibility, checked on the rendered component: ${[n.fail && `${n.fail} failing`, n.eye && `${n.eye} to check by eye`].filter(Boolean).join(", ")}.${after} See Checks.`,
-    })
-  if (n.theme) out.push({ tone: "red", text: `${n.theme} off the theme`, hint: `${n.theme} places in the code use values the theme does not have (sizes, radii, colours typed by hand, buttons shaped unlike the library's). Checks shows which parts of the theme, and who.` })
-  if (n.lint) out.push({ tone: "blue", text: `${n.lint} lint`, hint: `Design-system rules its code breaks (values off the theme, raw colours, inconsistent with its family).${n.fail + n.eye + n.render ? "" : after} See Checks.` })
+  const groups = countGroups(notes)
+  const broken = groups.some((g) => g.group === "broken")
+  for (const c of groups) {
+    if (c.group === "broken") out.push({ tone: "red", text: "Broken", hint: `The preview throws an error, so nothing else about it could be checked.${after}` })
+    else if (c.group === "a11y" && !broken)
+      out.push({ tone: c.issue ? "red" : "amber", text: `${c.issue || c.n} a11y`, hint: `Accessibility (WCAG and best practice), on the rendered component and in its code: ${split(c)}.${after} See Checks.` })
+    else if (c.group === "design") out.push({ tone: c.issue ? "blue" : "amber", text: `${c.issue || c.n} design`, hint: `Design (the theme, library use, code hygiene): ${split(c)}.${broken || groups.some((g) => g.group === "a11y") ? "" : after} See Checks.` })
+  }
   return out
 }
 
@@ -104,14 +106,14 @@ export function BadgeView({ b, className }: { b: BadgeInfo; className?: string }
 const NO_ISSUES: BadgeInfo = { tone: "green", text: "No issues", hint: "Every check passes, or what was found was settled. Nothing to fix." }
 
 /**
- * Every badge that applies, side by side: the state (purple), then what is open (red, blue), or No issues (green)
+ * Every badge that applies, side by side: the state (purple), then what is open (red, amber, blue), or No issues (green)
  * when it was checked and nothing is open, or Not checked (grey) when nothing could be measured.
  * checked: a check result exists for what is shown (the fix, when there is one).
  */
 export function badgesFor(status: Status, decision: { status?: string | null; note?: string } | undefined, notes: Note[], checked: boolean): BadgeInfo[] {
   const state = stateBadge(status, decision)
   const issues = issueBadges(notes, status)
-  // purple and grey say where it stands; they show with what is open (a component not checked can still have lint)
+  // purple and grey say where it stands; they show with what is open (a component not checked can still have design findings, read from its code)
   const list: BadgeInfo[] = state && state.tone !== "green" ? [state] : []
   // a decision to merge it or keep it as a variant always shows, next to where its change stands (Changed, Sent…)
   const d = decision?.status

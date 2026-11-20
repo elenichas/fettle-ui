@@ -5,6 +5,8 @@
 import type { Entry, Note } from "./types"
 import type { FrameA11y } from "../frames/project-frame"
 import type { DecisionRecord } from "./decisions"
+import type { FindingSeverity } from "./finding"
+import { dropOwned } from "./finding-groups"
 
 /* ───────────────────────── fix types ───────────────────────── */
 
@@ -96,18 +98,22 @@ export type DispositionOf = (finding: string) => { state: string } | undefined
  */
 export function openFindings(o: { entry: Entry; result?: FrameA11y["current"]; reviewClosed?: boolean; disposition?: DispositionOf }): Note[] {
   const review = o.reviewClosed ? [] : (o.entry.findings ?? []).filter((f) => f.level !== "info")
-  const byIssue = new Map<string, { level: "issue" | "warn"; vps: string[] }>()
+  const byIssue = new Map<string, { level: "issue" | "warn"; vps: string[]; rule?: string; severity?: FindingSeverity; target?: string }>()
   for (const f of o.result?.findings ?? []) {
     if (f.level !== "fail" && f.level !== "warn") continue
     const k = `${f.check} ${f.value} on ${f.what}`
     const prev = byIssue.get(k)
     const vp = f.viewport && f.viewport !== "Frame" ? [f.viewport] : []
-    byIssue.set(k, { level: prev?.level === "issue" || f.level === "fail" ? "issue" : "warn", vps: [...(prev?.vps ?? []), ...vp] })
+    // the worse severity wins when the same finding is seen at several widths
+    const severity = prev?.severity && f.severity ? (RANK[prev.severity] <= RANK[f.severity] ? prev.severity : f.severity) : (prev?.severity ?? f.severity)
+    byIssue.set(k, { level: prev?.level === "issue" || f.level === "fail" ? "issue" : "warn", vps: [...(prev?.vps ?? []), ...vp], rule: prev?.rule ?? f.rule, severity, target: prev?.target ?? f.target })
   }
-  const live = [...byIssue].map(([k, v]): Note => ({ level: v.level, text: `Accessibility: ${k}${v.vps.length === 1 ? ` (${v.vps[0]})` : ""}` }))
+  const live = [...byIssue].map(([k, v]): Note => ({ level: v.level, text: `Accessibility: ${k}${v.vps.length === 1 ? ` (${v.vps[0]})` : ""}`, ...(v.rule ? { rule: v.rule } : {}), ...(v.severity ? { severity: v.severity } : {}), ...(v.target ? { target: v.target } : {}) }))
   const seen = new Set<string>()
-  return [...review, ...live].filter((n) => !o.disposition?.(n.text) && (seen.has(n.text) ? false : (seen.add(n.text), true)))
+  // what another rule owns is left out (the scan's "image without alt text" once axe has checked the render)
+  return dropOwned([...review, ...live], !!o.result).filter((n) => !o.disposition?.(n.text) && (seen.has(n.text) ? false : (seen.add(n.text), true)))
 }
+const RANK: Record<FindingSeverity, number> = { issue: 0, warning: 1, decide: 2, eye: 3 }
 
 /* ───────────────────────── status ───────────────────────── */
 

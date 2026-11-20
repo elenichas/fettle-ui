@@ -5,11 +5,18 @@ const a11y = (t: string, level: "issue" | "warn" = "issue") => ({ level, text: `
 const lint = { level: "warn" as const, text: 'Lint: "text-[15px]" hardcodes an off-token value.', check: "lint-no-arbitrary-values" }
 
 describe("badges", () => {
-  it("counts accessibility (failing and by eye) in red and lint in blue, in few words", () => {
-    expect(issueBadges([a11y("Text contrast 4.2:1 on text “A”"), a11y("Font 11px on text “A”", "warn"), lint]).map((b) => [b.tone, b.text])).toEqual([
+  it("counts each group's issues, whatever found them: a11y in red, design in blue", () => {
+    const axe = { level: "issue" as const, text: "Accessibility: Field has no label (axe) on input", rule: "axe/label", severity: "issue" as const }
+    const badges = issueBadges([a11y("Text contrast 4.2:1 on text “A”"), axe, a11y("Font 11px on text “A”", "warn"), lint])
+    expect(badges.map((b) => [b.tone, b.text])).toEqual([
       ["red", "2 a11y"],
-      ["blue", "1 lint"],
+      ["blue", "1 design"],
     ])
+    // the hover splits it
+    expect(badges[0].hint).toContain("2 issues, 1 warning")
+  })
+  it("shows a group with only warnings or things to check by eye in amber, with how many", () => {
+    expect(issueBadges([a11y("Text contrast 2.1:1 on text “Over a photo”", "warn")]).map((b) => [b.tone, b.text])).toEqual([["amber", "1 a11y"]])
   })
   it("says Broken when it does not render", () => {
     expect(issueBadges([a11y("Renders TypeError on this preview")])[0]).toMatchObject({ tone: "red", text: "Broken" })
@@ -17,10 +24,10 @@ describe("badges", () => {
   it("shows every badge that applies, side by side", () => {
     const text = (...a: Parameters<typeof badgesFor>) => badgesFor(...a).map((b) => b.text)
     expect(text("changed", undefined, [], true)).toEqual(["Changed", "No issues"])
-    expect(text("changed", undefined, [lint], true)).toEqual(["Changed", "1 lint"])
+    expect(text("changed", undefined, [lint], true)).toEqual(["Changed", "1 design"])
     expect(text("changed", undefined, [], false)).toEqual(["Changed", "Not checked"])
     expect(text("ok", undefined, [], true)).toEqual(["No issues"])
-    expect(text("unseen", undefined, [lint], false)).toEqual(["Not checked", "1 lint"])
+    expect(text("unseen", undefined, [lint], false)).toEqual(["Not checked", "1 design"])
   })
   it("gives each status one short state, or none when the issues say it", () => {
     expect(stateBadge("ok")).toMatchObject({ tone: "green", text: "No issues" })

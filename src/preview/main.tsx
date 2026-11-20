@@ -112,7 +112,7 @@ function inEveryAppearance<F extends { what: string; check: string; value: strin
  * variables where it is on the page, or every var() it uses is the app's. Read on the element itself, so a fix that
  * widens the theme's scope (".developer-panel, .developer-peek") counts.
  */
-function themeScope(name: string, roots: Element[]): Array<{ what: string; check: string; value: string; level: string }> {
+function themeScope(name: string, roots: Element[]): Array<{ what: string; check: string; value: string; level: string; rule: string }> {
   type T = { id: string; name: string; scope: string; appearances: Array<{ tokens: Array<{ name: string; value: string }> }> }
   const scan = project?.scan as unknown as { themes?: T[]; components: Array<{ name: string; theme?: string }> }
   const c = scan?.components.find((x) => x.name === name)
@@ -124,7 +124,7 @@ function themeScope(name: string, roots: Element[]): Array<{ what: string; check
   const norm = (v: string) => v.trim().toLowerCase()
   const outside = roots.filter((el) => mine.filter((x) => norm(getComputedStyle(el).getPropertyValue(`--${x.name}`)) !== norm(x.value)).length > mine.length / 2)
   return outside.length
-    ? [{ what: name, check: "Theme", value: `outside ${t.scope}, so the ${t.name} theme's variables do not reach it: any var() it uses is the app's`, level: "warn" }]
+    ? [{ what: name, check: "Theme", value: `outside ${t.scope}, so the ${t.name} theme's variables do not reach it: any var() it uses is the app's`, level: "warn", rule: "fettle/theme-scope" }]
     : []
 }
 
@@ -134,7 +134,7 @@ function themeScope(name: string, roots: Element[]): Array<{ what: string; check
  */
 function fitsTheScreen() {
   const vw = document.documentElement.clientWidth
-  const out: Array<{ what: string; check: string; value: string; level: "fail" }> = []
+  const out: Array<{ what: string; check: string; value: string; level: "fail"; rule: string }> = []
   const scrolls = (el: Element | null) => {
     for (let n = el; n && n !== document.body; n = n.parentElement) if (/(auto|scroll|hidden)/.test(getComputedStyle(n).overflowX)) return true
     return false
@@ -146,7 +146,7 @@ function fitsTheScreen() {
     if ([...seen].some((s) => s.contains(el))) continue
     seen.add(el)
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24)
-    out.push({ check: "Fits the screen", value: `${Math.round(r.right - vw)}px too wide`, what: `${el.tagName.toLowerCase()}${text ? ` “${text}”` : ""}`, level: "fail" })
+    out.push({ check: "Fits the screen", value: `${Math.round(r.right - vw)}px too wide`, what: `${el.tagName.toLowerCase()}${text ? ` “${text}”` : ""}`, level: "fail", rule: "fettle/reflow" })
     if (out.length >= 3) break
   }
   return out
@@ -283,7 +283,7 @@ function renderFailed(message: string) {
   }
   broken = true
   post({ type: "error", message })
-  post({ type: "a11y", issues: 1, warnings: 0, findings: [{ what: "this preview", check: "Renders", value: message.slice(0, 120), level: "fail" }] })
+  post({ type: "a11y", issues: 1, warnings: 0, findings: [{ what: "this preview", check: "Renders", value: message.slice(0, 120), level: "fail", rule: "fettle/renders" }] })
 }
 
 /**

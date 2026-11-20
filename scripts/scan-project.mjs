@@ -607,11 +607,11 @@ function offBrand(file, source = file) {
     .replace(/(^|[^:"'`])\/\/.*$/gm, "$1")
   const findings = []
   const hex = [...new Set(text.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) ?? [])]
-  if (hex.length) findings.push({ level: "issue", text: `${hex.length} hard-coded colour${hex.length > 1 ? "s" : ""} (${hex.slice(0, 5).join(", ")}) instead of brand tokens.` })
+  if (hex.length) findings.push({ level: "issue", text: `${hex.length} hard-coded colour${hex.length > 1 ? "s" : ""} (${hex.slice(0, 5).join(", ")}) instead of brand tokens.`, rule: "fettle/hard-coded-colours" })
   const inline = (text.match(/style=\{\{/g) ?? []).length
-  if (inline) findings.push({ level: "warn", text: `${inline} inline style object${inline > 1 ? "s" : ""}: styling the scanner and theme cannot see.` })
+  if (inline) findings.push({ level: "warn", text: `${inline} inline style object${inline > 1 ? "s" : ""}: styling the scanner and theme cannot see.`, rule: "fettle/inline-styles" })
   const font = text.match(/font-?[fF]amily:\s*["'`]?([^"'`,;}]+)/)
-  if (font) findings.push({ level: "issue", text: `Sets its own font (${font[1].trim()}) instead of the brand fonts.` })
+  if (font) findings.push({ level: "issue", text: `Sets its own font (${font[1].trim()}) instead of the brand fonts.`, rule: "fettle/own-font" })
   // sizes in px: Tailwind's text-[13px], or a style's fontSize in px, rem or em (16px root)
   const sizes = [
     ...new Set(
@@ -620,22 +620,22 @@ function offBrand(file, source = file) {
   ]
   // the minimum text size is a product rule: only for a project that declares its rules
   const tiny = config.rules ? sizes.filter((s) => s < (config.autofix?.minText ?? 12)) : []
-  if (tiny.length) findings.push({ level: "issue", text: `Text at ${tiny.join(", ")}px, under the 12px minimum for readability.` })
+  if (tiny.length) findings.push({ level: "issue", text: `Text at ${tiny.join(", ")}px, under the 12px minimum for readability.`, rule: "fettle/small-text" })
   const newSizes = [...text.matchAll(/text-\[[\d.]+px\]/g)].map((m) => m[0]).filter((s) => !knownSizes.has(s))
-  if (newSizes.length) findings.push({ level: "warn", text: `Adds ${[...new Set(newSizes)].join(", ")} to the type scale.` })
+  if (newSizes.length) findings.push({ level: "warn", text: `Adds ${[...new Set(newSizes)].join(", ")} to the type scale.`, rule: "fettle/off-scale-type" })
   const clickDivs = (text.match(/<(div|span)\b[^>]*onClick/g) ?? []).length
-  if (clickDivs) findings.push({ level: "issue", text: `${clickDivs} clickable div${clickDivs > 1 ? "s" : ""} or span${clickDivs > 1 ? "s" : ""}: not reachable by keyboard and not announced as buttons.` })
+  if (clickDivs) findings.push({ level: "issue", text: `${clickDivs} clickable div${clickDivs > 1 ? "s" : ""} or span${clickDivs > 1 ? "s" : ""}: not reachable by keyboard and not announced as buttons.`, rule: "fettle/clickable-div" })
   const imgNoAlt = (text.match(/<img\b(?![^>]*\balt=)[^>]*>/g) ?? []).length
-  if (imgNoAlt) findings.push({ level: "issue", text: `${imgNoAlt} image${imgNoAlt > 1 ? "s" : ""} without alt text.` })
+  if (imgNoAlt) findings.push({ level: "issue", text: `${imgNoAlt} image${imgNoAlt > 1 ? "s" : ""} without alt text.`, rule: "fettle/img-alt" })
   // a token is used as a class (bg-sea), a CSS variable (var(--sea)) or, in CSS-in-JS, its constant (SUBTITLE_COLOR)
   const usesTokens =
     tokenNames.some((n) => new RegExp(`(?:bg|text|border|ring|fill|stroke)-${n}\\b|var\\(--${n}\\)`).test(text)) ||
     tokens.some((t) => t.export && new RegExp(`\\b${t.export}\\b`).test(text))
-  if (!usesTokens) findings.push({ level: "issue", text: "Uses none of the theme's tokens, so a theme change does not reach it." })
+  if (!usesTokens) findings.push({ level: "issue", text: "Uses none of the theme's tokens, so a theme change does not reach it.", rule: "fettle/no-tokens" })
   // a library component (or a draft of one) is the library: it does not import itself
   // (the library is the files onboarding found, wherever they are: components/button.tsx as much as components/ui)
   const fromLibrary = config.library.some((f) => new RegExp(`from\\s+["'][^"']*/${f.replace(/\.(t|j)sx?$/, "").split("/").pop().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`).test(text))
-  if (!/from\s+["'][^"']*\/ui["']/.test(text) && !fromLibrary && !config.library.includes(source)) findings.push({ level: "warn", text: "Imports nothing from the component library." })
+  if (!/from\s+["'][^"']*\/ui["']/.test(text) && !fromLibrary && !config.library.includes(source)) findings.push({ level: "warn", text: "Imports nothing from the component library.", rule: "fettle/no-library" })
   return findings
 }
 

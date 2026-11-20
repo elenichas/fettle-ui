@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
 import { LEVEL_ICON, type FrameA11y } from "../frames/project-frame"
 import { autofixBlocked, openFindings, type FixType } from "../model/review-model"
-import { KINDS, countKinds, kindOf, type FindingKind } from "../model/finding-kinds"
+import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
+import type { FindingGroup } from "../model/finding"
 import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
 import { DISPOSITION_LABEL, type Disposition } from "../model/decisions"
 import type { ResponsiveResult } from "../model/responsive"
@@ -37,12 +38,25 @@ export type RoutingInfo = {
 
 
 
-/** WCAG failures and the product's own rules (PRODUCT.md) are different things: a product rule can fail while AA passes. */
-function ruleSource(text: string): "WCAG" | "Product rule" | null {
-  // 44px targets and the 12px text minimum are PRODUCT.md's rules; WCAG AA asks for 24px targets and sets no font size
-  if (/44px|touch target|12px minimum|^Accessibility: (Font|Button fill) /i.test(text)) return "Product rule"
-  if (/^Accessibility: (Text contrast|Graphic contrast|Target size|Accessible name|Keyboard|Focus|ARIA structure)/.test(text)) return "WCAG"
-  return null
+/** Who found a finding and what it is measured against ("axe-core · WCAG 4.1.2 A"), with where to read more. */
+function RuleLine({ note }: { note: Note }) {
+  const rule = ruleOf(note)
+  if (!rule) return null
+  const sev = severityOf(note)
+  return (
+    <span className="text-muted-foreground mt-0.5 block text-xs">
+      {SOURCE_LABEL[rule.source]} · {refLabel(rule)}
+      {sev !== "issue" && ` · ${SEVERITY[sev].one}`}
+      {rule.helpUrl && (
+        <>
+          {" · "}
+          <a href={rule.helpUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+            Read more
+          </a>
+        </>
+      )}
+    </span>
+  )
 }
 
 /** Settle a finding that a fix will not change: looked at by eye, accepted on purpose, or not a real problem. */
@@ -122,9 +136,8 @@ function NoteList({ notes, limit = 5, struck, settle, fixOne }: { notes: Note[];
       <ul className="space-y-1.5">
         {(all ? notes : notes.slice(0, limit)).map((f, i) => {
           const L = struck ? { icon: Check, className: "text-success" } : LEVEL_ICON[f.level]
-          const src = struck ? null : ruleSource(f.text)
           return (
-            <li key={i} onMouseEnter={(e) => mark(f, e.currentTarget)} onMouseLeave={() => mark(null)} style={link?.text === f.text ? { cursor: TARGET_CURSOR } : undefined} className={cn("group/item -mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-0.5 text-ui leading-snug transition-colors", link?.text === f.text && "bg-danger/5 text-danger")} title={src ? `${src === "WCAG" ? "A WCAG requirement" : "One of the product's own design rules"}` : undefined}>
+            <li key={i} onMouseEnter={(e) => mark(f, e.currentTarget)} onMouseLeave={() => mark(null)} style={link?.text === f.text ? { cursor: TARGET_CURSOR } : undefined} className={cn("group/item -mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-0.5 text-ui leading-snug transition-colors", link?.text === f.text && "bg-danger/5 text-danger")}>
               <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
               <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-border")}>
                 {shortText(f.text)}
@@ -143,6 +156,7 @@ function NoteList({ notes, limit = 5, struck, settle, fixOne }: { notes: Note[];
                     New in {newSince(f.text)!.commit}
                   </span>
                 )}
+                {!struck && <RuleLine note={f} />}
               </span>
               {settle && !struck && (
                 <span className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-within:opacity-100">
@@ -300,17 +314,31 @@ function FixedCard({ notes, onRevert }: { notes: Note[]; onRevert?: (classes: st
   )
 }
 
-/** One kind of finding (finding-kinds.ts) as a card: its name and count (what it means on hover), then its types. */
-function KindCard({ kind, n, children }: { kind: FindingKind; n: number; children: React.ReactNode }) {
+/** One group of findings (finding-groups.ts) as a card: its name and count (what it means on hover), then its types. */
+function GroupCard({ group, counts, children }: { group: FindingGroup; counts: ReturnType<typeof countGroups>[number]; children: React.ReactNode }) {
+  const split = (["issue", "warning", "eye", "decide"] as const).filter((k) => counts[k]).map((k) => `${counts[k]} ${counts[k] === 1 ? SEVERITY[k].one : SEVERITY[k].many}`)
   return (
     <section className="overflow-hidden rounded-lg border">
-      <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2" title={KINDS[kind].hint}>
-        <span className={cn("size-2 shrink-0 rounded-full", KINDS[kind].dot)} aria-hidden="true" />
-        <h3 className="text-ui font-semibold">{KINDS[kind].heading}</h3>
-        <span className="text-muted-foreground text-xs tabular-nums">{n}</span>
+      <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2" title={GROUPS[group].hint}>
+        <span className={cn("size-2 shrink-0 rounded-full", GROUPS[group].dot)} aria-hidden="true" />
+        <h3 className="text-ui font-semibold">{GROUPS[group].heading}</h3>
+        <span className="text-muted-foreground text-xs tabular-nums">{split.join(" · ")}</span>
       </header>
       {children}
     </section>
+  )
+}
+
+/** The open findings, a card per group, each grouped by issue type. */
+function GroupCards({ open, ...rest }: { open: Note[] } & Omit<Parameters<typeof Grouped>[0], "notes">) {
+  return (
+    <>
+      {countGroups(open).map((c) => (
+        <GroupCard key={c.group} group={c.group} counts={c}>
+          <Grouped notes={open.filter((x) => groupOf(x) === c.group)} {...rest} />
+        </GroupCard>
+      ))}
+    </>
   )
 }
 
@@ -360,25 +388,13 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     body = themeView ? (
       <div className="space-y-3">
         {themeView}
-        {countKinds(open)
-          .filter((c) => c.kind !== "info" && c.kind !== "theme")
-          .map(({ kind, n }) => (
-            <KindCard key={kind} kind={kind} n={n}>
-              <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
-            </KindCard>
-          ))}
+        <GroupCards open={open.filter((x) => !x.check?.startsWith("theme-"))} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
       </div>
     ) : (
       <div>
         {open.length ? (
           <div className="space-y-3">
-            {countKinds(open)
-              .filter((c) => c.kind !== "info")
-              .map(({ kind, n }) => (
-                <KindCard key={kind} kind={kind} n={n}>
-                  <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
-                </KindCard>
-              ))}
+            <GroupCards open={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
           </div>
         ) : (
           <>
@@ -409,13 +425,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
       <div className="space-y-3">
         {draftNotes === null && <p className="text-muted-foreground text-xs">Re-checking the fix…</p>}
         {open.length ? (
-          countKinds(open)
-            .filter((c) => c.kind !== "info")
-            .map(({ kind, n }) => (
-              <KindCard key={kind} kind={kind} n={n}>
-                <Grouped notes={open.filter((x) => kindOf(x) === kind)} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
-              </KindCard>
-            ))
+          <GroupCards open={open} onSuggest={onSuggest} blocked={!!autofixBlocked(entry)} settle={settle} preview={preview} />
         ) : (
           draftNotes !== null && (
             <p className="flex items-center gap-1.5 text-ui font-medium text-success">

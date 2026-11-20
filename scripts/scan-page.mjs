@@ -119,15 +119,15 @@ export function scanPage({ id, root, projectDir, config, repo }) {
     }
     if (literal.own.size) {
       const all = [...literal.own]
-      findings.push({ level: "issue", text: `${all.length} hard-coded colour${all.length > 1 ? "s" : ""} that ${all.length > 1 ? "are" : "is"} the ${theme.name} theme's own variable${all.length > 1 ? "s" : ""} (${all.slice(0, 4).map(([k, v]) => `${k} = --${v.name}`).join(", ")}): ${all.length > 1 ? "they do" : "it does"} not follow a theme change.`, where: all[0][1].at })
+      findings.push({ level: "issue", text: `${all.length} hard-coded colour${all.length > 1 ? "s" : ""} that ${all.length > 1 ? "are" : "is"} the ${theme.name} theme's own variable${all.length > 1 ? "s" : ""} (${all.slice(0, 4).map(([k, v]) => `${k} = --${v.name}`).join(", ")}): ${all.length > 1 ? "they do" : "it does"} not follow a theme change.`, where: all[0][1].at, rule: "fettle/hard-coded-colours" })
     }
     if (literal.other.size)
-      findings.push({ level: "issue", text: `Uses another theme's colours: ${[...literal.other].slice(0, 3).map(([k, v]) => `${k} (--${v.name} of ${v.theme})`).join(", ")}.`, where: [...literal.other][0][1].at })
-    if (literal.loose.size) findings.push({ level: "warn", text: `${literal.loose.size} colour${literal.loose.size > 1 ? "s" : ""} not in the ${theme.name} theme (${[...literal.loose.keys()].slice(0, 4).join(", ")}).`, where: [...literal.loose.values()][0] })
-    if (own.length && !usesVars) findings.push({ level: "issue", text: `Uses none of the ${theme.name} theme's variables, so a theme change does not reach it.` })
+      findings.push({ level: "issue", text: `Uses another theme's colours: ${[...literal.other].slice(0, 3).map(([k, v]) => `${k} (--${v.name} of ${v.theme})`).join(", ")}.`, where: [...literal.other][0][1].at, rule: "fettle/other-theme-colours" })
+    if (literal.loose.size) findings.push({ level: "warn", text: `${literal.loose.size} colour${literal.loose.size > 1 ? "s" : ""} not in the ${theme.name} theme (${[...literal.loose.keys()].slice(0, 4).join(", ")}).`, where: [...literal.loose.values()][0], rule: "fettle/off-theme-colours" })
+    if (own.length && !usesVars) findings.push({ level: "issue", text: `Uses none of the ${theme.name} theme's variables, so a theme change does not reach it.`, rule: "fettle/no-tokens" })
     if (config.rules) {
       const tiny = own.flatMap((r) => [...r.body.matchAll(/font(?:-size)?\s*:[^;]*?([\d.]+)(px|rem)\b/g)].map((m) => +m[1] * (m[2] === "rem" ? 16 : 1))).filter((s) => s < (config.autofix?.minText ?? 12))
-      if (tiny.length) findings.push({ level: "issue", text: `Text at ${[...new Set(tiny)].join(", ")}px, under the ${config.autofix?.minText ?? 12}px minimum.` })
+      if (tiny.length) findings.push({ level: "issue", text: `Text at ${[...new Set(tiny)].join(", ")}px, under the ${config.autofix?.minText ?? 12}px minimum.`, rule: "fettle/small-text" })
     }
     return findings
   }
