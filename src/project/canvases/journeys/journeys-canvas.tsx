@@ -27,6 +27,7 @@ import type { StateSignals } from "../flows/state-signals"
 import { useWorkspace } from "../../model/workspace"
 import { FrictionSection } from "./flow-panel"
 import { Recorder } from "./recorder"
+import { flowMermaid, mapMermaid } from "./mermaid"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "../flows/checks-switch"
 import { ZoomWidget } from "../../shell/zoom-widget"
 import { type CanvasId } from "../../shell/canvas-switch"
@@ -360,6 +361,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
               <GalleryHorizontal /> Lay out in a row
             </ToolbarToggle>
           )}
+          <CopyMermaid text={() => (flow ? flowMermaid(flow, graph) : mapMermaid(graph))} what={flow ? "this flow" : "the whole map"} />
           <ToolbarDivider />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
           <LogicMenu logic={logic} graph={graph} onGo={go} actions={actions} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
@@ -446,6 +448,21 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
         )}
       </AnimatePresence>
     </CanvasShell>
+  )
+}
+
+/** Copy as Mermaid: the picked flow, or the whole map, for docs and pull requests. */
+function CopyMermaid({ text, what }: { text: () => string; what: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    await navigator.clipboard.writeText(text())
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1600)
+  }
+  return (
+    <Button variant="ghost" size="sm" onClick={() => void copy()} title={`Copy ${what} as a Mermaid diagram, to paste into docs or a pull request`}>
+      {copied ? <Check /> : <ClipboardCopy />} {copied ? "Copied" : "Mermaid"}
+    </Button>
   )
 }
 
