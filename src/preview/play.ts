@@ -8,6 +8,9 @@ import { drive } from "./drive"
 import type { Snapshot } from "@/project/canvases/journeys/play"
 
 export type ToPlay = { type: "play-snapshot" | "play-confirm"; id: number } | { type: "play-press"; id: number; step: string }
+/** Record (?record=1): each press the person makes, by the name a flow's drive finds it by, and where it led. */
+export type FromRecord = { type: "record-press"; name: string; heading?: string }
+
 export type FromPlay = { type: "play-answer"; id: number; found?: boolean; /** the app asked window.confirm(…) on the way (answered yes) */ asked?: string; control?: { name: string; rect: { x: number; y: number; w: number; h: number } }; error?: string; snapshot: Snapshot }
 
 const shown = (el: Element) => {
@@ -94,4 +97,44 @@ export function installPlay() {
       else void pressNamed(d.id, name)
     }
   })
+}
+
+const CONTROL = "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'], [role='checkbox'], [role='switch'], input[type='checkbox'], input[type='radio'], input[type='submit'], input[type='button'], label"
+
+/** A control's name as drive.ts finds it: its aria-label, a field's label, else its text. */
+function controlName(el: HTMLElement): string {
+  const input = el instanceof HTMLInputElement ? el : el.tagName === "LABEL" ? (el.querySelector("input") as HTMLInputElement | null) : null
+  const raw = el.getAttribute("aria-label") ?? (input && el instanceof HTMLInputElement ? [...(input.labels ?? [])].map((l) => l.textContent).join(" ") || input.value : el.textContent)
+  return (raw ?? "").replace(/\s+/g, " ").trim()
+}
+
+/**
+ * A long name (a card that is a link: "Harbour Loft2 nights · from £240") is shortened to its leading text
+ * ("Harbour Loft"): drive.ts finds a control by the start of its name, so the flow still presses the same one.
+ */
+function shortName(el: HTMLElement, full: string): string {
+  if (full.length <= 32 || el.getAttribute("aria-label")) return full
+  for (const child of el.querySelectorAll<HTMLElement>("*")) {
+    const t = (child.textContent ?? "").replace(/\s+/g, " ").trim()
+    if (t.length >= 2 && t.length < full.length && full.startsWith(t)) return t
+  }
+  return full
+}
+
+/** Record: the person clicks through the app; each press is said to the canvas, with the screen it led to. */
+export function installRecord() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!e.isTrusted) return
+      const el = (e.target as Element | null)?.closest<HTMLElement>(CONTROL)
+      if (!el) return
+      // a label's click reaches its checkbox too: the checkbox is the one press
+      if (el.tagName === "LABEL" && el.querySelector("input")) return
+      const name = shortName(el, controlName(el))
+      if (!name) return
+      setTimeout(() => parent.postMessage({ type: "record-press", name: name.slice(0, 80), heading: snapshot().heading, __preview: true } satisfies FromRecord & { __preview: true }, location.origin), 700)
+    },
+    true,
+  )
 }

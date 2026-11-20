@@ -9,7 +9,7 @@
 import { setUrlParams, urlParam } from "../../shell/url-state"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowUpRight, Check, ClipboardCopy, Eye, FileCode2, Flag, GalleryHorizontal, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
+import { ArrowUpRight, Check, Circle, ClipboardCopy, Eye, FileCode2, Flag, GalleryHorizontal, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, labelScaleCss, useViewStore, useViewValue, zoomAt, type View, type ViewStore } from "@/canvas/canvas"
 import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import type { Project } from "@/projects"
@@ -26,6 +26,7 @@ import { experienceLogic, friction } from "../flows/experience"
 import type { StateSignals } from "../flows/state-signals"
 import { useWorkspace } from "../../model/workspace"
 import { FrictionSection } from "./flow-panel"
+import { Recorder } from "./recorder"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "../flows/checks-switch"
 import { ZoomWidget } from "../../shell/zoom-widget"
 import { type CanvasId } from "../../shell/canvas-switch"
@@ -226,6 +227,8 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     fixes_.recordReplay(flow.id, lens, player.status === "done", player.mine.find((r) => !r.ok)?.index)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player.status])
+  /** Recording a flow from a screen. */
+  const [recording, setRecording] = useState<MapNode | null>(null)
   const select = (id: string) => setSelected(id)
   /** Go to a map node: in a row, to its step in the picked flow when it has one, else back to the map. */
   const go = (id: string) => {
@@ -334,6 +337,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
         </div>
       </Canvas>
 
+      {recording && <Recorder project={project} node={recording} theme={theme} fixes={fixes} onClose={() => setRecording(null)} onSaved={(id) => (setRecording(null), setUrlParams({ f: id, s: null }), setFlowId(id))} />}
       <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} />
       <ToolbarRow ref={toolbar}>
         <ToolbarGroup>
@@ -435,6 +439,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
             onGo={go}
             onOpen={(e, tab) => openEntry(e.id, tab)}
             pickFlow={pickFlow}
+            onRecord={() => setRecording(sel)}
             onClose={() => setSelected(null)}
             settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` }, owner)}
           />
@@ -598,6 +603,7 @@ type PanelProps = {
   onGo: (id: string) => void
   onOpen: (e: Entry, tab?: "checks" | "actions") => void
   pickFlow: (id: string) => void
+  onRecord: () => void
   onClose: () => void
   settle: (findingText: string, owner?: string) => void
   logic: FlowLogic
@@ -605,7 +611,7 @@ type PanelProps = {
   actions?: FindingActions
 }
 
-function NodePanel({ shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onClose, settle }: PanelProps) {
+function NodePanel({ shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onRecord, onClose, settle }: PanelProps) {
   const comp = project.scan.components.find((c) => c.name === node.component)
   const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const incoming = graph.edges.filter((e) => e.to === node.id)
@@ -663,6 +669,13 @@ function NodePanel({ shows, logic, logicFindings, actions, project, graph, node,
             ))}
           </ul>
         </section>
+        {!node.terminal && (
+          <section>
+            <Button variant="outline" size="compact" onClick={onRecord} title="Click through the app from this screen; each press becomes a step of a new flow. No AI.">
+              <Circle className="text-danger size-3 fill-current" /> Record a flow from here
+            </Button>
+          </section>
+        )}
         {flow && screen && <FlowPath project={project} flow={flow} screen={screen} state={state} />}
         {!!incoming.length && !screen && (
           <section>
