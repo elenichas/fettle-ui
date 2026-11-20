@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
 import { LEVEL_ICON, type FrameA11y } from "../frames/project-frame"
 import { autofixBlocked, openFindings, type FixType } from "../model/review-model"
-import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
+import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, dropOwned, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
 import type { FindingGroup } from "../model/finding"
 import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
 import { DISPOSITION_LABEL, type Disposition } from "../model/decisions"
@@ -420,7 +420,8 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     // stays until a person settles it.
     const live = openFindings({ entry: { ...entry, findings: [] }, result: a11y?.draft, disposition })
     const { kept, resolved, introduced } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
-    const open = [...live, ...[...kept, ...introduced].filter((n) => !disposition(n.text))].filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
+    // (what the fix's lint finds and the scan's rules word their own way is said once: dropOwned)
+    const open = dropOwned([...live, ...[...kept, ...introduced].filter((n) => !disposition(n.text))], !!a11y?.draft).filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
     body = (
       <div className="space-y-3">
         {draftNotes === null && <p className="text-muted-foreground text-xs">Re-checking the fix…</p>}

@@ -13,6 +13,18 @@ export const VERSION = JSON.parse(fs.readFileSync(new URL("./node_modules/@shadc
 
 /** dirs: the source folders, relative to the repo. ui: where its shadcn components are imported from ("@/components/ui"). */
 export async function lint(repo, { dirs, ui }) {
+  return run(repo, dirs.map((d) => `${d}/**/*.{tsx,jsx}`), ui)
+}
+
+/**
+ * One file only (a draft fix on the canvas), so its findings update without linting the whole repo: `code` is linted
+ * as if it were `file` of the repo, so the repo's own theme and components judge it.
+ */
+export async function lintCode(repo, file, code, { ui } = {}) {
+  return run(repo, null, ui, { code, filePath: path.join(repo, file) })
+}
+
+async function run(repo, patterns, ui, text) {
   const eslint = new ESLint({
     cwd: repo,
     overrideConfigFile: true,
@@ -28,7 +40,7 @@ export async function lint(repo, { dirs, ui }) {
       { ignores: ["**/node_modules/**", "**/.next/**", "**/dist/**"] },
     ],
   })
-  const results = await eslint.lintFiles(dirs.map((d) => `${d}/**/*.{tsx,jsx}`))
+  const results = text ? await eslint.lintText(text.code, { filePath: text.filePath }) : await eslint.lintFiles(patterns)
   return results.flatMap((r) =>
     r.messages
       .filter((m) => m.ruleId?.startsWith("shadcn/"))

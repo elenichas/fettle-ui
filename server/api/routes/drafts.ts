@@ -7,6 +7,7 @@ import { type History, historyOf, moveHistory } from "../../history.ts"
 import { createPageDraft, isPage, isPageDraft, pageDraftDiff, pageDraftHash, writePageDraft } from "../../page-draft.ts"
 import { root, run } from "../../paths.ts"
 import { pageComponent } from "../../project-files.ts"
+import { draftLint } from "../../draft-lint.ts"
 import { pageProjects } from "../../projects.ts"
 import type { ApiContext, Routes } from "../context.ts"
 import { live, readBody } from "../http.ts"
@@ -41,8 +42,8 @@ export function draftsRoutes({ projects }: ApiContext): Routes {
         return send(200, JSON.parse(stdout.trim().split("\n").pop() ?? "[]"))
       }
       const source = url.searchParams.get("where")?.split(":")[0]
-      const { stdout } = await run(process.execPath, [path.join(root, "scripts/scan-project.mjs"), p.id, "--check", file, ...(source ? ["--source", source] : [])], { cwd: root, timeout: 30_000 })
-      return send(200, JSON.parse(stdout.trim().split("\n").pop() ?? "[]"))
+      const [{ stdout }, lint] = await Promise.all([run(process.execPath, [path.join(root, "scripts/scan-project.mjs"), p.id, "--check", file, ...(source ? ["--source", source] : [])], { cwd: root, timeout: 30_000 }), draftLint(p.id, p.abs, file, source)])
+      return send(200, [...JSON.parse(stdout.trim().split("\n").pop() ?? "[]"), ...lint])
     },
     "/manuals": async ({ url, send }) => {
       const dir = path.join(root, "src/projects", url.searchParams.get("project") ?? "", "drafts")

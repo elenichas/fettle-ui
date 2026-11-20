@@ -11,7 +11,8 @@
  *   hard-coded and does not follow dark mode. An issue.
  *
  * Ownership: on Tailwind projects shadcn lint owns raw colours and one-off values (it points at the exact class), so
- * a property set by an arbitrary value, a raw palette class or an inline style is left to it.
+ * a property set by an arbitrary value, a raw palette class or an inline style is left to it, and so is spacing
+ * (Tailwind's own scale).
  */
 import { hex, toRGBA, type RGBA } from "@/lib/a11y"
 
@@ -129,7 +130,8 @@ function measure(roots: Element[], theme: ThemeScan, grid: number, tailwind: boo
         const near = nearestStep(radius, radii)
         if (near) out.push({ el, prop: "border-radius", value: `${radius}px`, verdict: sizeVerdict(near.d), token: near.name })
       }
-      if (grid > 0)
+      // on Tailwind, spacing is on Tailwind's own scale (p-3.25 is a step there), which shadcn lint judges
+      if (grid > 0 && !tailwind)
         for (const prop of ["padding-top", "padding-left"]) {
           const px = parseFloat(cs.getPropertyValue(prop))
           if (!px) continue

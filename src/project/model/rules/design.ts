@@ -36,7 +36,7 @@ export const DESIGN_RULES: FindingRule[] = [
   fettle("no-tokens", "Uses none of the theme's tokens", "ai"),
   fettle("inline-styles", "Inline styles", "autofix", THEME, "shadcn-lint/no-inline-styles"),
   fettle("own-font", "Own font", "autofix"),
-  fettle("off-scale-type", "Sizes off the type scale", "autofix"),
+  fettle("off-scale-type", "Sizes off the type scale", "autofix", THEME, "shadcn-lint/no-arbitrary-values"),
   fettle("no-library", "Not built from the library", "ai", BEST),
   fettle("unused-css", "Leftover CSS", "hand", BEST),
   fettle("hand-written-buttons", "Hand-written buttons", "ai", BEST),

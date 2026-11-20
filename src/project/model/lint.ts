@@ -58,8 +58,11 @@ export function lintNotes(lint: ScanLint | undefined, components: Array<{ file: 
   if (!hasLint(lint) || (!where && !files?.length)) return []
   return lint.findings
     .filter((f) => !isIdiom(f) && within(f, components, where, files))
-    .map((f) => ({ level: LINT_RULES[f.rule]?.level ?? "warn", text: `${LINT}${f.message}`, where: `${f.file}:${f.line}`, check: `lint-${f.rule}` }))
+    .map(lintNote)
 }
+
+/** One linter finding as a note, like the scan's own. */
+export const lintNote = (f: LintFinding): Note => ({ level: LINT_RULES[f.rule]?.level ?? "warn", text: `${LINT}${f.message}`, where: `${f.file}:${f.line}`, check: `lint-${f.rule}` })
 
 /** A consistency difference (scripts/consistency.mjs), as the scan saves it. */
 export type ScanDeviation = { family: string; label: string; prop: string; value: string; majority: string; agree: number; of: number; file: string; line: number; cls: string }

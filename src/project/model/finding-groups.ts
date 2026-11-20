@@ -158,6 +158,6 @@ export function dropOwned(notes: Note[], live: boolean): Note[] {
  * Which set of checks a saved result was measured with, kept in the result's "shown" (what the frame showed): when the
  * checks change (axe-core joined Fettle's), a result measured before is checked again, and starts over when saved.
  */
-const CHECKS = "#checks-5"
+const CHECKS = "#checks-6"
 export const withChecks = (shown: string) => `${shown}${CHECKS}`
 export const currentChecks = (shown: string | undefined) => !!shown?.endsWith(CHECKS)
