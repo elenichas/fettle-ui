@@ -39,10 +39,10 @@ const GROUPS: Array<{ title: string; rows: Row[] }> = [
     title: "Checks",
     rows: [
       row("green", "No issues", "all pass", "Checked, and nothing is open."),
-      row("red", "2 a11y", "a11y fails", "Accessibility problems on the rendered component."),
       row("red", "Broken", "won't render", "It does not render, so nothing else could be checked."),
-      row("red", "5 off the theme", "theme", "Places in the code that use values the theme does not have."),
-      row("blue", "3 lint", "code rules", "Design-system rules its code breaks."),
+      row("red", "2 a11y", "accessibility", "Accessibility issues (WCAG and best practice), found on the rendered component or in its code, by Fettle's checks or axe-core. Hover for issues, warnings and what to check by eye."),
+      row("blue", "3 design", "theme, code", "Design issues: values off the theme, restyled or hand-written components, inconsistent with its family, missing states. Hover for the split."),
+      row("amber", "1 a11y", "to look at", "Only warnings or things to check by eye in that group: nothing failed outright."),
       row("grey", "Not checked", "no data", "Nothing could be measured yet, or it cannot render here."),
     ],
   },
