@@ -38,6 +38,29 @@ export type RoutingInfo = {
 
 
 
+/** The first finding of its rule in a list: the one that carries the rule's explanation, so it is said once. */
+const firstOfRule = (notes: Note[], f: Note) => {
+  const id = ruleOf(f)?.id
+  return !!id && notes.find((n) => ruleOf(n)?.id === id) === f
+}
+
+/** What a finding means in plain words: why it matters, and how to fix it (rules/explain.ts). */
+function Explained({ note }: { note: Note }) {
+  const rule = ruleOf(note)
+  if (!rule?.why && !rule?.fix) return null
+  return (
+    <span className="mt-1 block space-y-0.5 text-xs text-foreground/80">
+      {rule.why && <span className="block">{rule.why}</span>}
+      {rule.fix && (
+        <span className="block">
+          <span className="font-medium">To fix: </span>
+          {rule.fix}
+        </span>
+      )}
+    </span>
+  )
+}
+
 /** Who found a finding and what it is measured against ("axe-core · WCAG 4.1.2 A"), with where to read more. */
 function RuleLine({ note }: { note: Note }) {
   const rule = ruleOf(note)
@@ -170,6 +193,7 @@ function NoteList({ notes, limit = 5, struck, settle, fixOne }: { notes: Note[];
                   </span>
                 )}
                 {!struck && <RuleLine note={f} />}
+                {!struck && firstOfRule(notes, f) && <Explained note={f} />}
               </span>
               {settle && !struck && (
                 <span className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-within:opacity-100">

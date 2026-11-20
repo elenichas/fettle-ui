@@ -14,6 +14,10 @@ describe("rule registry", () => {
       expect(["broken", "a11y", "design", "logic"]).toContain(r.group)
     }
   })
+  it("explains every rule a component or a study can show, in plain words: why it matters and how to fix it", () => {
+    const missing = RULES.filter((r) => r.group !== "logic" || r.source === "study").filter((r) => !r.why || !r.fix).map((r) => r.id)
+    expect(missing).toEqual([])
+  })
   it("points every owner at a rule it knows", () => {
     for (const r of RULES.filter((x) => x.ownedBy)) expect(ruleById(r.ownedBy), `${r.id} → ${r.ownedBy}`).toBeDefined()
   })
@@ -86,5 +90,14 @@ describe("nothing is counted twice", () => {
       { group: "a11y", n: 2, issue: 1, warning: 0, eye: 1, decide: 0 },
       { group: "design", n: 3, issue: 3, warning: 0, eye: 0, decide: 0 },
     ])
+  })
+})
+
+describe("one finding per element", () => {
+  it("counts the same check on the same element once, whatever its value in each sample state", async () => {
+    const { openFindings } = await import("./review-model")
+    const f = (value: string, what: string) => ({ check: "Keyboard", value, what, level: "fail" as const, viewport: "Frame" })
+    const notes = openFindings({ entry: { findings: [] } as never, result: { findings: [f("3 Tab stops", "radio group “Room type”"), f("2 Tab stops", "radio group “Room type”"), f("2 Tab stops", "radio group “Size”")] } as never })
+    expect(notes.map((n) => n.text)).toEqual(["Accessibility: Keyboard 3 Tab stops on radio group “Room type”", "Accessibility: Keyboard 2 Tab stops on radio group “Size”"])
   })
 })

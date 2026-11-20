@@ -35,7 +35,12 @@ component is changed, the badges describe the change, not the original.
 
 Findings are listed by group, then by the kind of fix they need. Under each finding: who found it and what it is
 measured against, for example **axe-core · WCAG 4.1.2 A**, **Fettle · best practice** or **shadcn lint · theme**, with
-**Read more** when there is a page that explains the rule.
+**Read more** when there is a page that explains the rule. Findings found in the code (shadcn lint) also say their
+file and line, since what they name may be nothing you can click, like a focus ring.
+
+Under the first finding of each kind, two plain lines: why it matters to the people using the app, and **To fix**,
+with a way to try it yourself where there is one ("click the preview and press Tab"). The same check on the same
+element counts once, even when it shows up in several sample states.
 
 ### What each group checks
 

@@ -102,9 +102,14 @@ export type DispositionOf = (finding: string) => { state: string } | undefined
 export function openFindings(o: { entry: Entry; result?: FrameA11y["current"]; reviewClosed?: boolean; disposition?: DispositionOf }): Note[] {
   const review = o.reviewClosed ? [] : (o.entry.findings ?? []).filter((f) => f.level !== "info")
   const byIssue = new Map<string, { level: "issue" | "warn"; vps: string[]; rule?: string; severity?: FindingSeverity; target?: string }>()
+  // the same check on the same element is one finding, whatever its value in each sample state (3 Tab stops with three
+  // options, 2 with two): the first value seen stands for it
+  const valueOf = new Map<string, string>()
   for (const f of o.result?.findings ?? []) {
     if (f.level !== "fail" && f.level !== "warn") continue
-    const k = `${f.check} ${f.value} on ${f.what}`
+    const same = `${f.check}\u0000${f.what}`
+    if (!valueOf.has(same)) valueOf.set(same, f.value)
+    const k = `${f.check} ${valueOf.get(same)} on ${f.what}`
     const prev = byIssue.get(k)
     const vp = f.viewport && f.viewport !== "Frame" ? [f.viewport] : []
     // the worse severity wins when the same finding is seen at several widths

@@ -172,8 +172,8 @@ export const POLICIES: Policy[] = [
     id: "keyboard",
     area: "Behaviour",
     title: "Keyboard behaviour",
-    problem: "Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. These change how code behaves, so AI fix does them, following this pattern.",
-    autofix: false,
+    problem: "Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); AI fix does the rest, following this pattern.",
+    autofix: true,
     default: "aria-patterns",
     options: [
       { id: "aria-patterns", label: "Follow the ARIA patterns", rule: "Radio groups and tab lists are one Tab stop with arrow keys moving inside (roving tabindex); use the library's OptionGroup where it fits. Dialogs move focus in on open, keep it inside, close on Escape and return focus to the trigger. Every control has an accessible name. Use native elements where they exist." },

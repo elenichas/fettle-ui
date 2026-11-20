@@ -13,11 +13,18 @@ import { a11yRules } from "./a11y.ts"
 import { surfacesRules } from "./surfaces.ts"
 import type { Element, Frame } from "./element.ts"
 import { palette } from "./palette.ts"
+import { rovingGroups } from "../roving.ts"
 
 export function autofixCode(code: string, tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig, choices: PolicyChoices = {}): { code: string; changes: Change[] } {
   const t = palette(tokens, cfg, choices)
   const changes: Change[] = []
   const note = (rule: string, detail: string, policy?: string) => void changes.push({ rule, detail, policy })
+  /* policy "keyboard": a radio group or tab list is one Tab stop, the arrow keys move inside (the common shape only) */
+  if (t.pol("keyboard") === "aria-patterns") {
+    const roving = rovingGroups(code)
+    code = roving.code
+    for (const g of roving.changes) note("Accessibility", `${g.kind} “${g.group}” → one Tab stop, arrow keys move the choice`, "keyboard")
+  }
 
   const stack: Frame[] = []
   const pageBg = t.colours.get(cfg.page) ?? [255, 255, 255]

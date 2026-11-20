@@ -57,6 +57,9 @@ export const ISSUES: IssueType[] = [
   // axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts)
   { id: "axe-attrs", title: "Tab order, ids and ARIA attributes", route: "autofix", policies: ["keyboard"], match: (n) => /^axe\/(tabindex|duplicate-id|aria-(valid-attr|valid-attr-value|allowed-attr|prohibited-attr)$)/.test(n.rule ?? "") || /^Accessibility: (Positive tabindex|Duplicate id|Unknown ARIA attribute|Invalid ARIA attribute value|ARIA attribute not allowed here) /.test(t(n)) },
   { id: "names", title: "Controls without a name", route: "name", policies: ["keyboard"], match: (n) => /Accessible name missing/i.test(t(n)) },
+  // a radio group or tab list with a Tab stop per option: the rules make it one stop when it has the usual shape
+  // (server/autofix/roving.ts); when they cannot, the panel offers AI fix instead
+  { id: "roving", title: "One Tab stop per group", route: "autofix", policies: ["keyboard"], match: (n) => /^Accessibility: Keyboard \d+ Tab stops on (radio group|tab list)/.test(t(n)) },
   { id: "keyboard", title: "Keyboard and names", route: "ai", policies: ["keyboard"], match: (n) => /Tab stops?|tab stop|Focus |dialog|\bARIA\b|Accessible name|arrow-key|radiogroup|keyboard|focus/i.test(t(n)) },
   { id: "states", title: "Missing states", route: "ai", policies: ["disabled-state"], match: (n) => /disabled|loading|pending|state\b|states\b/i.test(t(n)) },
   // the rest of what axe-core finds (labels, heading order, lists, controls inside controls) needs judgment

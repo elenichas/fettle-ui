@@ -41,6 +41,10 @@ export type FindingRule = {
   helpUrl?: string
   /** When two tools find the same problem, the rule that owns it; this one's findings are dropped. */
   ownedBy?: string
+  /** Why it matters to the people using the app, in plain words (rules/explain.ts). */
+  why?: string
+  /** How to fix it, and how to try it yourself where there is a way. */
+  fix?: string
 }
 
 /** Why something was set aside. The same everywhere it can be set aside. */
