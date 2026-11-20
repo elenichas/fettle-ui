@@ -26,6 +26,9 @@
     "src/components/ui/**": [
       "exports",
       "types"
+    ],
+    "src/project/model/finding.ts": [
+      "types"
     ]
   }
 }

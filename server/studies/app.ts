@@ -10,7 +10,7 @@ import path from "node:path"
 import { git, stateDir } from "../paths.ts"
 import type { LoadedProject } from "../projects.ts"
 
-export type Source = "dev" | "build" | "link"
+type Source = "dev" | "build" | "link"
 export type AppSettings = {
   source: Source
   /** Local dev: the command that starts the dev server. {port} is the port Fettle picked (also in $PORT). */
@@ -33,7 +33,7 @@ export type AppSettings = {
 
 const settingsFile = (project: string) => path.join(stateDir, "studies", "settings", `${project}.json`)
 /** First port for the apps studies start: 5193 and up (the canvas itself uses 517x and 518x). */
-export const FIRST_PORT = Number(process.env.CANVAS_STUDY_PORT ?? 5193)
+const FIRST_PORT = Number(process.env.CANVAS_STUDY_PORT ?? 5193)
 
 /** The repo's package manager, from its lockfile. */
 function packageManager(dir: string): "npm" | "pnpm" | "yarn" | "bun" {
@@ -125,7 +125,7 @@ async function portFree(port: number) {
     s.listen(port, "127.0.0.1", () => s.close(() => resolve(true)))
   })
 }
-export async function freePort(from = FIRST_PORT) {
+async function freePort(from = FIRST_PORT) {
   for (let port = from; port < from + 100; port++) if (await portFree(port)) return port
   throw new Error(`No free port from ${from}.`)
 }

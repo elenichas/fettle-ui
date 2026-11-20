@@ -7,7 +7,7 @@ import { stateDir } from "./paths.ts"
  * Every time the canvas uses AI (Claude Code on this machine) for a project: what for, on what, how long, and whether
  * it worked. One line per call in <state>/ai-log/<project>.jsonl (onboarding writes the same file); the canvas shows it.
  */
-export type AiCall = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine" | "review"; what: string; ok: boolean; ms: number; error?: string }
+export type AiCall = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine" | "review" | "study"; what: string; ok: boolean; ms: number; error?: string }
 function logAi(project: string, call: Omit<AiCall, "at" | "ms"> & { started: number }) {
   const { started, ...rest } = call
   const line: AiCall = { at: new Date(started).toISOString(), ms: Date.now() - started, ...rest }

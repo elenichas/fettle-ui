@@ -1,4 +1,4 @@
-import { ClipboardList, Component as ComponentIcon, LayoutDashboard, LoaderCircle, Network, Workflow } from "lucide-react"
+import { ClipboardList, Component as ComponentIcon, FlaskConical, LayoutDashboard, LoaderCircle, Network, Workflow } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useOnboarding } from "./onboarding-status"
@@ -6,13 +6,14 @@ import { pendingFor, usePending } from "./pending"
 import type { Project } from "@/projects"
 
 /** The canvases nested in a project. */
-export type CanvasId = "overview" | "components" | "audit" | "flows" | "map"
+export type CanvasId = "overview" | "components" | "audit" | "flows" | "map" | "studies"
 const CANVASES = [
   { id: "overview" as const, label: "Overview", hint: "The project's home: setup, where the work stands, what was checked, and what to do next", icon: LayoutDashboard, needsFlows: false },
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
   { id: "audit" as const, label: "Audit", hint: "Each kind of problem across all components, how many places it is in, and fixing it everywhere at once", icon: ClipboardList, needsFlows: false },
   { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow, needsFlows: true },
   { id: "map" as const, label: "Map", hint: "Every screen once, and every way between them", icon: Network, needsFlows: true },
+  { id: "studies" as const, label: "Studies", hint: "Claude agents try the app through its screen, like people would, and report where they got stuck (uses AI)", icon: FlaskConical, needsFlows: false },
 ]
 /** The canvases a project has: flows and the map need traced flows. */
 export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)

@@ -16,6 +16,7 @@ import { FlowsCanvas } from "./canvases/flows/flows-canvas"
 import { MapCanvas } from "./canvases/map/map-canvas"
 import { AuditCanvas } from "./canvases/audit/audit-canvas"
 import { OverviewCanvas } from "./canvases/overview/overview-canvas"
+import { StudiesCanvas } from "./canvases/studies/studies-canvas"
 import { BackgroundChecks } from "./canvases/components/background-checks"
 import { SaveStatus } from "./shell/save-status"
 import { HealthNotice } from "./shell/project-health"
@@ -117,6 +118,7 @@ function Canvases({ project }: { project: Project }) {
     if (to !== location.pathname) navigate(`${to}${location.search}`, { replace: true })
   }
   if (canvas === "overview") return <OverviewCanvas project={project} setCanvas={go} />
+  if (canvas === "studies") return <StudiesCanvas project={project} setCanvas={go} />
   if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("map", { screen })} setCanvas={go} />
   if (canvas === "flows" || canvas === "map") {
     // Components the flows can link to: everything in the manifest, plus new code from main.

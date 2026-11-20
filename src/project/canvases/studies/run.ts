@@ -2,7 +2,7 @@
  * A study run, as the server records it and the Studies canvas shows it: the scenario, where the app ran, and each
  * agent's actions with its think-aloud notes. Shared by server/studies (which writes it) and the canvas (which reads it).
  */
-import type { Scenario } from "./scenario"
+import type { Scenario } from "./scenario.ts"
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max"
 export type AgentSpec = { id: string; model: string; effort: Effort }
@@ -20,7 +20,7 @@ export const DEFAULT_PANEL: AgentSpec[] = [
   { id: "a2", model: "claude-sonnet-5-5", effort: "medium" },
   { id: "a3", model: "claude-opus-5-5", effort: "high" },
 ]
-export const modelLabel = (m: string) => MODELS[m]?.label ?? m
+const modelLabel = (m: string) => MODELS[m]?.label ?? m
 export const agentLabel = (a: AgentSpec) => `${modelLabel(a.model)} · ${a.effort}`
 
 /** What the agent says before every action: the think-aloud a person would say in a usability test. */
@@ -121,7 +121,7 @@ export function outcomeOf(ended: AgentEnd, verify: { ok: boolean } | undefined):
 
 export type Estimate = { usd: [number, number]; minutes: [number, number]; calls: number }
 /** Tokens a screenshot costs: width × height / 750. */
-export const shotTokens = (v: { width: number; height: number }) => Math.ceil((v.width * v.height) / 750)
+const shotTokens = (v: { width: number; height: number }) => Math.ceil((v.width * v.height) / 750)
 
 /**
  * A rough range. Each action is one model call; every call reads the conversation so far (mostly from cache) plus the

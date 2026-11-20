@@ -2,18 +2,10 @@
  * The verifier: after an agent stops, a check with no AI looks at the live page it stopped on and says whether the
  * scenario's done-when holds. The agent never sees this.
  */
-import type { DoneWhen } from "../../src/project/canvases/studies/scenario.ts"
+import { type DoneWhen, pathMatches } from "../../src/project/canvases/studies/scenario.ts"
 import type { Probe } from "./screen.ts"
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase()
-const trimSlash = (s: string) => (s.length > 1 ? s.replace(/\/+$/, "") : s)
-
-/** "/stays/*" matches "/stays/12"; a trailing slash does not matter; the query is ignored. */
-export function pathMatches(pattern: string, path: string): boolean {
-  const p = trimSlash(pattern.split(/[?#]/)[0])
-  const re = new RegExp(`^${p.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")}$`)
-  return re.test(trimSlash(path))
-}
 export const textShows = (text: string, page: string) => norm(page).includes(norm(text))
 
 export async function verify(d: DoneWhen, probe: Probe): Promise<{ ok: boolean; detail: string }> {

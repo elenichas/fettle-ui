@@ -2,12 +2,12 @@
  * The canvas's addresses:
  *   /                                    → the first project
  *   /p/<project>                         → its Components canvas
- *   /p/<project>/<canvas>                → overview | components | audit | flows | map
+ *   /p/<project>/<canvas>                → overview | components | audit | flows | map | studies
  *   /p/<project>/components/<page>       → a page of the Components canvas
  * What is selected stays in the query (?e= component, ?s= screen, ?i= Audit issue, and the Audit's filters), so a
  * link opens the same view.
  */
-const CANVAS_IDS = ["overview", "components", "audit", "flows", "map"] as const
+const CANVAS_IDS = ["overview", "components", "audit", "flows", "map", "studies"] as const
 export type CanvasRoute = (typeof CANVAS_IDS)[number]
 
 export function projectPath(project: string, canvas?: string, page?: string): string {

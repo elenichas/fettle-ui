@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { outcomeOf } from "../../src/project/canvases/studies/run.ts"
-import { pathMatches, textShows, verify } from "./verifier.ts"
+import { pathMatches } from "../../src/project/canvases/studies/scenario.ts"
+import { textShows, verify } from "./verifier.ts"
 
 const probe = (path: string, text: string, selectors: string[] = []) => ({ path: () => path, text: async () => text, visible: async (s: string) => selectors.includes(s) })
 

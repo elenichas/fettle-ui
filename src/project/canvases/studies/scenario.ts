@@ -17,7 +17,7 @@
  *
  * Pure functions, no imports with side effects: the server (server/studies) and the canvas both use them.
  */
-import type { Flow } from "../flows/flows"
+import type { Flow } from "../flows/flows.ts"
 
 /** How to tell the goal was reached, checked on the live page after the agent stops (never by the agent). */
 export type DoneWhen =
@@ -76,7 +76,7 @@ export function parseDoneWhen(s: string): DoneWhen | null {
   if (!value) return null
   return { kind: m[1].toLowerCase() as DoneWhen["kind"], value }
 }
-export const doneWhenText = (d: DoneWhen) => `${d.kind} ${d.value}`
+const doneWhenText = (d: DoneWhen) => `${d.kind} ${d.value}`
 export const describeDoneWhen = (d: DoneWhen) =>
   d.kind === "path" ? `the page is ${d.value}` : d.kind === "text" ? `“${d.value}” shows on the page` : `the page has ${d.value}`
 
@@ -158,6 +158,14 @@ export function serializeScenario(s: Scenario): string {
     "",
   ]
   return lines.join("\n") + (s.notes.trim() ? `${s.notes.trim()}\n` : "")
+}
+
+const trimSlash = (s: string) => (s.length > 1 ? s.replace(/\/+$/, "") : s)
+/** "/stays/*" matches "/stays/12"; a trailing slash does not matter; the query is ignored. */
+export function pathMatches(pattern: string, path: string): boolean {
+  const p = trimSlash(pattern.split(/[?#]/)[0])
+  const re = new RegExp(`^${p.split("*").map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")}$`)
+  return re.test(trimSlash(path.split(/[?#]/)[0]))
 }
 
 /* ───────────── Draft from flows (no AI) ───────────── */

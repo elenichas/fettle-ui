@@ -10,8 +10,9 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import type { Browser } from "playwright-core"
-import { type AgentEnd, type AgentRun, type AgentSpec, type Step, type StudyRun, costOf, estimate, outcomeOf } from "../../src/project/canvases/studies/run.ts"
+import { type AgentEnd, type AgentRun, type AgentSpec, type Step, type StudyRun, agentLabel, costOf, estimate, outcomeOf } from "../../src/project/canvases/studies/run.ts"
 import type { Scenario } from "../../src/project/canvases/studies/scenario.ts"
+import { loggedAi } from "../ai.ts"
 import type { LoadedProject } from "../projects.ts"
 import { type AppSettings, type RunningApp, SetupError, startApp } from "./app.ts"
 import { FIRST_PROMPT, agentArgs, agentEnv, checkInit, mcpConfig, systemPrompt } from "./lockdown.ts"
@@ -20,7 +21,7 @@ import { Screen, hashOf, openBrowser } from "./screen.ts"
 import { checkCall, screenTools } from "./tools.ts"
 import { verify } from "./verifier.ts"
 
-export const VIEWPORT = { width: 1024, height: 768 }
+const VIEWPORT = { width: 1024, height: 768 }
 /** Seconds an agent may take in all, and after it stops, for its process to finish on its own. */
 const AGENT_TIMEOUT_MS = Number(process.env.CANVAS_STUDY_AGENT_TIMEOUT_MS ?? 15 * 60_000)
 const GRACE_MS = 20_000
@@ -271,7 +272,9 @@ async function runAgent(a: AgentRun, c: AgentCtx) {
   let finalText = ""
   let stderr = ""
   try {
-    await new Promise<void>((resolve) => {
+    // each agent is one line in the project's AI log (Overview: AI activity)
+    const label = `${agentLabel(a)}: ${s.title}`
+    await loggedAi(c.project.id, "study", label, () => new Promise<void>((resolve, reject) => {
       child = spawn(c.claudeBin, args, { cwd: work, env: agentEnv(process.env), stdio: ["ignore", "pipe", "pipe"] })
       const timeout = setTimeout(() => (end("timeout"), kill(child)), AGENT_TIMEOUT_MS)
       let buf = ""
@@ -328,9 +331,10 @@ async function runAgent(a: AgentRun, c: AgentCtx) {
             end("error")
           }
         }
-        resolve()
+        if (a.ended === "error" || a.ended === "lockdown") reject(new Error(a.error ?? a.ended))
+        else resolve()
       })
-    })
+    })).catch(() => {})
     await verified
   } finally {
     c.stoppers.delete(stopThis)

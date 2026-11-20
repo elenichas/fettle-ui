@@ -4,7 +4,7 @@ import path from "node:path"
 import { isSlug, parseScenario, serializeScenario, type Parsed, type Scenario } from "../../src/project/canvases/studies/scenario.ts"
 import { root } from "../paths.ts"
 
-export const scenariosDir = (project: string) => path.join(root, "src/projects", project, "studies")
+const scenariosDir = (project: string) => path.join(root, "src/projects", project, "studies")
 const fileOf = (project: string, slug: string) => path.join(scenariosDir(project), `${slug}.md`)
 
 export type ScenarioFile = Parsed & { file: string }
