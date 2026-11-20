@@ -3,6 +3,7 @@
  * writes, and by the canvas when it reads: a bad record is refused (or set aside) instead of breaking the canvas.
  * Plain functions, shared by both sides.
  */
+import { settledProblems } from "../canvases/flows/logic-settle.ts"
 type Problem = string
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
@@ -24,6 +25,8 @@ const DISPOSITION_STATES = ["checked", "accepted", "not-an-issue"]
 const DECISIONS = ["apply-fix", "approved", "variant", "merge", "deprecate", "needs-design", "flag", null]
 
 const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
+  /** logic finding → Settled { reason, note?, url?, by?, at } (src/project/canvases/flows/logic-settle.ts) */
+  "logic-settled": (value) => settledProblems(value),
   /** entry (or "*" scope) → finding key → { state, note, at } */
   dispositions: (value) =>
     eachRecord(value, (_k, byFinding) => {

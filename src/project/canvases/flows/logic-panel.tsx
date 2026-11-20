@@ -3,7 +3,7 @@
  * on each screen, and a section in the screen's panel. Code finds them; Claude's review is optional and labelled.
  */
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, ChevronDown, CircleX, Info, Loader2, Signpost, Sparkles, TriangleAlert, Undo2 } from "lucide-react"
+import { Check, CheckCheck, ChevronDown, CircleX, Info, Loader2, Signpost, Sparkles, TriangleAlert, Undo2 } from "lucide-react"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { ScreenGraph } from "../map/map"
@@ -13,6 +13,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useStored } from "../../model/store"
+import { SETTLE_HINT, SETTLE_LABEL, fromBrowser, settle, type LogicSettled } from "./logic-settle"
+import type { SettleReason, Settled } from "../../model/finding"
 import { storageKey } from "@/lib/storage"
 import { RULES } from "../../model/rules"
 import type { FindingFixBy } from "../../model/finding"
@@ -21,18 +25,12 @@ const FIX_LABEL: Record<FindingFixBy, string> = { autofix: "Autofix, no AI", ai:
 /** Who fixes a check's findings, from the rule registry. */
 const fixByOf = (check: string) => RULES.find((r) => r.id === `fettle/${check}`)?.fixBy
 
+/** Where "Fine as it is" was kept, in this browser only, before Settled (moved into the project once). */
 const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")
-const read = (k: string): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(k) ?? "[]")
-  } catch {
-    return []
-  }
-}
 
 /**
  * Every logic finding for the project: the code's (map and live screens) and Claude's last review, minus the ones
- * set aside as fine. `live` is keyed by Map node id.
+ * settled (saved with the project). `live` is keyed by Map node id.
  */
 export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<string, ScreenControls>) {
   const id = project.manifest.id
@@ -61,22 +59,25 @@ export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<
       setRunning(false)
     }
   }, [id, project, graph, live, code])
-  const [aside, setAside] = useState<string[]>(() => read(SET_ASIDE(id)))
-  const toggleAside = (fid: string) => {
-    const next = aside.includes(fid) ? aside.filter((x) => x !== fid) : [...aside, fid]
-    setAside(next)
+  const [settled, setSettled, loaded] = useStored<LogicSettled>(id, "logic-settled", {})
+  // once: what "Fine as it is" kept in this browser moves into the project
+  useEffect(() => {
+    if (!loaded) return
     try {
-      localStorage.setItem(SET_ASIDE(id), JSON.stringify(next))
+      const moved = fromBrowser(localStorage.getItem(SET_ASIDE(id)), new Date().toISOString())
+      if (Object.keys(moved).length) setSettled((s) => ({ ...moved, ...s }))
+      localStorage.removeItem(SET_ASIDE(id))
     } catch {
-      // not remembered past this visit; it is still set aside now
+      // nothing in this browser, or it cannot be read
     }
-  }
+  }, [loaded, id, setSettled])
+  const settleOne = useCallback((fid: string, s: Omit<Settled, "at"> | null) => setSettled((all) => settle(all, fid, s, new Date().toISOString())), [setSettled])
   const all = useMemo(() => [...code, ...aiFindings(review, graph)], [code, review, graph])
-  const open = useMemo(() => all.filter((f) => !aside.includes(f.id)), [all, aside])
+  const open = useMemo(() => all.filter((f) => !settled[f.id]), [all, settled])
   return {
     findings: open,
-    setAside: all.filter((f) => aside.includes(f.id)),
-    toggleAside,
+    settled: all.filter((f) => settled[f.id]).map((f) => ({ f, s: settled[f.id] })),
+    settle: settleOne,
     byNode: useMemo(() => byNode(open), [open]),
     checked: Object.keys(live).length,
     total: graph.nodes.filter((n) => !n.terminal).length,
@@ -102,7 +103,27 @@ export function LogicChip({ findings }: { findings?: LogicFinding[] }) {
   )
 }
 
-function FindingRow({ f, where, onGo, onAside, asideLabel = "Fine as it is" }: { f: LogicFinding; where?: string; onGo?: () => void; onAside?: () => void; asideLabel?: string }) {
+/** Settle a finding: why it is set aside. The same three reasons everywhere. */
+function SettleMenu({ onSettle }: { onSettle: (r: SettleReason) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="quiet" size="inline" title="Set it aside, with a reason. Saved with the project, for everyone.">
+          <CheckCheck className="size-3" /> Settle
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {(Object.keys(SETTLE_LABEL) as SettleReason[]).map((r) => (
+          <DropdownMenuItem key={r} onSelect={() => onSettle(r)} title={SETTLE_HINT[r]}>
+            {SETTLE_LABEL[r]}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function FindingRow({ f, where, onGo, onSettle, settled, onReopen, extra }: { f: LogicFinding; where?: string; onGo?: () => void; onSettle?: (r: SettleReason) => void; settled?: Settled; onReopen?: () => void; extra?: React.ReactNode }) {
   const Icon = ICON[f.level]
   return (
     <li className="hover:bg-accent rounded-lg px-2 py-2">
@@ -125,13 +146,16 @@ function FindingRow({ f, where, onGo, onAside, asideLabel = "Fine as it is" }: {
               </Button>
             )}
             <span className="text-muted-foreground">{f.check === "ai-review" ? SOURCE.ai : `${LOGIC_CHECKS[f.check].label} · ${SOURCE[f.source].toLowerCase()}`}</span>
-            {onAside && (
-              <span className="ml-auto">
-                <Button variant="quiet" size="inline" onClick={onAside} title="It is right as it is: hide it on this canvas (remembered in this browser)">
-                  {asideLabel === "Fine as it is" ? <Check className="size-3" /> : <Undo2 className="size-3" />} {asideLabel}
+            {settled && <span className="text-muted-foreground">Settled: {SETTLE_LABEL[settled.reason].toLowerCase()}</span>}
+            <span className="ml-auto flex items-center gap-2">
+              {extra}
+              {onSettle && <SettleMenu onSettle={onSettle} />}
+              {onReopen && (
+                <Button variant="quiet" size="inline" onClick={onReopen} title="Open it again">
+                  <Undo2 className="size-3" /> Open again
                 </Button>
-              </span>
-            )}
+              )}
+            </span>
           </div>
         </div>
       </div>
@@ -146,7 +170,7 @@ export function LogicSection({ findings, logic, live }: { findings?: LogicFindin
       <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">Logic · can the user get on and back</h3>
       {findings?.length ? (
         <ul className="-mx-2 space-y-0.5">
-          {findings.map((f) => <FindingRow key={f.id} f={f} onAside={() => logic.toggleAside(f.id)} />)}
+          {findings.map((f) => <FindingRow key={f.id} f={f} onSettle={(reason) => logic.settle(f.id, { reason })} />)}
         </ul>
       ) : (
         <p className="text-success flex items-center gap-1.5 text-ui font-medium">
@@ -200,7 +224,7 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
         <div className="flex-1 overflow-y-auto p-1.5">
           {!!code.length && (
             <ul className="space-y-0.5">
-              {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
+              {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onSettle={(reason) => logic.settle(f.id, { reason })} />)}
             </ul>
           )}
           <div className="border-primary/20 bg-primary/5 m-1.5 mt-3 rounded-lg border p-2.5">
@@ -227,14 +251,14 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
             </div>
             {!!fromAi.length && (
               <ul className="mt-2 space-y-0.5">
-                {fromAi.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onAside={() => logic.toggleAside(f.id)} />)}
+                {fromAi.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onSettle={(reason) => logic.settle(f.id, { reason })} />)}
               </ul>
             )}
           </div>
-          {!!logic.setAside.length && (
-            <Fold label={`${logic.setAside.length} set aside as fine`}>
+          {!!logic.settled.length && (
+            <Fold label={`${logic.settled.length} settled`}>
               <ul className="mt-1 space-y-0.5 opacity-70">
-                {logic.setAside.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onAside={() => logic.toggleAside(f.id)} asideLabel="Show again" />)}
+                {logic.settled.map(({ f, s }) => <FindingRow key={f.id} f={f} where={title(f.node)} settled={s} onReopen={() => logic.settle(f.id, null)} />)}
               </ul>
             </Fold>
           )}
