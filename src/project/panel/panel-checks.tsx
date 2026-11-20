@@ -46,7 +46,27 @@ const firstOfRule = (notes: Note[], f: Note) => {
 }
 
 /** What a finding means in plain words: why it matters, and how to fix it (rules/explain.ts). */
-function Explained({ note }: { note: Note }) {
+/**
+ * The rule's "To fix" says what Autofix does when it can. Whether it can depends on this case (how the code is written,
+ * the policies), so that sentence follows the button actually offered: here, the route the findings take.
+ */
+export function fixText(fix: string, route: Route | "other" | undefined): string {
+  if (!route || route === "autofix" || route === "eye") return fix
+  const sentences = fix.split(/(?<=\.)\s+/)
+  const said = sentences.filter((x) => !/^Autofix\b/.test(x))
+  if (said.length === sentences.length) return fix
+  const instead =
+    route === "edit"
+      ? "Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go."
+      : route === "ai"
+        ? "Autofix's rules can't change this one as it is written, so AI fix does it, or change it yourself in the code."
+        : route === "name"
+          ? "Name it writes the name you give."
+          : ""
+  return [...said, instead].filter(Boolean).join(" ")
+}
+
+function Explained({ note, route }: { note: Note; route?: Route | "other" }) {
   const rule = ruleOf(note)
   if (!rule?.why && !rule?.fix) return null
   return (
@@ -55,7 +75,7 @@ function Explained({ note }: { note: Note }) {
       {rule.fix && (
         <span className="block">
           <span className="font-medium">To fix: </span>
-          {rule.fix}
+          {fixText(rule.fix, route)}
         </span>
       )}
     </span>
@@ -155,7 +175,7 @@ function shortText(text: string): string {
   return t
 }
 
-function NoteList({ notes, limit = 5, struck, settle, fixOne }: { notes: Note[]; limit?: number; struck?: boolean; settle?: Settler; /** Autofix for one finding alone */ fixOne?: (classes: string[]) => void }) {
+function NoteList({ notes, limit = 5, struck, settle, fixOne, route }: { notes: Note[]; limit?: number; struck?: boolean; settle?: Settler; /** Autofix for one finding alone */ fixOne?: (classes: string[]) => void; /** the fix offered for them, which the explanation follows */ route?: Route | "other" }) {
   const [all, setAll] = useState(false)
   const newSince = useContext(NewCtx)
   // pointing at a finding marks what it is about on the canvas, in red (fixes/mark-finding.ts)
@@ -195,7 +215,7 @@ function NoteList({ notes, limit = 5, struck, settle, fixOne }: { notes: Note[];
                   </span>
                 )}
                 {!struck && <RuleLine note={f} />}
-                {!struck && firstOfRule(notes, f) && <Explained note={f} />}
+                {!struck && firstOfRule(notes, f) && <Explained note={f} route={route} />}
               </span>
               {settle && !struck && (
                 <span className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-within:opacity-100">
@@ -320,7 +340,7 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
             </header>
             {byEye && <p className="text-muted-foreground text-xs">{BY_EYE}</p>}
             {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}
-            <NoteList notes={list} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes], undefined, type?.policies) : undefined} />
+            <NoteList notes={list} route={route} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes], undefined, type?.policies) : undefined} />
           </section>
         )
       })}
