@@ -24,7 +24,7 @@ const DISPOSITION_STATES = ["checked", "accepted", "not-an-issue"]
 const DECISIONS = ["apply-fix", "approved", "variant", "merge", "deprecate", "needs-design", "flag", null]
 
 const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
-  /** entry (or "*" scope) → finding key → { state, note, at } */
+  /** entry (or "*" scope) → finding key → { state, note, at, reason?, url? } */
   dispositions: (value) =>
     eachRecord(value, (_k, byFinding) => {
       if (!isObj(byFinding)) return "must be an object of findings"
@@ -32,6 +32,8 @@ const SCHEMAS: Record<string, (value: unknown) => Problem[]> = {
         if (!isObj(d)) return `${f} must be an object`
         if (!DISPOSITION_STATES.includes(d.state as string)) return `${f}.state must be one of ${DISPOSITION_STATES.join(", ")}`
         if (!str(d.note)) return `${f}.note must be text`
+        if (d.reason !== undefined && !["intentional", "not-real", "filed"].includes(d.reason as string)) return `${f}.reason must be intentional, not-real or filed`
+        if (!optStr(d.url)) return `${f}.url must be text`
       }
       return null
     }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { lookupDisposition, measuredOf, type Disposition } from "./decisions"
+import { dispositionFor, lookupDisposition, measuredOf, settledOf, type Disposition } from "./decisions"
 
 const accepted = (measured?: number): Disposition => ({ state: "accepted", note: "brand colour", at: "t", ...(measured !== undefined ? { measured } : {}) })
 
@@ -36,5 +36,18 @@ describe("whose finding it is", () => {
     const findings = [{ check: "Text contrast", value: "3.34:1", what: "text “202 days to Milos”", owner: { name: "BeforeStay" } }]
     expect(ownerIn(findings, "Accessibility: Text contrast 3.34:1 on text “209 days to Milos” (Phone)", "TodayTab")).toBe("BeforeStay")
     expect(ownerIn(findings, "Accessibility: Target size 20×20px on button “x”", "TodayTab")).toBe("TodayTab")
+  })
+})
+
+describe("settled, as everywhere", () => {
+  it("reads records saved before reasons existed", () => {
+    expect(settledOf({ state: "accepted", note: "brand", at: "t" })).toEqual({ reason: "intentional", note: "brand", at: "t" })
+    expect(settledOf({ state: "checked", note: "", at: "t" })).toEqual({ reason: "not-real", at: "t" })
+    expect(settledOf({ state: "not-an-issue", note: "placeholder", at: "t" }).reason).toBe("not-real")
+  })
+  it("saves the reason with the state older readers know", () => {
+    expect(dispositionFor("filed", "", "https://x/1")).toEqual({ state: "accepted", reason: "filed", note: "", url: "https://x/1" })
+    expect(settledOf({ ...dispositionFor("filed", "", "https://x/1"), at: "t" })).toEqual({ reason: "filed", url: "https://x/1", at: "t" })
+    expect(dispositionFor("not-real", "fine").state).toBe("not-an-issue")
   })
 })

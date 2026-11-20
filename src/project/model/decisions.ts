@@ -7,6 +7,7 @@ import { DECISIONS, type Decision, type Entry } from "./types"
 import { draftApi, type DraftFile } from "./draft-api"
 import { consolidationBrief, readPlan } from "../fixes/consolidate"
 import { storageKey } from "@/lib/storage"
+import type { SettleReason, Settled } from "./finding"
 
 export type DecisionRecord = { status: Decision | null; note: string; at: string; /** For merge / variant: the component it goes with. */ target?: string; /** The draft version (hash) that was approved. */ version?: string }
 export type Decisions = ReturnType<typeof useDecisions>
@@ -48,12 +49,23 @@ export type Disposition = {
   at: string
   /** What was measured when it was settled (a contrast ratio, a target's smaller side): a clearly worse one reopens it. */
   measured?: number
+  /** Why it was set aside, as everywhere (src/project/model/finding.ts). Records saved before have only `state`. */
+  reason?: SettleReason
+  /** Where it was filed (an issue tracker's link), for "filed". */
+  url?: string
 }
-export const DISPOSITION_LABEL: Record<Disposition["state"], string> = {
-  checked: "Checked by eye: fine",
-  accepted: "Accepted",
-  "not-an-issue": "Not an issue",
+/** The shared reasons, in plain words. */
+export const SETTLE_LABEL: Record<SettleReason, string> = { intentional: "Intentional", "not-real": "Not a real problem", filed: "Filed" }
+/** The state older readers (the Audit, Flows, Map) know, for each reason. */
+const STATE_OF: Record<SettleReason, Disposition["state"]> = { intentional: "accepted", "not-real": "not-an-issue", filed: "accepted" }
+
+/** A disposition as the shared Settled: its reason, or the one its older state stands for. */
+export function settledOf(d: Disposition): Settled {
+  const reason: SettleReason = d.reason ?? (d.state === "accepted" ? "intentional" : "not-real")
+  return { reason, at: d.at, ...(d.note ? { note: d.note } : {}), ...(d.url ? { url: d.url } : {}) }
 }
+/** A disposition to save for a reason: the reason, and the older state it stands for so every reader still knows it. */
+export const dispositionFor = (reason: SettleReason, note: string, url?: string): Omit<Disposition, "at"> => ({ state: STATE_OF[reason], reason, note, ...(url ? { url } : {}) })
 /** The stable part of a finding: what was checked and on which element, without a value that drifts between scans. */
 const findingKey = (text: string) =>
   text
@@ -188,7 +200,7 @@ export function agentBrief(project: Project, entries: Entry[], map: Record<strin
     if (d.note) lines.push(`Note: ${d.note}`)
     for (const f of d.findings) lines.push(`- ${f}`)
     for (const m of d.manualEdits) lines.push(`- Reviewer's manual edit on ${m.label}: ${describeEdit(m)}`)
-    for (const [k, v] of Object.entries(d.settled)) lines.push(`- Settled (${v.state}${v.note ? `: ${v.note}` : ""}): ${k}`)
+    for (const [k, v] of Object.entries(d.settled)) lines.push(`- Settled (${SETTLE_LABEL[settledOf(v).reason].toLowerCase()}${v.note ? `: ${v.note}` : ""}${v.url ? ` ${v.url}` : ""}): ${k}`)
     if (d.draft) {
       lines.push("", `The approved version, drafted on the canvas (${d.draft.file}). Make the repo component match it, then update every place it is used:`, "", "```tsx", d.draft.code.trim(), "```")
     }

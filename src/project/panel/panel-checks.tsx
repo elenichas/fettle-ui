@@ -15,9 +15,9 @@ import type { Entry, Note } from "../model/types"
 import { LEVEL_ICON, type FrameA11y } from "../frames/project-frame"
 import { autofixBlocked, openFindings, type FixType } from "../model/review-model"
 import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, dropOwned, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
-import type { FindingGroup } from "../model/finding"
+import type { FindingGroup, SettleReason } from "../model/finding"
 import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
-import { DISPOSITION_LABEL, type Disposition } from "../model/decisions"
+import { SETTLE_LABEL, dispositionFor, settledOf, type Disposition } from "../model/decisions"
 import type { ResponsiveResult } from "../model/responsive"
 import type { Reach } from "../canvases/flows/flows"
 import { ThemeChecks } from "./theme-align-panel"
@@ -59,27 +59,38 @@ function RuleLine({ note }: { note: Note }) {
   )
 }
 
-/** Settle a finding that a fix will not change: looked at by eye, accepted on purpose, or not a real problem. */
+/**
+ * Settle a finding that a fix will not change, for one of the reasons everything is set aside for
+ * (src/project/model/finding.ts): kept on purpose, not a real problem (the check is wrong here, or you looked and it
+ * is fine), or filed elsewhere. Saved with the project; everyone sees the reason.
+ */
 function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; settle: Settler; label?: string; button?: string }) {
-  const pick = async (state: Disposition["state"]) => {
-    const note = state === "checked" ? "" : await promptDialog({ title: state === "accepted" ? "Why is this accepted?" : "Why is this not a real problem?", description: "Everyone sees the reason.", placeholder: "The reason", action: "Settle", required: true })
+  const pick = async (reason: SettleReason) => {
+    const note = await promptDialog({
+      title: reason === "intentional" ? "Why is it kept as it is?" : reason === "filed" ? "Where is it filed?" : "Why is it not a real problem?",
+      description: reason === "filed" ? "A link to the issue, or a few words. Everyone sees it." : "Everyone sees the reason.",
+      placeholder: reason === "filed" ? "https://… or the ticket" : reason === "not-real" ? "Looked at it at every width: it reads fine" : "The reason",
+      action: "Settle",
+      required: reason !== "not-real",
+    })
     if (note === null) return
-    if (state !== "checked" && !note.trim()) return
-    for (const text of texts) settle.set(text, { state, note: note.trim() })
+    if (reason !== "not-real" && !note.trim()) return
+    const url = reason === "filed" && /^https?:\/\//.test(note.trim()) ? note.trim() : undefined
+    for (const text of texts) settle.set(text, dispositionFor(reason, url ? "" : note.trim(), url))
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="quiet" size="xs" className={cn("", button)} tooltip="Close this finding without changing the code: you looked and it is fine, it is kept on purpose, or the check is wrong here. Your reason is kept, and it no longer counts as open.">
+        <Button variant="quiet" size="xs" className={cn("", button)} tooltip="Set this finding aside without changing the code: kept on purpose, not a real problem, or filed elsewhere. Your reason is kept with the project, and it no longer counts as open.">
           {label}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        {(["checked", "accepted", "not-an-issue"] as const).map((st) => (
-          <DropdownMenuItem key={st} onSelect={() => void pick(st)} className="flex-col items-start gap-0">
-            <span className="font-medium">{DISPOSITION_LABEL[st]}</span>
+        {(["not-real", "intentional", "filed"] as const).map((r) => (
+          <DropdownMenuItem key={r} onSelect={() => void pick(r)} className="flex-col items-start gap-0">
+            <span className="font-medium">{SETTLE_LABEL[r]}</span>
             <span className="text-muted-foreground text-xs leading-snug">
-              {st === "checked" ? "I looked at it at every width; it reads fine." : st === "accepted" ? "A real gap, kept on purpose. Needs a reason." : "The check is wrong here. Needs a reason."}
+              {r === "not-real" ? "The check is wrong here, or you looked and it is fine." : r === "intentional" ? "A real gap, kept on purpose. Needs a reason." : "Tracked elsewhere. Add the link."}
             </span>
           </DropdownMenuItem>
         ))}
@@ -198,8 +209,17 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
             <span className="min-w-0 flex-1">
               <span className="text-muted-foreground">{k}</span>
               <span className="block text-xs">
-                <b>{DISPOSITION_LABEL[d.state]}</b>
-                {d.note && ` · ${d.note}`} <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
+                <b>{SETTLE_LABEL[settledOf(d).reason]}</b>
+                {d.note && ` · ${d.note}`}
+                {d.url && (
+                  <>
+                    {" · "}
+                    <a href={d.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                      link
+                    </a>
+                  </>
+                )}{" "}
+                <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
               </span>
             </span>
             <Button variant="link-quiet" size="inline" onClick={() => settle.set(k, null)} className="text-xs" title={`Reopen this finding on ${entry.title}`}>

@@ -18,7 +18,7 @@ import { ruleById } from "@/project/model/rules"
 type Axe = typeof import("axe-core")
 let loading: Promise<Axe | null> | null = null
 /** axe-core, loaded once; null when it cannot load (the frame's own checks still run). */
-export const loadAxe = () => (loading ??= import("axe-core").then((m) => ((m as { default?: Axe }).default ?? m) as Axe).catch(() => null))
+const loadAxe = () => (loading ??= import("axe-core").then((m) => ((m as { default?: Axe }).default ?? m) as Axe).catch(() => null))
 
 /** Rules about the whole page: on screens, never on a component's frame. */
 export const PAGE_RULES = [
@@ -55,7 +55,7 @@ export const OWNED = ["color-contrast", "color-contrast-enhanced", "target-size"
 /** axe rules about a missing name: said the way Fettle's own name check says it, so the Name it fix applies. */
 const NAME_RULES = new Set(["button-name", "link-name", "input-button-name", "aria-command-name", "aria-toggle-field-name", "aria-input-field-name"])
 
-export const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa", "best-practice"]
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa", "best-practice"]
 
 export function severityOfImpact(impact: ImpactValue | undefined, incomplete: boolean): FindingSeverity {
   if (incomplete) return "eye"
@@ -132,14 +132,14 @@ export function toFindings(results: Pick<AxeResults, "violations" | "incomplete"
 }
 
 /** How long each run took, in this frame (ms): read by the canvas's checks and for measuring the cost. */
-export const timings: number[] = []
+const timings: number[] = []
 let running: Promise<unknown> = Promise.resolve()
 
 /**
  * Runs axe on these roots (a component's own elements, or the body for a screen). null when axe could not load or
  * failed: the frame's own checks stand alone, with Fettle's name check counted again.
  */
-export async function runAxe(roots: Element[], page: boolean, own?: (el: Element) => object): Promise<LiveFinding[] | null> {
+async function runAxe(roots: Element[], page: boolean, own?: (el: Element) => object): Promise<LiveFinding[] | null> {
   const axe = await loadAxe()
   if (!axe) return null
   // one run at a time per frame (axe refuses a second while one runs)
