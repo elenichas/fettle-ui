@@ -7,6 +7,7 @@ import { draftKey, type Project } from "@/projects"
 import type { Entry, Note } from "../model/types"
 import { lineHas } from "../model/draft-codes"
 import { openFindings, type DispositionOf } from "../model/review-model"
+import { ownerIn } from "../model/decisions"
 import type { FrameA11y } from "../frames/project-frame"
 
 /** Which scanner rule a finding comes from, so a fix can be re-checked rule by rule. */
@@ -90,4 +91,22 @@ export function openNow(o: { entry: Entry; fixed: boolean; result?: FrameA11y["c
   if (!o.fixed) return openFindings({ entry: o.entry, result: o.result, reviewClosed: o.reviewClosed, disposition })
   const left = o.reviewClosed ? { kept: [], introduced: [] } : remainingIn(o.entry.findings ?? [], o.check)
   return openFindings({ entry: { ...o.entry, findings: [...left.kept, ...left.introduced] }, result: o.result, disposition })
+}
+
+/**
+ * A component's live findings on elements another component draws (a TabBar inside the frame) are that component's:
+ * counted on it, once, and only pointed to from here. A screen counts everything on it. `owners`: the components on
+ * the canvas, by name.
+ */
+export function drawnElsewhere(notes: Note[], o: { entry: Entry; findings?: Array<{ check: string; value: string; what: string; owner?: { name: string } }>; owners?: Record<string, unknown> }): { mine: Note[]; theirs: Array<Note & { owner: string }> } {
+  if (o.entry.pageFile || !o.owners) return { mine: notes, theirs: [] }
+  const self = o.entry.inPlace?.component ?? o.entry.title
+  const mine: Note[] = []
+  const theirs: Array<Note & { owner: string }> = []
+  for (const n of notes) {
+    const owner = n.text.startsWith("Accessibility: ") ? ownerIn(o.findings, n.text, self) : self
+    if (owner !== self && o.owners[owner]) theirs.push({ ...n, owner })
+    else mine.push(n)
+  }
+  return { mine, theirs }
 }

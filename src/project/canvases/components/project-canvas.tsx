@@ -751,6 +751,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     key={`${e.id}-${viewport}`}
                     project={project}
                     entry={e}
+                    owners={byComponent}
                     widths={widths}
                     theme={theme}
                     view={view}

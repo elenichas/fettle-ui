@@ -11,7 +11,7 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { labelScaleCss, useViewValue, type ViewStore } from "@/canvas/canvas"
 import { PENDING, type Status } from "../model/review-model"
-import { openNow, useFixCheck } from "../panel/fix-remaining"
+import { drawnElsewhere, openNow, useFixCheck } from "../panel/fix-remaining"
 import { Badges } from "../canvases/components/badges"
 import type { EditChange, ManualEdit, Picked } from "../model/manual"
 import type { Tool } from "@/preview/measure"
@@ -51,6 +51,8 @@ export const LEVEL_ICON: Record<Level, { icon: typeof Info; className: string }>
 type Props = {
   project: Project
   entry: Entry
+  /** The components on the canvas, by name: what one of them draws inside this frame is counted on it, not here. */
+  owners?: Record<string, Entry>
   widths: Viewport[]
   theme: ProjectTheme
   /** Where the canvas is looking: read only by what needs the zoom (a frame with a tool on), never rendered from. */
@@ -145,7 +147,7 @@ function InfoTip({ lines }: { lines: string[] }) {
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
   const dispositions = useDispositions(project.manifest.id)
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
@@ -249,7 +251,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
             // what a reviewer settled is not open: the card counts what the panel lists, nothing more
             const result = kind === "draft" ? (showA11y ? shown : undefined) : showA11y ? (shown ?? saved) : undefined
             const disposition = (t: string) => dispositions.get(entry.id, t, ownerIn(result?.findings, t, entry.inPlace?.component ?? entry.title))
-            return openNow({ entry, fixed: kind === "draft", result, reviewClosed: !!reviewClosed, check: fixCheck, disposition })
+            return drawnElsewhere(openNow({ entry, fixed: kind === "draft", result, reviewClosed: !!reviewClosed, check: fixCheck, disposition }), { entry, findings: result?.findings, owners }).mine
           })()}
         />
         {/* what was merged into what, said in full on hover */}

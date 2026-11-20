@@ -8,7 +8,7 @@ import { markFinding, selectorFor } from "../fixes/mark-finding"
 import { themeDriftNow } from "../canvases/components/pages"
 import { useDraftCodes } from "../model/draft-codes"
 import { FindingLink, TARGET_CURSOR, type Link } from "./finding-link"
-import { classesOf, openNow, remainingIn, useFixCheck } from "./fix-remaining"
+import { classesOf, drawnElsewhere, openNow, remainingIn, useFixCheck } from "./fix-remaining"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
@@ -241,6 +241,39 @@ function NoteList({ notes, limit = 5, struck, settle, fixOne, route }: { notes: 
   )
 }
 
+/**
+ * What another component draws inside this one (a TabBar in the frame): its findings are counted on it, once, and fixed
+ * there, so every screen that shows it gets the fix. Listed here so nothing seen on the frame goes unexplained.
+ */
+function Elsewhere({ notes, routing }: { notes: Array<Note & { owner: string }>; routing: RoutingInfo }) {
+  if (!notes.length) return null
+  const by = new Map<string, number>()
+  for (const n of notes) by.set(n.owner, (by.get(n.owner) ?? 0) + 1)
+  return (
+    <section className="rounded-lg border px-3 py-2.5 text-xs">
+      <h3 className="text-ui font-semibold">Drawn by other components</h3>
+      <p className="text-muted-foreground mt-0.5 leading-snug">Shown in this frame, but they belong to the component that draws them: counted and fixed there, not here.</p>
+      <ul className="mt-2 space-y-1">
+        {[...by].map(([owner, n]) => {
+          const e = routing.entries[owner]
+          return (
+            <li key={owner} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1">
+                <b>{owner}</b> · {n} finding{n === 1 ? "" : "s"}
+              </span>
+              {e && (
+                <Button variant="link" size="inline" onClick={() => routing.openEntry(e.id)} className="text-xs underline underline-offset-2">
+                  Go to {owner} <ArrowUpRight className="size-3" />
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 /** Findings a reviewer settled, with the reason, and a way to reopen them. */
 function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: Record<string, Disposition> }) {
   const list = Object.entries(map)
@@ -444,7 +477,7 @@ export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: 
   )
 }
 
-function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[]) => void; /** take one fix back */ onRevert?: (classes: string[]) => Promise<void>; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
+function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, settled, reviewClosed, preview, routing }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[]) => void; /** take one fix back */ onRevert?: (classes: string[]) => Promise<void>; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
   // (the Theme's list follows the fixes made on components and screens)
   useDraftCodes(project.manifest.id)
   const check = useFixCheck(project, entry, fixed, a11y?.draft?.at)
@@ -452,9 +485,12 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
   const disposition = (t: string) => settle.get(t)
 
   let body: React.ReactNode
+  let elsewhere: Array<Note & { owner: string }> = []
   if (!fixed) {
     // (on a screen, a button built there is asked about in its own card, above: not listed again as a corner to fix)
-    const open = openFindings({ entry, result: a11y?.current, reviewClosed, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
+    const split = drawnElsewhere(openFindings({ entry, result: a11y?.current, reviewClosed, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners")), { entry, findings: a11y?.current?.findings, owners: routing.entries })
+    const open = split.mine
+    elsewhere = split.theirs
     // the Theme entry: what breaks the theme, from the scan, fixed on the canvas or not (theme-align-panel.tsx)
     const drift = entry.id === "themes" ? themeDriftNow(project).filter((n) => !disposition(n.text)) : []
     const themeView = drift.length ? (
@@ -499,7 +535,9 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     // stays until a person settles it.
     // (the same list the header and the card count: openNow)
     const { resolved } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
-    const open = openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
+    const split = drawnElsewhere(openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners")), { entry, findings: a11y?.draft?.findings, owners: routing.entries })
+    const open = split.mine
+    elsewhere = split.theirs
     body = (
       <div className="space-y-3">
         {draftNotes === null && <p className="text-muted-foreground text-xs">Re-checking the fix…</p>}
@@ -532,6 +570,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
         </div>
       )}
       <section>{body}</section>
+      <Elsewhere notes={elsewhere} routing={routing} />
       <Settled entry={entry} settle={settle} map={settled} />
     </div>
   )

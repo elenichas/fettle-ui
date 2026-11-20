@@ -28,7 +28,7 @@ import { buttonsIn, mainLook, type Consolidation } from "../fixes/consolidate"
 import { ScreenButtons } from "./screen-buttons"
 import { markFinding } from "../fixes/mark-finding"
 import { FindingLink, type Link } from "./finding-link"
-import { openNow, useFixCheck } from "./fix-remaining"
+import { drawnElsewhere, openNow, useFixCheck } from "./fix-remaining"
 import { countGroups } from "../model/finding-groups"
 import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "../fixes/merges"
 import { openMerge } from "./duplicate-merge"
@@ -278,7 +278,8 @@ export function DetailPanel(p: Props) {
   // a fix: what it leaves open is what the original had, minus what the fix's code no longer has (fix-remaining.ts)
   const fixCheck = useFixCheck(project, entry, fixed, a11y?.draft?.at)
   // one list for the header's badges, the Checks tab's number and its groups, and the card on the canvas (fix-remaining.ts)
-  const openNotes = openNow({ entry, fixed, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, check: fixCheck, disposition })
+  // (what another component draws inside this one is counted on it: drawnElsewhere)
+  const openNotes = drawnElsewhere(openNow({ entry, fixed, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, check: fixCheck, disposition }), { entry, findings: (fixed ? a11y?.draft : a11y?.current)?.findings, owners: p.routing.entries }).mine
   // what breaks the theme counts its places in the code, as its badge does (one finding is a kind of value)
   const open = countGroups(openNotes).reduce((n, c) => n + c.n, 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
