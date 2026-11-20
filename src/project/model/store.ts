@@ -16,6 +16,13 @@ const tab = Math.random().toString(36).slice(2)
 /** Last known values, so plain functions (the export, the brief) can read them synchronously. */
 const cache = new Map<string, unknown>()
 export const readStored = <T,>(project: string, key: string, empty: T): T => (cache.get(`${project}/${key}`) as T | undefined) ?? empty
+/**
+ * Every hook on the same value in this tab (the panel that settles a finding, the card that counts it): a change made
+ * in one shows in all of them at once. (Other tabs hear of it from the server.)
+ */
+type Peer = (v: unknown, confirmed: boolean) => void
+const peers = new Map<string, Set<Peer>>()
+const tell = (id: string, self: Peer, v: unknown, confirmed: boolean) => peers.get(id)?.forEach((p) => p !== self && p(v, confirmed))
 
 /* ─── save status, for the whole page ─── */
 
@@ -68,10 +75,24 @@ export function useStored<T>(project: string, key: string, empty: T, legacy?: st
   const readable = useRef(cache.has(id))
   const seq = useRef(0)
 
+  // another hook on this value changed it, or heard the server confirm it
+  const peer = useRef<Peer>(() => {})
+  peer.current = (v, isConfirmed) => {
+    if (isConfirmed) confirmed.current = v
+    latest.current = v as T
+    setValue(v as T)
+  }
+  const me = useRef<Peer>((v, c) => peer.current(v, c)).current
+  useEffect(() => {
+    const set = peers.get(id) ?? new Set<Peer>()
+    peers.set(id, set.add(me))
+    return () => void set.delete(me)
+  }, [id, me])
   const apply = (v: unknown) => {
     cache.set(id, v)
     confirmed.current = v
     setValue(v as T)
+    tell(id, me, v, true)
   }
 
   const pull = useCallback(async () => {
@@ -153,9 +174,10 @@ export function useStored<T>(project: string, key: string, empty: T, legacy?: st
       latest.current = next
       cache.set(id, next)
       setValue(next)
+      tell(id, me, next, false)
       void send(next)
     },
-    [id, key, send, pull],
+    [id, key, send, pull, me],
   )
   return [value, set, loaded] as const
 }

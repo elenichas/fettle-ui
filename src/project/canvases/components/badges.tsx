@@ -77,9 +77,10 @@ function split(c: GroupCount): string {
 }
 
 /**
- * One badge per group with something open: Broken, N a11y, N design. The number is the group's issues, wherever they
- * came from (Fettle's checks, axe-core, shadcn lint); a group with only warnings or things to check by eye shows how
- * many, in amber. The hover splits it.
+ * One badge per group with something open: Broken, N a11y, N design. The number is everything open in the group,
+ * wherever it came from (Fettle's checks, axe-core, shadcn lint), the same number the panel's group heading says; the
+ * colour says whether any of it is an issue (red or blue) or only warnings and things to check by eye (amber). The
+ * hover splits it.
  */
 export function issueBadges(notes: Note[], status?: Status): BadgeInfo[] {
   const after = (status && AFTER[status]) ?? ""
@@ -89,8 +90,8 @@ export function issueBadges(notes: Note[], status?: Status): BadgeInfo[] {
   for (const c of groups) {
     if (c.group === "broken") out.push({ tone: "red", text: "Broken", hint: `The preview throws an error, so nothing else about it could be checked.${after}` })
     else if (c.group === "a11y" && !broken)
-      out.push({ tone: c.issue ? "red" : "amber", text: `${c.issue || c.n} a11y`, hint: `Accessibility (WCAG and best practice), on the rendered component and in its code: ${split(c)}.${after} See Checks.` })
-    else if (c.group === "design") out.push({ tone: c.issue ? "blue" : "amber", text: `${c.issue || c.n} design`, hint: `Design (the theme, library use, code hygiene): ${split(c)}.${broken || groups.some((g) => g.group === "a11y") ? "" : after} See Checks.` })
+      out.push({ tone: c.issue ? "red" : "amber", text: `${c.n} a11y`, hint: `Accessibility (WCAG and best practice), on the rendered component and in its code: ${split(c)}.${after} See Checks.` })
+    else if (c.group === "design") out.push({ tone: c.issue ? "blue" : "amber", text: `${c.n} design`, hint: `Design (the theme, library use, code hygiene): ${split(c)}.${broken || groups.some((g) => g.group === "a11y") ? "" : after} See Checks.` })
   }
   return out
 }

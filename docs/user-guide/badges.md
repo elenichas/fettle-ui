@@ -8,10 +8,10 @@ Checks tab of the component lists every finding behind them.
 
 ## The three checks: Broken, a11y, design
 
-Every finding belongs to one of three groups, and each group has one badge. The number is the group's **issues**,
-whoever found them: Fettle's own checks, [axe-core](https://github.com/dequelabs/axe-core) (the standard accessibility
+Every finding belongs to one of three groups, and each group has one badge. The number is **everything open** in the
+group, the same number its heading in the panel's Checks tab says, whoever found it: Fettle's own checks, [axe-core](https://github.com/dequelabs/axe-core) (the standard accessibility
 rules), or shadcn's design-system linter. Nothing is counted twice: when two of them find the same thing, one owns it.
-The hover splits the count: issues, warnings, what only a person can judge (**to check by eye**), and what needs a
+The colour says whether any of it is an issue. The hover splits the count: issues, warnings, what only a person can judge (**to check by eye**), and what needs a
 choice (**to decide**).
 
 | Colour | Badge | Means | What to do |

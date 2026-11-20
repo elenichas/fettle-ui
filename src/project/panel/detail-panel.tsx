@@ -14,7 +14,7 @@ import { autofixCodeApi, bakeEditsApi, revertFixApi } from "../model/draft-api"
 import { describeElements } from "../fixes/edit-elements"
 import { confirmDialog, promptDialog } from "@/components/confirm"
 import { useAiFixer, type AutofixReport } from "./fix-step"
-import { autofixBlocked, openFindings, type Applied, type FixType, type Status } from "../model/review-model"
+import { autofixBlocked, type Applied, type FixType, type Status } from "../model/review-model"
 import type { ManualEdit, Picked } from "../model/manual"
 import { EditorTab } from "./editor-panel"
 import { ChecksTab, type AutofixPreview } from "./panel-checks"
@@ -28,7 +28,8 @@ import { buttonsIn, mainLook, type Consolidation } from "../fixes/consolidate"
 import { ScreenButtons } from "./screen-buttons"
 import { markFinding } from "../fixes/mark-finding"
 import { FindingLink, type Link } from "./finding-link"
-import { remainingIn, useFixCheck } from "./fix-remaining"
+import { openNow, useFixCheck } from "./fix-remaining"
+import { countGroups } from "../model/finding-groups"
 import { duplicatePairs, mergeLabel, variantComponentOf, type Merges, type VariantMerge } from "../fixes/merges"
 import { openMerge } from "./duplicate-merge"
 import { Button } from "@/components/ui/button"
@@ -276,10 +277,10 @@ export function DetailPanel(p: Props) {
   const disposition = (t: string) => p.dispositions.get(entry.id, t, ownerOf(t))
   // a fix: what it leaves open is what the original had, minus what the fix's code no longer has (fix-remaining.ts)
   const fixCheck = useFixCheck(project, entry, fixed, a11y?.draft?.at)
-  const left = fixed && !reviewClosed ? remainingIn(entry.findings ?? [], fixCheck) : null
-  const openNotes = openFindings({ entry: fixed ? { ...entry, findings: left ? [...left.kept, ...left.introduced] : [] } : entry, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, disposition })
+  // one list for the header's badges, the Checks tab's number and its groups, and the card on the canvas (fix-remaining.ts)
+  const openNotes = openNow({ entry, fixed, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, check: fixCheck, disposition })
   // what breaks the theme counts its places in the code, as its badge does (one finding is a kind of value)
-  const open = openNotes.reduce((n, x) => n + (x.items?.reduce((c, i) => c + i.count, 0) || 1), 0)
+  const open = countGroups(openNotes).reduce((n, c) => n + c.n, 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
   const [buttonLink, setButtonLink] = useState<Link | null>(null)

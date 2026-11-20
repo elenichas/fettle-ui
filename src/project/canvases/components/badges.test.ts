@@ -5,11 +5,11 @@ const a11y = (t: string, level: "issue" | "warn" = "issue") => ({ level, text: `
 const lint = { level: "warn" as const, text: 'Lint: "text-[15px]" hardcodes an off-token value.', check: "lint-no-arbitrary-values" }
 
 describe("badges", () => {
-  it("counts each group's issues, whatever found them: a11y in red, design in blue", () => {
+  it("counts everything open in each group, whatever found it, as the panel does: red when any is an issue", () => {
     const axe = { level: "issue" as const, text: "Accessibility: Field has no label (axe) on input", rule: "axe/label", severity: "issue" as const }
     const badges = issueBadges([a11y("Text contrast 4.2:1 on text “A”"), axe, a11y("Font 11px on text “A”", "warn"), lint])
     expect(badges.map((b) => [b.tone, b.text])).toEqual([
-      ["red", "2 a11y"],
+      ["red", "3 a11y"],
       ["blue", "1 design"],
     ])
     // the hover splits it

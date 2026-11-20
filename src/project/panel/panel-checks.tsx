@@ -8,14 +8,14 @@ import { markFinding, selectorFor } from "../fixes/mark-finding"
 import { themeDriftNow } from "../canvases/components/pages"
 import { useDraftCodes } from "../model/draft-codes"
 import { FindingLink, TARGET_CURSOR, type Link } from "./finding-link"
-import { classesOf, remainingIn, useFixCheck } from "./fix-remaining"
+import { classesOf, openNow, remainingIn, useFixCheck } from "./fix-remaining"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
 import { LEVEL_ICON, type FrameA11y } from "../frames/project-frame"
 import { autofixBlocked, openFindings, type FixType } from "../model/review-model"
 import { familyText } from "./family-text"
-import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, dropOwned, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
+import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
 import type { FindingGroup, SettleReason } from "../model/finding"
 import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
 import { SETTLE_LABEL, dispositionFor, settledOf, type Disposition } from "../model/decisions"
@@ -379,6 +379,8 @@ function GroupCard({ group, counts, children }: { group: FindingGroup; counts: R
       <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2" title={GROUPS[group].hint}>
         <span className={cn("size-2 shrink-0 rounded-full", GROUPS[group].dot)} aria-hidden="true" />
         <h3 className="text-ui font-semibold">{GROUPS[group].heading}</h3>
+        {/* the total, as the badge on the card says it; what it is made of after it */}
+        <span className="text-xs font-semibold tabular-nums">{counts.n}</span>
         <span className="text-muted-foreground text-xs tabular-nums">{split.join(" · ")}</span>
       </header>
       {children}
@@ -475,10 +477,9 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     // The fix: the same list as before it, minus what the fix took care of. Findings about classes are re-checked on
     // the fix's code, rule-checkable ones by the scanner's rules, live ones on its render; what no rule can re-check
     // stays until a person settles it.
-    const live = openFindings({ entry: { ...entry, findings: [] }, result: a11y?.draft, disposition })
-    const { kept, resolved, introduced } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
-    // (what the fix's lint finds and the scan's rules word their own way is said once: dropOwned)
-    const open = dropOwned([...live, ...[...kept, ...introduced].filter((n) => !disposition(n.text))], !!a11y?.draft).filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
+    // (the same list the header and the card count: openNow)
+    const { resolved } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
+    const open = openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners"))
     body = (
       <div className="space-y-3">
         {draftNotes === null && <p className="text-muted-foreground text-xs">Re-checking the fix…</p>}

@@ -6,6 +6,8 @@ import { useEffect, useState } from "react"
 import { draftKey, type Project } from "@/projects"
 import type { Entry, Note } from "../model/types"
 import { lineHas } from "../model/draft-codes"
+import { openFindings, type DispositionOf } from "../model/review-model"
+import type { FrameA11y } from "../frames/project-frame"
 
 /** Which scanner rule a finding comes from, so a fix can be re-checked rule by rule. */
 function ruleOf(text: string): string | null {
@@ -76,4 +78,16 @@ export function remainingIn(findings: Note[], check: FixCheck): { kept: Note[]; 
   // the scanner words some of the same things its own way ("Adds text-[10px] to the type scale"): said once
   const introduced = (check.notes ?? []).filter((n) => n.level !== "info" && !(ruleOf(n.text) && known.has(ruleOf(n.text))) && !classes.some((c) => n.text.includes(c)))
   return { kept, resolved: review.filter((n) => !there(n)), introduced }
+}
+
+/**
+ * What is open on a component now: on the fix when there is one (what its code still has, what it brought, and its live
+ * checks), else on the repo's version. One list for every view, so the card, the panel's header, the Checks tab and
+ * its groups say the same number. (A screen's hand-written buttons count too: they are asked about in their own card.)
+ */
+export function openNow(o: { entry: Entry; fixed: boolean; result?: FrameA11y["current"]; reviewClosed?: boolean; check: FixCheck; disposition?: DispositionOf }): Note[] {
+  const { disposition } = o
+  if (!o.fixed) return openFindings({ entry: o.entry, result: o.result, reviewClosed: o.reviewClosed, disposition })
+  const left = o.reviewClosed ? { kept: [], introduced: [] } : remainingIn(o.entry.findings ?? [], o.check)
+  return openFindings({ entry: { ...o.entry, findings: [...left.kept, ...left.introduced] }, result: o.result, disposition })
 }

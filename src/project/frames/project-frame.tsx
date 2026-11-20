@@ -10,7 +10,8 @@ import { CircleCheck, CircleX, EyeOff, Info, TriangleAlert } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { labelScaleCss, useViewValue, type ViewStore } from "@/canvas/canvas"
-import { PENDING, openFindings, type Status } from "../model/review-model"
+import { PENDING, type Status } from "../model/review-model"
+import { openNow, useFixCheck } from "../panel/fix-remaining"
 import { Badges } from "../canvases/components/badges"
 import type { EditChange, ManualEdit, Picked } from "../model/manual"
 import type { Tool } from "@/preview/measure"
@@ -157,6 +158,8 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
   const versions: Array<"current" | "draft"> = compare ? ["current", "draft"] : [kind]
   const [results, setResults] = useState<{ current: Record<string, A11yResult>; draft: Record<string, A11yResult> }>({ current: {}, draft: {} })
   const shown = merge(results[kind])
+  // a fix's findings are re-checked on its code, as the panel does: the card counts the same list (openNow)
+  const fixCheck = useFixCheck(project, entry, kind === "draft", shown?.at)
   // Responsiveness: layout measured in each width's frame, compared across widths.
   const [layout, setLayout] = useState<{ current: Record<string, LayoutMetrics>; draft: Record<string, LayoutMetrics> }>({ current: {}, draft: {} })
   const responsive = entry.responsive
@@ -246,7 +249,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
             // what a reviewer settled is not open: the card counts what the panel lists, nothing more
             const result = kind === "draft" ? (showA11y ? shown : undefined) : showA11y ? (shown ?? saved) : undefined
             const disposition = (t: string) => dispositions.get(entry.id, t, ownerIn(result?.findings, t, entry.inPlace?.component ?? entry.title))
-            return kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result, disposition }) : openFindings({ entry, result, reviewClosed: !!reviewClosed, disposition })
+            return openNow({ entry, fixed: kind === "draft", result, reviewClosed: !!reviewClosed, check: fixCheck, disposition })
           })()}
         />
         {/* what was merged into what, said in full on hover */}
