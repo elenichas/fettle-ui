@@ -14,6 +14,12 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { storageKey } from "@/lib/storage"
+import { RULES } from "../../model/rules"
+import type { FindingFixBy } from "../../model/finding"
+
+const FIX_LABEL: Record<FindingFixBy, string> = { autofix: "Autofix, no AI", ai: "AI fix", hand: "Fixed by hand", none: "Nothing to fix" }
+/** Who fixes a check's findings, from the rule registry. */
+const fixByOf = (check: string) => RULES.find((r) => r.id === `fettle/${check}`)?.fixBy
 
 const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")
 const read = (k: string): string[] => {
@@ -234,11 +240,12 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
           )}
           <Fold label="What is checked, and how">
             <dl className="mt-1.5 space-y-1.5 text-xs leading-snug">
-              {Object.values(LOGIC_CHECKS).map((c) => (
+              {Object.entries(LOGIC_CHECKS).map(([id, c]) => (
                 <div key={c.label}>
                   <dt className="font-medium">{c.label}</dt>
                   <dd className="text-muted-foreground">
                     {c.how} <span className="italic">{c.source === "map" ? "From the map." : "From the live screens."}</span>
+                    {fixByOf(id) && <span> Fix: {FIX_LABEL[fixByOf(id)!]}.</span>}
                   </dd>
                 </div>
               ))}

@@ -1,4 +1,4 @@
-import { ClipboardList, Component as ComponentIcon, LayoutDashboard, LoaderCircle, Network, Workflow } from "lucide-react"
+import { ClipboardList, Component as ComponentIcon, LayoutDashboard, LoaderCircle, Waypoints } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useOnboarding } from "./onboarding-status"
@@ -6,15 +6,14 @@ import { pendingFor, usePending } from "./pending"
 import type { Project } from "@/projects"
 
 /** The canvases nested in a project. */
-export type CanvasId = "overview" | "components" | "audit" | "flows" | "map"
+export type CanvasId = "overview" | "components" | "audit" | "journeys"
 const CANVASES = [
   { id: "overview" as const, label: "Overview", hint: "The project's home: setup, where the work stands, what was checked, and what to do next", icon: LayoutDashboard, needsFlows: false },
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
   { id: "audit" as const, label: "Audit", hint: "Each kind of problem across all components, how many places it is in, and fixing it everywhere at once", icon: ClipboardList, needsFlows: false },
-  { id: "flows" as const, label: "User flows", hint: "Every flow, screen by screen", icon: Workflow, needsFlows: true },
-  { id: "map" as const, label: "Map", hint: "Every screen once, and every way between them", icon: Network, needsFlows: true },
+  { id: "journeys" as const, label: "Journeys", hint: "Every screen once, every way between them, and each flow played step by step", icon: Waypoints, needsFlows: true },
 ]
-/** The canvases a project has: flows and the map need traced flows. */
+/** The canvases a project has: Journeys needs traced flows. */
 export const canvasesOf = (project: Project) => CANVASES.filter((c) => !c.needsFlows || project.flows.length)
 
 export type CanvasTab = (typeof CANVASES)[number] & {
@@ -23,12 +22,12 @@ export type CanvasTab = (typeof CANVASES)[number] & {
   /** open, but work still running will change it (background checks, onboarding's later steps): what that is */
   busy: string[]
 }
-/** Which canvases an onboarding step changes: tracing and repairing flows → flows and map; the rest → components and the Audit. */
-const stepCanvases = (step: string): CanvasId[] => (/flow/i.test(step) ? ["flows", "map"] : ["overview", "components", "audit"])
+/** Which canvases an onboarding step changes: tracing and repairing flows → Journeys; the rest → components and the Audit. */
+const stepCanvases = (step: string): CanvasId[] => (/flow/i.test(step) ? ["journeys"] : ["overview", "components", "audit"])
 
 /**
  * The canvases to show for a project, each with the work still running that will change it: those it has, and, while
- * its onboarding still runs, the ones it will have (user flows, the map) as pending, so it is clear they are on the way.
+ * its onboarding still runs, the ones it will have (Journeys) as pending, so it is clear they are on the way.
  */
 export function useCanvasTabs(project: Project): CanvasTab[] {
   const onboarding = useOnboarding(project.config.id)

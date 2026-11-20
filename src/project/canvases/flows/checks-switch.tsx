@@ -1,5 +1,5 @@
 /**
- * Which check results the screens of the User flows and Map canvases show: component checks (each screen's
+ * Which check results the screens of the Journeys canvas show: component checks (each screen's
  * accessibility chip and its notes), logic checks (can the user get on and back), both, or neither. Neither at
  * first, so the screens read as the app; the choice is remembered per canvas.
  */
@@ -27,10 +27,11 @@ export const serializeShown = (s: ChecksShown) => [s.components && "components",
  */
 export const panelShows = (s: ChecksShown): ChecksShown => (s.components || s.logic ? s : { components: true, logic: true })
 
-export function useChecksShown(canvas: "flows" | "map"): [ChecksShown, (s: ChecksShown) => void] {
+export function useChecksShown(canvas: "journeys"): [ChecksShown, (s: ChecksShown) => void] {
   const [shown, setShown] = useState<ChecksShown>(() => {
     try {
-      return parseShown(localStorage.getItem(KEY(canvas)))
+      // (what the Map remembered, before it became Journeys)
+      return parseShown(localStorage.getItem(KEY(canvas)) ?? localStorage.getItem(KEY("map")))
     } catch {
       return { components: false, logic: false }
     }
