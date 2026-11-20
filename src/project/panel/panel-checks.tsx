@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
 import { LEVEL_ICON, type FrameA11y } from "../frames/project-frame"
 import { autofixBlocked, openFindings, type FixType } from "../model/review-model"
+import { familyText } from "./family-text"
 import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, dropOwned, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
 import type { FindingGroup, SettleReason } from "../model/finding"
 import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
@@ -138,6 +139,7 @@ type Settler = { get: (text: string) => Disposition | undefined; set: (text: str
 
 /** A finding in few words: the kind and type are already said by the card and row it is in. */
 function shortText(text: string): string {
+  if (text.startsWith("Consistency: ")) return familyText(text)
   const t = text.replace(/^(Accessibility|Lint|Consistency): /, "")
   // shadcn lint: '"text-md" hardcodes an off-token value. Nearest on the scale: text-sm (14px), text-base (16px).'
   const same = /^"([^"]+)" hardcodes an off-token value\. Use "([^"]+)" instead/.exec(t)
