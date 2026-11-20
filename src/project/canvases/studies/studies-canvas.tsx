@@ -131,7 +131,7 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
                 </p>
               </header>
 
-              <AiNotice claude={data.claude} panel={panel.agents} budget={Math.max(DEFAULTS.budget, ...data.scenarios.map((s) => s.scenario.budget))} />
+              <AiNotice claude={data.claude} panel={panel.agents} budget={data.scenarios.length ? Math.max(...data.scenarios.map((s) => s.scenario.budget)) : DEFAULTS.budget} />
 
               {message && (
                 <p role="status" className={cn("flex items-start gap-2 rounded-lg border px-3 py-2 text-ui", message.tone === "danger" ? "border-danger/30 bg-danger/5 text-danger" : "bg-info/5 border-info/30")}>
@@ -195,7 +195,7 @@ function AiNotice({ claude, panel, budget }: { claude: boolean | null; panel: Ag
       <div className="min-w-0 flex-1 text-ui leading-snug">
         <p className="font-semibold">This canvas uses AI: Claude, through Claude Code on this machine.</p>
         <p className="text-muted-foreground mt-0.5">
-          Each agent is one Claude Code session with only the app&apos;s screen as its tools. This panel runs {panel.length} agent{panel.length === 1 ? "" : "s"} ({panel.map(agentLabel).join(", ")}), about one model call per action: up to {panel.length * (budget + 2)} calls for a scenario of {budget} actions. It counts toward your Claude plan or API bill. Nothing else in Fettle needs this.
+          Each agent is one Claude Code session with only the app&apos;s screen as its tools. This panel runs {panel.length} agent{panel.length === 1 ? "" : "s"} ({panel.map(agentLabel).join(", ")}), about one model call per action: up to {panel.length * (budget + 2)} calls for your longest scenario ({budget} actions). It counts toward your Claude plan or API bill. Nothing else in Fettle needs this.
         </p>
         {claude === false && <p className="mt-1 font-medium text-warning">Claude Code was not found here, so Run is off. Scenarios and past reports still show.</p>}
       </div>
