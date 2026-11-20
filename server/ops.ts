@@ -164,7 +164,7 @@ export function withImport(text: string, file: string, name: string, from: strin
 }
 
 /** One hand-written <button>, at a line, as the library component: only its tag, its classes and its props change. */
-export function replaceButton(text: string, op: Extract<Op, { op: "replace-button" }>, aliasRoot?: string): string {
+export function replaceButton(text: string, op: Extract<Op, { op: "replace-button" }>, aliasRoot?: string, opts: { importIt?: boolean } = {}): string {
   const lines = text.split("\n")
   const lineStart = lines.slice(0, Math.max(0, op.line - 1)).join("\n").length + (op.line > 1 ? 1 : 0)
   const at = text.indexOf("<button", lineStart)
@@ -190,8 +190,19 @@ export function replaceButton(text: string, op: Extract<Op, { op: "replace-butto
     if (close < 0) throw new Error(`The <button> at ${op.file}:${op.line} is not closed where expected.`)
     out = out.slice(0, close) + `</${op.component}>` + out.slice(close + "</button>".length)
   }
-  return withImport(out, op.file, op.component, op.from, aliasRoot)
+  // the import goes last, after every edit that finds its place by line (adding a line at the top would move them)
+  return opts.importIt === false ? out : withImport(out, op.file, op.component, op.from, aliasRoot)
 }
+
+/** Every replacement's import, once the edits that find their place by line are done. */
+export function importsFor(text: string, file: string, replaces: Array<Extract<Op, { op: "replace-button" }>>, aliasRoot?: string): string {
+  let out = text
+  for (const o of replaces) if (o.file === file) out = withImport(out, o.file, o.component, o.from, aliasRoot)
+  return out
+}
+
+/** A replacement the canvas may write by itself: a component name and plain props, nothing that could run code. */
+export const writable = (o: Extract<Op, { op: "replace-button" }>) => /^[A-Z]\w*$/.test(o.component) && Object.entries(o.props).every(([k, v]) => /^\w+$/.test(k) && /^[\w-]*$/.test(v))
 
 /** Carry the operations out in a checkout. Returns what was done, in words. */
 export function applyOps(ops: Op[], repoDir: string, aliasRoot?: string): string {
@@ -201,8 +212,8 @@ export function applyOps(ops: Op[], repoDir: string, aliasRoot?: string): string
   for (const o of replaces) {
     const abs = inside(repoDir, o.file)
     if (!abs || !fs.existsSync(abs)) throw new Error(`${o.file} is not in the repo.`)
-    if (!/^[A-Z]\w*$/.test(o.component) || !Object.entries(o.props).every(([k, v]) => /^\w+$/.test(k) && /^[\w-]*$/.test(v))) throw new Error("That replacement is not one the canvas can write in by itself.")
-    fs.writeFileSync(abs, replaceButton(fs.readFileSync(abs, "utf8"), o, aliasRoot))
+    if (!writable(o)) throw new Error("That replacement is not one the canvas can write in by itself.")
+    fs.writeFileSync(abs, replaceButton(fs.readFileSync(abs, "utf8"), o, aliasRoot, { importIt: false }))
   }
   if (replaces.length) done.push(`Replaced ${replaces.length} hand-written button${replaces.length === 1 ? "" : "s"} with ${[...new Set(replaces.map((r) => r.component))].join(", ")} in ${[...new Set(replaces.map((r) => r.file))].join(", ")}`)
   // one element's swaps first, from the bottom of each file up, then the swaps across whole files
@@ -231,6 +242,11 @@ export function applyOps(ops: Op[], repoDir: string, aliasRoot?: string): string
     fs.writeFileSync(abs, applyTextEdit(fs.readFileSync(abs, "utf8"), o))
   }
   if (texts.length) done.push(`Changed the way through the app in ${[...new Set(texts.map((t) => t.file))].join(", ")}`)
+  // the replaced buttons' imports, now that nothing else finds its place by line
+  for (const file of new Set(replaces.map((r) => r.file))) {
+    const abs = inside(repoDir, file)!
+    fs.writeFileSync(abs, importsFor(fs.readFileSync(abs, "utf8"), file, replaces, aliasRoot))
+  }
   for (const o of ops.filter((x): x is Extract<Op, { op: "remove" }> => x.op === "remove")) {
     const abs = inside(repoDir, o.path)
     if (!abs || !fs.existsSync(abs)) throw new Error(`${o.path} is not in the repo.`)

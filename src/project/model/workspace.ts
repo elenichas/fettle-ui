@@ -6,6 +6,10 @@
 import { useEffect, useSyncExternalStore } from "react"
 import type { Workspace } from "../../../server/workspace"
 import type { AddTokenOp, SwapOp } from "../fixes/theme-align"
+import type { Op } from "../../../server/ops"
+
+/** A hand-written button replaced by a library component (server/ops.ts › replaceButton). */
+export type ReplaceButtonOp = Extract<Op, { op: "replace-button" }>
 
 export type { Workspace, WorkspaceChange } from "../../../server/workspace"
 
@@ -26,7 +30,7 @@ async function call(method: string, project: string, query = "", body?: unknown)
 export const workspaceApi = {
   load: (project: string) => call("GET", project).catch(() => EMPTY),
   /** A fix made on the canvas: its class swaps, on top of the changes before (the same check again replaces its own). */
-  change: (project: string, change: { title: string; check?: string; ops: Array<SwapOp | AddTokenOp> }) => call("POST", project, "", change),
+  change: (project: string, change: { title: string; check?: string; ops: Array<SwapOp | AddTokenOp | ReplaceButtonOp> }) => call("POST", project, "", change),
   /** Undo one change, or all of them. */
   undo: (project: string, change?: string) => call("DELETE", project, change ? `&change=${encodeURIComponent(change)}` : ""),
 }

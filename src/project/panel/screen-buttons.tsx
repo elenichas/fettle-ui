@@ -30,6 +30,12 @@ function Option({ icon, title, note, tone, danger, onClick, children }: { icon: 
   )
 }
 
+/**
+ * Whether a decision shows on the canvas at once: a plain button replaced by a library component is written into the
+ * workspace by rule (fixes/buttons-change.ts). The rest needs Claude, so it is written when it is sent.
+ */
+const onCanvas = (c: Choice, b: RawButton) => c.action === "replace" && !c.addVariant && !b.states.length
+
 /** What a decision does, in a few words a person would say. */
 function said(c: Choice): string {
   if (c.action === "keep") return "Kept as it is"
@@ -104,7 +110,7 @@ export function ScreenButtons({ project, buttons, consolidation, point }: { proj
                   The “{b.label}” button
                   <span className="text-muted-foreground block text-xs">
                     {said(plan.choices[buttonKey(b)])}
-                    {plan.choices[buttonKey(b)].action !== "keep" && " · shows on the screen once it is sent"}
+                    {plan.choices[buttonKey(b)].action !== "keep" && (onCanvas(plan.choices[buttonKey(b)], b) ? " · on the canvas now; the repo changes when you send" : " · Claude writes it into the code when you send")}
                   </span>
                 </span>
                 <Button variant="quiet" size="xs" onClick={() => set(b, null)} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" title="Take this decision back: the button is as the repo has it again.">

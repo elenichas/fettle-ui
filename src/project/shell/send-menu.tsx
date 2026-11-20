@@ -107,7 +107,7 @@ export function SendMenu({ project, candidates, openEntryByKey }: { project: Pro
       const places = ws.changes.reduce((n, c) => n + c.swapped, 0)
       out.push({
         key: "changes",
-        title: ws.changes.some((c) => c.journey) ? "Changes made on the canvas" : "Theme changes",
+        title: ws.changes.some((c) => c.journey || c.ops.some((o) => o.op === "replace-button")) ? "Changes made on the canvas" : "Theme changes",
         group: "theme",
         what: `${ws.changes.map((c) => c.title).join("; ")} · ${places} place${places === 1 ? "" : "s"}`,
         change: { entry: "changes", id: "changes", title: "Theme changes from the canvas", kind: "brief", brief: ws.changes.map((c) => c.title).join("; "), ops: ws.changes.flatMap((c) => c.ops) as RepoChange["ops"] },

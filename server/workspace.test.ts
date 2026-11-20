@@ -53,3 +53,28 @@ describe("a colour added to the theme", () => {
     expect(() => addToken(css, "x", "red; } body { color: red")).toThrow()
   })
 })
+
+describe("buttons replaced by library components, on the canvas before they are sent", () => {
+  const screen = `import { useState } from "react"\n\nexport function Booking() {\n  return (\n    <div>\n      <button className="h-11 rounded-full bg-success px-6 mt-2">Pay later</button>\n      <button type="button" className="h-9 rounded-full px-3" onClick={close}>Back</button>\n    </div>\n  )\n}\n`
+  fs.writeFileSync(path.join(repo, "c/booking.tsx"), screen)
+  const replace = (line: number) => ({ op: "replace-button", file: "c/booking.tsx", line, component: "Button", props: { variant: "default" }, from: "c/ui/button.tsx" })
+  const copy = () => fs.readFileSync(path.join(process.env.CANVAS_STATE!, "workspace/demo/c/booking.tsx"), "utf8")
+  it("shows two buttons in one file as the library's, with one import, and leaves the repo alone", () => {
+    const out = rebuild(p, [change("k", "buttons-replaced", [replace(6), replace(7)])])
+    expect(out.map((c) => [c.id, c.swapped, c.files])).toEqual([["k", 2, ["c/booking.tsx"]]])
+    const text = copy()
+    expect(text).toContain(`<Button variant="default" className="mt-2">Pay later</Button>`)
+    expect(text).toContain(`<Button variant="default" type="button" onClick={close}>Back</Button>`)
+    expect(text.match(/import \{ Button \}/g)).toHaveLength(1)
+    expect(fs.readFileSync(path.join(repo, "c/booking.tsx"), "utf8")).toBe(screen)
+  })
+  it("and sends the same edits to a checkout: two buttons in one file, the import after them", async () => {
+    const { applyOps } = await import("./ops")
+    const checkout = fs.mkdtempSync(path.join(tmp, "send-"))
+    fs.mkdirSync(path.join(checkout, "c"), { recursive: true })
+    fs.writeFileSync(path.join(checkout, "c/booking.tsx"), screen)
+    applyOps([replace(6), replace(7)] as never, checkout, "")
+    expect(fs.readFileSync(path.join(checkout, "c/booking.tsx"), "utf8")).toBe(copy())
+  })
+})
+

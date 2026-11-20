@@ -11,11 +11,11 @@
 import fs from "node:fs"
 import path from "node:path"
 import type { Plugin, ViteDevServer } from "vite"
-import { addToken, swapClasses, type Op } from "./ops.ts"
+import { addToken, importsFor, replaceButton, swapClasses, writable, type Op } from "./ops.ts"
 import { applyTextEdit } from "./autofix/journeys.ts"
 import { stateDir } from "./paths.ts"
 
-type Project = { id: string; abs: string }
+type Project = { id: string; abs: string; aliasRoot?: string }
 /**
  * A journey fix (Journeys canvas): the finding it fixes, and the ghost change the canvas draws for it until it is sent:
  * a new arrow (a way back), a new step (a confirmation) or a new label. `renames`: control labels it changed, which the
@@ -49,9 +49,24 @@ export function rebuild(p: Project, changes: WorkspaceChange[]): WorkspaceChange
   const text = new Map<string, string>()
   const read = (rel: string) => text.get(rel) ?? fs.readFileSync(path.join(p.abs, rel), "utf8")
   const out: WorkspaceChange[] = []
+  const inRepo = (file: string) => fs.existsSync(path.join(p.abs, file)) && !path.relative(p.abs, path.join(p.abs, file)).startsWith("..")
+  // hand-written buttons become library components first, from the bottom of each file up, on the lines the scan saw;
+  // their imports are added last (server/ops.ts › applyOps does the same when it is sent)
+  type Replace = Extract<Op, { op: "replace-button" }>
+  const replaced = new Map<WorkspaceChange, Replace[]>()
+  const replaces = changes.flatMap((c) => c.ops.filter((o): o is Replace => o.op === "replace-button" && writable(o)).map((o) => ({ c, o }))).sort((a, b) => a.o.file.localeCompare(b.o.file) || b.o.line - a.o.line)
+  for (const { c, o } of replaces) {
+    if (!inRepo(o.file)) continue
+    try {
+      text.set(o.file, replaceButton(read(o.file), o, p.aliasRoot, { importIt: false }))
+      replaced.set(c, [...(replaced.get(c) ?? []), o])
+    } catch {
+      // main changed that button since the scan: that one is left out
+    }
+  }
   for (const c of changes) {
-    let swapped = 0
-    const files = new Set<string>()
+    let swapped = replaced.get(c)?.length ?? 0
+    const files = new Set<string>((replaced.get(c) ?? []).map((o) => o.file))
     // one element's swaps from the bottom of a file up, then whole-file swaps (as server/ops.ts applies them)
     const ops = c.ops.filter((o): o is Extract<Op, { op: "swap-classes" }> => o.op === "swap-classes").sort((a, b) => a.file.localeCompare(b.file) || (b.line ?? -1) - (a.line ?? -1))
     for (const o of ops) {
@@ -87,6 +102,8 @@ export function rebuild(p: Project, changes: WorkspaceChange[]): WorkspaceChange
     }
     if (swapped || files.size) out.push({ ...c, files: [...files].sort(), swapped })
   }
+  const done = [...replaced.values()].flat()
+  for (const file of new Set(done.map((o) => o.file))) text.set(file, importsFor(read(file), file, done, p.aliasRoot))
   for (const [rel, t] of text) {
     if (t === fs.readFileSync(path.join(p.abs, rel), "utf8")) continue
     const to = path.join(dirOf(p.id), rel)
@@ -171,7 +188,7 @@ export function canvasWorkspace(projects: Project[]): Plugin {
               req.on("data", (c) => (b += c))
               req.on("end", () => ok(b))
             })) as { title: string; check?: string; ops: Op[] }
-            if (!Array.isArray(body.ops) || !body.ops.length || body.ops.some((o) => o.op !== "swap-classes" && o.op !== "add-token")) return send(400, { error: "Only class swaps and theme colours can be made on the canvas." })
+            if (!Array.isArray(body.ops) || !body.ops.length || body.ops.some((o) => o.op !== "swap-classes" && o.op !== "add-token" && !(o.op === "replace-button" && writable(o)))) return send(400, { error: "Only class swaps, theme colours and buttons replaced by library components can be made on the canvas." })
             const before = readWorkspace(p.id)
             // fixing the same thing again replaces what was done for it
             const kept = before.changes.filter((c) => !body.check || c.check !== body.check)
