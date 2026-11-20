@@ -210,9 +210,11 @@ function WhereItRuns({ settings, live, edit }: { settings: Settings | null; live
     <section aria-label="Where the app runs" className="bg-background flex flex-col gap-2 rounded-xl border p-4 shadow-sm">
       <div className="flex items-center gap-2">
         <h2 className="text-md font-semibold">Where the app runs</h2>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={edit}>
-          <Settings2 className="size-3.5" /> {settings?.saved ? "Change" : "Set up"}
-        </Button>
+        <span className="ml-auto">
+          <Button variant="outline" size="sm" onClick={edit}>
+            <Settings2 className="size-3.5" /> {settings?.saved ? "Change" : "Set up"}
+          </Button>
+        </span>
       </div>
       {!settings ? (
         <p className="text-muted-foreground text-ui">Loading…</p>
@@ -238,16 +240,19 @@ function PanelCard({ panel, setPanel }: { panel: { agents: AgentSpec[]; concurre
       <div className="flex items-center gap-2">
         <h2 className="text-md font-semibold">Agents</h2>
         <span className="text-muted-foreground text-xs">different models see the app differently</span>
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPanel({ agents: DEFAULT_PANEL, concurrency: 3 })} title="Haiku at low effort, Sonnet at medium, Opus at high">
-          Default
-        </Button>
+        <span className="ml-auto">
+          <Button variant="ghost" size="sm" onClick={() => setPanel({ agents: DEFAULT_PANEL, concurrency: 3 })} title="Haiku at low effort, Sonnet at medium, Opus at high">
+            Default
+          </Button>
+        </span>
       </div>
       <ul className="space-y-1.5">
         {panel.agents.map((a, i) => (
           <li key={i} className="flex items-center gap-2">
             <span className="text-muted-foreground w-5 text-xs tabular-nums">{i + 1}</span>
+            <span className="w-36 shrink-0">
             <Select value={a.model} onValueChange={(v) => set(i, { model: v })}>
-              <SelectTrigger size="sm" className="w-36" aria-label={`Agent ${i + 1} model`}>
+              <SelectTrigger size="sm" aria-label={`Agent ${i + 1} model`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -258,8 +263,10 @@ function PanelCard({ panel, setPanel }: { panel: { agents: AgentSpec[]; concurre
                 ))}
               </SelectContent>
             </Select>
+            </span>
+            <span className="w-36 shrink-0">
             <Select value={a.effort} onValueChange={(v) => set(i, { effort: v as Effort })}>
-              <SelectTrigger size="sm" className="w-28" aria-label={`Agent ${i + 1} effort`}>
+              <SelectTrigger size="sm" aria-label={`Agent ${i + 1} effort`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -270,7 +277,8 @@ function PanelCard({ panel, setPanel }: { panel: { agents: AgentSpec[]; concurre
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove agent ${i + 1}`} disabled={panel.agents.length < 2} onClick={() => setPanel({ ...panel, agents: panel.agents.filter((_, j) => j !== i) })}>
+            </span>
+            <Button variant="ghost" size="icon-sm" aria-label={`Remove agent ${i + 1}`} disabled={panel.agents.length < 2} onClick={() => setPanel({ ...panel, agents: panel.agents.filter((_, j) => j !== i) })}>
               <X className="size-3.5" />
             </Button>
           </li>
@@ -282,8 +290,9 @@ function PanelCard({ panel, setPanel }: { panel: { agents: AgentSpec[]; concurre
         </Button>
         <label className="text-muted-foreground ml-auto flex items-center gap-1.5 text-xs">
           At once
+          <span className="w-16 shrink-0">
           <Select value={String(panel.concurrency)} onValueChange={(v) => setPanel({ ...panel, concurrency: Number(v) })}>
-            <SelectTrigger size="sm" className="w-16" aria-label="Agents at once">
+            <SelectTrigger size="sm" aria-label="Agents at once">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -294,6 +303,7 @@ function PanelCard({ panel, setPanel }: { panel: { agents: AgentSpec[]; concurre
               ))}
             </SelectContent>
           </Select>
+          </span>
         </label>
       </div>
     </section>
@@ -327,10 +337,10 @@ function ScenarioRow({ s, last, panel, canRun, runBlocked, run, edit, remove, op
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <span className="flex gap-1">
-          <Button variant="ghost" size="icon" className="size-8" aria-label={`Edit ${sc.title}`} onClick={edit}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Edit ${sc.title}`} onClick={edit}>
             <Pencil className="size-3.5" />
           </Button>
-          <Button variant="ghost" size="icon" className="size-8" aria-label={`Delete ${sc.title}`} onClick={remove}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${sc.title}`} onClick={remove}>
             <Trash2 className="size-3.5" />
           </Button>
           <Button size="sm" onClick={run} disabled={!canRun || !!s.problems.length} title={blocked || `Send ${panel.agents.length} agents to try it`}>
@@ -366,7 +376,7 @@ function RunList({ runs, running, open, project, reload }: { runs: RunSummary[];
             <span className={cn("shrink-0 text-xs", running.includes(r.id) ? "font-medium text-info" : "text-muted-foreground")}>{r.tally}</span>
             <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">{new Date(r.startedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
             <span className="text-muted-foreground w-16 shrink-0 text-right text-xs tabular-nums">{r.costUsd ? money(r.costUsd) : ""}</span>
-            <Button variant="ghost" size="icon" className="size-7" aria-label="Delete this report" disabled={running.includes(r.id)} onClick={() => void remove(r)}>
+            <Button variant="ghost" size="icon-sm" aria-label="Delete this report" disabled={running.includes(r.id)} onClick={() => void remove(r)}>
               <Trash2 className="size-3.5" />
             </Button>
           </li>
@@ -416,7 +426,7 @@ function ScenarioDialog({ project, initial, taken, close, saved }: { project: Pr
   const doneHint = useMemo(() => ({ path: "The page's address, like /profile. * matches one part: /stays/*", text: "Text that shows on the page when it worked, like “You're booked”.", element: "A CSS selector, or role=button[name=\"Reserve\"]." })[s.doneWhen.kind], [s.doneWhen.kind])
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-viewport overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{isNew ? "New scenario" : `Edit “${initial.title}”`}</DialogTitle>
           <DialogDescription>Saved as src/projects/{project.manifest.id}/studies/{isNew ? slugOf(s.title || s.goal || "…") : s.slug}.md</DialogDescription>
@@ -450,7 +460,7 @@ function ScenarioDialog({ project, initial, taken, close, saved }: { project: Pr
               <Input type="number" min={LIMITS.patience[0]} max={LIMITS.patience[1]} value={s.patience} onChange={(e) => set({ patience: Number(e.target.value) })} />
             </Field>
             <Field label="Starts at">
-              <Input value={s.start} onChange={(e) => set({ start: e.target.value })} placeholder="/" className="font-mono" />
+              <Input value={s.start} onChange={(e) => set({ start: e.target.value })} placeholder="/" />
             </Field>
             <Field label="Budget" hint="At most this many actions. Fettle enforces it.">
               <Input type="number" min={LIMITS.budget[0]} max={LIMITS.budget[1]} value={s.budget} onChange={(e) => set({ budget: Number(e.target.value) })} />
@@ -458,8 +468,9 @@ function ScenarioDialog({ project, initial, taken, close, saved }: { project: Pr
           </div>
           <Field label="Done when" hint={`${doneHint} Checked on the page after the agent stops, with no AI; the agent never sees it.`}>
             <span className="flex gap-2">
+              <span className="w-44 shrink-0">
               <Select value={s.doneWhen.kind} onValueChange={(v) => set({ doneWhen: { ...s.doneWhen, kind: v as Scenario["doneWhen"]["kind"] } })}>
-                <SelectTrigger size="sm" className="w-44" aria-label="Kind of check">
+                <SelectTrigger size="sm" aria-label="Kind of check">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -470,7 +481,8 @@ function ScenarioDialog({ project, initial, taken, close, saved }: { project: Pr
                   ))}
                 </SelectContent>
               </Select>
-              <Input value={s.doneWhen.value} onChange={(e) => set({ doneWhen: { ...s.doneWhen, value: e.target.value } })} className="font-mono" />
+              </span>
+              <Input value={s.doneWhen.value} onChange={(e) => set({ doneWhen: { ...s.doneWhen, value: e.target.value } })} />
             </span>
           </Field>
           {flows.length > 0 && (
@@ -525,15 +537,15 @@ function SetupDialog({ project, initial, close, saved }: { project: string; init
   }
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-viewport overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Where the app runs</DialogTitle>
           <DialogDescription>Asked once. Kept on this machine only (in Fettle&apos;s local state), never in git.</DialogDescription>
         </DialogHeader>
-        <RadioGroup value={s.source} onValueChange={(v) => set({ source: v as Settings["source"] })} className="grid gap-2 sm:grid-cols-3">
+        <RadioGroup value={s.source} onValueChange={(v) => set({ source: v as Settings["source"] })}>
           {(["dev", "build", "link"] as const).map((k) => (
             <label key={k} className={cn("flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-ui", s.source === k && "border-primary bg-primary/5")}>
-              <RadioGroupItem value={k} className="mt-0.5" />
+              <span className="mt-0.5"><RadioGroupItem value={k} /></span>
               <span>
                 <b>{SOURCE_LABEL[k]}</b>
                 <span className="text-muted-foreground block text-xs leading-snug">{k === "dev" ? "Its dev script, on a free port, stopped after the run" : k === "build" ? "Its build, then its preview" : "Any URL: staging, a pull request preview, live"}</span>
@@ -544,31 +556,31 @@ function SetupDialog({ project, initial, close, saved }: { project: string; init
         <div className="grid gap-3">
           {s.source === "dev" && (
             <Field label="Start command" hint="Run in the repo's folder. {port} is the port Fettle picks (5193 and up); it is also in $PORT.">
-              <Input value={s.dev} onChange={(e) => set({ dev: e.target.value })} className="font-mono" />
+              <Input value={s.dev} onChange={(e) => set({ dev: e.target.value })} />
             </Field>
           )}
           {s.source === "build" && (
             <>
               <Field label="Build command">
-                <Input value={s.build} onChange={(e) => set({ build: e.target.value })} className="font-mono" />
+                <Input value={s.build} onChange={(e) => set({ build: e.target.value })} />
               </Field>
               <Field label="Serve the build" hint="{port} is the port Fettle picks; it is also in $PORT.">
-                <Input value={s.preview} onChange={(e) => set({ preview: e.target.value })} className="font-mono" />
+                <Input value={s.preview} onChange={(e) => set({ preview: e.target.value })} />
               </Field>
             </>
           )}
           {s.source !== "link" ? (
             <Field label="Environment (optional)" hint="One NAME=value per line, for the commands above.">
-              <Textarea value={s.env} onChange={(e) => set({ env: e.target.value })} rows={2} className="font-mono text-xs" placeholder="VITE_API_URL=http://localhost:8787" />
+              <Textarea value={s.env} onChange={(e) => set({ env: e.target.value })} rows={2}placeholder="VITE_API_URL=http://localhost:8787" />
             </Field>
           ) : (
             <>
               <Field label="Link">
-                <Input value={s.link} onChange={(e) => set({ link: e.target.value })} placeholder="https://my-app-git-branch.vercel.app" className="font-mono" />
+                <Input value={s.link} onChange={(e) => set({ link: e.target.value })} placeholder="https://my-app-git-branch.vercel.app" />
               </Field>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Bypass header (protected previews)">
-                  <Input value={s.bypassHeader} onChange={(e) => set({ bypassHeader: e.target.value })} className="font-mono text-xs" />
+                  <Input value={s.bypassHeader} onChange={(e) => set({ bypassHeader: e.target.value })} />
                 </Field>
                 <Field label="Bypass token" hint={initial.bypassToken ? "One is saved: leave it, or replace it." : undefined}>
                   <Input type="password" value={s.bypassToken} onChange={(e) => set({ bypassToken: e.target.value })} autoComplete="off" />

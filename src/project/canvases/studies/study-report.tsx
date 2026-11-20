@@ -50,9 +50,11 @@ export function StudyReport({ project, id, close, rerun, canRun, runBlocked }: {
 
 function BackButton({ close }: { close: () => void }) {
   return (
-    <Button variant="ghost" size="sm" onClick={close} className="-ml-2">
-      <ArrowLeft className="size-3.5" /> Studies
-    </Button>
+    <span className="-ml-2 block">
+      <Button variant="ghost" size="sm" onClick={close}>
+        <ArrowLeft className="size-3.5" /> Studies
+      </Button>
+    </span>
   )
 }
 
@@ -86,7 +88,7 @@ function Report({ project, run, close, rerun, canRun, runBlocked }: { project: P
                 <Button variant="outline" size="sm" onClick={() => rerun(run.scenario.slug)} disabled={!canRun} title={runBlocked || "Run this scenario again, with the panel set on Studies"}>
                   <RotateCcw className="size-3.5" /> Run again
                 </Button>
-                <Button variant="ghost" size="icon" className="size-8" aria-label="Delete this report" onClick={() => void remove()}>
+                <Button variant="ghost" size="icon-sm" aria-label="Delete this report" onClick={() => void remove()}>
                   <Trash2 className="size-3.5" />
                 </Button>
               </>
@@ -151,8 +153,9 @@ function Report({ project, run, close, rerun, canRun, runBlocked }: { project: P
       )}
 
       {run.agents.some((a) => a.steps.length) && (
-        <Tabs defaultValue={run.agents.find((a) => a.steps.length)?.id} className="bg-background rounded-xl border p-4 shadow-sm">
-          <TabsList className="flex-wrap">
+        <div className="bg-background rounded-xl border p-4 shadow-sm">
+        <Tabs defaultValue={run.agents.find((a) => a.steps.length)?.id}>
+          <TabsList>
             {run.agents.map((a) => (
               <TabsTrigger key={a.id} value={a.id} disabled={!a.steps.length}>
                 {agentLabel(a)}
@@ -160,11 +163,14 @@ function Report({ project, run, close, rerun, canRun, runBlocked }: { project: P
             ))}
           </TabsList>
           {run.agents.map((a) => (
-            <TabsContent key={a.id} value={a.id} className="space-y-5 pt-3">
-              <AgentDetail project={project} run={run} a={a} best={best} />
+            <TabsContent key={a.id} value={a.id}>
+              <div className="space-y-5 pt-3">
+                <AgentDetail project={project} run={run} a={a} best={best} />
+              </div>
             </TabsContent>
           ))}
         </Tabs>
+        </div>
       )}
 
       <p className="text-muted-foreground text-xs leading-snug">
