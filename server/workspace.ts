@@ -160,6 +160,11 @@ export function canvasWorkspace(projects: Project[]): Plugin {
     // fix uses (rounded-4xl) has its CSS
     // and the colours added to the theme on the canvas are in the canvas's copy of the app's stylesheet (theme.css)
     transform(code, id) {
+      // A project pointed at another checkout (CANVAS_REPO_<ID>, a sandbox clone): theme.css reads the repo it was
+      // scanned from, so Tailwind reads the checkout in use too, or classes only that repo uses have no CSS. (Added to
+      // preview.css, the stylesheet Vite loads; Tailwind reads the theme.css it imports from disk.)
+      const sandbox = projects.find((x) => id.split("?")[0].endsWith(`/src/projects/${x.id}/preview.css`) && process.env[`CANVAS_REPO_${x.id.toUpperCase()}`])
+      if (sandbox) return { code: `${code}\n@source ${JSON.stringify(sandbox.abs)};\n`, map: null }
       const p = projects.find((x) => id.split("?")[0].endsWith(`/src/projects/${x.id}/theme.css`))
       if (!p || !fs.existsSync(dirOf(p.id))) return null
       let css = code
