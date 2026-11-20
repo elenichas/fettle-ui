@@ -38,7 +38,7 @@ const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")
  */
 export type FixState = { state: "cleared" | "drafted" | "failed"; note: string }
 
-export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<string, ScreenControls>, fixState?: (id: string) => FixState | undefined) {
+export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<string, ScreenControls>, fixState?: (id: string) => FixState | undefined, extra?: LogicFinding[]) {
   const id = project.manifest.id
   const code = useMemo(() => flowLogic(project, graph, live), [project, graph, live])
   const [review, setReview] = useState<AiReview | null>(null)
@@ -78,7 +78,7 @@ export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<
     }
   }, [loaded, id, setSettled])
   const settleOne = useCallback((fid: string, s: Omit<Settled, "at"> | null) => setSettled((all) => settle(all, fid, s, new Date().toISOString())), [setSettled])
-  const all = useMemo(() => [...code, ...aiFindings(review, graph)], [code, review, graph])
+  const all = useMemo(() => [...code, ...(extra ?? []), ...aiFindings(review, graph)], [code, extra, review, graph])
   const open = useMemo(() => all.filter((f) => !settled[f.id] && fixState?.(f.id)?.state !== "cleared"), [all, settled, fixState])
   return {
     findings: open,

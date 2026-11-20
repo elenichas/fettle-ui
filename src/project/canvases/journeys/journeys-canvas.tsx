@@ -22,6 +22,10 @@ import { flowLens, rowEdgeOf, rowLayout, stepLabel } from "./lens"
 import { PlayerFrame, usePlayer } from "./player"
 import { FlowPanel } from "./flow-panel"
 import { Ghosts, useJourneyFixes } from "./journey-fix-ui"
+import { experienceLogic, friction } from "../flows/experience"
+import type { StateSignals } from "../flows/state-signals"
+import { useWorkspace } from "../../model/workspace"
+import { FrictionSection } from "./flow-panel"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "../flows/checks-switch"
 import { ZoomWidget } from "../../shell/zoom-widget"
 import { type CanvasId } from "../../shell/canvas-switch"
@@ -119,10 +123,28 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   // logic checks: the map's arrows, and what each screen that has run offers the user (a flow screen in a row is
   // the map node it is: one finding per screen, whichever layout checked it)
   const liveControls = useMemo(() => Object.fromEntries(Object.entries(shown).flatMap(([k, st]) => (st.controls ? [[nodeOf(k), st.controls]] : []))) as Record<string, ScreenControls>, [shown, nodeOf])
+  // Play: one live copy of the app that walks the picked flow, the view following it
+  const stepKey = useCallback((i: number) => (flow ? (row ? screenKey(flow.id, flow.screens[i]?.id) : graph.byScreen[screenKey(flow.id, flow.screens[i]?.id)]) : ""), [flow, row, graph])
+  const lineOf = useCallback((via: { file: string; call: string }) => project.scan.navigation.find((n) => n.file === via.file.replace(/:\d+$/, "") && n.call === via.call)?.line, [project])
+  const follow = useCallback((i: number) => {
+    setSelected(null)
+    setTimeout(() => latest.current.centre(stepKey(i)), 30)
+  }, [stepKey])
+  const player = usePlayer(project, flow, theme, fixes, follow, lineOf)
+  // the experience checks: the screens' code (read by the server), what Play saw, the live screens
+  const [signals, setSignals] = useState<Record<string, StateSignals>>({})
+  const ws = useWorkspace(manifest.id)
+  useEffect(() => {
+    const files = [...new Set(graph.nodes.map((n) => project.scan.components.find((c) => c.name === n.component)?.file).filter((f): f is string => !!f))]
+    if (!files.length) return
+    fetch(`/__canvas/journey-code?project=${encodeURIComponent(manifest.id)}&files=${encodeURIComponent(files.join(","))}`).then((r) => r.json()).then(setSignals, () => {})
+  }, [graph, project, manifest.id, ws])
+  const experience = useMemo(() => experienceLogic(project, graph, liveControls, { signals, played: player.results }), [project, graph, liveControls, signals, player.results])
+  const frictions = useMemo(() => friction(project, graph, liveControls), [project, graph, liveControls])
   // journey fixes: made on the canvas (the workspace), drawn as ghosts, cleared by a replay
   const replayRef = useRef<(nodes: string[]) => void>(() => {})
   const fixes_ = useJourneyFixes(project, graph, { entries, dialogOf: (n) => !!liveControls[n]?.dialog, replayFlowThrough: (ns) => replayRef.current(ns) })
-  const logic = useFlowLogic(project, graph, liveControls, fixes_.fixState)
+  const logic = useFlowLogic(project, graph, liveControls, fixes_.fixState, experience)
   const actions = fixes_.actionsFor(logic.ai.available)
 
   const area = () => {
@@ -187,14 +209,6 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     return () => window.removeEventListener("keydown", onKey)
   }, [fit, centre, selected, setView])
 
-  // Play: one live copy of the app that walks the picked flow, the view following it
-  const stepKey = useCallback((i: number) => (flow ? (row ? screenKey(flow.id, flow.screens[i]?.id) : graph.byScreen[screenKey(flow.id, flow.screens[i]?.id)]) : ""), [flow, row, graph])
-  const lineOf = useCallback((via: { file: string; call: string }) => project.scan.navigation.find((n) => n.file === via.file.replace(/:\d+$/, "") && n.call === via.call)?.line, [project])
-  const follow = useCallback((i: number) => {
-    setSelected(null)
-    setTimeout(() => latest.current.centre(stepKey(i)), 30)
-  }, [stepKey])
-  const player = usePlayer(project, flow, theme, fixes, follow, lineOf)
   /** The step Play stopped at, on its frame. */
   const brokenAt = player.mine.find((r) => !r.ok)?.index
   const brokenKey = brokenAt !== undefined ? stepKey(brokenAt) : undefined
@@ -396,7 +410,12 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       )}
 
       <AnimatePresence>
-        {flow && (!sel || player.active) && <FlowPanel key={`flow:${flow.id}`} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)} />}
+        {flow && (!sel || player.active) && (
+          <FlowPanel key={`flow:${flow.id}`} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
+            <FrictionSection flow={flow} all={frictions} />
+            <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
+          </FlowPanel>
+        )}
         {sel && !player.active && (
           <NodePanel
             key="panel"

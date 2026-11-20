@@ -76,7 +76,7 @@ export function journeyFixFor(f: LogicFinding, project: Project, graph: ScreenGr
       journey: { finding: f.id, rule: "no-confirm", node: edge.from, ghost: { kind: "step", from: edge.from, to: edge.to, label: `${label}?` } },
     }
   }
-  if (f.check === "inconsistent-label" && f.labels) {
+  if ((f.check === "inconsistent-label" || f.check === "inconsistent-steps") && f.labels) {
     const files = [...new Set(f.labels.nodes.flatMap((id) => screenFiles(project, graph.nodes.find((n) => n.id === id))))]
     return { title: "Same label for the same action", labels: { files, from: f.labels.said }, journey: { finding: f.id, rule: "inconsistent-label", node: f.node, ghost: { kind: "label", nodes: f.labels.nodes, from: [...new Set(f.labels.said)], to: "" } } }
   }

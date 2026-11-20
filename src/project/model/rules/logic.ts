@@ -19,6 +19,12 @@ const FIX_BY: Record<LogicCheck, FindingFixBy> = {
   "broken-exit": "hand",
   "no-counterpart": "ai",
   "inconsistent-label": "autofix",
+  "missing-states": "ai",
+  "no-feedback": "ai",
+  "inconsistent-steps": "autofix",
+  "no-progress": "ai",
+  unreached: "hand",
+  friction: "ai",
 }
 
 export const LOGIC_RULES: FindingRule[] = (Object.keys(LOGIC_CHECKS) as LogicCheck[]).map((check) => ({

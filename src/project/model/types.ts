@@ -150,6 +150,8 @@ export type ScreenControls = {
   nav: boolean
   /** The app is React, so handlers can be read. */
   react: boolean
+  /** A step or progress indicator is on screen (Step 2 of 4, a progress bar): Journeys' No progress check. */
+  progress?: boolean
 }
 
 /** One frame's layout at its width (measured in the preview), used to judge responsiveness across widths. */

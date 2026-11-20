@@ -14,6 +14,7 @@ import type { Op } from "../../ops.ts"
 import type { ApiContext, Routes } from "../context.ts"
 import { readBody } from "../http.ts"
 import type { LoadedProject } from "../../projects.ts"
+import { stateSignals } from "../../../src/project/canvases/flows/state-signals.ts"
 
 type Scan = { components: Array<{ name: string; file: string; library?: boolean }> }
 const scanOf = (id: string): Scan => {
@@ -130,6 +131,13 @@ export function journeysRoutes({ projects }: ApiContext): Routes {
       if (!ops.length) return send(200, { ai: "The rule found nothing to change." })
       const ws = addChange(p, { title: `${body.title}: ${detail}`, check: `journey:${journey.finding}`, ops, journey })
       return send(200, { ok: true, detail, workspace: ws })
+    },
+    "/journey-code": async ({ url, send }) => {
+      // what the screens' code says about waiting and failing (Missing states), as the canvas renders it now
+      const p = projects.find((x) => x.id === url.searchParams.get("project"))
+      if (!p) return send(400, { error: "unknown project" })
+      const files = (url.searchParams.get("files") ?? "").split(",").filter((f) => insideRepo(p, f)).slice(0, 200)
+      return send(200, Object.fromEntries(files.map((f) => [f, stateSignals(currentText(p, f))])))
     },
     "/record-flow": async ({ req, send }) => {
       if (req.method !== "POST") return

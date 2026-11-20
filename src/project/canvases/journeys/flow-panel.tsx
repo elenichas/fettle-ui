@@ -8,6 +8,7 @@ import type { ReactNode } from "react"
 import type { Flow } from "../flows/flows"
 import { Button } from "@/components/ui/button"
 import { PlayControls, StepLine, type Player } from "./player"
+import type { Friction } from "../flows/experience"
 
 export function FlowPanel({ flow, index, player, onClose, children }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode }) {
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
@@ -42,5 +43,33 @@ export function FlowPanel({ flow, index, player, onClose, children }: { flow: Fl
         {children}
       </div>
     </motion.aside>
+  )
+}
+
+/** Presses and fields to fill in this flow, next to the others. */
+export function FrictionSection({ flow, all }: { flow: Flow; all: Friction[] }) {
+  const me = all.find((x) => x.flow === flow.id)
+  if (!me) return null
+  const effort = (x: Friction) => x.presses + x.fields
+  const sorted = all.map(effort).sort((a, b) => a - b)
+  const median = sorted[Math.floor(sorted.length / 2)]
+  const max = Math.max(1, ...sorted)
+  return (
+    <section>
+      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Friction</h3>
+      <p className="text-ui">
+        <span className="font-semibold tabular-nums">{me.presses}</span> press{me.presses === 1 ? "" : "es"} and <span className="font-semibold tabular-nums">{me.fields}</span> field{me.fields === 1 ? "" : "s"} to fill, over {me.steps} steps.
+      </p>
+      <p className="text-muted-foreground mt-0.5 text-xs">
+        {all.length < 2 ? "The only flow, so nothing to compare with." : `A flow here usually takes ${median}. Fields count once their screens have loaded.`}
+      </p>
+      <div className="mt-2 space-y-1" aria-hidden="true">
+        {all.map((x) => (
+          <div key={x.flow} className="flex items-center gap-2">
+            <span className={`h-1.5 rounded-full ${x.flow === flow.id ? "bg-primary" : "bg-muted-foreground/30"}`} style={{ width: `${(effort(x) / max) * 100}%`, minWidth: 4 }} />
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
