@@ -11,6 +11,16 @@ const STYLE_ID = "canvas-mark-style"
 // (inside the frame, where the app's own theme rules: the canvas's red, written out)
 const STYLE = `[${ATTR}] { outline: 3px solid #dc2626 !important; outline-offset: 3px !important; box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.22) !important; border-radius: 4px; }`
 
+/** Roles a live check names that are a group or a dialog, and how to find one. */
+const GROUP_ROLES: Record<string, string> = {
+  "radio group": '[role="radiogroup"]',
+  "tab list": '[role="tablist"]',
+  tablist: '[role="tablist"]',
+  dialog: 'dialog, [role="dialog"], [role="alertdialog"]',
+  group: '[role="group"], fieldset',
+  list: 'ul, ol, [role="list"]',
+}
+
 const INTERACTIVE = 'button, a[href], input, select, textarea, [role="button"], [role="link"], [role="switch"], [role="checkbox"], [role="tab"]'
 
 /** Elements that have every one of these classes. */
@@ -56,9 +66,18 @@ function elementsFor(doc: Document, note: Note): Element[] {
     return hits
   }
   // accessibility, measured on the frame: “name” is the element's text; without one, what the check measured
-  const live = /^Accessibility: (.+?) on (\S+)(?: “([^”]*)”)?/.exec(text)
+  // (the role can be two words: "radio group", "tab list")
+  const live = /^Accessibility: (.+?) on ((?:radio |tab |menu )?\S+)(?: “([^”]*)”)?/.exec(text)
   if (live) {
     const [, what, role, name] = live
+    // a group or a dialog: the element with that role, by its name (its aria-label, or the words in it)
+    const box = GROUP_ROLES[role]
+    if (box) {
+      const all = [...doc.body.querySelectorAll(box)]
+      const want = (name ?? "").trim().toLowerCase()
+      const byName = want ? all.filter((el) => (el.getAttribute("aria-label") ?? "").toLowerCase().startsWith(want) || (el.textContent ?? "").replace(/\s+/g, "").toLowerCase().startsWith(want.replace(/\s+/g, ""))) : []
+      return byName.length ? byName : all.length === 1 ? all : []
+    }
     if (name) {
       const hits = byText(doc, name, role === "text" ? "*" : INTERACTIVE)
       // the same words can be on screen twice (a caption above the sample, the text itself): for a contrast finding,
