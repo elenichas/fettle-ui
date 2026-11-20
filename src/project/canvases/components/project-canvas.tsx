@@ -691,7 +691,12 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const fixes = useMemo(() => approvedFixes, [fixesKey])
   const isoEntry = isolated ? all.find((e) => e.id === isolated) : undefined
-  const visible = (e: Entry) => (!onlyMain || !PENDING.includes(statusFor(e))) && showsStatus(show, statusFor(e))
+  // what you opened while a filter is on stays in view when its stage changes (fixed, it is no longer "Needs a fix"),
+  // so you see your result; choosing a filter again starts over
+  const worked = useRef<{ show: Show; ids: Set<string> }>({ show, ids: new Set() })
+  if (worked.current.show !== show) worked.current = { show, ids: new Set() }
+  for (const id of selection) worked.current.ids.add(id)
+  const visible = (e: Entry) => (!onlyMain || !PENDING.includes(statusFor(e))) && (showsStatus(show, statusFor(e)) || worked.current.ids.has(e.id))
   const shownSections: Section[] = isoEntry ? [{ title: "", entries: [isoEntry] }] : page.sections.map((s) => ({ ...s, entries: s.entries.filter(visible) })).filter((s) => s.entries.length)
   const pageStatuses = page.sections.flatMap((s) => s.entries).map(statusFor)
   // A long page is laid out wider, so it is not a thin column that "Fit page" shrinks until nothing can be read:
