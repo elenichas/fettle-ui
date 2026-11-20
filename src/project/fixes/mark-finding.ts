@@ -50,7 +50,10 @@ function elementsFor(doc: Document, note: Note): Element[] {
     if (item.add) return buttons
     const hits = byClasses(doc, [item.value])
     const both = hits.filter((el) => buttons.includes(el))
-    return both.length ? both : hits
+    // a finding that names its button points at that button, even when a fix on the canvas has changed its classes;
+    // never at other buttons that happen to share the class (a round "+" for a round "Pay later")
+    if (item.label) return both.length ? both : buttons
+    return hits
   }
   // accessibility, measured on the frame: “name” is the element's text; without one, what the check measured
   const live = /^Accessibility: (.+?) on (\S+)(?: “([^”]*)”)?/.exec(text)
