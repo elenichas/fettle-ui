@@ -69,6 +69,10 @@ describe("causeOf (a guess)", () => {
     expect(causeOf(a, a.steps[0])).toMatchObject({ cause: "interface", why: expect.stringMatching(/“Reserve”, a real control/) })
     expect(causeOf(a, a.steps[1]).cause).toBe("interface")
   })
+  it("blames the interface when it pressed something that is not a control, expecting it to work", () => {
+    const a = agent("a", [click(1, 1, "/profile", false, { tag: "div", name: "Upcoming Harbour Loft", interactive: false })])
+    expect(causeOf(a, a.steps[0])).toMatchObject({ cause: "interface", why: expect.stringMatching(/not a control.*may look like one/) })
+  })
   it("says so when nothing points either way", () => {
     const a = agent("a", [click(1, 1, "/", true, DIV)])
     expect(causeOf(a, a.steps[0]).cause).toBe("unclear")
@@ -79,6 +83,10 @@ describe("misreads", () => {
   it("pairs what it expected with what it saw next", () => {
     const a = agent("a", [click(1, 1, "/booking", true, BUTTON), click(1, 1, "/booking", true, BUTTON, "Hmm, it still shows the form instead of a confirmation")])
     expect(misreads(a)).toEqual([expect.objectContaining({ step: 1, expected: "it opens", saw: expect.stringMatching(/still shows the form/) })])
+  })
+  it("does not count a screen that is only described, disabled controls and all", () => {
+    const a = agent("a", [click(1, 1, "/booking", true, BUTTON), click(1, 1, "/booking", true, BUTTON, "Booking page; Reserve is disabled and greyed out, nothing ticked")])
+    expect(misreads(a)).toEqual([])
   })
   it("counts an action that changed nothing as a misread", () => {
     const a = agent("a", [click(1, 1, "/booking", false, BUTTON)])

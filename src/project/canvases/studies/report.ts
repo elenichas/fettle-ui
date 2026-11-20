@@ -5,7 +5,7 @@
  */
 import type { FindingSeverity } from "../../model/finding.ts"
 import type { Flow } from "../flows/flows.ts"
-import { type AgentRun, type Step, type StudyRun, ACTIONS } from "./run.ts"
+import { type AgentRun, type Step, type StudyRun, ACTIONS, agentLabel } from "./run.ts"
 import { pathMatches } from "./scenario.ts"
 
 /* ───────────── Paths ───────────── */
@@ -17,7 +17,7 @@ export function visited(a: AgentRun, start: string): string[] {
   return out.map((u) => u.split("#")[0])
 }
 
-export type BestStep = { title: string; action?: string; path: string | null }
+export type BestStep = { title: string; action?: string; path: string | null; /** presses from the flow's start to this screen */ presses: number }
 type ScreenRoute = { id: string; route?: string; component?: string }
 
 /** The traced flow as the best path: each screen, the action that leads to it, and its address when known. */
@@ -26,13 +26,15 @@ export function bestPath(flow: Flow | undefined, screens: ScreenRoute[]): BestSt
   return flow.screens.map((s) => {
     const own = s.component ? screens.find((x) => x.component === s.component && x.route) : undefined
     const path = own?.route ?? screens.find((x) => x.id === s.base)?.route ?? null
-    return { title: s.title, action: s.action, path }
+    return { title: s.title, action: s.action, path, presses: s.drive.length }
   })
 }
 
 /** How the agent's path compares: the actions the best path takes, and how many more the agent took. */
 export function compare(a: AgentRun, best: BestStep[]) {
-  const ideal = Math.max(0, best.length - 1)
+  // the presses the traced flow makes (a screen's drive), or one per step when it does not say
+  const presses = best.length ? best[best.length - 1].presses - best[0].presses : 0
+  const ideal = presses > 0 ? presses : Math.max(0, best.length - 1)
   // addresses the best path never goes to: detours
   const bestPaths = best.map((b) => b.path).filter((p): p is string => !!p)
   const detours = [...new Set(a.steps.map((s) => s.url.split(/[?#]/)[0]))].filter((u) => bestPaths.length && !bestPaths.some((p) => pathMatches(p, u)))
@@ -84,6 +86,8 @@ export function causeOf(a: AgentRun, s: Step): { cause: Cause; why: string } {
     // (a step's url is where it ended up: the later click started where this one stayed)
     const later = a.steps.find((t, j) => j > a.steps.indexOf(s) && near(s, t, 48) && t.changed && a.steps[j - 1].url === s.url)
     if (later) return { cause: "agent", why: `The click landed beside the control (on a ${s.hit.tag}); a click ${Math.round(Math.hypot(Number(s.args.x) - Number(later.args.x), Number(s.args.y) - Number(later.args.y)))}px away worked.` }
+    // it aimed at something that is not a control, expecting it to do something: it may look like one
+    if (s.think?.expects && !OPERATE.test(text)) return { cause: "interface", why: `It pressed ${s.hit.name ? `“${s.hit.name.slice(0, 40)}”` : `a ${s.hit.tag}`}, which is not a control, expecting it to do something: it may look like one.` }
   }
   if (OPERATE.test(text)) return { cause: "agent", why: "The agent's own notes say it had trouble hitting the spot." }
   if (s.tool === "click" && s.hit?.interactive && !s.changed) return { cause: "interface", why: `It pressed ${s.hit.name ? `“${s.hit.name}”` : `a ${s.hit.tag}`}, a real control, and nothing visible happened.` }
@@ -120,7 +124,8 @@ export function hesitations(a: AgentRun): Hesitation[] {
 
 export type Misread = { agent: string; step: number; url: string; expected: string; saw: string; cause: Cause; why: string }
 
-const SURPRISE = /\b(still|instead|not what|didn'?t|did not|doesn'?t|does not|isn'?t|is not|nothing|no change|unchanged|hmm|wait|actually|wrong|unexpected\w*|surpris\w*|seems? (that )?(not|nothing)|failed|disabled|greyed|grayed)\b/
+// words that say an expectation failed (not words that only describe the screen, like "disabled")
+const SURPRISE = /\b(still|instead|not what|didn'?t|did not|unexpected\w*|surpris\w*|hmm|wait|actually|wrong|failed|no change|unchanged|nothing happened|nothing changed)\b/
 
 /** What the agent expected an action to do, and what the next screen showed instead (from its own notes). */
 export function misreads(a: AgentRun): Misread[] {
@@ -161,6 +166,10 @@ const majority = (cs: Cause[]): Cause => {
 export function findings(run: StudyRun): StudyFinding[] {
   const agents = run.agents.filter((a) => a.outcome && a.outcome !== "setup")
   const out: StudyFinding[] = []
+  const name = (id: string) => {
+    const a = run.agents.find((x) => x.id === id)
+    return a ? agentLabel(a) : id
+  }
   // dead ends: two or more agents stopped short on the same page
   const stuck = new Map<string, AgentRun[]>()
   for (const a of agents.filter((x) => x.outcome === "gave-up")) {
@@ -173,7 +182,7 @@ export function findings(run: StudyRun): StudyFinding[] {
         rule: "study/dead-end",
         severity: "issue",
         title: `${list.length} agents could not get past ${url}`,
-        detail: list.map((a) => `${a.id}: ${a.said ?? a.ended}`).join("\n"),
+        detail: list.map((a) => `${agentLabel(a)}: ${a.said ?? a.ended}`).join("\n"),
         url,
         agents: list.map((a) => a.id),
         cause: majority(list.flatMap((a) => hesitations(a).filter((h) => page(h.url) === url).map((h) => h.cause))),
@@ -185,7 +194,7 @@ export function findings(run: StudyRun): StudyFinding[] {
       rule: "study/wrong-outcome",
       severity: "issue",
       title: `${wrong.length} agents thought they were done, but were not`,
-      detail: wrong.map((a) => `${a.id}: “${a.said ?? ""}”. ${a.verify?.detail ?? ""}`).join("\n"),
+      detail: wrong.map((a) => `${agentLabel(a)}: “${a.said ?? ""}”. ${a.verify?.detail ?? ""}`).join("\n"),
       url: page(wrong[0].steps[wrong[0].steps.length - 1]?.url ?? "/"),
       agents: wrong.map((a) => a.id),
       cause: "interface",
@@ -204,7 +213,7 @@ export function findings(run: StudyRun): StudyFinding[] {
       rule: "study/hesitation",
       severity: "warning",
       title: `${ids.length} agents hesitated on ${page(l[0].url)}: ${l[0].target.startsWith("“") ? l[0].target : HESITATION_LABEL[l[0].kind].toLowerCase()}`,
-      detail: l.map((h) => `${h.agent}, step ${h.step}: ${h.detail}`).join("\n"),
+      detail: l.map((h) => `${name(h.agent)}, step ${h.step}: ${h.detail}`).join("\n"),
       url: page(l[0].url),
       agents: ids,
       cause: majority(l.map((h) => h.cause)),
@@ -218,7 +227,7 @@ export function findings(run: StudyRun): StudyFinding[] {
       rule: "study/misread",
       severity: "warning",
       title: `${ids.length} agents expected something else on ${page(l[0].url)}`,
-      detail: l.map((m) => `${m.agent}, step ${m.step}: expected “${m.expected}”. ${m.saw}`).join("\n"),
+      detail: l.map((m) => `${name(m.agent)}, step ${m.step}: expected “${m.expected}”. ${m.saw}`).join("\n"),
       url: page(l[0].url),
       agents: ids,
       cause: majority(l.map((m) => m.cause)),
