@@ -52,6 +52,17 @@ export const PAGE_RULES = [
 /** Rules Fettle's own checks own (rules/a11y.ts › ownedBy): not run, so nothing is found twice. */
 export const OWNED = ["color-contrast", "color-contrast-enhanced", "target-size", "focus-order-semantics", "scrollable-region-focusable"]
 
+/**
+ * Rules whose fix is one attribute (server/autofix/axe-attrs.ts): the finding's value says which, as written in the
+ * markup (aria-pressed="maybe", tabindex="3", id="email"), so Autofix can find it in the code.
+ */
+const ATTR_RULES = new Set(["aria-valid-attr", "aria-valid-attr-value", "aria-allowed-attr", "aria-prohibited-attr", "tabindex", "duplicate-id", "duplicate-id-active", "duplicate-id-aria"])
+function attrOf(rule: string, n: Result["nodes"][number]): string | null {
+  if (rule === "tabindex") return /tabindex="(\d+)"/i.exec(n.html)?.[0].toLowerCase() ?? null
+  if (rule.startsWith("duplicate-id")) return /\bid="[^"]*"/.exec(n.html)?.[0] ?? null
+  return /aria-[\w-]+(?:="[^"]*")?/.exec(n.failureSummary ?? "")?.[0] ?? null
+}
+
 /** axe rules about a missing name: said the way Fettle's own name check says it, so the Name it fix applies. */
 const NAME_RULES = new Set(["button-name", "link-name", "input-button-name", "aria-command-name", "aria-toggle-field-name", "aria-input-field-name"])
 
@@ -113,7 +124,7 @@ export function toFindings(results: Pick<AxeResults, "violations" | "incomplete"
       const f: LiveFinding = {
         what,
         check: named ? "Accessible name" : (rule?.label ?? r.help),
-        value: named ? "missing" : `<${tag}>`,
+        value: named ? "missing" : ATTR_RULES.has(r.id) && attrOf(r.id, n) ? `<${tag}> ${attrOf(r.id, n)}` : `<${tag}>`,
         level: severity === "issue" ? "fail" : "warn",
         rule: `axe/${r.id}`,
         severity,

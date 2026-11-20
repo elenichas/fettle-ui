@@ -12,3 +12,4 @@ export { autofixCss, autofixMarkup, cssControl, cssRules, cssTokenRole } from ".
 export { type FamilyDeviation, alignClasses, alignToFamilies } from "./consistency.ts"
 export { type LintFinding, hueOf, hueToken, lintSwaps } from "./lint-swaps.ts"
 export { restoreButtonVariants } from "./button-variant.ts"
+export { type AxeAttr, fixAxeAttrs } from "./axe-attrs.ts"

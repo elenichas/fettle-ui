@@ -51,9 +51,13 @@ export const ISSUES: IssueType[] = [
   { id: "media", title: "Images and clickable divs", route: "autofix", policies: ["images"], match: (n) => /alt text|clickable div/i.test(t(n)) },
   { id: "fits", title: "Wider than the screen", route: "ai", policies: [], match: (n) => /^Accessibility: Fits the screen /.test(t(n)) },
   { id: "scroll", title: "Scrolling areas", route: "autofix", policies: ["scroll-region"], match: (n) => /scrolls but can't be reached|scrollable/i.test(t(n)) },
+  // axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts)
+  { id: "axe-attrs", title: "Tab order, ids and ARIA attributes", route: "autofix", policies: ["keyboard"], match: (n) => /^axe\/(tabindex|duplicate-id|aria-(valid-attr|valid-attr-value|allowed-attr|prohibited-attr)$)/.test(n.rule ?? "") || /^Accessibility: (Positive tabindex|Duplicate id|Unknown ARIA attribute|Invalid ARIA attribute value|ARIA attribute not allowed here) /.test(t(n)) },
   { id: "names", title: "Controls without a name", route: "name", policies: ["keyboard"], match: (n) => /Accessible name missing/i.test(t(n)) },
   { id: "keyboard", title: "Keyboard and names", route: "ai", policies: ["keyboard"], match: (n) => /Tab stops?|tab stop|Focus |dialog|\bARIA\b|Accessible name|arrow-key|radiogroup|keyboard|focus/i.test(t(n)) },
   { id: "states", title: "Missing states", route: "ai", policies: ["disabled-state"], match: (n) => /disabled|loading|pending|state\b|states\b/i.test(t(n)) },
+  // the rest of what axe-core finds (labels, heading order, lists, controls inside controls) needs judgment
+  { id: "axe", title: "Structure and labels", route: "ai", policies: ["keyboard"], match: (n) => !!n.rule?.startsWith("axe/") },
   { id: "duplicates", title: "Duplicates", route: "consolidate", policies: ["consolidation"], match: (n) => /duplicate|cop(y|ies)|hand-written|written by hand|same props|merge into|surface styles/i.test(t(n)) },
 ]
 

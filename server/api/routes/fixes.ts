@@ -3,7 +3,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { chosen } from "../../../src/project/fixes/policies.ts"
 import { findClaude, loggedAi } from "../../ai.ts"
-import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restoreButtonVariants, restyleByRole, type AutofixConfig } from "../../autofix/index.ts"
+import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, fixAxeAttrs, restoreButtonVariants, restyleByRole, type AutofixConfig } from "../../autofix/index.ts"
 import { type ManualEdit, draftFromSource, draftPath, manualPath, pageParseError, parseError, screenWhere } from "../../drafts.ts"
 import { afterFix, beforeFix, historyOf, moveHistory } from "../../history.ts"
 import { createPageDraft, isPage, pageDraftHash } from "../../page-draft.ts"
@@ -11,6 +11,7 @@ import { root, run, stateDir } from "../../paths.ts"
 import { alignButtonCorners } from "../../autofix/button-corners.ts"
 import { onlyLinesWith, restoreLinesWith } from "../../autofix/only.ts"
 import { nameControl } from "../../autofix/name-control.ts"
+import { axeAttrsFor } from "../../axe-results.ts"
 import { bakeEdits, type EditedElement } from "../../autofix/edit-classes.ts"
 import { buttonCornersFor, deviationsToAlign, lintFor, pageComponent, readPolicies, readScan, smallTargets } from "../../project-files.ts"
 import { autofixPrompt, flowReviewPrompt, pagePrompt } from "../../prompts.ts"
@@ -142,7 +143,10 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
         const four = lintSwaps(three.code, lintFor(p.id, where), policies, tokens.map((t) => t.name), Object.fromEntries(tokens.map((t) => [t.name, t.value])))
         const five = growTargets(four.code, smallTargets(p.id, [body.entry, body.id], four.code), policies)
         const six = alignButtonCorners(five.code, buttonCornersFor(p.id, where), policies)
-        return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes, ...six.changes], left: four.left })
+        const libraryButtons = (JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { libraryButtons?: Array<{ name: string }> }).libraryButtons ?? []
+        const seven = restoreButtonVariants(six.code, libraryButtons.map((b) => b.name))
+        const eight = fixAxeAttrs(seven.code, axeAttrsFor(p.id, [body.entry, body.id]))
+        return send(200, { created: false, dry: true, changes: [...one.changes, ...two.changes, ...three.changes, ...four.changes, ...five.changes, ...six.changes, ...seven.changes, ...eight.changes], left: four.left })
       }
       beforeFix(p.id, body.entry)
       if (created && copied) {
@@ -179,7 +183,9 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       const sixth = !cssInJs ? alignButtonCorners(fifth.code, buttonCornersFor(p.id, where), policies) : { code: fifth.code, changes: [] }
       // then library buttons a caller restyled bare get their variant's fill back (the theme's button styles)
       const seventh = !cssInJs ? restoreButtonVariants(sixth.code, (scanJson.libraryButtons ?? []).map((b) => b.name)) : { code: sixth.code, changes: [] }
-      let result = { code: seventh.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes, ...sixth.changes, ...seventh.changes] }
+      // then what axe-core found that one attribute fixes (a positive tabindex, a duplicate id, a bad ARIA attribute)
+      const eighth = !cssInJs ? fixAxeAttrs(seventh.code, axeAttrsFor(p.id, [body.entry, body.id])) : { code: seventh.code, changes: [] }
+      let result = { code: eighth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes, ...sixth.changes, ...seventh.changes, ...eighth.changes] }
       // some findings only: of everything the rules would change, only the lines that carry one finding's classes
       const asked = (body as unknown as { only?: unknown }).only
       const only = (Array.isArray(asked) ? (asked as unknown[]) : []).map((x) => (Array.isArray(x) ? x.filter((c): c is string => typeof c === "string" && !!c) : [])).filter((x) => x.length)
