@@ -37,6 +37,10 @@ export const ISSUES: IssueType[] = [
   // one of the theme's button styles (src/preview/button-style.ts): a library button restyled bare gets its variant
   // back by rule; a hand-written one that matches no variant is changed to the nearest by hand, or settled
   { id: "button-style", title: "The theme's button styles", route: "autofix", policies: ["theme-alignment"], byHand: true, match: (n) => /^Accessibility: Button style /.test(t(n)) },
+  // the render check against the theme (src/preview/theme-check.ts): a value a hair off a token is the token typed by
+  // hand (the rules write the token); one further off, or none close, needs a choice
+  { id: "theme-value", title: "Values typed by hand", route: "autofix", policies: ["colour-tokens", "type-size", "shape"], byHand: true, match: (n) => /^Accessibility: Theme value .* is almost /.test(t(n)) },
+  { id: "theme-value-near", title: "Values off the theme", route: "ai", policies: ["theme-alignment", "colour-tokens"], match: (n) => /^Accessibility: Theme value /.test(t(n)) },
   { id: "photo", title: "Text or icons over photos", route: "eye", policies: ["photo-text"], match: (n) => live(n) && overPhoto(n) },
   { id: "contrast", title: "Contrast", route: "autofix", policies: ["text-contrast", "translucent-text", "glass-surface"], byHand: true, match: (n) => /contrast/i.test(t(n)) },
   { id: "target", title: "Touch targets", route: "autofix", policies: ["touch-target"], byHand: true, match: (n) => /target size|touch target|44px|are \d+px, under|\d+px tall/i.test(t(n)) },

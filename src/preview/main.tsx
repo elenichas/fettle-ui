@@ -9,6 +9,7 @@ import { loadDraft } from "@/projects/drafts"
 import { hex, inspect, scan, setMinText, toRGBA } from "@/lib/a11y"
 import { withAxe } from "./axe"
 import { buttonStyles, type LibraryButton } from "./button-style"
+import { themeCheck, type ThemeScan } from "./theme-check"
 import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/model/manual"
 import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/model/types"
@@ -136,6 +137,22 @@ function themeButtons(roots: Element[]) {
   return buttonStyles(roots, buttons).map(({ el, ...f }) => ({ ...f, ...ownership(el, { label: f.check }) }))
 }
 
+/** The render check against the theme (src/preview/theme-check.ts), in each of the theme's appearances. */
+function themeValues(roots: Element[]) {
+  const theme = (project?.scan as unknown as { theme?: ThemeScan })?.theme
+  const shown = appliedAttrs
+  const set = (attrs: Record<string, string>) => {
+    for (const [k, v] of Object.entries(attrs)) document.documentElement.setAttribute(k, v)
+  }
+  return themeCheck(roots, theme, {
+    grid: project?.config.autofix?.grid,
+    tailwind: (project?.config.autofix as { styling?: string } | undefined)?.styling === "tailwind",
+    appearances: appearances().map((t) => ({ name: t.name, attrs: t.attrs! })),
+    apply: set,
+    restore: () => set(shown),
+  }).map(({ el, ...f }) => ({ ...f, ...ownership(el, { label: f.check }) }))
+}
+
 /**
  * Responsive check: at this frame's width, does anything scroll sideways or stick out past the screen?
  * (Things inside their own scrolling area, like a carousel, are fine.)
@@ -251,7 +268,7 @@ function audit(delay: number, waited = 0) {
     const ours = await withAxe(checked, screen, (skip) => inEveryAppearance(() => checked.flatMap((el) => scan(el, ownership, skip).findings)), (el) => ownership(el, { label: "" }))
     // a newer check started while this one waited on axe: it reports instead
     if (run !== auditRun) return
-    const findings = [...ours, ...themeButtons(checked), ...(focusName ? themeScope(focusName, roots) : [])]
+    const findings = [...ours, ...themeButtons(checked), ...themeValues(checked), ...(focusName ? themeScope(focusName, roots) : [])]
     const layout = screen ? fitsTheScreen() : []
     const count = (l: string) => findings.filter((f) => f.level === l).length
     const blank = nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body])

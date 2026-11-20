@@ -43,6 +43,10 @@ const LIVE: Array<[RegExp, string]> = [
   [/^Accessible name /, "fettle/name"],
   [/^Font /, "fettle/font"],
   [/^Fits the screen /, "fettle/reflow"],
+  [/^Theme value .* is almost /, "fettle/render-token"],
+  [/^Theme value .* is near /, "fettle/render-near"],
+  [/^Theme value .* does not follow dark mode/, "fettle/render-dark"],
+  [/^Theme value /, "fettle/render-off"],
   [/^Theme /, "fettle/theme-scope"],
   [/^Button style .* renders without its fill/, "fettle/button-restyled"],
   [/^Button style /, "fettle/button-style"],
@@ -154,6 +158,6 @@ export function dropOwned(notes: Note[], live: boolean): Note[] {
  * Which set of checks a saved result was measured with, kept in the result's "shown" (what the frame showed): when the
  * checks change (axe-core joined Fettle's), a result measured before is checked again, and starts over when saved.
  */
-const CHECKS = "#checks-3"
+const CHECKS = "#checks-5"
 export const withChecks = (shown: string) => `${shown}${CHECKS}`
 export const currentChecks = (shown: string | undefined) => !!shown?.endsWith(CHECKS)
