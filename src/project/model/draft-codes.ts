@@ -43,7 +43,7 @@ export function useDraftCodes(project: string): Codes {
 
 /** A line of the code has every one of these classes. */
 export const lineHas = (code: string, classes: string[]) =>
-  code.split("\n").some((line) => {
-    const words = new Set(line.split(/[\s"'`{}()]+/))
-    return classes.every((c) => words.has(c))
-  })
+  code.split("\n").some((line) =>
+    // a whole class, between spaces, quotes or braces: one with brackets in it (shadow-[0_0_rgba(0,0,0,0.1)]) included
+    classes.every((c) => new RegExp(`(?:^|[\\s"'\`{}])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[\\s"'\`{}])`).test(line)),
+  )

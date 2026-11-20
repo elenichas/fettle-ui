@@ -117,7 +117,10 @@ export function DetailPanel(p: Props) {
     void fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), action: "undo" }) }).then(() => {
       p.onDraftsChanged()
       setAutofixReport(null)
-      setAutofixError(`Autofix made it worse (${g.before} → ${r.issues} failing checks), so it was undone. Use AI fix, or change it yourself in the Edit tab.`)
+      // name what fails now that did not before, so the person knows what the rules broke
+      const was = new Set((a11y?.current?.findings ?? []).filter((f) => f.level === "fail").map((f) => `${f.check} on ${f.what}`))
+      const worse = [...new Set(r.findings.filter((f) => f.level === "fail").map((f) => `${f.check} on ${f.what}`).filter((k) => !was.has(k)))]
+      setAutofixError(`Autofix was undone: its result failed ${r.issues} check${r.issues === 1 ? "" : "s"}, ${g.before} before${worse.length ? ` (now failing: ${worse.slice(0, 3).join("; ")}${worse.length > 3 ? `, and ${worse.length - 3} more` : ""})` : ""}. Use AI fix, or change it yourself in the Edit tab.`)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a11y?.draft?.at])
