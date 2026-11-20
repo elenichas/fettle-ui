@@ -3,7 +3,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { chosen } from "../../../src/project/fixes/policies.ts"
 import { findClaude, loggedAi } from "../../ai.ts"
-import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restyleByRole, type AutofixConfig } from "../../autofix/index.ts"
+import { alignToFamilies, growTargets, lintSwaps, autofixCode, autofixCss, autofixCssInJs, autofixMarkup, cssRules, restoreButtonVariants, restyleByRole, type AutofixConfig } from "../../autofix/index.ts"
 import { type ManualEdit, draftFromSource, draftPath, manualPath, pageParseError, parseError, screenWhere } from "../../drafts.ts"
 import { afterFix, beforeFix, historyOf, moveHistory } from "../../history.ts"
 import { createPageDraft, isPage, pageDraftHash } from "../../page-draft.ts"
@@ -149,7 +149,7 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
         fs.mkdirSync(path.dirname(file), { recursive: true })
         fs.writeFileSync(file, copied)
       }
-      const scanJson = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { tokens: Array<{ name: string; value: string }> }
+      const scanJson = JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { tokens: Array<{ name: string; value: string }>; libraryButtons?: Array<{ name: string }> }
       const before = fs.readFileSync(file, "utf8")
       const policies = readPolicies(p.id)
       const cssInJs = cfgFile.autofix.styling === "css-in-js"
@@ -177,7 +177,9 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       const fifth = !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] }
       // then the hand-written buttons the Theme counts as off its button shape: the library button's corners
       const sixth = !cssInJs ? alignButtonCorners(fifth.code, buttonCornersFor(p.id, where), policies) : { code: fifth.code, changes: [] }
-      let result = { code: sixth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes, ...sixth.changes] }
+      // then library buttons a caller restyled bare get their variant's fill back (the theme's button styles)
+      const seventh = !cssInJs ? restoreButtonVariants(sixth.code, (scanJson.libraryButtons ?? []).map((b) => b.name)) : { code: sixth.code, changes: [] }
+      let result = { code: seventh.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes, ...sixth.changes, ...seventh.changes] }
       // some findings only: of everything the rules would change, only the lines that carry one finding's classes
       const asked = (body as unknown as { only?: unknown }).only
       const only = (Array.isArray(asked) ? (asked as unknown[]) : []).map((x) => (Array.isArray(x) ? x.filter((c): c is string => typeof c === "string" && !!c) : [])).filter((x) => x.length)

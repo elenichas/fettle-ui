@@ -46,7 +46,8 @@ export const DESIGN_RULES: FindingRule[] = [
   fettle("review", "Code review note", "ai", BEST),
   // one of the theme's button styles (src/preview/button-style.ts)
   fettle("button-restyled", "Library button restyled", "autofix"),
-  fettle("button-style", "Not one of the theme's button styles", "hand"),
+  // (a hand-written button the Theme already counts as off the library's corners is that finding, not a second one)
+  fettle("button-style", "Not one of the theme's button styles", "hand", THEME, "fettle/theme-button-corners"),
   // the live render check against the theme (src/preview/theme-check.ts)
   fettle("render-token", "Value typed by hand: the theme has it", "autofix"),
   fettle("render-near", "Value near a theme value", "ai"),

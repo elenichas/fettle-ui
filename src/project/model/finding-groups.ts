@@ -44,6 +44,8 @@ const LIVE: Array<[RegExp, string]> = [
   [/^Font /, "fettle/font"],
   [/^Fits the screen /, "fettle/reflow"],
   [/^Theme /, "fettle/theme-scope"],
+  [/^Button style .* renders without its fill/, "fettle/button-restyled"],
+  [/^Button style /, "fettle/button-style"],
   // results saved before the button fill check was replaced by the theme's button styles
   [/^Button fill /, "fettle/button-style"],
 ]
@@ -76,7 +78,8 @@ export function ruleIdOf(n: Note): string {
   if (c?.startsWith("theme-")) return `fettle/${c}`
   if (n.text.startsWith("Accessibility: ")) {
     const t = n.text.slice(15)
-    return LIVE.find(([re]) => re.test(t))?.[1] ?? "fettle/review"
+    // a live check this registry does not name (saved by an older version): accessibility, as live checks were
+    return LIVE.find(([re]) => re.test(t))?.[1] ?? "fettle/live"
   }
   return SCAN.find(([re]) => re.test(n.text))?.[1] ?? "fettle/review"
 }
@@ -86,7 +89,7 @@ export const ruleOf = (n: Note): FindingRule | undefined => ruleById(ruleIdOf(n)
 /** The note's group, or "info" for a note that is not a finding. */
 export function groupOf(n: Note): FindingGroup | "info" {
   if (n.level === "info") return "info"
-  return ruleOf(n)?.group ?? "design"
+  return ruleOf(n)?.group ?? (n.text.startsWith("Accessibility: ") ? "a11y" : "design")
 }
 
 /**
@@ -151,6 +154,6 @@ export function dropOwned(notes: Note[], live: boolean): Note[] {
  * Which set of checks a saved result was measured with, kept in the result's "shown" (what the frame showed): when the
  * checks change (axe-core joined Fettle's), a result measured before is checked again, and starts over when saved.
  */
-const CHECKS = "#checks-2"
+const CHECKS = "#checks-3"
 export const withChecks = (shown: string) => `${shown}${CHECKS}`
 export const currentChecks = (shown: string | undefined) => !!shown?.endsWith(CHECKS)

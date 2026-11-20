@@ -5,7 +5,7 @@
  * - 2.5.8 / 2.5.5  target size (AA 24×24, AAA 44×44 CSS px)
  * - 4.1.2          interactive elements have an accessible name
  * - 2.1.1          interactive elements are keyboard focusable
- * Plus a readability hint for text under 12px.
+ * Plus the minimum text size (12px unless the project sets another: config.autofix.minText), best practice.
  * Disabled / inactive controls are exempt from contrast, as WCAG allows.
  */
 
@@ -249,8 +249,8 @@ function visuallyHidden(el: Element) {
 }
 
 /**
- * The project's minimum text size, a product rule (Aspra's PRODUCT.md asks for 12px). WCAG sets no minimum, so a
- * project without product rules gets no font-size warnings (0).
+ * The project's minimum text size: 12px unless the project sets another (config.autofix.minText; 0 turns it off).
+ * WCAG sets no minimum: it is accessibility best practice.
  */
 let minText = 12
 export const setMinText = (px: number) => void (minText = px)
@@ -351,8 +351,6 @@ export function inspect(target: Element): Report {
               : "Under 24px but passes AA via the spacing exception (no other target within a 24px circle)"
             : "AA ✗: under 24px and too close to another target (WCAG 2.5.8)",
     })
-    const fill = buttonFill(interactive, disabled)
-    if (fill) checks.push(fill)
     const focusable = interactive.tabIndex >= 0 || interactive.matches("input, button, a[href], select, textarea")
     checks.push({
       id: "keyboard",
@@ -368,40 +366,23 @@ export function inspect(target: Element): Report {
   return report
 }
 
-const BUTTON = 'button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]'
 const painted = (cs: CSSStyleDeclaration) => toRGBA(cs.backgroundColor)[3] > 0.05 || (!!cs.backgroundImage && cs.backgroundImage !== "none")
 
 /**
- * A button with no fill of its own shows whatever is behind it: how it reads (and its contrast) depends on where it
- * is placed, and on the canvas, where the app's page colour is cleared, it looks empty. Something to look at, not a
- * WCAG failure. A button filled by what it holds (a photo, a filled inner box over most of it) counts as filled.
- * Links, tabs, switches and the like are not buttons here.
+ * Whether a control has a fill: a background of its own, or filled by what it holds (a photo, a filled inner box over
+ * most of it). Used by the theme's button styles (src/preview/button-style.ts).
  */
-function buttonFill(el: HTMLElement, disabled = false): Check | null {
-  if (!el.matches(BUTTON) || el.matches('[role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="link"]')) return null
-  const cs = getComputedStyle(el)
-  if (painted(cs)) return { id: "fill", label: "Button fill", value: "filled", level: "pass", note: "Has a background of its own" }
+export function filled(el: HTMLElement): boolean {
+  if (painted(getComputedStyle(el))) return true
   const r = el.getBoundingClientRect()
   const area = r.width * r.height
   if (area > 0)
     for (const d of el.querySelectorAll<HTMLElement>("*")) {
       const b = d.getBoundingClientRect()
       if (b.width * b.height < area * 0.6) continue
-      if (/^(IMG|PICTURE|VIDEO|CANVAS)$/.test(d.tagName) || painted(getComputedStyle(d))) return { id: "fill", label: "Button fill", value: "filled", level: "pass", note: "Filled by what it holds" }
+      if (/^(IMG|PICTURE|VIDEO|CANVAS)$/.test(d.tagName) || painted(getComputedStyle(d))) return true
     }
-  const border = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none" ? toRGBA(cs.borderTopColor) : null
-  let edge = ""
-  if (border && border[3] > 0) {
-    const { bg } = effectiveBackground(el)
-    edge = ` · its outline is ${contrast(over(border, bg), bg).toFixed(2)}:1 against what is behind it here (3:1 to be seen, WCAG 1.4.11)`
-  }
-  return {
-    id: "fill",
-    label: "Button fill",
-    value: border && border[3] > 0 ? "outline only" : "none",
-    level: disabled ? "info" : "warn",
-    note: `No background of its own: it shows whatever is behind it, so how it reads depends on where it is placed${edge}. Give it a fill, or settle it if it is meant to be bare.`,
-  }
+  return false
 }
 
 /** Quick scan of a whole frame: counts failing checks. */

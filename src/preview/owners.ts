@@ -137,3 +137,14 @@ export function ownership(el: Element, check: { label: string }): Ownership {
   }
   return { owner: a.loc, scope: "component" }
 }
+
+/**
+ * The library component that drew `el` and the props its caller gave it (variant, className), or null when `el` is
+ * not a library component's own markup.
+ */
+export function libraryAuthor(el: Element): { name: string; props: Record<string, unknown>; caller?: Located } | null {
+  if (page()) return null
+  const a = authorOf(fiberOf(el))
+  if (!a?.loc.library) return null
+  return { name: a.loc.name, props: a.fiber.memoizedProps ?? {}, caller: authorOf(a.fiber)?.loc }
+}

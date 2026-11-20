@@ -6,7 +6,7 @@ import type { Entry, Note } from "./types"
 import type { FrameA11y } from "../frames/project-frame"
 import type { DecisionRecord } from "./decisions"
 import type { FindingSeverity } from "./finding"
-import { dropOwned } from "./finding-groups"
+import { dropOwned, groupOf } from "./finding-groups"
 
 /* ───────────────────────── fix types ───────────────────────── */
 
@@ -34,6 +34,9 @@ export function kindOf(n: Note): FindingKind {
   const t = n.text.toLowerCase()
   // off the app's theme (scripts/theme.mjs), whatever its words mention (a hand-written button's corners)
   if (n.check?.startsWith("theme-")) return "tokens"
+  // a design rule measured on the render (the theme's button styles, values off the theme) is about the theme, not
+  // accessibility, though it is said like the live checks ("Accessibility: …"): the Audit counts it as consistency
+  if (n.text.startsWith("Accessibility: ") && groupOf(n) === "design") return "tokens"
   if (/fits the screen|too wide|scrolls sideways|fixed width|responsive/.test(t)) return "layout"
   if (/contrast|touch target|target size|44px|focus|keyboard|arrow-key|arrow key|tab stop|\blabel|alt text|\baria\b|role=|radiogroup|radio group|tab list|clickable div|screen reader|announced|12px minimum|accessib|^accessibility: font/.test(t)) return "a11y"
   if (/duplicate|same props|merge|written by hand|hand-written|repeat|copy in|copies|two versions|surface styles/.test(t)) return "duplicate"

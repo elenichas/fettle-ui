@@ -8,6 +8,7 @@ import { draftKey, loadProject, type PreviewModule, type Project } from "@/proje
 import { loadDraft } from "@/projects/drafts"
 import { hex, inspect, scan, setMinText, toRGBA } from "@/lib/a11y"
 import { withAxe } from "./axe"
+import { buttonStyles, type LibraryButton } from "./button-style"
 import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/model/manual"
 import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/model/types"
@@ -129,6 +130,12 @@ function themeScope(name: string, roots: Element[]): Array<{ what: string; check
     : []
 }
 
+/** One of the theme's button styles (src/preview/button-style.ts), with who owns each button. */
+function themeButtons(roots: Element[]) {
+  const buttons = (project?.scan as unknown as { libraryButtons?: LibraryButton[] })?.libraryButtons ?? []
+  return buttonStyles(roots, buttons).map(({ el, ...f }) => ({ ...f, ...ownership(el, { label: f.check }) }))
+}
+
 /**
  * Responsive check: at this frame's width, does anything scroll sideways or stick out past the screen?
  * (Things inside their own scrolling area, like a carousel, are fine.)
@@ -244,7 +251,7 @@ function audit(delay: number, waited = 0) {
     const ours = await withAxe(checked, screen, (skip) => inEveryAppearance(() => checked.flatMap((el) => scan(el, ownership, skip).findings)), (el) => ownership(el, { label: "" }))
     // a newer check started while this one waited on axe: it reports instead
     if (run !== auditRun) return
-    const findings = [...ours, ...(focusName ? themeScope(focusName, roots) : [])]
+    const findings = [...ours, ...themeButtons(checked), ...(focusName ? themeScope(focusName, roots) : [])]
     const layout = screen ? fitsTheScreen() : []
     const count = (l: string) => findings.filter((f) => f.level === l).length
     const blank = nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body])
@@ -657,7 +664,7 @@ async function main() {
   keepDarkPage()
   setKnown(project.scan.components)
   // product rules (minimum text size) apply only to a project that declares its rules
-  setMinText(project.config.rules ? (project.config.autofix?.minText ?? 12) : 0)
+  setMinText(project.config.autofix?.minText ?? 12)
   /** Which component each fix replaces, to report the ones the running app could not take. */
   const replaces: Record<string, string[]> = {}
   for (const key of fixKeys) {
