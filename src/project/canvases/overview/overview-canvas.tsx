@@ -91,7 +91,8 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=changed`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
   const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
-  const review = `${projectPath(manifest.id, "components", "review")}`
+  // hand-written buttons are decided on each screen, in its panel (screen-buttons.tsx)
+  const screens = projectPath(manifest.id, "components")
   const cleanup = applied.find((a) => a.entry === "unused-kit" && !a.retired)
   const [removing, setRemoving] = useState<string | null>(null)
   const outbox = useOutbox(manifest.id)
@@ -189,9 +190,9 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
                       <b className="tabular-nums">{health.byHand}</b> button{health.byHand === 1 ? "" : "s"} written by hand, in {health.groups} group{health.groups === 1 ? "" : "s"} by type.
-                      <span className="text-muted-foreground"> On Review, each is measured against the library, so you decide knowing what replacing it changes.</span>
+                      <span className="text-muted-foreground"> Open a screen: its panel measures each against the library, so you decide knowing what replacing it changes.</span>
                     </span>
-                    {health.groups > 0 && <a href={review} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">Decide on Review <ArrowRight className="size-3.5" /></a>}
+                    {health.groups > 0 && <a href={screens} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">Decide on the screens <ArrowRight className="size-3.5" /></a>}
                   </li>
                 )}
                 {health.duplicates > 0 && (

@@ -5,7 +5,7 @@
  */
 import { useCallback, useMemo, useState } from "react"
 import { Loader2, Play, Sparkles, Undo2, Wand2 } from "lucide-react"
-import type { Project } from "@/projects"
+import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { LogicFinding } from "../flows/flow-logic"
 import type { FixState, FindingActions } from "../flows/logic-panel"
@@ -86,7 +86,8 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
     if (!entry) return
     setBusy(f.id)
     try {
-      await autofix.start({ project: id, entry: entry.id, title: entry.title, where: entry.where, findings: [`${f.title}. ${f.detail}`], instruction: flowContext(project, graph, f), attempt: 1 })
+      // (the draft's key, as every fix names it: a screen's id has a slash in it)
+      await autofix.start({ project: id, entry: draftKey(entry.id), title: entry.title, where: entry.where, findings: [`${f.title}. ${f.detail}`], instruction: flowContext(project, graph, f), attempt: 1 })
       setSaid((s) => ({ ...s, [f.id]: `Claude is writing the fix in ${entry.title}. It is a draft like any other: it shows here and on the Components canvas when it is ready, and goes with Send to repo.` }))
     } catch (e) {
       setSaid((s) => ({ ...s, [f.id]: (e as Error).message }))
