@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client"
 import { draftKey, loadProject, type PreviewModule, type Project } from "@/projects/core"
 import { loadDraft } from "@/projects/drafts"
 import { hex, inspect, scan, setMinText, toRGBA } from "@/lib/a11y"
+import { withAxe } from "./axe"
 import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/model/manual"
 import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/model/types"
@@ -223,22 +224,28 @@ function settling() {
 }
 /** When the app was first rendered: checks before that measure an empty page, and would read as "no failures". */
 let startedAt = 0
+/** Each check's number: one that waited on axe-core while a newer one started does not report. */
+let auditRun = 0
 function audit(delay: number, waited = 0) {
   clearTimeout(auditTimer)
-  auditTimer = setTimeout(() => {
+  const run = ++auditRun
+  auditTimer = setTimeout(async () => {
     if (broken || !startedAt) return
     if (settling() && waited < 4000) return audit(250, waited + 250 + delay)
     pendingSince = 0
     // A component shown in place is checked on its own: the rest of the screen belongs to other entries.
     const roots = focusName ? rootsOf(focusName) : []
     if (focusName && !roots.length) return
-    const findings = [
-      ...inEveryAppearance(() => (roots.length ? roots : [document.body]).flatMap((el) => scan(el, ownership).findings)),
-      ...(focusName ? themeScope(focusName, roots) : []),
-    ]
     // only a frame that stands for a screen (a screen, or a component shown at the app's widths) has a screen to
     // fit; a specimen frame's width is just room for the sample states the canvas lays out side by side
-    const layout = focusName || new URLSearchParams(location.search).get("fixed") !== "1" ? [] : fitsTheScreen()
+    const screen = !focusName && new URLSearchParams(location.search).get("fixed") === "1"
+    const checked = roots.length ? roots : [document.body]
+    // Fettle's checks in every appearance, then axe-core's once (src/preview/axe.ts)
+    const ours = await withAxe(checked, screen, (skip) => inEveryAppearance(() => checked.flatMap((el) => scan(el, ownership, skip).findings)), (el) => ownership(el, { label: "" }))
+    // a newer check started while this one waited on axe: it reports instead
+    if (run !== auditRun) return
+    const findings = [...ours, ...(focusName ? themeScope(focusName, roots) : [])]
+    const layout = screen ? fitsTheScreen() : []
     const count = (l: string) => findings.filter((f) => f.level === l).length
     const blank = nothingVisible(roots.length ? roots : [document.getElementById("root") ?? document.body])
     post({ type: "painted", blank })

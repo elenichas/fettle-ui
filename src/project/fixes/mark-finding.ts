@@ -34,6 +34,15 @@ const named = (el: Element) => !!((el.textContent ?? "").trim() || el.getAttribu
 function elementsFor(doc: Document, note: Note): Element[] {
   if (!doc.body) return []
   const text = note.text
+  // axe-core says which element, as a selector in the frame
+  if (note.target) {
+    try {
+      const hits = [...doc.querySelectorAll(note.target)]
+      if (hits.length) return hits
+    } catch {
+      /* not a selector this document understands: find it by its words below */
+    }
+  }
   // off the theme: the value typed in the code, on a button by its label when the finding names one
   const item = note.check?.startsWith("theme-") ? note.items?.[0] : undefined
   if (item) {

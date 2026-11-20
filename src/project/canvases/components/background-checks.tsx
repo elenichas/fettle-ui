@@ -23,6 +23,7 @@ import { setPending } from "../../shell/pending"
 import { Button } from "@/components/ui/button"
 import { useOnboarding } from "../../shell/onboarding-status"
 import { samplePropsOf } from "../../frames/project-frame"
+import { currentChecks, withChecks } from "../../model/finding-groups"
 
 const AT_ONCE = 4
 const PHONE = { w: 390, h: 844 }
@@ -116,8 +117,8 @@ function RunChecks({ project }: { project: Project }) {
       const saved = await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`).then((r) => (r.ok ? r.json() : { results: {} }), () => ({ results: {} }))
       // what has no result, or one saved before its width was recorded (so the Audit cannot say where it was checked)
       const due = (e: Entry) => {
-        const r = saved.results?.[e.id] as { viewports?: string[]; unseen?: boolean } | undefined
-        return !r || (!r.unseen && !r.viewports?.length)
+        const r = saved.results?.[e.id] as { viewports?: string[]; unseen?: boolean; shown?: string } | undefined
+        return !r || (!r.unseen && !r.viewports?.length) || !currentChecks(r.shown)
       }
       // plain components first; one shown in place replays the app on each of its screens, and a whole screen is the
       // heaviest, so they wait. (Screens count in the Audit's coverage, so they are checked too.)
@@ -151,7 +152,7 @@ function RunChecks({ project }: { project: Project }) {
         // a plain component that showed nothing in time is tried again next time, not saved as a pass
         if (!r && !e.inPlace) return
         // not on any of its screens is a result too (for this commit): it is not looked for again
-        const shown = e.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
+        const shown = withChecks(e.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? "")
         const result = r ? { ...r, shown, theme: project.manifest.themes[0]?.name } : { issues: 0, warnings: 0, findings: [], unseen: true, shown }
         // a check counts once its result is kept: one that could not be saved is retried, not called done
         const ok = await fetch(`/__canvas/results?project=${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry: e.id, result }) }).then((r) => r.ok, () => false)

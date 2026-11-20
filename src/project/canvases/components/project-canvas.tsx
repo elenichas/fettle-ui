@@ -41,6 +41,7 @@ import { storageKey } from "@/lib/storage"
 import { CanvasShell, useSidebarOpen } from "../../shell/chrome"
 import { CHROME_GAP, PANEL_EDGE, PANEL_WIDTH, SIDEBAR_WIDTH } from "../../shell/layout"
 import { Button } from "@/components/ui/button"
+import { withChecks } from "../../model/finding-groups"
 
 /** One empty list of edits: a new [] on every render would read as new edits to the frames, again and again. */
 const NO_EDITS: ManualEdit[] = []
@@ -534,7 +535,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       // comes from the canvas showing another state, not from a merge.
       // a what-if palette (vars only, not the repo's own theme) is not the app: its results are not saved
       if (theme.id !== manifest.themes[0].id && !theme.attrs) return
-      const shown = all.find((e) => e.id === id)?.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? ""
+      const shown = withChecks(all.find((e) => e.id === id)?.inPlace?.screens.map((x) => x.drive.join(">")).join("|") ?? "")
       const result = { ...r.current, shown, theme: theme.name }
       saveTimers.current[id] = setTimeout(
         () =>
