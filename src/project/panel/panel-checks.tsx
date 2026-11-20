@@ -256,6 +256,10 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
         const rulesAct = !!type && type.policies.some((p) => acting.has(p))
         // the rules have nothing to change for it: a small visual change is quicker by hand (Edit) than by AI
         if (route === "autofix" && (blocked || (preview && !rulesAct))) route = type?.byHand ? "edit" : "ai"
+        // text over a photo or a see-through surface, and no scrim the rules can strengthen: a person looks and changes the
+        // colours (darker text, a lighter surface, or a scrim) in the Edit tab, where contrast is checked as they go
+        const byEye = route === "eye" && !rulesAct
+        if (byEye) route = "edit"
         const R = ROUTE[route]
         const go = route === "autofix" ? "autofix" : route === "ai" ? "ai" : route === "edit" ? "manual" : null
         const can = !!go || (route === "eye" && rulesAct) || (route === "name" && !!nameIt)
@@ -280,11 +284,12 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
                       : can && onSuggest?.("autofix")
                 }
                 className={cn("disabled:cursor-default", R.className)}
-                title={route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
+                title={byEye ? BY_EYE : route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
                 {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : route === "edit" ? <PenTool className="size-3" /> : route === "name" ? <Tag className="size-3" /> : null} {route === "ai" ? "AI fix…" : route === "autofix" && list.length > 1 ? `${R.label} all` : R.label}
               </Button>
             </header>
+            {byEye && <p className="text-muted-foreground text-xs">{BY_EYE}</p>}
             {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}
             <NoteList notes={list} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes]) : undefined} />
           </section>
@@ -293,6 +298,9 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
     </div>
   )
 }
+
+/** What a person does about contrast that only they can judge (text over a photo or a see-through surface). */
+const BY_EYE = "Only you can judge this one: the colour behind the text changes across it. Open Edit on it and make the text darker, what is behind it lighter, or add a scrim. Contrast is checked again as you edit; Settle it once it reads well."
 
 /** What the fix took care of, as a card like the kinds above it: each finding, with a way to take that one fix back. */
 function FixedCard({ notes, onRevert }: { notes: Note[]; onRevert?: (classes: string[]) => Promise<void> }) {
