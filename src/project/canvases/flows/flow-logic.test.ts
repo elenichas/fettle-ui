@@ -3,7 +3,7 @@ import type { Project } from "@/projects"
 import { project } from "../../__fixtures__/project"
 import type { Flow } from "./flows"
 import { screenGraph } from "../map/map"
-import { appLogic, depths, flowLogic, mapLogic, screenLogic } from "./flow-logic"
+import { appLogic, depths, flowLogic, labelLogic, mapLogic, screenLogic } from "./flow-logic"
 import type { ScreenControl, ScreenControls } from "../../model/types"
 
 const graph = screenGraph(project)
@@ -107,5 +107,17 @@ describe("flowLogic", () => {
   it("puts the worst first", () => {
     const f = flowLogic(project, graph, { [node("Share").id]: live([btn("Send", { handler: false })]) })
     expect(f.map((x) => x.level)).toEqual(["issue", "warn"])
+  })
+})
+
+describe("labelLogic", () => {
+  it("flags one action named differently on different screens, with the screens and labels to fix", () => {
+    const f = labelLogic(graph, { [node("Home").id]: live([btn("Back")]), [node("Details").id]: live([btn("Go back")]), [node("Share").id]: live([btn("Back"), btn("Close")]) })
+    expect(f).toHaveLength(1)
+    expect(f[0]).toMatchObject({ id: "inconsistent-label:back", check: "inconsistent-label", level: "warn" })
+    expect(f[0].labels).toEqual({ said: ["Back", "Go back", "Back"], nodes: [node("Home").id, node("Details").id, node("Share").id] })
+  })
+  it("is quiet when every screen says the same", () => {
+    expect(labelLogic(graph, { [node("Home").id]: live([btn("Back")]), [node("Details").id]: live([btn("Back"), btn("Close")]) })).toEqual([])
   })
 })

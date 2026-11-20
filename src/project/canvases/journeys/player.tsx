@@ -65,7 +65,7 @@ function useFrame(project: Project, theme: ProjectTheme, fixes: string) {
       },
       press: async (step) => {
         const a = await ask({ type: "play-press", step } as Omit<ToPlay, "id">)
-        return { found: !!a.found, control: a.control, error: a.error, after: a.snapshot }
+        return { found: !!a.found, control: a.control, error: a.error, asked: a.asked, after: a.snapshot }
       },
       confirm: async () => {
         const a = await ask({ type: "play-confirm" })
@@ -148,6 +148,17 @@ export function usePlayer(project: Project, flow: Flow | null, theme: ProjectThe
     restart,
     stop: () => (run.current.token++, setStatus("idle")),
   }
+  // a fix made on the canvas reloads every copy of the app, this one too: what was playing starts again on the fix
+  const restartRef = useRef(restart)
+  restartRef.current = restart
+  const activeRef = useRef(false)
+  activeRef.current = status === "playing"
+  useEffect(() => {
+    const hot = import.meta.hot
+    const on = (d: { project: string }) => d.project === project.manifest.id && activeRef.current && setTimeout(() => restartRef.current(), 1200)
+    hot?.on("canvas:workspace", on)
+    return () => hot?.off("canvas:workspace", on)
+  }, [project.manifest.id])
   // another flow picked: what was playing stops
   useEffect(() => {
     run.current.token++
@@ -218,7 +229,7 @@ export function StepLine({ flow, i, result, current }: { flow: Flow; i: number; 
       {i > 0 && <p className="text-muted-foreground ml-6 text-xs">{s.action ?? "Next"}</p>}
       {result?.presses.map((p, j) => (
         <p key={j} className="ml-6 text-xs">
-          Pressed <span className="font-medium">“{p.step.replace(/^tab:/, "")}”</span> · <span className="text-muted-foreground">{p.change.detail}{p.confirmed ? ", confirmed" : ""}</span>
+          Pressed <span className="font-medium">“{p.step.replace(/^tab:/, "")}”</span> · <span className="text-muted-foreground">{p.asked ? `Asked “${p.asked}”, said yes · ` : ""}{p.change.detail}{p.confirmed && !p.asked ? ", confirmed" : ""}</span>
         </p>
       ))}
       {result?.broken && (

@@ -5,11 +5,11 @@
 import { LOGIC_CHECKS, type LogicCheck } from "../../canvases/flows/flow-logic"
 import type { FindingFixBy, FindingRule } from "../finding"
 
-/** Who can fix each: Autofix for the three with a rule, AI for the ones that need judgment, a person for the rest. */
+/** Who can fix each: Autofix for the three with a rule (a dead end reached by pressing gets a way back), AI for the ones that need judgment, a person for the rest. */
 const FIX_BY: Record<LogicCheck, FindingFixBy> = {
   "no-way-back": "autofix",
   "no-confirm": "autofix",
-  "dead-end": "ai",
+  "dead-end": "autofix",
   inert: "ai",
   "no-submit": "ai",
   "same-name": "ai",
@@ -18,6 +18,7 @@ const FIX_BY: Record<LogicCheck, FindingFixBy> = {
   deep: "ai",
   "broken-exit": "hand",
   "no-counterpart": "ai",
+  "inconsistent-label": "autofix",
 }
 
 export const LOGIC_RULES: FindingRule[] = (Object.keys(LOGIC_CHECKS) as LogicCheck[]).map((check) => ({

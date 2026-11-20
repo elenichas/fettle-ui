@@ -8,7 +8,7 @@ import { drive } from "./drive"
 import type { Snapshot } from "@/project/canvases/journeys/play"
 
 export type ToPlay = { type: "play-snapshot" | "play-confirm"; id: number } | { type: "play-press"; id: number; step: string }
-export type FromPlay = { type: "play-answer"; id: number; found?: boolean; control?: { name: string; rect: { x: number; y: number; w: number; h: number } }; error?: string; snapshot: Snapshot }
+export type FromPlay = { type: "play-answer"; id: number; found?: boolean; /** the app asked window.confirm(…) on the way (answered yes) */ asked?: string; control?: { name: string; rect: { x: number; y: number; w: number; h: number } }; error?: string; snapshot: Snapshot }
 
 const shown = (el: Element) => {
   const r = el.getBoundingClientRect()
@@ -53,20 +53,32 @@ function highlight(el: HTMLElement) {
 
 const CANCEL = /^(cancel|no|keep|not now|close|back|dismiss)\b/i
 
+/**
+ * In a frame the canvas drives (a flow screen, Play), the browser's confirm() is answered yes: nobody is there to
+ * answer it, and the flow goes on past it as a person who said yes would. `seen` is told what was asked.
+ */
+let seen: (question: string) => void = () => {}
+export function autoConfirm() {
+  window.confirm = (q?: string) => (seen(String(q ?? "")), true)
+}
+
 export function installPlay() {
   let errors: string[] = []
+  let asked: string | undefined
+  seen = (q) => (asked = q)
   addEventListener("error", (e) => errors.push(e.message))
   addEventListener("unhandledrejection", (e) => errors.push(String((e.reason as Error)?.message ?? e.reason)))
   const answer = (m: Omit<FromPlay, "type">) => parent.postMessage({ type: "play-answer", ...m, __preview: true }, location.origin)
   const pressNamed = async (id: number, step: string) => {
     errors = []
+    asked = undefined
     let control: FromPlay["control"]
     const r = await drive([step], undefined, (el) => {
       const b = el.getBoundingClientRect()
       control = { name: (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 80), rect: { x: b.left, y: b.top, w: b.width, h: b.height } }
       highlight(el)
     })
-    answer({ id, found: r.ok, control, error: errors[0], snapshot: snapshot() })
+    answer({ id, found: r.ok, control, error: errors[0], asked, snapshot: snapshot() })
   }
   addEventListener("message", (e: MessageEvent<ToPlay>) => {
     if (e.origin !== location.origin || e.source !== parent) return

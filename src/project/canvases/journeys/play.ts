@@ -27,7 +27,7 @@ export type Snapshot = {
 /** The control a press found, and where it was in the frame (to highlight it). */
 type Pressed = { name: string; rect?: { x: number; y: number; w: number; h: number } }
 
-type PressResult = { found: boolean; control?: Pressed; error?: string; after: Snapshot }
+type PressResult = { found: boolean; control?: Pressed; error?: string; /** the app asked the browser's confirm() (answered yes) */ asked?: string; after: Snapshot }
 
 export type PlayFrame = {
   /** Open the app fresh at a preview, pressing these controls first. */
@@ -83,7 +83,7 @@ export function changeOf(before: Snapshot, after: Snapshot): Change {
 }
 
 /** A control the step pressed: what it was, and what it changed. */
-type PressRecord = { step: string; control?: Pressed; change: Change; confirmed?: boolean }
+type PressRecord = { step: string; control?: Pressed; change: Change; confirmed?: boolean; /** what the confirmation asked */ asked?: string }
 
 type Broken = {
   why: "not-found" | "no-change" | "error" | "cannot-open"
@@ -132,7 +132,7 @@ export async function runStep(plan: PlanStep, frame: PlayFrame, last: Snapshot |
     if (r.error) return fail({ why: "error", message: `Pressing “${step}” made the app throw: ${r.error}`, step })
     if (!r.found) return fail({ why: "not-found", message: `There is no “${step.replace(/^tab:/, "")}” to press on this screen. The app changed, or the flow names it differently.`, step })
     const change = changeOf(now!, r.after)
-    const rec: PressRecord = { step, control: r.control, change }
+    const rec: PressRecord = { step, control: r.control, change, ...(r.asked !== undefined ? { confirmed: true, asked: r.asked } : {}) }
     now = r.after
     if (change.kind === "confirm-asked") {
       const c = await frame.confirm()

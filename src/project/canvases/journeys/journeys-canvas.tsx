@@ -21,6 +21,7 @@ import { fitBoxes, layout, type Box, type Layout } from "../map/map-layout"
 import { flowLens, rowEdgeOf, rowLayout, stepLabel } from "./lens"
 import { PlayerFrame, usePlayer } from "./player"
 import { FlowPanel } from "./flow-panel"
+import { Ghosts, useJourneyFixes } from "./journey-fix-ui"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "../flows/checks-switch"
 import { ZoomWidget } from "../../shell/zoom-widget"
 import { type CanvasId } from "../../shell/canvas-switch"
@@ -30,7 +31,7 @@ import { useAudit } from "../audit/audit-data"
 import { nodePriorities } from "../audit/audit"
 import { PriorityChip } from "../audit/audit-canvas"
 import { frameOutline } from "../../frames/project-frame"
-import { LogicChip, LogicMenu, LogicSection, useFlowLogic, type FlowLogic } from "../flows/logic-panel"
+import { LogicChip, LogicMenu, LogicSection, useFlowLogic, type FindingActions, type FlowLogic } from "../flows/logic-panel"
 import type { LogicFinding } from "../flows/flow-logic"
 import type { ScreenControls } from "../../model/types"
 import { storageKey } from "@/lib/storage"
@@ -118,7 +119,11 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   // logic checks: the map's arrows, and what each screen that has run offers the user (a flow screen in a row is
   // the map node it is: one finding per screen, whichever layout checked it)
   const liveControls = useMemo(() => Object.fromEntries(Object.entries(shown).flatMap(([k, st]) => (st.controls ? [[nodeOf(k), st.controls]] : []))) as Record<string, ScreenControls>, [shown, nodeOf])
-  const logic = useFlowLogic(project, graph, liveControls)
+  // journey fixes: made on the canvas (the workspace), drawn as ghosts, cleared by a replay
+  const replayRef = useRef<(nodes: string[]) => void>(() => {})
+  const fixes_ = useJourneyFixes(project, graph, { entries, dialogOf: (n) => !!liveControls[n]?.dialog, replayFlowThrough: (ns) => replayRef.current(ns) })
+  const logic = useFlowLogic(project, graph, liveControls, fixes_.fixState)
+  const actions = fixes_.actionsFor(logic.ai.available)
 
   const area = () => {
     const left = sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0
@@ -135,7 +140,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     [laid, sidebarOpen, selected],
   )
   // timers set before a layout change (a flow picked, the row switched on) fit the layout drawn by then
-  const latest = useRef({ fit, centre: (_: string) => {} })
+  const latest = useRef({ fit, centre: (_: string) => {}, replay: () => {} })
   latest.current.fit = fit
   /** Pan so a screen is in the middle of the free area, keeping the zoom (zooming in first if it is a title card). */
   const centre = useCallback(
@@ -193,6 +198,20 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   /** The step Play stopped at, on its frame. */
   const brokenAt = player.mine.find((r) => !r.ok)?.index
   const brokenKey = brokenAt !== undefined ? stepKey(brokenAt) : undefined
+  // a fix replays a flow through it: the first flow through all its screens, picked and played from the start
+  replayRef.current = (ns: string[]) => {
+    const through = project.flows.find((f) => ns.every((n) => flowLens(graph, f).nodes.has(n)))
+    if (!through) return
+    if (flowId !== through.id) pickFlow(through.id)
+    setTimeout(() => latest.current.replay(), 400)
+  }
+  latest.current.replay = player.controls.restart
+  // a finished play is a replay of the fixes on its path
+  useEffect(() => {
+    if (!flow || !lens || (player.status !== "done" && player.status !== "broken")) return
+    fixes_.recordReplay(flow.id, lens, player.status === "done", player.mine.find((r) => !r.ok)?.index)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.status])
   const select = (id: string) => setSelected(id)
   /** Go to a map node: in a row, to its step in the picked flow when it has one, else back to the map. */
   const go = (id: string) => {
@@ -296,6 +315,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
               </div>
             )
           })}
+          <Ghosts changes={fixes_.changes} laid={laid} keyOf={(n) => (row && flow ? flow.screens.map((s) => screenKey(flow.id, s.id)).find((k) => graph.byScreen[k] === n) : n)} />
           {flow && <PlayerFrame player={player} box={laid.boxes[stepKey(player.at)]} vp={vp} title={flow.screens[player.at]?.title ?? flow.title} />}
         </div>
       </Canvas>
@@ -324,7 +344,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
           )}
           <ToolbarDivider />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
-          <LogicMenu logic={logic} graph={graph} onGo={go} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
+          <LogicMenu logic={logic} graph={graph} onGo={go} actions={actions} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
           {kinds.length > 1 && !row && (
             <Select value={toSelect(kindFilter)} onValueChange={(v) => setKindFilter(fromSelect(v) as ScreenKind | "")}>
               <SelectTrigger variant="ghost" size="sm" aria-label="Show a kind of screen" className="max-w-44 min-w-0 text-sm">
@@ -388,6 +408,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
             screen={selScreen}
             logic={logic}
             logicFindings={logic.byNode[sel.id]}
+            actions={actions}
             state={shown[selected!] ?? shown[sel.id] ?? {}}
             entries={entries}
             uses={uses}
@@ -562,9 +583,10 @@ type PanelProps = {
   settle: (findingText: string, owner?: string) => void
   logic: FlowLogic
   logicFindings?: LogicFinding[]
+  actions?: FindingActions
 }
 
-function NodePanel({ shows, logic, logicFindings, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onClose, settle }: PanelProps) {
+function NodePanel({ shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onClose, settle }: PanelProps) {
   const comp = project.scan.components.find((c) => c.name === node.component)
   const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const incoming = graph.edges.filter((e) => e.to === node.id)
@@ -635,7 +657,7 @@ function NodePanel({ shows, logic, logicFindings, project, graph, node, flow, sc
             <ul className="space-y-2">{outgoing.map((e) => <Step key={e.id} e={e} other={e.to} />)}</ul>
           </section>
         )}
-        {!node.terminal && shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />}
+        {!node.terminal && shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} actions={actions} />}
         {!node.terminal && shows.components && <ScreenChecks state={state} component={node.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
         {!!parts.length && (
           <section>

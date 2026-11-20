@@ -32,7 +32,13 @@ const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")
  * Every logic finding for the project: the code's (map and live screens) and Claude's last review, minus the ones
  * settled (saved with the project). `live` is keyed by Map node id.
  */
-export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<string, ScreenControls>) {
+/**
+ * What a fix made on the canvas says about a finding (Journeys): cleared (its fix replayed clean, so it is not open),
+ * or still open with a note (drafted, waiting for a replay; the replay failed).
+ */
+export type FixState = { state: "cleared" | "drafted" | "failed"; note: string }
+
+export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<string, ScreenControls>, fixState?: (id: string) => FixState | undefined) {
   const id = project.manifest.id
   const code = useMemo(() => flowLogic(project, graph, live), [project, graph, live])
   const [review, setReview] = useState<AiReview | null>(null)
@@ -73,11 +79,13 @@ export function useFlowLogic(project: Project, graph: ScreenGraph, live: Record<
   }, [loaded, id, setSettled])
   const settleOne = useCallback((fid: string, s: Omit<Settled, "at"> | null) => setSettled((all) => settle(all, fid, s, new Date().toISOString())), [setSettled])
   const all = useMemo(() => [...code, ...aiFindings(review, graph)], [code, review, graph])
-  const open = useMemo(() => all.filter((f) => !settled[f.id]), [all, settled])
+  const open = useMemo(() => all.filter((f) => !settled[f.id] && fixState?.(f.id)?.state !== "cleared"), [all, settled, fixState])
   return {
     findings: open,
     settled: all.filter((f) => settled[f.id]).map((f) => ({ f, s: settled[f.id] })),
     settle: settleOne,
+    /** Fixed on the canvas, and the replay passed: cleared until the fix is sent. */
+    cleared: all.filter((f) => !settled[f.id] && fixState?.(f.id)?.state === "cleared"),
     byNode: useMemo(() => byNode(open), [open]),
     checked: Object.keys(live).length,
     total: graph.nodes.filter((n) => !n.terminal).length,
@@ -164,13 +172,16 @@ function FindingRow({ f, where, onGo, onSettle, settled, onReopen, extra }: { f:
 }
 
 /** In a screen's panel: its logic findings. */
-export function LogicSection({ findings, logic, live }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean }) {
+/** What can be done about a finding besides settling it (Journeys: fix it, by rule or with AI). */
+export type FindingActions = (f: LogicFinding) => React.ReactNode
+
+export function LogicSection({ findings, logic, live, actions }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean; actions?: FindingActions }) {
   return (
     <section>
       <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">Logic · can the user get on and back</h3>
       {findings?.length ? (
         <ul className="-mx-2 space-y-0.5">
-          {findings.map((f) => <FindingRow key={f.id} f={f} onSettle={(reason) => logic.settle(f.id, { reason })} />)}
+          {findings.map((f) => <FindingRow key={f.id} f={f} onSettle={(reason) => logic.settle(f.id, { reason })} extra={actions?.(f)} />)}
         </ul>
       ) : (
         <p className="text-success flex items-center gap-1.5 text-ui font-medium">
@@ -198,7 +209,7 @@ function Fold({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** The toolbar button and its menu: every finding, the optional AI review, and what is checked. */
-export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; graph: ScreenGraph; onGo: (node: string) => void; hint: string }) {
+export function LogicMenu({ logic, graph, onGo, hint, actions }: { logic: FlowLogic; graph: ScreenGraph; onGo: (node: string) => void; hint: string; actions?: FindingActions }) {
   const [open, setOpen] = useState(false)
   const { findings, checked, total, ai } = logic
   const code = findings.filter((f) => f.source !== "ai")
@@ -224,7 +235,7 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
         <div className="flex-1 overflow-y-auto p-1.5">
           {!!code.length && (
             <ul className="space-y-0.5">
-              {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onSettle={(reason) => logic.settle(f.id, { reason })} />)}
+              {code.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} onGo={go(f.node) || undefined} onSettle={(reason) => logic.settle(f.id, { reason })} extra={actions?.(f)} />)}
             </ul>
           )}
           <div className="border-primary/20 bg-primary/5 m-1.5 mt-3 rounded-lg border p-2.5">
@@ -255,6 +266,13 @@ export function LogicMenu({ logic, graph, onGo, hint }: { logic: FlowLogic; grap
               </ul>
             )}
           </div>
+          {!!logic.cleared.length && (
+            <Fold label={`${logic.cleared.length} fixed on the canvas, replay passed`}>
+              <ul className="mt-1 space-y-0.5 opacity-70">
+                {logic.cleared.map((f) => <FindingRow key={f.id} f={f} where={title(f.node)} extra={actions?.(f)} />)}
+              </ul>
+            </Fold>
+          )}
           {!!logic.settled.length && (
             <Fold label={`${logic.settled.length} settled`}>
               <ul className="mt-1 space-y-0.5 opacity-70">
