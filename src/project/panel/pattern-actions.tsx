@@ -32,7 +32,8 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   const runAutofix = async () => {
     for (const x of todo) {
       try {
-        const r = await autofixCodeApi({ project: id, entry: draftKey(x.entry), where: x.where, title: x.entryTitle })
+        // this kind's rules only: Autofix all for one problem fixes that problem, nothing else in the component
+        const r = await autofixCodeApi({ project: id, entry: draftKey(x.entry), where: x.where, title: x.entryTitle, ...(x.fix.policies?.length ? { policies: x.fix.policies } : {}) })
         // a fix counts for this pattern only when a change followed one of its policies: fixing other things in the
         // component is not fixing this
         const pols = new Set(x.fix.policies ?? [])
