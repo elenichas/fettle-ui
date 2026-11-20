@@ -11,7 +11,7 @@ describe("rule registry", () => {
     expect(new Set(ids).size).toBe(ids.length)
     for (const r of RULES) {
       expect(r.id.startsWith(`${r.source}/`)).toBe(true)
-      expect(["broken", "a11y", "design"]).toContain(r.group)
+      expect(["broken", "a11y", "design", "logic"]).toContain(r.group)
     }
   })
   it("points every owner at a rule it knows", () => {

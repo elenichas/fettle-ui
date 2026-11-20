@@ -27,6 +27,7 @@ Then, for the project canvas:
 3. **Start on the Overview** (where a project opens): setup, where the work stands, what was checked, and the next step. What onboarding sets up for each kind of app: [Onboarding](docs/user-guide/onboarding.md).
 4. **Read the Audit**, fix on the Components canvas, and send fixes to the repo: [From a finding to the repo](docs/user-guide/fixing.md).
    Badges are explained in [Badges](docs/user-guide/badges.md).
+5. **Optional, uses AI: Studies.** Claude agents try the app through its screen and report where they got stuck: [Studies](docs/user-guide/studies.md).
 
 What needs what:
 
@@ -88,6 +89,6 @@ docs/                      the user guide, the theme, and the project canvas ref
 Local state lives outside git: `.canvas/` (history, sends, live results), `.canvas-deps/` (each project's package
 bundle) and `exports/` (agent exports).
 
-More: [Project canvas: Map and Audit](docs/project-canvas.md) · [Onboarding](docs/user-guide/onboarding.md) · [Fixing](docs/user-guide/fixing.md) · [Badges](docs/user-guide/badges.md)
+More: [Project canvas: Map and Audit](docs/project-canvas.md) · [Onboarding](docs/user-guide/onboarding.md) · [Fixing](docs/user-guide/fixing.md) · [Badges](docs/user-guide/badges.md) · [Studies](docs/user-guide/studies.md)
 
 Licence: MIT.

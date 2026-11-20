@@ -23,7 +23,7 @@ import type { FindingFixBy } from "../../model/finding"
 
 const FIX_LABEL: Record<FindingFixBy, string> = { autofix: "Autofix, no AI", ai: "AI fix", hand: "Fixed by hand", none: "Nothing to fix" }
 /** Who fixes a check's findings, from the rule registry. */
-const fixByOf = (check: string) => RULES.find((r) => r.id === `fettle/${check}`)?.fixBy
+const fixByOf = (check: string) => RULES.find((r) => r.id === `fettle/journey-${check}`)?.fixBy
 
 /** Where "Fine as it is" was kept, in this browser only, before Settled (moved into the project once). */
 const SET_ASIDE = (project: string) => storageKey(project, "logic-set-aside")

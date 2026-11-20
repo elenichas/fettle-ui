@@ -52,7 +52,7 @@ function countOf(p: Project, c: CanvasId) {
 function count(p: Project, c: CanvasId) {
   if (c === "journeys") return screenGraph(p).nodes.filter((n) => !n.terminal).length
   // the audit's count needs the live checks: shown on the canvas itself
-  if (c === "audit" || c === "overview") return null
+  if (c === "audit" || c === "overview" || c === "studies") return null
   // the same pages the Components canvas shows (with what is new from main and the button groups), so the numbers agree
   return componentPages(p, []).reduce((n, pg) => n + pg.sections.reduce((m, s) => m + s.entries.length, 0), 0)
 }

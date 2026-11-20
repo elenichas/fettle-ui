@@ -2,7 +2,7 @@
  * The canvas's addresses:
  *   /                                    → the first project
  *   /p/<project>                         → its Components canvas
- *   /p/<project>/<canvas>                → overview | components | audit | journeys
+ *   /p/<project>/<canvas>                → overview | components | audit | journeys | studies
  *   /p/<project>/components/<page>       → a page of the Components canvas
  * What is selected stays in the query (?e= component, ?s= screen, ?f= flow, ?i= Audit issue, and the Audit's
  * filters), so a link opens the same view.
@@ -10,7 +10,7 @@
  * User flows and the Map are one canvas now, Journeys: their old addresses (/flows, /map, and ?c=flows or ?c=map)
  * open it. A /flows link opens its flow laid out in a row, as User flows showed it.
  */
-const CANVAS_IDS = ["overview", "components", "audit", "journeys"] as const
+const CANVAS_IDS = ["overview", "components", "audit", "journeys", "studies"] as const
 export type CanvasRoute = (typeof CANVAS_IDS)[number]
 /** Canvases that became Journeys. */
 const OLD: Record<string, { row: boolean }> = { flows: { row: true }, map: { row: false } }

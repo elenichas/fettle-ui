@@ -28,7 +28,8 @@ const FIX_BY: Record<LogicCheck, FindingFixBy> = {
 }
 
 export const LOGIC_RULES: FindingRule[] = (Object.keys(LOGIC_CHECKS) as LogicCheck[]).map((check) => ({
-  id: `fettle/${check}`,
+  // journey checks have their own ids: a component can have a rule of the same name (missing-states)
+  id: `fettle/journey-${check}`,
   group: "logic",
   source: "fettle",
   label: LOGIC_CHECKS[check].label,
