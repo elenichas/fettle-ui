@@ -3,8 +3,10 @@ import { chosen, type PolicyChoices } from "../../../src/project/fixes/policies.
 import { BARE_HSL, type RGB, contrast, distance, parseColour, resolveToken } from "../colour.ts"
 import type { AutofixConfig } from "../types.ts"
 
-export function palette(tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig, choices: PolicyChoices) {
+export function palette(tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig, choices: PolicyChoices, allow?: ReadonlySet<string>) {
   const pol = (id: string) => chosen(choices, id)
+  // Autofix on one finding: only the rules of its policies act (a change under no policy waits for Autofix all)
+  const on = (policy?: string) => !allow || (!!policy && allow.has(policy))
   // every token that is a solid colour, however the theme writes it (hex, hsl, oklch…, or var(--another))
   const raw = new Map(tokens.map((t) => [t.name, t.value]))
   const resolved = new Map(tokens.map((t) => [t.name, resolveToken(t.name, raw)]))
@@ -46,6 +48,6 @@ export function palette(tokens: Array<{ name: string; value: string }>, cfg: Aut
   // exactly halfway between two steps: the larger, as for type
   const snapRadius = (px: number) => (cfg.radius.length ? [...cfg.radius].sort((x, y) => x - y).reduce((a, b) => (Math.abs(b - px) <= Math.abs(a - px) ? b : a)) : px)
   const snapGrid = (px: number) => Math.max(cfg.grid, Math.round(px / cfg.grid) * cfg.grid)
-  return { pol, colours, TEXT, SURFACE, BORDER, nearest, cssVar, worst, textOn, snapType, snapRadius, snapGrid, cfg }
+  return { pol, on, colours, TEXT, SURFACE, BORDER, nearest, cssVar, worst, textOn, snapType, snapRadius, snapGrid, cfg }
 }
 export type Palette = ReturnType<typeof palette>

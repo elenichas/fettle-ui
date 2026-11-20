@@ -15,12 +15,17 @@ import type { Element, Frame } from "./element.ts"
 import { palette } from "./palette.ts"
 import { rovingGroups } from "../roving.ts"
 
-export function autofixCode(code: string, tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig, choices: PolicyChoices = {}): { code: string; changes: Change[] } {
-  const t = palette(tokens, cfg, choices)
+/**
+ * `allow`: the policies one finding is about. Only their rules act (a change under no policy waits for Autofix all),
+ * so Autofix on one finding fixes that finding and nothing else.
+ */
+export function autofixCode(code: string, tokens: Array<{ name: string; value: string }>, cfg: AutofixConfig, choices: PolicyChoices = {}, allow?: ReadonlySet<string>): { code: string; changes: Change[] } {
+  // (each rule asks the palette whether its policy is on: t.on)
+  const t = palette(tokens, cfg, choices, allow)
   const changes: Change[] = []
   const note = (rule: string, detail: string, policy?: string) => void changes.push({ rule, detail, policy })
   /* policy "keyboard": a radio group or tab list is one Tab stop, the arrow keys move inside (the common shape only) */
-  if (t.pol("keyboard") === "aria-patterns") {
+  if (t.pol("keyboard") === "aria-patterns" && (!allow || allow.has("keyboard"))) {
     const roving = rovingGroups(code)
     code = roving.code
     for (const g of roving.changes) note("Accessibility", `${g.kind} “${g.group}” → one Tab stop, arrow keys move the choice`, "keyboard")

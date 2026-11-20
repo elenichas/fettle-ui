@@ -21,7 +21,7 @@ export const autofix = {
 }
 
 /** Autofix: rule-based code fixes on the draft (created from the source if needed). No AI. */
-export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string; /** one finding alone: the classes it is about */ only?: string[][]; /** a name for the one control that has none: only that is written */ name?: string }) =>
+export const autofixCodeApi = (body: { project: string; entry: string; where?: string; title: string; /** one finding alone: the classes it is about */ only?: string[][]; /** one finding alone: only the rules of these policies run */ policies?: string[]; /** a name for the one control that has none: only that is written */ name?: string }) =>
   call<{ created: boolean; changes: Array<{ rule: string; detail: string; policy?: string }>; left?: string[] }>("POST", "/__canvas/autofix-code", body)
 
 /**

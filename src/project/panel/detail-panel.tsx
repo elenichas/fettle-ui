@@ -120,7 +120,7 @@ export function DetailPanel(p: Props) {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a11y?.draft?.at])
-  const runAutofix = async (only?: string[][]) => {
+  const runAutofix = async (only?: string[][], policies?: string[]) => {
     setAutofixBusy(true)
     setAutofixError(null)
     p.setShowOriginal(false)
@@ -128,7 +128,7 @@ export function DetailPanel(p: Props) {
     const started = Date.now()
     const before = (p.hasCode ? a11y?.draft?.issues : a11y?.current?.issues) ?? 0
     try {
-      const report = await autofixCodeApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, ...(only?.length ? { only } : {}) })
+      const report = await autofixCodeApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, ...(only?.length ? { only } : {}), ...(policies?.length ? { policies } : {}) })
       await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - started))))
       setAutofixReport(report)
       if (report.changes.length) guard.current = { before, at: started }
@@ -410,10 +410,10 @@ export function DetailPanel(p: Props) {
               const e = name && name !== (p.routing.self ?? entry.inPlace?.component ?? entry.title) ? p.routing.entries[name] : undefined
               return e ? { name: name!, reach: scopeOf(project, e)?.short ?? "a shared component", open: () => p.routing.openEntry(e.id) } : null
             }}
-            onSuggest={(t, only, select) => {
+            onSuggest={(t, only, select, policies) => {
               // Autofix is instant, rule-based and can be undone: it runs here, and what it fixed moves to Fixed in
               // this list. AI fix opens its own tab, to say what Claude should do.
-              if (t === "autofix") return void runAutofix(only)
+              if (t === "autofix") return void runAutofix(only, policies)
               // a small visual change: the Edit tab, to make it by hand
               if (t === "manual") return setWantPick(select ?? null), setPanelTab("edit")
               p.setTab(t)

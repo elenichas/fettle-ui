@@ -170,21 +170,26 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
         live(server).ws.send({ type: "custom", event: "canvas:history", data: { project: p.id, entry: body.entry } })
         return send(200, { created, changes: named.changes })
       }
-      const first = cssInJs ? autofixCssInJs(before, scanJson.tokens, p.id) : autofixCode(before, scanJson.tokens, cfgFile.autofix, policies)
+      // one finding: only the rules of its policies run (the rest of what Autofix could do waits for "Autofix all")
+      const askedPolicies = (body as unknown as { policies?: unknown }).policies
+      const allow = Array.isArray(askedPolicies) ? new Set(askedPolicies.filter((x): x is string => typeof x === "string")) : undefined
+      // a step whose changes are all under other policies is not taken
+      const only1 = <T extends { code: string; changes: Array<{ policy?: string }> }>(from: string, r: T): T => (!allow || r.changes.some((c) => c.policy && allow.has(c.policy)) ? r : { ...r, code: from, changes: [] })
+      const first = cssInJs ? only1(before, autofixCssInJs(before, scanJson.tokens, p.id)) : autofixCode(before, scanJson.tokens, cfgFile.autofix, policies, allow)
       // then, if the theme-alignment policy says so, give inline-styled elements the app's styling for their role
-      const second = !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] }
+      const second = only1(first.code, !cssInJs && cfgFile.autofix.recipes && chosen(policies, "theme-alignment") === "inline-only" ? restyleByRole(first.code, cfgFile.autofix.recipes, p.id) : { code: first.code, changes: [] })
       // then the consistency policy: class lists that differ from their family, aligned with the majority
-      const third = !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] }
+      const third = only1(second.code, !cssInJs ? alignToFamilies(second.code, deviationsToAlign(p.id, policies)) : { code: second.code, changes: [] })
       // then the design-system linter's own replacements (same value always; nearest step under a "snap" policy)
-      const fourth = !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name), Object.fromEntries(scanJson.tokens.map((t) => [t.name, t.value]))) : { code: third.code, changes: [], left: [] as string[] }
+      const fourth = only1(third.code, !cssInJs ? lintSwaps(third.code, lintFor(p.id, where), policies, scanJson.tokens.map((t) => t.name), Object.fromEntries(scanJson.tokens.map((t) => [t.name, t.value]))) : { code: third.code, changes: [], left: [] as string[] })
       // then the controls the live check measured as too small to tap
-      const fifth = !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] }
+      const fifth = only1(fourth.code, !cssInJs ? growTargets(fourth.code, smallTargets(p.id, [body.entry, body.id], fourth.code), policies) : { code: fourth.code, changes: [] })
       // then the hand-written buttons the Theme counts as off its button shape: the library button's corners
-      const sixth = !cssInJs ? alignButtonCorners(fifth.code, buttonCornersFor(p.id, where), policies) : { code: fifth.code, changes: [] }
+      const sixth = only1(fifth.code, !cssInJs ? alignButtonCorners(fifth.code, buttonCornersFor(p.id, where), policies) : { code: fifth.code, changes: [] })
       // then library buttons a caller restyled bare get their variant's fill back (the theme's button styles)
-      const seventh = !cssInJs ? restoreButtonVariants(sixth.code, (scanJson.libraryButtons ?? []).map((b) => b.name)) : { code: sixth.code, changes: [] }
+      const seventh = only1(sixth.code, !cssInJs ? restoreButtonVariants(sixth.code, (scanJson.libraryButtons ?? []).map((b) => b.name)) : { code: sixth.code, changes: [] })
       // then what axe-core found that one attribute fixes (a positive tabindex, a duplicate id, a bad ARIA attribute)
-      const eighth = !cssInJs ? fixAxeAttrs(seventh.code, axeAttrsFor(p.id, [body.entry, body.id])) : { code: seventh.code, changes: [] }
+      const eighth = only1(seventh.code, !cssInJs ? fixAxeAttrs(seventh.code, axeAttrsFor(p.id, [body.entry, body.id])) : { code: seventh.code, changes: [] })
       let result = { code: eighth.code, changes: [...first.changes, ...second.changes, ...third.changes, ...fourth.changes, ...fifth.changes, ...sixth.changes, ...seventh.changes, ...eighth.changes] }
       // some findings only: of everything the rules would change, only the lines that carry one finding's classes
       const asked = (body as unknown as { only?: unknown }).only
@@ -193,7 +198,7 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
         const kept = onlyLinesWith(before, result.code, only)
         if (!kept) {
           if (created) fs.rmSync(file)
-          return send(422, { error: "The rules cannot change this on its own: the fix moves other lines too. Run Autofix from Actions instead: it fixes everything the rules can." })
+          return send(422, { error: "The rules cannot change this on its own: the fix moves other lines too. Use Autofix all, at the top of Checks: it fixes everything the rules can on this component." })
         }
         result = { code: kept, changes: result.changes.filter((c) => only.some((classes) => classes.every((t) => c.detail.includes(t)))) }
       }

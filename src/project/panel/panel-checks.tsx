@@ -267,7 +267,7 @@ export type AutofixPreview = { changes: Array<{ rule: string; detail: string; po
  * Findings grouped by issue type, each with the one route it takes. An Autofix route is only offered when the dry run
  * shows the rules would change something for it; otherwise the honest route is AI fix.
  */
-function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
+function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[]) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
   const acting = new Set((preview?.changes ?? []).map((c) => c.policy).filter(Boolean))
   const entryId = useContext(EntryCtx)
   const nameIt = useContext(NameCtx)
@@ -308,18 +308,19 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
                     ? // Edit starts on what the finding is about (the first of them, when there are several)
                       onSuggest?.("manual", undefined, entryId ? list.map((n) => selectorFor(entryId, n)).find(Boolean) : null)
                     : go
-                      ? onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined)
-                      : can && onSuggest?.("autofix")
+                      ? // this kind's findings only: their classes where each has some, and only the rules of its policies
+                        onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, go === "autofix" ? type?.policies : undefined)
+                      : can && onSuggest?.("autofix", undefined, undefined, type?.policies)
                 }
                 className={cn("disabled:cursor-default", R.className)}
                 title={byEye ? BY_EYE : route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
               >
-                {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : route === "edit" ? <PenTool className="size-3" /> : route === "name" ? <Tag className="size-3" /> : null} {route === "ai" ? "AI fix…" : route === "autofix" && list.length > 1 ? `${R.label} all` : R.label}
+                {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : route === "edit" ? <PenTool className="size-3" /> : route === "name" ? <Tag className="size-3" /> : null} {route === "ai" ? "AI fix…" : route === "autofix" && list.length > 1 ? `${R.label} these ${list.length}` : R.label}
               </Button>
             </header>
             {byEye && <p className="text-muted-foreground text-xs">{BY_EYE}</p>}
             {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}
-            <NoteList notes={list} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes]) : undefined} />
+            <NoteList notes={list} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes], undefined, type?.policies) : undefined} />
           </section>
         )
       })}
@@ -421,7 +422,7 @@ export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: 
   )
 }
 
-function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null) => void; /** take one fix back */ onRevert?: (classes: string[]) => Promise<void>; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
+function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, settled, reviewClosed, preview }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[]) => void; /** take one fix back */ onRevert?: (classes: string[]) => Promise<void>; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
   // (the Theme's list follows the fixes made on components and screens)
   useDraftCodes(project.manifest.id)
   const check = useFixCheck(project, entry, fixed, a11y?.draft?.at)
@@ -496,8 +497,19 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
   }
 
 
+  // Autofix all: everything the rules can change on this component, every kind at once (a finding's own Autofix
+  // changes that finding only)
+  const all = preview?.changes.length ?? 0
   return (
     <div className="space-y-5">
+      {!autofixBlocked(entry) && all > 1 && (
+        <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
+          <span className="text-muted-foreground min-w-0 flex-1">The rules can make {all} changes here. Each finding&apos;s Autofix changes that finding only.</span>
+          <Button variant="ghost" size="xs" onClick={() => onSuggest("autofix")} className={ROUTE.autofix.className} title={`Autofix everything the rules can on ${entry.title}: ${all} changes, every kind at once. No AI. Each can be reverted.`}>
+            <Wand2 className="size-3" /> Autofix all
+          </Button>
+        </div>
+      )}
       <section>{body}</section>
       <Settled entry={entry} settle={settle} map={settled} />
     </div>

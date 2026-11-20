@@ -7,6 +7,19 @@ const cfg: AutofixConfig = { text: ["foreground", "muted-foreground"], surface: 
 const raw = (cls: string, tokens: string) => ({ file: "a.tsx", line: 1, column: 1, rule: "no-raw-colors", message: `"${cls}" uses the raw Tailwind palette. Nearest theme tokens: ${tokens}. Use one of those, or declare --color-<name> in app/globals.css for a new color.` })
 
 describe("Autofix rules", () => {
+  it("on one finding, makes only the changes of that finding's policies", () => {
+    const code = `<div><img src={a} /><button disabled={busy} className="h-11 px-4">Go</button></div>`
+    const all = autofixCode(code, [], cfg)
+    expect(all.changes.map((c) => c.policy)).toEqual(["images", "disabled-state"])
+    const one = autofixCode(code, [], cfg, {}, new Set(["images"]))
+    expect(one.changes.map((c) => c.policy)).toEqual(["images"])
+    expect(one.code).toContain(`alt=""`)
+    expect(one.code).not.toContain("disabled:")
+    // and the other way round: the image is left as it was
+    const other = autofixCode(code, [], cfg, {}, new Set(["disabled-state"]))
+    expect(other.code).not.toContain("alt=")
+    expect(other.code).toContain("disabled:")
+  })
   it("adds classes inside a cn() call, on its own line when the call is written over several", () => {
     const one = autofixCode(`<button disabled={off} className={cn("h-11 px-4", className)}>Go</button>`, [], cfg).code
     expect(one).toContain(`className={cn("h-11 px-4", className, "disabled:`)
