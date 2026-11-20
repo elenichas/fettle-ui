@@ -98,7 +98,7 @@ export function withEverything(project: Project, pages: Page[]): Page[] {
       title: `App shell · ${shells.length} part${shells.length === 1 ? "" : "s"}`,
       where: shells.join(", "),
       confidence: "not-rendered",
-      findings: [{ level: "info", text: `${shells.join(", ")} hold${shells.length === 1 ? "s" : ""} whole screens: the screens are shown on the Screens page and on User flows.` }],
+      findings: [{ level: "info", text: `${shells.join(", ")} hold${shells.length === 1 ? "s" : ""} whole screens: the screens are shown on the Screens page and on Journeys.` }],
     })
   if (flowScreens.length)
     notDrawn.push({
@@ -106,7 +106,7 @@ export function withEverything(project: Project, pages: Page[]): Page[] {
       title: `Flow screens · ${flowScreens.length}`,
       where: flowScreens.join(", "),
       confidence: "not-rendered",
-      findings: [{ level: "info", text: `${flowScreens.join(", ")} ${flowScreens.length === 1 ? "is a screen" : "are screens"} of the user flows: each is shown as the app draws it, on User flows, reached by the flow's steps.` }],
+      findings: [{ level: "info", text: `${flowScreens.join(", ")} ${flowScreens.length === 1 ? "is a screen" : "are screens"} of the user flows: each is shown as the app draws it, on Journeys, reached by the flow's steps.` }],
     })
   const kit = (project.scan as { unusedKit?: { dir: string; files: number } }).unusedKit
   if (kit?.files)

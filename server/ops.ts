@@ -22,12 +22,15 @@ import fs from "node:fs"
 import path from "node:path"
 import { addClassTo, tagEnd } from "./autofix/index.ts"
 import type { MergeVariantOp } from "./merge.ts"
+import { applyTextEdit } from "./autofix/journeys.ts"
 
 export type Op =
   | { op: "replace-button"; file: string; line: number; component: string; props: Record<string, string>; /** the library file the component is in */ from: string }
   | { op: "remove"; path: string }
   | { op: "swap-classes"; file: string; swaps: Array<{ from: string; to: string }>; line?: number; add?: boolean }
   | { op: "add-token"; file: string; name: string; value: string }
+  /** some lines of a file, as they are now and as they will be: a journey fix (server/autofix/journeys.ts) */
+  | { op: "edit-text"; file: string; find: string; replace: string }
   /** two values of a component's prop become one (server/merge.ts; written by its own path, not applyOps) */
   | MergeVariantOp
 
@@ -220,6 +223,14 @@ export function applyOps(ops: Op[], repoDir: string, aliasRoot?: string): string
     fs.writeFileSync(abs, addToken(fs.readFileSync(abs, "utf8"), o.name, o.value))
     done.push(`Added --${o.name} (${o.value}) to the theme in ${o.file}`)
   }
+  // journey fixes: lines changed in the order they were made
+  const texts = ops.filter((x): x is Extract<Op, { op: "edit-text" }> => x.op === "edit-text")
+  for (const o of texts) {
+    const abs = inside(repoDir, o.file)
+    if (!abs || !fs.existsSync(abs)) throw new Error(`${o.file} is not in the repo.`)
+    fs.writeFileSync(abs, applyTextEdit(fs.readFileSync(abs, "utf8"), o))
+  }
+  if (texts.length) done.push(`Changed the way through the app in ${[...new Set(texts.map((t) => t.file))].join(", ")}`)
   for (const o of ops.filter((x): x is Extract<Op, { op: "remove" }> => x.op === "remove")) {
     const abs = inside(repoDir, o.path)
     if (!abs || !fs.existsSync(abs)) throw new Error(`${o.path} is not in the repo.`)

@@ -1,0 +1,138 @@
+# Journeys
+
+Every screen of the app and every way between them, on one canvas. You can follow one flow, play it on the live
+app, fix what gets in the user's way, and record new flows by clicking through. Journeys replaces the User flows and
+Map canvases: their old links (`/flows`, `/map`, `?c=flows`, `?c=map`) open it, and a User flows link opens its flow
+in a row. It needs traced flows (`src/projects/<id>/flows.ts`).
+
+## The map
+
+Every flow merged into one graph.
+
+- **A screen is shown once**, whichever flows pass through it. Two flow screens are the same screen when they start
+  from the same preview with the same presses, or show the same component under the same title. Set `mapId` on a
+  flow screen to merge two screens anyway, or to keep them apart.
+- **Arrows** are what the user does on one screen to reach the next, with the state change in the code behind it.
+  A red dashed arrow cites code that is no longer in the repo: trace that flow again.
+- **Kinds**: page, sheet, modal, drawer, menu, toast, form state, validation error, empty state, confirmation. The
+  kind is guessed from the state change (`setXOpen(true)`, names with Modal or Menu, `config.navigation.also`); a
+  dashed chip is a guess. Set `kind` on the flow screen when the guess is wrong. The toolbar filters by kind.
+- **Dashed end screens** are places a flow leads that the canvas cannot show (an exit with no `toScreen`).
+- **Coverage**: "N of M transitions traced" counts the state changes the scanner found (one per call and file;
+  those inside a `*Provider` are left out) that some flow cites. Its list gives each gap with file and line and the
+  screen that holds it. *Copy as flow* copies a flow to paste into `flows.ts`; fill in its TODOs. Or record one (below).
+- **Select a screen** to see its flows (*Follow* picks one), the steps in and out, its checks, and the components it
+  is built from (*Open component*).
+- **Keys**: `F` (or Shift+1) fits the map, `C` centres the selected screen, `+` and `-` zoom, Esc deselects.
+- Screens are title cards below 15% zoom, and load four at a time as they come into view.
+- **Priorities** (flag button): each screen shows the highest priority of the open issues it shows, and how many.
+
+## Follow a flow
+
+Pick a flow in the toolbar (or *Follow* in a screen's panel). Its path lights up, its steps are numbered on the
+screens, and the rest fades. A screen the flow comes back to shows both numbers. The flow's panel opens: its goal,
+Play, every step, its friction and its findings. *Every flow* in the same menu goes back to the whole map.
+
+**Lay out in a row** straightens the picked flow into a row, one screen per step, the way User flows showed it, so
+you can read it in order and compare steps. The toolbar, the panel and the Checks switch are the same in both
+layouts. A screen moved by hand stays where you put it in each layout.
+
+## Play
+
+**Play**, in the flow's panel, presses through the flow on one live copy of the app, a step at a time, the view
+following each screen. *Pause*, *Step* (one step, then wait), *Restart* and the speed (0.5×, 1×, 2×) control it. No AI.
+
+At each step the panel says what was pressed (the control is ringed in the app) and what it changed: a new screen,
+a dialog, a message, or something on screen. A confirmation the app asks for is answered yes, and said.
+
+**When a step breaks, Play stops there.** The step is marked red, on the screen (*Play stopped here*) and in the
+panel, with what happened and the code line the flow cites for it:
+
+- the control the flow names is not there (the app changed, or the flow names it differently);
+- pressing it changed nothing;
+- the app threw an error.
+
+The pressing is `src/project/canvases/journeys/play.ts`: pure and tested, so the same plan can later replay flows
+headlessly on a pull request.
+
+## Checks on the journey
+
+Whether the user can get where they want, and back, and how easily. This is about the journey, not how screens look
+(the Components canvas and the Audit cover that). **Logic** in the toolbar lists the findings, with *On <screen>* to
+go to each one. **Checks** in the toolbar has two toggles, *Components* and *Logic*: turn on either, both or neither.
+*Components* shows each screen's accessibility chip; *Logic* shows its logic chip. The selected screen's panel shows
+the same sections (both when neither is on). Logic findings are on screens and journeys, never on a component's
+badges. The code lives in `src/project/canvases/flows/flow-logic.ts` and `experience.ts` (pure, tested); the live
+screens report through `src/preview/controls.ts`.
+
+Found by code, with no AI:
+
+| Check | From | What it finds | Fix |
+|---|---|---|---|
+| No way back | live screen | A sheet, modal or drawer with no Close, Cancel, Done or Back control (an issue). A page reached by pressing with no Back, Home or navigation bar (a warning). An arrow on the map back towards the start counts as a way back. | Autofix |
+| Dead end | live screen | Nothing to press and nothing to fill in. | Autofix (a way back), when reached by pressing |
+| Does nothing | live screen | A button with no handler on it or around it (React apps only). Real links, submit buttons in a form and labels count as handled. | AI |
+| Can't submit | live screen | Fields, but no Save, Continue or submit button and no form that sends on Enter. Search fields are left out. | AI |
+| Same name, different place | live screen | Two links with the same name that go to different places. | AI |
+| Inconsistent labels | live screens | The same action named differently on different screens: Back on one, Go back on another. | Autofix |
+| One action, two places | map | The same action on a screen leads to different screens in different flows. | AI |
+| No confirmation | map | Delete, remove, discard, sign out and the like go straight to a page, with no modal, sheet or confirmation step. | Autofix |
+| Overlay on overlay | map | A sheet or modal opened on top of another. | AI |
+| Buried deep | map | More than 5 presses to reach a screen, not counting a wizard's Continue and Next. | AI |
+| Exit to nowhere | map | An exit's `toScreen` names a flow screen that does not exist. | By hand, in `flows.ts` |
+| No way to undo | live screens | An action whose counterpart is on none of the screens checked: Sign in but no Sign out, Add but no Remove. | AI |
+| Missing states | the step's code | A step whose code fetches or submits, with no loading, empty or error state in it. (Not the component's own missing-state note: that is a design finding on the component.) | AI |
+| No feedback | Play | A press that changed nothing the user can see: no new screen, no dialog, no message. | AI |
+| Inconsistent steps | the flow | A wizard's main button says different things on different steps (Continue, then Next). | Autofix |
+| No progress | live screens | Three or more form steps in a flow, and none shows a step or progress indicator. | AI |
+| Unreached screens | the app's routes | A page of the app no flow reaches. Record a flow to it. | By hand |
+| Friction | the flow | Presses and fields to fill, compared across flows: a flow more than twice the usual, and at least four more, is a warning. The flow's panel shows its friction either way. | AI |
+
+Live checks run on each screen once it has loaded. The menu says how many have been checked: zoom in or move around
+to check more.
+
+**Settle** sets a finding aside, with a reason: *Intentional*, *Not real* or *Filed*. It is saved with the project
+(`src/projects/<id>/review/logic-settled.json`), so everyone sees it, and it is listed under *Settled* in the menu,
+where *Open again* brings it back. What *Fine as it is* kept in a browser before is moved in once, as intentional.
+
+**Review with AI** (optional, in the same menu): Claude reads each flow's goal, what every checked screen offers,
+and what code already found. It suggests up to 8 missing steps or actions, such as a review before paying or a way to
+edit or undo. It may read the repo but changes nothing. Its suggestions are labelled *AI*, are saved in
+`.canvas/flow-review/<project>.json`, and the call appears in the AI activity log. Without Claude Code installed, the
+code checks work as before.
+
+## Fix a journey
+
+Journey findings are fixed the way component findings are: Autofix first, AI for what needs judgment.
+
+- **Autofix** (no AI), on the finding:
+  - *No way back*: a page gets a Back control, the app's own Button going back with its router. A library Dialog,
+    Sheet or Drawer gets its own Close (DialogClose, SheetClose, DrawerClose).
+  - *No confirmation*: the control asks first. With the library's AlertDialog when the app has one, or the browser's
+    confirm otherwise, which leaves the control's own handler as written.
+  - *Inconsistent labels* and *inconsistent steps*: every screen says the label most of them use (a tie goes to the
+    plainest: Back, Close, Continue). The flows' presses are renamed to match, and back again on Undo.
+
+  When the rule cannot make the change safely (an overlay the app drew by hand, a control written twice, a link with
+  no handler), it says why, and the finding offers the AI fix instead.
+- **Fix with AI**, for the rest: Claude gets every flow through the screen, in order, with the presses and the code
+  each step cites. It writes a draft of the screen's component, like any AI fix.
+
+A fix shows on the canvas at once: the screens render with it, and the map shows it as a **ghost change**, dashed
+in magenta: a new arrow (a way back), a new step (a confirmation) or a new label. Then **the flow through it replays
+by itself**. The finding clears when the replay passes; if it stops, the finding says at which step. *Replay* plays
+it again, *Undo* takes the fix back. The fix waits in **Send to repo** with the other changes made on the canvas, and
+goes to the repo with them.
+
+## Record a flow
+
+**Record a flow from here**, in a screen's panel, opens that screen live. Click through it as a user would: each
+press is a step, named the way a flow presses it, and titled after the screen it led to (or *After “Press”*). *Start
+again* reloads it. *Save as a flow* writes it into `src/projects/<id>/flows.ts` under *Flows recorded on the canvas*,
+and it plays and is checked like the others. No AI: it closes the gaps the traced flows leave.
+
+## Copy as Mermaid
+
+**Mermaid** in the toolbar copies the picked flow, in order, or with no flow picked, the whole map, as a Mermaid
+diagram to paste into docs or a pull request. Overlays are rounded, places off the canvas are dashed circles, and
+arrows that cite code no longer in the repo are dotted.

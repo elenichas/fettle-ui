@@ -12,10 +12,23 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Plugin, ViteDevServer } from "vite"
 import { addToken, swapClasses, type Op } from "./ops.ts"
+import { applyTextEdit } from "./autofix/journeys.ts"
 import { stateDir } from "./paths.ts"
 
 type Project = { id: string; abs: string }
-export type WorkspaceChange = { id: string; title: string; at: string; /** what it fixes (a theme check), when it is one */ check?: string; ops: Op[]; files: string[]; swapped: number }
+/**
+ * A journey fix (Journeys canvas): the finding it fixes, and the ghost change the canvas draws for it until it is sent:
+ * a new arrow (a way back), a new step (a confirmation) or a new label. `renames`: control labels it changed, which the
+ * flows' presses follow (src/projects/<id>/flows.ts).
+ */
+export type JourneyMark = {
+  finding: string
+  rule: "no-way-back" | "no-confirm" | "inconsistent-label"
+  node?: string
+  ghost: { kind: "arrow" | "step"; from: string; to: string; label: string } | { kind: "label"; nodes: string[]; from: string[]; to: string }
+  renames?: Array<{ from: string; to: string }>
+}
+export type WorkspaceChange = { id: string; title: string; at: string; /** what it fixes (a theme check), when it is one */ check?: string; ops: Op[]; files: string[]; swapped: number; journey?: JourneyMark }
 export type Workspace = { changes: WorkspaceChange[]; files: string[] }
 
 const dirOf = (id: string) => path.join(stateDir, "workspace", id)
@@ -62,6 +75,16 @@ export function rebuild(p: Project, changes: WorkspaceChange[]): WorkspaceChange
         // already there (main has it now): nothing to add
       }
     }
+    // a journey fix: its lines, in order, on top of everything before it
+    for (const o of c.ops.filter((x): x is Extract<Op, { op: "edit-text" }> => x.op === "edit-text")) {
+      if (!fs.existsSync(path.join(p.abs, o.file)) || path.relative(p.abs, path.join(p.abs, o.file)).startsWith("..")) continue
+      try {
+        text.set(o.file, applyTextEdit(read(o.file), o))
+        files.add(o.file)
+      } catch {
+        // main changed those lines since the fix: it is left out
+      }
+    }
     if (swapped || files.size) out.push({ ...c, files: [...files].sort(), swapped })
   }
   for (const [rel, t] of text) {
@@ -94,16 +117,37 @@ function overlay(projects: Project[], file: string): string | null {
   return null
 }
 
+/** A file as the canvas renders it now: the workspace's copy when a change made one, else the repo's. */
+export function currentText(p: Project, rel: string): string {
+  const copy = path.join(dirOf(p.id), rel)
+  return fs.readFileSync(fs.existsSync(copy) ? copy : path.join(p.abs, rel), "utf8")
+}
+
+/** Told when changes are undone (a journey fix's renames go back in the flows). */
+const undone: Array<(p: Project, gone: WorkspaceChange[]) => void> = []
+export const onUndo = (f: (p: Project, gone: WorkspaceChange[]) => void) => void undone.push(f)
+
+let server: ViteDevServer | undefined
+/** after a change: the files it touched load again, Tailwind looks at them again, and open canvases reload */
+function refresh(p: Project, files: string[]) {
+  if (!server) return
+  for (const rel of files) for (const m of server.moduleGraph.getModulesByFile(path.join(p.abs, rel)) ?? []) server.moduleGraph.invalidateModule(m)
+  for (const m of server.moduleGraph.idToModuleMap.values()) if (m.file?.endsWith(`/src/projects/${p.id}/theme.css`) || m.file?.endsWith(`/src/projects/${p.id}/preview.css`)) server.moduleGraph.invalidateModule(m)
+  // the preview frames render the repo: they load again (src/preview/main.tsx); the canvas itself only re-reads the workspace
+  server.ws.send({ type: "custom", event: "canvas:workspace", data: { project: p.id } })
+}
+
+/** A change made by the server (a journey fix), on top of the ones before; one for the same check replaces it. */
+export function addChange(p: Project, body: { title: string; check?: string; ops: Op[]; journey?: JourneyMark }): Workspace {
+  const before = readWorkspace(p.id)
+  const kept = before.changes.filter((c) => !body.check || c.check !== body.check)
+  const change: WorkspaceChange = { id: `${Date.now().toString(36)}`, title: body.title, at: new Date().toISOString(), check: body.check, ops: body.ops, files: [], swapped: 0, journey: body.journey }
+  const after = rebuild(p, [...kept, change])
+  refresh(p, [...new Set([...before.files, ...after.flatMap((c) => c.files)])])
+  return readWorkspace(p.id)
+}
+
 export function canvasWorkspace(projects: Project[]): Plugin {
-  let server: ViteDevServer | undefined
-  // after a change: the files it touched load again, Tailwind looks at them again, and open canvases reload
-  const refresh = (p: Project, files: string[]) => {
-    if (!server) return
-    for (const rel of files) for (const m of server.moduleGraph.getModulesByFile(path.join(p.abs, rel)) ?? []) server.moduleGraph.invalidateModule(m)
-    for (const m of server.moduleGraph.idToModuleMap.values()) if (m.file?.endsWith(`/src/projects/${p.id}/theme.css`) || m.file?.endsWith(`/src/projects/${p.id}/preview.css`)) server.moduleGraph.invalidateModule(m)
-    // the preview frames render the repo: they load again (src/preview/main.tsx); the canvas itself only re-reads the workspace
-    server.ws.send({ type: "custom", event: "canvas:workspace", data: { project: p.id } })
-  }
   return {
     name: "canvas-workspace",
     enforce: "pre",
@@ -140,6 +184,8 @@ export function canvasWorkspace(projects: Project[]): Plugin {
             // undo one change (?change=<id>), or all of them
             const which = url.searchParams.get("change")
             const before = readWorkspace(p.id)
+            const gone = before.changes.filter((c) => !which || c.id === which)
+            for (const f of undone) f(p, gone)
             rebuild(p, which ? before.changes.filter((c) => c.id !== which) : [])
             refresh(p, before.files)
             return send(200, readWorkspace(p.id))

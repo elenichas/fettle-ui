@@ -1,20 +1,33 @@
 /**
- * The Map canvas: every flow merged into one graph. A screen several flows pass through is shown once; arrows are
- * what the user does to move between screens, with the state change in the repo behind each. The toolbar says how
- * much of the app's navigation the flows cover, and lists the gaps.
+ * The Journeys canvas: User flows and the Map, as one. The base view is the map: every flow merged into one graph, a
+ * screen several flows pass through shown once, arrows what the user does to move between screens, with the state
+ * change in the repo behind each. Pick a flow (the toolbar, or a screen's panel) and its path lights up, its steps
+ * are numbered and the rest fades: that is the flow lens. "Lay out in a row" straightens the picked flow into a row,
+ * one screen per step, to read it in order and compare steps. The toolbar says how much of the app's navigation the
+ * flows cover, and lists the gaps. One toolbar, one panel and one Checks switch for both layouts.
  */
-import { setUrlParams } from "../../shell/url-state"
+import { setUrlParams, urlParam } from "../../shell/url-state"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowUpRight, Check, ClipboardCopy, FileCode2, Flag, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
+import { ArrowUpRight, Check, Circle, ClipboardCopy, Eye, FileCode2, Flag, GalleryHorizontal, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, labelScaleCss, useViewStore, useViewValue, zoomAt, type View, type ViewStore } from "@/canvas/canvas"
 import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import { VIEWPORTS, type Entry, type Page, type Viewport } from "../../model/types"
-import { builtFrom, entriesByComponent, type ScreenKind } from "../flows/flows"
-import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type MapNode, type ScreenGraph } from "./map"
-import { fitBoxes, layout, type Box } from "./map-layout"
+import { builtFrom, entriesByComponent, screenKey, viaState, type Flow, type FlowScreen, type ScreenKind } from "../flows/flows"
+import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type MapNode, type ScreenGraph } from "../map/map"
+import { fitBoxes, layout, type Box, type Layout } from "../map/map-layout"
+import { flowLens, rowEdgeOf, rowLayout, stepLabel } from "./lens"
+import { PlayerFrame, usePlayer } from "./player"
+import { FlowPanel } from "./flow-panel"
+import { Ghosts, useJourneyFixes } from "./journey-fix-ui"
+import { experienceLogic, friction } from "../flows/experience"
+import type { StateSignals } from "../flows/state-signals"
+import { useWorkspace } from "../../model/workspace"
+import { FrictionSection } from "./flow-panel"
+import { Recorder } from "./recorder"
+import { flowMermaid, mapMermaid } from "./mermaid"
 import { ChecksSwitch, panelShows, useChecksShown, type ChecksShown } from "../flows/checks-switch"
 import { ZoomWidget } from "../../shell/zoom-widget"
 import { type CanvasId } from "../../shell/canvas-switch"
@@ -24,7 +37,7 @@ import { useAudit } from "../audit/audit-data"
 import { nodePriorities } from "../audit/audit"
 import { PriorityChip } from "../audit/audit-canvas"
 import { frameOutline } from "../../frames/project-frame"
-import { LogicChip, LogicMenu, LogicSection, useFlowLogic, type FlowLogic } from "../flows/logic-panel"
+import { LogicChip, LogicMenu, LogicSection, useFlowLogic, type FindingActions, type FlowLogic } from "../flows/logic-panel"
 import type { LogicFinding } from "../flows/flow-logic"
 import type { ScreenControls } from "../../model/types"
 import { storageKey } from "@/lib/storage"
@@ -48,13 +61,13 @@ type Props = {
   pages: Page[]
   /** A flow screen ("<flow>/<screen>") or a node id to select and centre when the canvas opens. */
   focusScreen?: string
+  /** Open with the flow its screen is in laid out in a row (an old User flows link). */
+  openInRow?: boolean
   openEntry: (id: string, tab?: "checks" | "actions", from?: { key: string; title: string }) => void
-  /** Open a flow screen on the User flows canvas. */
-  openScreen: (key: string) => void
   setCanvas: (c: CanvasId) => void
 }
 
-export function MapCanvas({ project, pages, focusScreen, openEntry: openOnComponents, openScreen, setCanvas }: Props) {
+export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEntry: openOnComponents, setCanvas }: Props) {
   const { manifest } = project
   const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
@@ -69,22 +82,39 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const [vpId, setVpId] = useState<Viewport["id"]>("phone")
   const vp = VIEWPORTS.find((v) => v.id === vpId)!
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
-  const [checks, setChecks] = useChecksShown("map")
+  const [checks, setChecks] = useChecksShown("journeys")
   const showA11y = checks.components
   const [kindFilter, setKindFilter] = useState<ScreenKind | "">("")
   // priorities on screens: each screen's highest open issue (from the audit)
   const [showPriority, setShowPriority] = useState(false)
   const audit = useAudit(project)
   const graph = useMemo(() => screenGraph(project), [project])
-  // screens moved by hand: the layout moves their boxes, so their arrows follow
+  // the flow lens: the picked flow (?f=), and whether it is laid out in a row (?row=1). An old User flows link to a
+  // screen picks its flow and lays it out in a row, as User flows showed it.
+  const focusFlow = focusScreen?.includes("/") ? focusScreen.split("/")[0] : undefined
+  const [flowId, setFlowId] = useState<string | null>(() => urlParam("f") ?? (openInRow ? (focusFlow ?? project.flows[0]?.id ?? null) : null))
+  const flow = project.flows.find((f) => f.id === flowId) ?? null
+  const [rowOn, setRowOn] = useState(() => urlParam("row") === "1" || !!openInRow)
+  const row = rowOn && !!flow
+  const lens = useMemo(() => (flow ? flowLens(graph, flow) : null), [graph, flow])
+  // screens moved by hand: the layout moves their boxes, so their arrows follow (each layout keeps its own)
   const moves = useOffsets(`${manifest.id}:map`)
-  const laid = useMemo(() => layout(graph, { w: vp.w, h: vp.h, gapX: GAP_X, moved: moves.offsets }), [graph, vp.w, vp.h, moves.offsets])
+  const rowMoves = useOffsets(`${manifest.id}:flows`)
+  const mapLaid = useMemo(() => layout(graph, { w: vp.w, h: vp.h, gapX: GAP_X, moved: moves.offsets }), [graph, vp.w, vp.h, moves.offsets])
+  const rowLaid = useMemo(() => (row && flow ? rowLayout(graph, flow, { w: vp.w, h: vp.h, gapX: GAP_X, moved: rowMoves.offsets }) : null), [row, flow, graph, vp.w, vp.h, rowMoves.offsets])
+  const laid: Layout = rowLaid ?? mapLaid
   const priorities = useMemo(() => nodePriorities(audit.issues, graph), [audit.issues, graph])
   const overlapping = useOverlaps(worldRef, laid)
-  const titleOf = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
-  const [selected, setSelected] = useState<string | null>(() => (focusScreen ? (graph.byScreen[focusScreen] ?? (graph.nodes.some((n) => n.id === focusScreen) ? focusScreen : null)) : null))
-  // the selected screen is in the address, so a link (or a reload) opens it again
-  useEffect(() => setUrlParams({ s: selected }), [selected])
+  /** The map node a frame on the canvas is: in a row, frames are flow screens ("<flow>/<screen>"). */
+  const nodeOf = useCallback((k: string) => graph.byScreen[k] ?? k, [graph])
+  const titleOf = (id: string) => graph.nodes.find((n) => n.id === nodeOf(id))?.title ?? id
+  const [selected, setSelected] = useState<string | null>(() => {
+    if (!focusScreen) return null
+    if (openInRow && graph.byScreen[focusScreen]) return focusScreen
+    return graph.byScreen[focusScreen] ?? (graph.nodes.some((n) => n.id === focusScreen) ? focusScreen : null)
+  })
+  // the selected screen, the picked flow and its layout are in the address, so a link (or a reload) opens them again
+  useEffect(() => setUrlParams({ s: selected, f: flowId, row: row ? "1" : null }), [selected, flowId, row])
   const [pinned, setPinned] = useState<Pinned | null>(null)
   const toolbar = useToolbarHeight()
   const { approved, withFixes, setWithFixes, fixes, loaded: fixesLoaded } = useApprovedFixes(project, pages)
@@ -92,9 +122,32 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
   const entries = useMemo(() => entriesByComponent(project, pages), [project, pages])
   const uses = useCallback((name: string) => project.scan.usage.filter((u) => u.name === name).length, [project])
   useEffect(() => setPinned(null), [selected, vpId])
-  // logic checks: the map's arrows, and what each screen that has run offers the user
-  const liveControls = useMemo(() => Object.fromEntries(Object.entries(shown).flatMap(([k, st]) => (st.controls ? [[k, st.controls]] : []))) as Record<string, ScreenControls>, [shown])
-  const logic = useFlowLogic(project, graph, liveControls)
+  // logic checks: the map's arrows, and what each screen that has run offers the user (a flow screen in a row is
+  // the map node it is: one finding per screen, whichever layout checked it)
+  const liveControls = useMemo(() => Object.fromEntries(Object.entries(shown).flatMap(([k, st]) => (st.controls ? [[nodeOf(k), st.controls]] : []))) as Record<string, ScreenControls>, [shown, nodeOf])
+  // Play: one live copy of the app that walks the picked flow, the view following it
+  const stepKey = useCallback((i: number) => (flow ? (row ? screenKey(flow.id, flow.screens[i]?.id) : graph.byScreen[screenKey(flow.id, flow.screens[i]?.id)]) : ""), [flow, row, graph])
+  const lineOf = useCallback((via: { file: string; call: string }) => project.scan.navigation.find((n) => n.file === via.file.replace(/:\d+$/, "") && n.call === via.call)?.line, [project])
+  const follow = useCallback((i: number) => {
+    setSelected(null)
+    setTimeout(() => latest.current.centre(stepKey(i)), 30)
+  }, [stepKey])
+  const player = usePlayer(project, flow, theme, fixes, follow, lineOf)
+  // the experience checks: the screens' code (read by the server), what Play saw, the live screens
+  const [signals, setSignals] = useState<Record<string, StateSignals>>({})
+  const ws = useWorkspace(manifest.id)
+  useEffect(() => {
+    const files = [...new Set(graph.nodes.map((n) => project.scan.components.find((c) => c.name === n.component)?.file).filter((f): f is string => !!f))]
+    if (!files.length) return
+    fetch(`/__canvas/journey-code?project=${encodeURIComponent(manifest.id)}&files=${encodeURIComponent(files.join(","))}`).then((r) => r.json()).then(setSignals, () => {})
+  }, [graph, project, manifest.id, ws])
+  const experience = useMemo(() => experienceLogic(project, graph, liveControls, { signals, played: player.results }), [project, graph, liveControls, signals, player.results])
+  const frictions = useMemo(() => friction(project, graph, liveControls), [project, graph, liveControls])
+  // journey fixes: made on the canvas (the workspace), drawn as ghosts, cleared by a replay
+  const replayRef = useRef<(nodes: string[]) => void>(() => {})
+  const fixes_ = useJourneyFixes(project, graph, { entries, dialogOf: (n) => !!liveControls[n]?.dialog, replayFlowThrough: (ns) => replayRef.current(ns) })
+  const logic = useFlowLogic(project, graph, liveControls, fixes_.fixState, experience)
+  const actions = fixes_.actionsFor(logic.ai.available)
 
   const area = () => {
     const left = sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0
@@ -110,6 +163,9 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [laid, sidebarOpen, selected],
   )
+  // timers set before a layout change (a flow picked, the row switched on) fit the layout drawn by then
+  const latest = useRef({ fit, centre: (_: string) => {}, replay: () => {} })
+  latest.current.fit = fit
   /** Pan so a screen is in the middle of the free area, keeping the zoom (zooming in first if it is a title card). */
   const centre = useCallback(
     (id: string) => {
@@ -124,6 +180,7 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [laid, sidebarOpen, selected],
   )
+  latest.current.centre = centre
   // Open on the whole map (or on the screen another canvas asked for).
   useEffect(() => {
     // the whole map of a big app is unreadable (a tenth of its size): start on the first row, readable; F fits it all
@@ -136,10 +193,10 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
       const v = fitBoxes([HEADER, ...row], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })
       if (v) setViewState(v.z < 0.25 ? { ...fitBoxes([HEADER, ...row.slice(0, 4)], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })! } : v)
     }
-    const t = setTimeout(() => (selected && focusScreen ? centre(selected) : first()), 60)
+    const t = setTimeout(() => (selected && focusScreen ? centre(selected) : row ? fit() : first()), 60)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vpId])
+  }, [vpId, row])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName) || e.metaKey || e.ctrlKey || e.altKey) return
@@ -154,83 +211,161 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
     return () => window.removeEventListener("keydown", onKey)
   }, [fit, centre, selected, setView])
 
+  /** The step Play stopped at, on its frame. */
+  const brokenAt = player.mine.find((r) => !r.ok)?.index
+  const brokenKey = brokenAt !== undefined ? stepKey(brokenAt) : undefined
+  // a fix replays a flow through it: the first flow through all its screens, picked and played from the start
+  replayRef.current = (ns: string[]) => {
+    const through = project.flows.find((f) => ns.every((n) => flowLens(graph, f).nodes.has(n)))
+    if (!through) return
+    if (flowId !== through.id) pickFlow(through.id)
+    setTimeout(() => latest.current.replay(), 400)
+  }
+  latest.current.replay = player.controls.restart
+  // a finished play is a replay of the fixes on its path
+  useEffect(() => {
+    if (!flow || !lens || (player.status !== "done" && player.status !== "broken")) return
+    fixes_.recordReplay(flow.id, lens, player.status === "done", player.mine.find((r) => !r.ok)?.index)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.status])
+  /** Recording a flow from a screen. */
+  const [recording, setRecording] = useState<MapNode | null>(null)
   const select = (id: string) => setSelected(id)
-  const go = (id: string) => (setSelected(id), setTimeout(() => centre(id), 30))
-  const sel = selected ? graph.nodes.find((n) => n.id === selected) : undefined
+  /** Go to a map node: in a row, to its step in the picked flow when it has one, else back to the map. */
+  const go = (id: string) => {
+    const inRow = row && flow ? flow.screens.map((s) => screenKey(flow.id, s.id)).find((k) => graph.byScreen[k] === id) : undefined
+    if (row && !inRow) setRowOn(false)
+    const k = inRow ?? id
+    setSelected(k)
+    setTimeout(() => latest.current.centre(k), 60)
+  }
+  /** Pick a flow for the lens (null: every flow), and show its whole path. */
+  const pickFlow = (id: string | null) => {
+    setFlowId(id)
+    setSelected(null)
+    const f = project.flows.find((x) => x.id === id)
+    if (!f) return
+    const ids = row ? f.screens.map((s) => screenKey(f.id, s.id)) : [...flowLens(graph, f).nodes]
+    setTimeout(() => latest.current.fit(ids), 60)
+  }
+  const sel = selected ? graph.nodes.find((n) => n.id === nodeOf(selected)) : undefined
+  /** The flow screen selected, in a row. */
+  const selScreen = row && flow && selected ? flow.screens.find((s) => screenKey(flow.id, s.id) === selected) : undefined
   const open = (name: string) => entries[name] && openEntry(entries[name].id)
   const openEntry = (id: string, tab?: "checks" | "actions") => {
     const at = sel?.at[0]
-    openOnComponents(id, tab, at ? { key: `${at.flow}/${at.screen}`, title: sel!.title } : undefined)
+    openOnComponents(id, tab, at ? { key: selScreen && flow ? screenKey(flow.id, selScreen.id) : `${at.flow}/${at.screen}`, title: sel!.title } : undefined)
   }
   // the screen under the pointer (or the selected one): its ways in and out stand out, the rest fade
   const [hovered, setHovered] = useState<string | null>(null)
-  const focusId = hovered ?? selected
+  // (under the flow lens, the flow is what stands out)
+  const focusId = lens || row ? null : (hovered ?? selected)
   const near = useMemo(() => new Set(focusId ? [focusId, ...graph.edges.flatMap((e) => (e.from === focusId ? [e.to] : e.to === focusId ? [e.from] : []))] : []), [focusId, graph.edges])
+  const dimEdge = (e: MapEdge) => (!!kindFilter && !matches(graph, e, kindFilter)) || (!!focusId && e.from !== focusId && e.to !== focusId) || (!!lens && !row && !lens.edges.has(rowEdgeOf(e.id)))
+  /** What the canvas draws: every map node, or the picked flow's screens in a row. */
+  const items: Array<{ key: string; node: MapNode; title: string; base: string; drive: string[]; step?: string; screen?: FlowScreen }> = row && flow
+    ? flow.screens.flatMap((s, i) => {
+        const k = screenKey(flow.id, s.id)
+        const node = graph.nodes.find((n) => n.id === graph.byScreen[k])
+        return node ? [{ key: k, node, title: s.title, base: s.base, drive: s.drive, step: String(i + 1), screen: s }] : []
+      })
+    : graph.nodes.map((n) => ({ key: n.id, node: n, title: n.title, base: n.base, drive: n.drive, step: stepLabel(lens, n.id) }))
   const kinds = [...new Set(graph.nodes.filter((n) => !n.terminal).map((n) => n.kind))]
   const screens = graph.nodes.filter((n) => !n.terminal)
   const flowTitle = (id: string) => project.flows.find((f) => f.id === id)?.title ?? id
 
   return (
-    <CanvasShell project={project} canvas="map" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
+    <CanvasShell project={project} canvas="journeys" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
       <Canvas view={view} worldRef={worldRef} onBackgroundClick={() => setSelected(null)}>
         <div className="relative" style={{ width: laid.width + 200, height: laid.height + 600 }}>
           <header className="absolute max-w-6xl" style={{ left: HEADER.x, top: HEADER.y }}>
-            <div className="text-muted-foreground text-3xl font-medium">{manifest.name}</div>
-            <h1 className="mt-2 text-8xl font-semibold tracking-tight">Map</h1>
+            <div className="text-muted-foreground text-3xl font-medium">
+              {manifest.name}
+              {flow && <> · Flow {project.flows.indexOf(flow) + 1} of {project.flows.length}</>}
+            </div>
+            <h1 className="mt-2 text-8xl font-semibold tracking-tight">{flow ? flow.title : "Journeys"}</h1>
             <p className="text-muted-foreground mt-5 text-4xl">
-              {screens.length} screens from {project.flows.length} flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo. Logic, in the toolbar, says where the user cannot get on or back.
+              {flow
+                ? `${flow.goal}. ${flow.screens.length} steps${row ? ", in order" : ", numbered on the map"}.`
+                : `${screens.length} screens from ${project.flows.length} flows, each shown once. Arrows are what the user does; dashed red arrows cite code that is no longer in the repo. Pick a flow to follow it step by step.`}
             </p>
           </header>
-          <Edges edges={laid.edges} view={view} dim={(e) => (!!kindFilter && !matches(graph, e, kindFilter)) || (!!focusId && e.from !== focusId && e.to !== focusId)} />
-          {graph.nodes.map((n) => {
-            const b = laid.boxes[n.id]
-            const faded = (!!kindFilter && n.kind !== kindFilter) || (!!focusId && !near.has(n.id))
+          <Edges edges={laid.edges} view={view} dim={dimEdge} />
+          {items.map(({ key: k, node: n, title, base, drive, step, screen }) => {
+            const b = laid.boxes[k]
+            if (!b) return null
+            const faded = (!!kindFilter && n.kind !== kindFilter) || (!!focusId && !near.has(n.id)) || (!!lens && !row && !lens.nodes.has(n.id))
+            const offsets = row ? rowMoves : moves
+            const stale = screen && viaState(project, screen.via) === "changed"
             return (
               <div
-                key={`${n.id}-${vpId}-${fixes}`}
+                key={`${k}-${vpId}-${fixes}`}
                 className={cn("absolute transition-opacity", faded && "opacity-25")}
                 style={{ left: b.x, top: b.y, width: b.w }}
-                onPointerDown={(e) => startDrag(e, view.get().z, moves.offsets[n.id], (o) => moves.set(n.id, o), moves.commit)}
+                onPointerDown={(e) => startDrag(e, view.get().z, offsets.offsets[k], (o) => offsets.set(k, o), offsets.commit)}
                 onPointerEnter={() => setHovered(n.id)}
                 onPointerLeave={() => setHovered((h) => (h === n.id ? null : h))}
               >
                 {n.terminal ? (
-                  <EndNode node={n} box={b} selected={selected === n.id} overlap={overlapping.get(n.id)?.map(titleOf)} onSelect={() => select(n.id)} />
+                  <EndNode node={n} box={b} selected={selected === k} overlap={overlapping.get(k)?.map(titleOf)} onSelect={() => select(k)} />
                 ) : (
                   <ScreenFrame
                     {...{ project, vp, theme, showA11y, fixes, entries, open }}
-                    frameKey={n.id}
-                    title={n.title}
-                    label={`Map: ${n.title}`}
-                    base={n.base}
-                    drive={n.drive}
+                    frameKey={k}
+                    title={title}
+                    label={`${flow && row ? flow.title : "Journeys"}: ${title}`}
+                    base={base}
+                    drive={drive}
                     component={n.component}
-                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}</>}
-                    canMount={live && fixesLoaded}
-                    selected={selected === n.id}
-                    overlap={overlapping.get(n.id)?.map(titleOf)}
-                    state={shown[n.id] ?? {}}
-                    report={(st) => report(n.id, st)}
-                    pinned={pinned?.key === n.id ? pinned : null}
-                    onSelect={() => select(n.id)}
-                    onFocus={() => go(n.id)}
-                    onLocated={(d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: n.id, chain: d.chain, label: d.label }))}
+                    step={step}
+                    chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}{stale && <Badge variant="danger">Changed in the repo: trace again</Badge>}{brokenKey === k && <Badge variant="danger">Play stopped here</Badge>}</>}
+                    canMount={(live || row) && fixesLoaded}
+                    selected={selected === k}
+                    overlap={overlapping.get(k)?.map(titleOf)}
+                    state={shown[k] ?? {}}
+                    report={(st) => report(k, st)}
+                    pinned={pinned?.key === k ? pinned : null}
+                    onSelect={() => select(k)}
+                    onFocus={() => (setSelected(k), setTimeout(() => centre(k), 30))}
+                    onLocated={(d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
                   />
                 )}
               </div>
             )
           })}
+          <Ghosts changes={fixes_.changes} laid={laid} keyOf={(n) => (row && flow ? flow.screens.map((s) => screenKey(flow.id, s.id)).find((k) => graph.byScreen[k] === n) : n)} />
+          {flow && <PlayerFrame player={player} box={laid.boxes[stepKey(player.at)]} vp={vp} title={flow.screens[player.at]?.title ?? flow.title} />}
         </div>
       </Canvas>
 
+      {recording && <Recorder project={project} node={recording} theme={theme} fixes={fixes} onClose={() => setRecording(null)} onSaved={(id) => (setRecording(null), setUrlParams({ f: id, s: null }), setFlowId(id))} />}
       <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} />
       <ToolbarRow ref={toolbar}>
         <ToolbarGroup>
-          <CanvasNav project={project} current="map" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <CanvasNav project={project} current="journeys" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+          <ToolbarDivider />
+          <Select value={toSelect(flowId ?? "")} onValueChange={(v) => pickFlow(fromSelect(v) || null)}>
+            <SelectTrigger variant="ghost" size="sm" aria-label="Follow a flow" className="max-w-56 min-w-0 text-sm">
+              <Workflow className="size-4" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY}>Every flow</SelectItem>
+              {project.flows.map((f, i) => (
+                <SelectItem key={f.id} value={String(f.id)}>{i + 1}. {f.title}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {flow && (
+            <ToolbarToggle pressed={row} onPressedChange={(on) => (setRowOn(on), setSelected(null))} hint={row ? "Back to the map, with this flow lit up" : "Straighten this flow into a row, one screen per step, to read it in order"}>
+              <GalleryHorizontal /> Lay out in a row
+            </ToolbarToggle>
+          )}
+          <CopyMermaid text={() => (flow ? flowMermaid(flow, graph) : mapMermaid(graph))} what={flow ? "this flow" : "the whole map"} />
           <ToolbarDivider />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
-          <LogicMenu logic={logic} graph={graph} onGo={go} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
-          {kinds.length > 1 && (
+          <LogicMenu logic={logic} graph={graph} onGo={go} actions={actions} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
+          {kinds.length > 1 && !row && (
             <Select value={toSelect(kindFilter)} onValueChange={(v) => setKindFilter(fromSelect(v) as ScreenKind | "")}>
               <SelectTrigger variant="ghost" size="sm" aria-label="Show a kind of screen" className="max-w-44 min-w-0 text-sm">
                 <SelectValue />
@@ -273,37 +408,61 @@ export function MapCanvas({ project, pages, focusScreen, openEntry: openOnCompon
       <ZoomWidget
         view={view}
         fit={() => fit()}
-        fitLabel="Fit the map (F)"
-       
+        fitLabel={row ? "Fit the flow (F)" : "Fit the map (F)"}
         extra={selected && <Button variant="quiet" size="icon-sm" aria-label="Centre the selected screen (C)" tooltip="Centre the selected screen (C)" onClick={() => centre(selected)}><LocateFixed /></Button>}
       />
-      {!live && (
+      {!live && !row && (
         <p className="bg-background/90 text-muted-foreground pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur">Zoom in to see the live screens</p>
       )}
 
       <AnimatePresence>
-        {sel && (
+        {flow && (!sel || player.active) && (
+          <FlowPanel key={`flow:${flow.id}`} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
+            <FrictionSection flow={flow} all={frictions} />
+            <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
+          </FlowPanel>
+        )}
+        {sel && !player.active && (
           <NodePanel
             key="panel"
             shows={panelShows(checks)}
             project={project}
             graph={graph}
             node={sel}
+            flow={flow}
+            screen={selScreen}
             logic={logic}
             logicFindings={logic.byNode[sel.id]}
-            state={shown[sel.id] ?? {}}
+            actions={actions}
+            state={shown[selected!] ?? shown[sel.id] ?? {}}
             entries={entries}
             uses={uses}
             flowTitle={flowTitle}
             onGo={go}
             onOpen={(e, tab) => openEntry(e.id, tab)}
-            openScreen={openScreen}
+            pickFlow={pickFlow}
+            onRecord={() => setRecording(sel)}
             onClose={() => setSelected(null)}
             settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` }, owner)}
           />
         )}
       </AnimatePresence>
     </CanvasShell>
+  )
+}
+
+/** Copy as Mermaid: the picked flow, or the whole map, for docs and pull requests. */
+function CopyMermaid({ text, what }: { text: () => string; what: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    await navigator.clipboard.writeText(text())
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1600)
+  }
+  return (
+    <Button variant="ghost" size="sm" onClick={() => void copy()} title={`Copy ${what} as a Mermaid diagram, to paste into docs or a pull request`}>
+      {copied ? <Check /> : <ClipboardCopy />} {copied ? "Copied" : "Mermaid"}
+    </Button>
   )
 }
 
@@ -451,20 +610,25 @@ type PanelProps = {
   project: Project
   graph: ScreenGraph
   node: MapNode
+  /** The flow picked for the lens, and the step of it selected (in a row). */
+  flow: Flow | null
+  screen?: FlowScreen
   state: ScreenState
   entries: Record<string, Entry>
   uses: (n: string) => number
   flowTitle: (id: string) => string
   onGo: (id: string) => void
   onOpen: (e: Entry, tab?: "checks" | "actions") => void
-  openScreen: (key: string) => void
+  pickFlow: (id: string) => void
+  onRecord: () => void
   onClose: () => void
   settle: (findingText: string, owner?: string) => void
   logic: FlowLogic
   logicFindings?: LogicFinding[]
+  actions?: FindingActions
 }
 
-function NodePanel({ shows, logic, logicFindings, project, graph, node, state, entries, uses, flowTitle, onGo, onOpen, openScreen, onClose, settle }: PanelProps) {
+function NodePanel({ shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onRecord, onClose, settle }: PanelProps) {
   const comp = project.scan.components.find((c) => c.name === node.component)
   const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const incoming = graph.edges.filter((e) => e.to === node.id)
@@ -513,16 +677,24 @@ function NodePanel({ shows, logic, logicFindings, project, graph, node, state, e
                 <span className="min-w-0 flex-1 truncate">
                   {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
                 </span>
-                {!node.terminal && (
-                  <Button variant="link" size="inline" onClick={() => openScreen(`${a.flow}/${a.screen}`)} className="gap-0.5 text-xs">
-                    Open in Flows <ArrowUpRight className="size-3.5" />
+                {!node.terminal && a.flow !== flow?.id && (
+                  <Button variant="link" size="inline" onClick={() => pickFlow(a.flow)} className="gap-0.5 text-xs" title="Light up this flow and number its steps">
+                    <Eye className="size-3.5" /> Follow
                   </Button>
                 )}
               </li>
             ))}
           </ul>
         </section>
-        {!!incoming.length && (
+        {!node.terminal && (
+          <section>
+            <Button variant="outline" size="compact" onClick={onRecord} title="Click through the app from this screen; each press becomes a step of a new flow. No AI.">
+              <Circle className="text-danger size-3 fill-current" /> Record a flow from here
+            </Button>
+          </section>
+        )}
+        {flow && screen && <FlowPath project={project} flow={flow} screen={screen} state={state} />}
+        {!!incoming.length && !screen && (
           <section>
             <h3 className={h}>How the user gets here</h3>
             <ul className="space-y-2">{incoming.map((e) => <Step key={e.id} e={e} other={e.from} />)}</ul>
@@ -534,7 +706,7 @@ function NodePanel({ shows, logic, logicFindings, project, graph, node, state, e
             <ul className="space-y-2">{outgoing.map((e) => <Step key={e.id} e={e} other={e.to} />)}</ul>
           </section>
         )}
-        {!node.terminal && shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} />}
+        {!node.terminal && shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} actions={actions} />}
         {!node.terminal && shows.components && <ScreenChecks state={state} component={node.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
         {!!parts.length && (
           <section>
@@ -561,5 +733,33 @@ function NodePanel({ shows, logic, logicFindings, project, graph, node, state, e
         )}
       </div>
     </motion.aside>
+  )
+}
+
+/** In a row: the steps of the flow up to the selected one, with the code behind each. */
+function FlowPath({ project, flow, screen, state }: { project: Project; flow: Flow; screen: FlowScreen; state: ScreenState }) {
+  const path = flow.screens.slice(0, flow.screens.findIndex((s) => s.id === screen.id) + 1)
+  return (
+    <section>
+      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">How the user gets here in {flow.title}</h3>
+      <ol className="space-y-2">
+        {path.map((s, i) => (
+          <li key={s.id} className="flex gap-2 text-ui leading-snug">
+            <span className="text-muted-foreground w-4 shrink-0 tabular-nums">{i + 1}</span>
+            <span>
+              {i === 0 ? <>Starts on <span className="font-medium">{s.title}</span></> : <>{s.action} → <span className="font-medium">{s.title}</span></>}
+              {s.via && (
+                <span className={cn("block font-mono text-xs", viaState(project, s.via) === "changed" ? "text-danger" : "text-muted-foreground")}>
+                  {s.via.call} · {s.via.file.split("/").pop()}
+                  {viaState(project, s.via) === "changed" && " · no longer in the repo"}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {state.driven && !state.driven.ok && <p className="mt-2 text-xs text-danger">The canvas pressed {state.driven.done} of {screen.drive.length} controls, then found no “{state.driven.wanted}”. The app probably changed: trace this flow again.</p>}
+      {screen.note && <p className="text-muted-foreground mt-2 text-xs leading-snug">{screen.note}</p>}
+    </section>
   )
 }

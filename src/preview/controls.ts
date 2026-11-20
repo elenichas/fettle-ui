@@ -100,5 +100,7 @@ export function readControls(): ScreenControls {
   // navigation that stays on screen (a tab bar, a menu of links): a way to go elsewhere without a Back button
   const navs = dialog ? [] : [...document.querySelectorAll<HTMLElement>("nav, [role='navigation'], [role='tablist']")].filter(visible)
   const nav = navs.some((n) => [...n.querySelectorAll<HTMLElement>(CONTROL)].filter((c) => visible(c) && !covered(c)).length >= 2)
-  return { dialog: !!dialog, controls, fields: fields.length, submit, nav, react: !!key }
+  // a step or progress indicator: a progress bar, a list of steps with the current one marked, or "Step 2 of 4"
+  const progress = [...document.querySelectorAll("[role='progressbar'], progress, [aria-current='step']")].some(visible) || /\bstep\s+\d+\s+(of|\/)\s+\d+\b|\b\d+\s*\/\s*\d+\s+steps?\b/i.test(document.body.innerText.slice(0, 20000))
+  return { dialog: !!dialog, controls, fields: fields.length, submit, nav, react: !!key, progress }
 }

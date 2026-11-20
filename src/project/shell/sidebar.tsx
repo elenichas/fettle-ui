@@ -39,7 +39,7 @@ function Dot({ s, busy }: { s?: RepoStatus; busy?: boolean }) {
 }
 
 /**
- * What the number next to each canvas counts: components, flows, screens. Kept per project: the count builds every
+ * What the number next to each canvas counts: components, screens. Kept per project: the count builds every
  * component page (its lint and consistency notes among them) and the screen graph, and the sidebar renders with its
  * canvas, on every check result a frame reports. A project that was scanned again is a new object, counted again.
  */
@@ -50,8 +50,7 @@ function countOf(p: Project, c: CanvasId) {
   return counted.get(p)![c] ?? null
 }
 function count(p: Project, c: CanvasId) {
-  if (c === "flows") return p.flows.length
-  if (c === "map") return screenGraph(p).nodes.filter((n) => !n.terminal).length
+  if (c === "journeys") return screenGraph(p).nodes.filter((n) => !n.terminal).length
   // the audit's count needs the live checks: shown on the canvas itself
   if (c === "audit" || c === "overview") return null
   // the same pages the Components canvas shows (with what is new from main and the button groups), so the numbers agree

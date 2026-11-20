@@ -40,7 +40,7 @@ What needs what:
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Starts the project canvas (`/p/<project>/overview`, `/components`, `/audit`, `/flows`, `/map`; see `docs/project-canvas.md`) |
+| `npm run dev` | Starts the project canvas (`/p/<project>/overview`, `/components`, `/audit`, `/journeys`; see `docs/project-canvas.md` and `docs/user-guide/journeys.md`) |
 | `npm run dev:share` | The same, reachable on your network with a share link: teammates see each other's pointers, selections and edits live ([Sharing](docs/user-guide/sharing.md)) |
 | `npm run share:tunnel` | Shares the running canvas through Cloudflare (quick tunnel, or your own with sign-in) |
 | `npm test` | Unit tests (Vitest), next to the code they test |

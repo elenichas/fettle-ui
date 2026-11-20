@@ -13,6 +13,7 @@ import type { Project } from "@/projects"
 import { screenKey, type ScreenKind } from "./flows"
 import { SCREEN_KIND_LABEL, type MapNode, type ScreenGraph } from "../map/map"
 import type { ScreenControls } from "../../model/types"
+import { EXPERIENCE_CHECKS, type ExperienceCheck } from "./experience"
 
 export type LogicCheck =
   | "no-way-back"
@@ -26,6 +27,8 @@ export type LogicCheck =
   | "deep"
   | "broken-exit"
   | "no-counterpart"
+  | "inconsistent-label"
+  | ExperienceCheck
 export type LogicLevel = "issue" | "warn" | "info"
 export type LogicFinding = {
   /** Stable, for keys and for settling one. */
@@ -39,13 +42,18 @@ export type LogicFinding = {
   detail: string
   /** "map": the flows' graph; "screen": the running screen; "ai": Claude's review (suggestions, labelled). */
   source: "map" | "screen" | "ai"
+  /** Labels that say the same thing differently: each as written, once per screen that has it, and those screens. */
+  labels?: { said: string[]; nodes: string[] }
+  /** The flow it is about, when it is about a whole flow (friction, no progress, inconsistent steps). */
+  flow?: string
 }
 
 /** More presses than this from the nearest flow start is "buried". */
 const DEEP = 5
 
 /** The checks, for the list that says what is checked and how. */
-export const LOGIC_CHECKS: Record<LogicCheck, { label: string; how: string; source: "map" | "screen" }> = {
+type BaseCheck = Exclude<LogicCheck, ExperienceCheck>
+const BASE_CHECKS: Record<BaseCheck, { label: string; how: string; source: "map" | "screen" }> = {
   "no-way-back": { label: "No way back", how: "A sheet, modal or drawer with no Close, Cancel or Back control; a page reached by pressing with no Back, Home or navigation bar.", source: "screen" },
   "dead-end": { label: "Dead end", how: "A screen with nothing to press and nothing to fill in.", source: "screen" },
   inert: { label: "Does nothing", how: "A button with no handler on it or around it (React apps): pressing it does nothing.", source: "screen" },
@@ -56,8 +64,12 @@ export const LOGIC_CHECKS: Record<LogicCheck, { label: string; how: string; sour
   stacked: { label: "Overlay on overlay", how: "A sheet or modal opened on top of another sheet or modal.", source: "map" },
   deep: { label: "Buried deep", how: `A screen that takes more than ${DEEP} presses to reach, not counting a wizard's Continue and Next.`, source: "map" },
   "broken-exit": { label: "Exit to nowhere", how: "A flow's exit points at a flow screen that does not exist.", source: "map" },
+  "inconsistent-label": { label: "Inconsistent labels", how: "The same action named differently on different screens: Back on one, Go back or Return on another; Close on one, Dismiss on another.", source: "screen" },
   "no-counterpart": { label: "No way to undo", how: "An action whose usual counterpart is on none of the screens checked (Sign in but no Sign out, Add but no Remove).", source: "screen" },
 }
+
+/** Every check, the experience checks (experience.ts) among them. */
+export const LOGIC_CHECKS: Record<LogicCheck, { label: string; how: string; source: "map" | "screen" }> = { ...BASE_CHECKS, ...EXPERIENCE_CHECKS }
 
 /** Steps through a wizard: they do not make a screen harder to find. */
 const WIZARD = /^(continue|next|done|ok|save|skip\b.*|back)$/i
@@ -199,6 +211,27 @@ export function appLogic(graph: ScreenGraph, live: Record<string, ScreenControls
   return out
 }
 
+/** Words for one action: a control named with any of them is that action. */
+const SAME_ACTION: Array<{ id: string; words: RegExp }> = [
+  { id: "back", words: /^(back|go back|return|previous|prev)$/i },
+  { id: "close", words: /^(close|dismiss)$/i },
+]
+
+/** The same action named differently across the screens checked (Back here, Go back there). */
+export function labelLogic(graph: ScreenGraph, live: Record<string, ScreenControls>): LogicFinding[] {
+  const out: LogicFinding[] = []
+  for (const a of SAME_ACTION) {
+    const said: Array<{ node: string; name: string }> = []
+    for (const [node, c] of Object.entries(live)) for (const name of new Set(c.controls.filter((x) => !x.disabled && a.words.test(x.name.trim())).map((x) => x.name.trim()))) said.push({ node, name })
+    const names = [...new Set(said.map((s) => s.name))]
+    if (names.length < 2) continue
+    const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
+    const where = names.map((n) => `${quote(n)} on ${[...new Set(said.filter((s) => s.name === n).map((s) => title(s.node)))].join(", ")}`).join("; ")
+    out.push({ id: `inconsistent-label:${a.id}`, check: "inconsistent-label", level: "warn", node: said[said.length - 1].node, source: "screen", title: `One action, ${names.length} names: ${names.map(quote).join(", ")}`, detail: `${where}. The same action should say the same thing on every step, so people know it does the same.`, labels: { said: said.map((s) => s.name), nodes: [...new Set(said.map((s) => s.node))] } })
+  }
+  return out
+}
+
 export const LEVEL_ORDER: Record<LogicLevel, number> = { issue: 0, warn: 1, info: 2 }
 
 /**
@@ -207,7 +240,7 @@ export const LEVEL_ORDER: Record<LogicLevel, number> = { issue: 0, warn: 1, info
  */
 export function flowLogic(project: Project, graph: ScreenGraph, live: Record<string, ScreenControls>): LogicFinding[] {
   const screens = graph.nodes.flatMap((n) => (live[n.id] ? screenLogic(n, graph, live[n.id]) : []))
-  return [...screens, ...mapLogic(project, graph), ...appLogic(graph, live)].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
+  return [...screens, ...mapLogic(project, graph), ...appLogic(graph, live), ...labelLogic(graph, live)].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }
 
 /** The findings on each node, worst first. */

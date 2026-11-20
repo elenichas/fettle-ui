@@ -835,7 +835,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
           <nav aria-label="Where you are" className="bg-background pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1.5 text-sm shadow-md">
             {focusFrom && (
               <>
-                <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} title="Back to this screen on the User flows canvas">
+                <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} title="Back to this screen on Journeys">
                   <ArrowLeft className="size-4" /> {focusFrom.title}
                 </Button>
                 <ChevronRight className="text-muted-foreground size-4" />

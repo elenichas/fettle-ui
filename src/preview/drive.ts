@@ -178,7 +178,8 @@ async function appear(look: () => HTMLElement | null, max: number, still = 3500)
   return el
 }
 
-export async function drive(steps: string[], onStep?: (i: number) => void): Promise<{ ok: boolean; done: number; wanted?: string }> {
+/** `onPress` is told each control as it is pressed (Play highlights it). */
+export async function drive(steps: string[], onStep?: (i: number) => void, onPress?: (el: HTMLElement) => void): Promise<{ ok: boolean; done: number; wanted?: string }> {
   let last: HTMLElement | null = null
   for (let i = 0; i < steps.length; i++) {
     onStep?.(i)
@@ -219,6 +220,7 @@ export async function drive(steps: string[], onStep?: (i: number) => void): Prom
     if (see) continue
     centre(el)
     fillRequired(el)
+    onPress?.(el)
     press(el)
     last = el
     // the next press once the page has stopped changing (not a fixed half second: most steps settle much sooner)

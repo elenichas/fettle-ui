@@ -28,7 +28,7 @@ const problem = (p: StoreProblem | null, id: string, kind: StoreProblem["kind"])
 export const useStoreStatus = () => useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => status)
 
 /** What each kind of review state is called, in messages. */
-const LABEL: Record<string, string> = { dispositions: "settled findings", decisions: "decisions", triage: "filed issues", policies: "fix policies", consolidation: "consolidation plan", merges: "merges" }
+const LABEL: Record<string, string> = { dispositions: "settled findings", decisions: "decisions", triage: "filed issues", policies: "fix policies", consolidation: "consolidation plan", merges: "merges", "logic-settled": "settled logic findings" }
 const labelOf = (key: string) => LABEL[key] ?? key
 const url = (project: string, key: string) => `/__canvas/store?project=${encodeURIComponent(project)}&key=${encodeURIComponent(key)}`
 async function load(project: string, key: string): Promise<unknown> {
