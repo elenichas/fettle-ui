@@ -28,6 +28,16 @@ describe("Autofix rules", () => {
     expect(autofixCode(`<input name="q" />`, [], cfg).code).not.toContain("aria-label")
     expect(autofixCode(`<input name="q" placeholder="search suites..." />`, [], cfg).code).toContain(`aria-label="Search suites"`)
   })
+  it("a scroller made reachable by keyboard gets the theme's own focus ring, never another project's colour", () => {
+    const strip = `<div className="flex overflow-x-auto">{tags}</div>`
+    const shadcn = autofixCode(strip, [{ name: "ring", value: "#3b82f6" }, { name: "primary", value: "#111111" }], cfg, { "scroll-region": "region" }).code
+    expect(shadcn).toContain("focus-visible:ring-ring")
+    const noRing = autofixCode(strip, [{ name: "primary", value: "#111111" }], cfg, { "scroll-region": "region" }).code
+    expect(noRing).toContain("focus-visible:ring-primary")
+    const bare = autofixCode(strip, [], cfg, { "scroll-region": "region" }).code
+    expect(bare).toContain("focus-visible:ring-2")
+    for (const out of [shadcn, noRing, bare]) expect(out).not.toContain("ring-sea")
+  })
 })
 
 describe("raw palette colours", () => {

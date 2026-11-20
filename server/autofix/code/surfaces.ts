@@ -30,7 +30,9 @@ export function surfacesRules(el: Element, t: Palette, note: Note) {
   if (pol("scroll-region") === "region" && /\boverflow-x-auto\b/.test(attrs) && !/\btabIndex=|\brole=/.test(attrs)) {
     const named = parent?.heading ?? "More to see"
     attrs = ` tabIndex={0} role="region" aria-label="${named.replace(/"/g, "")}"` + attrs
-    addClass("focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sea")
+    // the theme's own focus colour: shadcn's ring, else its primary; with neither, Tailwind's default ring colour
+    const ring = ["ring", "primary", "sea"].find((c) => colours.has(c))
+    addClass(`focus-visible:outline-none focus-visible:ring-2${ring ? ` focus-visible:ring-${ring}` : ""}`)
     note("Accessibility", `${label} scroller → focusable region “${named}”`, "scroll-region")
   }
   /* policy "glass-surface": a see-through white surface under light text */

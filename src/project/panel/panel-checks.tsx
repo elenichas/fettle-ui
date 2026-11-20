@@ -47,6 +47,8 @@ function RuleLine({ note }: { note: Note }) {
     <span className="text-muted-foreground mt-0.5 block text-xs">
       {SOURCE_LABEL[rule.source]} · {refLabel(rule)}
       {sev !== "issue" && ` · ${SEVERITY[sev].one}`}
+      {/* found by reading the code: say where, since it may not be anything you can click (a focus ring, a hover colour) */}
+      {rule.source === "shadcn-lint" && note.where && <> · <code className="font-mono">{note.where}</code></>}
       {rule.helpUrl && (
         <>
           {" · "}

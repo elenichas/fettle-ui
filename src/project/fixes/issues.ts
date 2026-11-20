@@ -33,6 +33,9 @@ export const ISSUES: IssueType[] = [
   { id: "lint-colours", title: "Raw palette colours", route: "autofix", policies: ["colour-tokens"], byHand: true, match: lint("no-raw-colors") },
   { id: "lint-arbitrary", title: "Arbitrary values", route: "autofix", policies: ["shape", "type-size"], byHand: true, match: lint("no-arbitrary-values") },
   { id: "lint-inline", title: "Inline styles", route: "autofix", policies: ["theme-alignment"], match: lint("no-inline-styles") },
+  // a class naming a colour the theme does not declare (often on a state you cannot click: focus, hover): the code has
+  // to change, to one of the theme's colours, or the theme gains the colour; Claude picks the right one for the job
+  { id: "lint-unknown", title: "Colours the theme doesn't have", route: "ai", policies: ["colour-tokens"], match: lint("no-unknown-classes") },
   { id: "lint-restyle", title: "Library components restyled", route: "ai", policies: ["consolidation"], match: lint("no-restyle") },
   // one of the theme's button styles (src/preview/button-style.ts): a library button restyled bare gets its variant
   // back by rule; a hand-written one that matches no variant is changed to the nearest by hand, or settled
