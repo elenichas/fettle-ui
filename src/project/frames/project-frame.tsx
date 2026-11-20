@@ -1,3 +1,4 @@
+import { ownerIn, useDispositions } from "../model/decisions"
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
 import { foundOn, locate, lookAgain, rememberFound, screenKey } from "./locate"
 import { useEffect, useRef, useState } from "react"
@@ -144,6 +145,7 @@ function InfoTip({ lines }: { lines: string[] }) {
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
 export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
+  const dispositions = useDispositions(project.manifest.id)
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
     : [{ vp: null, w: entry.w ?? 420, h: null }]
@@ -240,7 +242,12 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, widths, 
           status={status}
           decision={decision ? { status: decision, note: decisionNote } : undefined}
           checked={showA11y && !!(kind === "draft" ? shown : (shown ?? saved))}
-          notes={kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result: showA11y ? shown : undefined }) : openFindings({ entry, result: showA11y ? (shown ?? saved) : undefined, reviewClosed: !!reviewClosed })}
+          notes={(() => {
+            // what a reviewer settled is not open: the card counts what the panel lists, nothing more
+            const result = kind === "draft" ? (showA11y ? shown : undefined) : showA11y ? (shown ?? saved) : undefined
+            const disposition = (t: string) => dispositions.get(entry.id, t, ownerIn(result?.findings, t, entry.inPlace?.component ?? entry.title))
+            return kind === "draft" ? openFindings({ entry: { ...entry, findings: [] }, result, disposition }) : openFindings({ entry, result, reviewClosed: !!reviewClosed, disposition })
+          })()}
         />
         {/* what was merged into what, said in full on hover */}
         {entry.unused && (
