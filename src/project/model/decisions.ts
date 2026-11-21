@@ -67,7 +67,14 @@ export function settledOf(d: Disposition): Settled {
 /** A disposition to save for a reason: the reason, and the older state it stands for so every reader still knows it. */
 export const dispositionFor = (reason: SettleReason, note: string, url?: string): Omit<Disposition, "at"> => ({ state: STATE_OF[reason], reason, note, ...(url ? { url } : {}) })
 /** The stable part of a finding: what was checked and on which element, without a value that drifts between scans. */
-const findingKey = (text: string) =>
+/**
+ * The key a settlement is kept under. A live finding (about an element on screen) is kept without its numbers: what was
+ * measured, and the element's own text, change by themselves. A finding read from the code is kept as written: its
+ * numbers are what tell it apart (text-[15px] and text-[16px] are two findings, settled one at a time).
+ */
+const findingKey = (text: string) => (text.startsWith("Accessibility: ") ? withoutNumbers(text) : text.trim())
+/** (how every key was kept before code findings kept their numbers: still read, so settlements saved then still apply) */
+const withoutNumbers = (text: string) =>
   text
     .replace(/^Accessibility: /, "")
     .replace(/ \d+(\.\d+)?(:1|px| ?×\d+px)/g, "")
@@ -105,7 +112,9 @@ const worse = (finding: string, then?: number) => {
 export function lookupDisposition(map: Record<string, Record<string, Disposition>>, entry: string, finding: string, owner?: string): Disposition | undefined {
   const k = findingKey(finding)
   const find = (bucket?: Record<string, Disposition>) => bucket && (bucket[k] ?? Object.entries(bucket).find(([x]) => findingKey(x) === k)?.[1])
-  const d = find(map[entry]) ?? (finding.startsWith("Accessibility: ") && owner ? find(map[`*@${owner}`]) : undefined)
+  // a code finding settled before its key kept its numbers
+  const old = (bucket?: Record<string, Disposition>) => (finding.startsWith("Accessibility: ") ? undefined : bucket?.[withoutNumbers(finding)])
+  const d = find(map[entry]) ?? old(map[entry]) ?? (finding.startsWith("Accessibility: ") && owner ? find(map[`*@${owner}`]) : undefined)
   return d && !worse(finding, d.measured) ? d : undefined
 }
 

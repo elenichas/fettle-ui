@@ -51,3 +51,18 @@ describe("settled, as everywhere", () => {
     expect(dispositionFor("not-real", "fine").state).toBe("not-an-issue")
   })
 })
+
+describe("settling a finding read from the code", () => {
+  const d = { state: "accepted", note: "fine", at: "2026-11-21T00:00:00.000Z" } as unknown as Disposition
+  const a = "Off the theme: text size text-[15px] is not on the theme's type scale (its nearest step is text-base)."
+  const b = "Off the theme: text size text-[16px] is not on the theme's type scale (its nearest step is text-base)."
+  it("settles that one only, not another that differs in a number", () => {
+    const map = { counter: { [a]: d } }
+    expect(lookupDisposition(map, "counter", a)).toBe(d)
+    expect(lookupDisposition(map, "counter", b)).toBeUndefined()
+  })
+  it("still reads a settlement saved before code findings kept their numbers", () => {
+    const map = { counter: { "Off the theme: text size text-[#px] is not on the theme's type scale (its nearest step is text-base).": d } }
+    expect(lookupDisposition(map, "counter", a)).toBe(d)
+  })
+})
