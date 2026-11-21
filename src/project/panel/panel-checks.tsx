@@ -8,6 +8,7 @@ import { markFinding, selectorFor } from "../fixes/mark-finding"
 import { themeDriftNow } from "../canvases/components/pages"
 import { useDraftCodes } from "../model/draft-codes"
 import { FindingLink, TARGET_CURSOR, type Link } from "./finding-link"
+import { buttonsIn } from "../fixes/consolidate"
 import { classesOf, drawnElsewhere, openNow, remainingIn, useFixCheck } from "./fix-remaining"
 import type { Project } from "@/projects"
 import { cn } from "@/lib/utils"
@@ -486,9 +487,11 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
 
   let body: React.ReactNode
   let elsewhere: Array<Note & { owner: string }> = []
+  // (a file that builds its own buttons asks about each in its own card, above: not listed again as a corner to fix)
+  const asksButtons = buttonsIn(project, entry.pageFile ?? entry.where?.replace(/:\d+$/, "")).length > 0
   if (!fixed) {
     // (on a screen, a button built there is asked about in its own card, above: not listed again as a corner to fix)
-    const split = drawnElsewhere(openFindings({ entry, result: a11y?.current, reviewClosed, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners")), { entry, findings: a11y?.current?.findings, owners: routing.entries })
+    const split = drawnElsewhere(openFindings({ entry, result: a11y?.current, reviewClosed, disposition }).filter((n) => !(asksButtons && n.check === "theme-button-corners")), { entry, findings: a11y?.current?.findings, owners: routing.entries })
     const open = split.mine
     elsewhere = split.theirs
     // the Theme entry: what breaks the theme, from the scan, fixed on the canvas or not (theme-align-panel.tsx)
@@ -535,7 +538,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     // stays until a person settles it.
     // (the same list the header and the card count: openNow)
     const { resolved } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
-    const split = drawnElsewhere(openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(entry.pageFile && n.check === "theme-button-corners")), { entry, findings: a11y?.draft?.findings, owners: routing.entries })
+    const split = drawnElsewhere(openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(asksButtons && n.check === "theme-button-corners")), { entry, findings: a11y?.draft?.findings, owners: routing.entries })
     const open = split.mine
     elsewhere = split.theirs
     body = (

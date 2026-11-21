@@ -44,6 +44,16 @@ function said(c: Choice): string {
   return `Becomes ${describe(c)}`
 }
 
+/**
+ * A button as a person reads it: its label in quotes, or, when the label is code (one button drawn for each option:
+ * {o.label}), what it is drawn from.
+ */
+export function buttonName(label: string, capital = false): string {
+  const code = /^\{\s*([\w.]+)\s*\}$/.exec(label.trim())?.[1]
+  const said = code ? `the button drawn for each ${code.split(".")[0] === code ? "item" : "option"} (${code})` : `the “${label}” button`
+  return capital ? said.charAt(0).toUpperCase() + said.slice(1) : said
+}
+
 export function ScreenButtons({ project, buttons, consolidation, point }: { project: Project; /** the buttons built on this screen */ buttons: RawButton[]; consolidation: Consolidation; /** mark a button on the canvas while its row is pointed at (null: stop) */ point?: (b: RawButton | null, row?: HTMLElement) => void }) {
   const { plan, choose } = consolidation
   const open = buttons.filter((b) => !plan.choices[buttonKey(b)])
@@ -69,11 +79,11 @@ export function ScreenButtons({ project, buttons, consolidation, point }: { proj
           <section key={buttonKey(b)} className="overflow-hidden rounded-lg border" onMouseEnter={(e) => point?.(b, e.currentTarget)} onMouseLeave={() => point?.(null)}>
             <header className="bg-muted/40 flex items-center gap-2 border-b px-3 py-2">
               <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden="true" />
-              <h3 className="text-ui font-semibold">What should the “{b.label}” button be?</h3>
+              <h3 className="text-ui font-semibold">What should {buttonName(b.label)} be?</h3>
             </header>
             <div className="space-y-2 px-3 py-2.5">
               <p className="text-muted-foreground text-xs leading-snug">
-                It is built on this screen{lib ? `, not taken from the app's shared ${lib.component}` : ""}. So nothing keeps it looking like the buttons on other screens{lib ? `, and a change to ${lib.component} never reaches it` : ""}.
+                It is built here{lib ? `, not taken from the app's shared ${lib.component}` : ""}. So nothing keeps it looking like the buttons elsewhere in the app{lib ? `, and a change to ${lib.component} never reaches it` : ""}.
               </p>
               <ul className="divide-y rounded-md border">
                 {lib && (
@@ -88,7 +98,7 @@ export function ScreenButtons({ project, buttons, consolidation, point }: { proj
                   It is meant to be different. Nothing changes, and it stops being asked about.
                 </Option>
                 <Option icon={<Trash2 className="size-3.5" />} title="Remove it" danger onClick={() => set(b, { action: "remove" })}>
-                  The button is not needed. It is taken out of the screen when you send.
+                  The button is not needed. It is taken out of the code when you send.
                 </Option>
               </ul>
             </div>
@@ -97,7 +107,7 @@ export function ScreenButtons({ project, buttons, consolidation, point }: { proj
       })}
       {decided.length > 0 && (
         <section className="overflow-hidden rounded-lg border">
-          <header className="bg-muted/40 flex items-center gap-2 border-b px-3 py-2" title="What was decided for the buttons built on this screen. It waits in Send to repo; the repo has them as they were until you send.">
+          <header className="bg-muted/40 flex items-center gap-2 border-b px-3 py-2" title="What was decided for the buttons built here. It waits in Send to repo; the repo has them as they were until you send.">
             <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
             <h3 className="text-ui font-semibold">Decided</h3>
             <span className="text-muted-foreground text-xs tabular-nums">{decided.length}</span>
@@ -107,7 +117,7 @@ export function ScreenButtons({ project, buttons, consolidation, point }: { proj
               <li key={buttonKey(b)} className="flex items-start gap-2 text-ui leading-snug">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-success" />
                 <span className="min-w-0 flex-1">
-                  The “{b.label}” button
+                  {buttonName(b.label, true)}
                   <span className="text-muted-foreground block text-xs">
                     {said(plan.choices[buttonKey(b)])}
                     {plan.choices[buttonKey(b)].action !== "keep" && (onCanvas(plan.choices[buttonKey(b)], b) ? " · on the canvas now; the repo changes when you send" : " · Claude writes it into the code when you send")}

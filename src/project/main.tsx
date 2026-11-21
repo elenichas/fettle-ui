@@ -127,7 +127,7 @@ function Canvases({ project }: { project: Project }) {
     const to = projectPath(id, "components", page)
     if (to !== location.pathname) navigate(`${to}${location.search}`, { replace: true })
   }
-  if (canvas === "overview") return <OverviewCanvas project={project} setCanvas={go} />
+  if (canvas === "overview") return <OverviewCanvas project={project} setCanvas={go} openEntry={(entry) => go("components", { entry, tab: "checks" })} />
   if (canvas === "studies") return <StudiesCanvas project={project} setCanvas={go} />
   if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("journeys", { screen })} setCanvas={go} />
   if (canvas === "journeys") {

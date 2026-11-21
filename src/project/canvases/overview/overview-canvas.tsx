@@ -19,11 +19,12 @@ import { useOutbox } from "../../model/outbox"
 import { duplicatePairs } from "../../fixes/merges"
 import type { Applied } from "../../model/review-model"
 import { projectPath } from "../../shell/routes"
+import { withFound } from "../flows/flows"
 import { CanvasShell, CanvasNav, ToolbarRow, ToolbarGroup, useSidebarOpen } from "../../shell/chrome"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 
-type Props = { project: Project; setCanvas: (c: CanvasId) => void }
+type Props = { project: Project; setCanvas: (c: CanvasId) => void; /** open a component or screen in its panel */ openEntry: (id: string) => void }
 type Result = { viewports?: string[]; themes?: string[]; issues?: number; unseen?: boolean; findings?: Array<{ check: string; level: string }> }
 
 /** One component's coverage: where it was measured, or why it was not. */
@@ -57,7 +58,7 @@ export function nextStep(o: { setup: number; open: number; fixable: number; draf
   return { title: "Nothing is waiting on you", detail: "Every component that could be checked passes, or what was found is settled.", to: "none" }
 }
 
-export function OverviewCanvas({ project, setCanvas }: Props) {
+export function OverviewCanvas({ project, setCanvas, openEntry }: Props) {
   const { manifest } = project
   const audit = useAudit(project)
   const repo = useRepoStatus()
@@ -91,8 +92,16 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
   const go = () => (next.to === "audit" ? setCanvas("audit") : next.to === "components" ? (location.href = `${projectPath(manifest.id, "components")}?show=changed`) : next.to === "branches" ? setCanvas("components") : undefined)
   const lint = lintStatus(project)
   const health = libraryHealth(project.scan as unknown as Parameters<typeof libraryHealth>[0], buttonGroups(project).length)
-  // hand-written buttons are decided on each screen, in its panel (screen-buttons.tsx)
-  const screens = projectPath(manifest.id, "components")
+  // hand-written buttons are decided in the panel of the component or screen whose file draws them (screen-buttons.tsx):
+  // the link opens the one with the most
+  const buttonsAt = useMemo(() => {
+    const per = new Map<string, number>()
+    for (const b of project.scan.rawButtons) per.set(b.file, (per.get(b.file) ?? 0) + 1)
+    const entries = withFound(project, project.manifest.pages).flatMap((pg) => pg.sections.flatMap((s) => s.entries))
+    const fileOf = (e: (typeof entries)[number]) => e.pageFile ?? e.where?.replace(/:\d+$/, "")
+    const holders = entries.filter((e) => per.has(fileOf(e) ?? "")).sort((a, b) => (per.get(fileOf(b)!) ?? 0) - (per.get(fileOf(a)!) ?? 0))
+    return { first: holders[0], places: new Set(holders.map(fileOf)).size }
+  }, [project])
   const cleanup = applied.find((a) => a.entry === "unused-kit" && !a.retired)
   const [removing, setRemoving] = useState<string | null>(null)
   const outbox = useOutbox(manifest.id)
@@ -190,9 +199,9 @@ export function OverviewCanvas({ project, setCanvas }: Props) {
                   <li className="flex flex-wrap items-center gap-2 px-4 py-2.5">
                     <span className="min-w-0 flex-1">
                       <b className="tabular-nums">{health.byHand}</b> button{health.byHand === 1 ? "" : "s"} written by hand, in {health.groups} group{health.groups === 1 ? "" : "s"} by type.
-                      <span className="text-muted-foreground"> Open a screen: its panel measures each against the library, so you decide knowing what replacing it changes.</span>
+                      <span className="text-muted-foreground"> They are in {buttonsAt.places} file{buttonsAt.places === 1 ? "" : "s"}: the panel of the component or screen that draws them measures each against the library, so you decide knowing what replacing it changes.</span>
                     </span>
-                    {health.groups > 0 && <a href={screens} className="hover:bg-accent flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 font-medium">Decide on the screens <ArrowRight className="size-3.5" /></a>}
+                    {health.groups > 0 && buttonsAt.first && <Button variant="outline" size="compact" onClick={() => openEntry(buttonsAt.first!.id)} className="shrink-0 font-medium">Decide, starting with {buttonsAt.first.title} <ArrowRight className="size-3.5" /></Button>}
                   </li>
                 )}
                 {health.duplicates > 0 && (

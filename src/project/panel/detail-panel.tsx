@@ -288,6 +288,8 @@ export function DetailPanel(p: Props) {
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
 
   const [buttonLink, setButtonLink] = useState<Link | null>(null)
+  // the file it is drawn in: a screen's page, or the component's own
+  const ownFile = entry.pageFile ?? entry.where?.replace(/:\d+$/, "")
   const scope = scopeOf(project, entry)
 
   return (
@@ -360,12 +362,12 @@ export function DetailPanel(p: Props) {
           <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} />
         ) : panelTab === "checks" ? (
           <>
-          {/* a screen: the buttons built on it instead of taken from the library, each asked about here */}
-          {entry.pageFile && buttonsIn(project, entry.pageFile).length > 0 && (
+          {/* the buttons its file builds instead of taking them from the library (a screen's, or a component's), each asked about here */}
+          {buttonsIn(project, ownFile).length > 0 && (
             <div className="mb-3 space-y-3">
               <ScreenButtons
                 project={project}
-                buttons={buttonsIn(project, entry.pageFile)}
+                buttons={buttonsIn(project, ownFile)}
                 consolidation={p.consolidation}
                 point={(b, row) => {
                   const note = b ? ({ level: "warn", check: "theme-button-corners", text: "", items: [{ value: (mainLook(b).cls.split(/\s+/).find((c) => /^rounded(-|$)/.test(c)) ?? ""), label: b.label, count: 1, files: [b.file], add: !/(^|\s)rounded(-|\s|$)/.test(mainLook(b).cls) }] } as Note) : null
