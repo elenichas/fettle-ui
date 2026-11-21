@@ -32,6 +32,7 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
   const [replays, setReplays] = useStored<Record<string, Replay>>(id, "journey-replays", {})
   const [busy, setBusy] = useState<string | null>(null)
   const [said, setSaid] = useState<Record<string, string>>({})
+  const [started, setStarted] = useState<Set<string>>(new Set())
   const changeOf = useCallback((fid: string) => changes.find((c) => c.journey.finding === fid), [changes])
 
   const fixState = useCallback(
@@ -88,6 +89,7 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
     try {
       // (the draft's key, as every fix names it: a screen's id has a slash in it)
       await autofix.start({ project: id, entry: draftKey(entry.id), title: entry.title, where: entry.where, findings: [`${f.title}. ${f.detail}`], instruction: flowContext(project, graph, f), attempt: 1 })
+      setStarted((s) => new Set(s).add(f.id))
       setSaid((s) => ({ ...s, [f.id]: `Claude is writing the fix in ${entry.title}. It is a draft like any other: it shows here and on the Components canvas when it is ready, and goes with Send to repo.` }))
     } catch (e) {
       setSaid((s) => ({ ...s, [f.id]: (e as Error).message }))
@@ -128,9 +130,13 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
             {running ? <Loader2 className="animate-spin" /> : <Wand2 />} Autofix
           </Button>
         ) : entry && ai ? (
-          <Button variant="outline" size="xs" disabled={running} onClick={() => void fixWithAi(f)} title={`${req.notAutofix} Claude gets every flow through this screen, in order, with the code each step cites.`}>
+          // (once Claude is writing it, a second press would start a second fix)
+          started.has(f.id) ? null : <Button variant="outline" size="xs" disabled={running} onClick={() => void fixWithAi(f)} title={`${req.notAutofix} Claude gets every flow through this screen, in order, with the code each step cites.`}>
             {running ? <Loader2 className="animate-spin" /> : <Sparkles />} Fix with AI
           </Button>
+        ) : ai && !note ? (
+          // nothing to press: say why, so a finding without a button is not a mystery
+          <span className="text-muted-foreground text-xs">{f.node ? "This step is not drawn by a component Fettle has on its canvas, so there is no code here to fix. Fix it in the component the step's screen uses." : "This finding is about the flow as a whole, not one screen, so there is no one component to fix."}</span>
         ) : null}
       </span>
     )
