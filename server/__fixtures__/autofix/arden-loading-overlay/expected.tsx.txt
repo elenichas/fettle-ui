@@ -32,7 +32,8 @@ export function LoadingOverlay({
             className="absolute inset-0 opacity-[0.05]"
             style={{
               background:
-                "radial-gradient(ellipse 50% 40% at 50% 50%, var(--sulphur), transparent 70%)" }}
+                "radial-gradient(ellipse 50% 40% at 50% 50%, var(--sulphur), transparent 70%)",
+            }}
           />
 
           <div className="relative z-10 flex flex-col items-center gap-6">
@@ -43,7 +44,8 @@ export function LoadingOverlay({
                 transition={{
                   duration: 6,
                   repeat: Infinity,
-                  ease: "linear" }}
+                  ease: "linear",
+                }}
                 className="h-full w-full border border-stone rounded-md"
                 style={{ transformStyle: "preserve-3d" }}
               />
@@ -66,14 +68,16 @@ export function LoadingOverlay({
                 className="h-full bg-sulphur/50 rounded-full"
                 initial={{ width: "0%" }}
                 animate={{
-                  width: progress > 0 ? `${progress}%` : "30%" }}
+                  width: progress > 0 ? `${progress}%` : "30%",
+                }}
                 transition={{
                   duration: progress > 0 ? 0.3 : 2,
                   ease: progress > 0 ? "easeOut" : "easeInOut",
                   ...(progress === 0 && {
                     repeat: Infinity,
                     repeatType: "reverse" as const,
-                  }) }}
+                  }),
+                }}
               />
             </div>
           </div>

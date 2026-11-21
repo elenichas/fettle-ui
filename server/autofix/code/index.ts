@@ -79,8 +79,14 @@ export function autofixCode(code: string, tokens: Array<{ name: string; value: s
       classesRules(el, t, note)
       a11yRules(el, t, note)
       surfacesRules(el, t, note)
-      // tidy commas left behind by removals
-      el.attrs = el.attrs.replace(/\{\{\s*,/g, "{{ ").replace(/,\s*,/g, ",").replace(/,\s*\}\}/g, " }}").replace(/style=\{\{\s*\}\}/g, "")
+      // tidy commas left behind by removals, only where a rule changed something, and never joining lines (a fix for
+      // one finding, and taking one back, go line by line: server/autofix/only.ts)
+      if (el.attrs !== attrs)
+        el.attrs = el.attrs
+          .replace(/\{\{[ \t]*,/g, "{{ ")
+          .replace(/,([ \t]*),/g, ",$1")
+          .replace(/,[ \t]*\}\}/g, " }}")
+          .replace(/style=\{\{\s*\}\}/g, "")
     }
 
     out += code.slice(last, at) + `<${el.rename ?? name}${el.attrs}${selfClosing ? "/>" : ">"}`

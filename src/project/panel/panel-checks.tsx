@@ -537,7 +537,11 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     // the fix's code, rule-checkable ones by the scanner's rules, live ones on its render; what no rule can re-check
     // stays until a person settles it.
     // (the same list the header and the card count: openNow)
-    const { resolved } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
+    const { resolved: inCode } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
+    // and what the live checks found on the repo's version that the fix's render no longer has (once it was measured)
+    const now = new Set((a11y?.draft?.findings ?? []).map((f) => `${f.check}\u0000${f.what}`))
+    const liveGone = a11y?.draft ? openFindings({ entry: { ...entry, findings: [] }, result: a11y?.current ? { ...a11y.current, findings: a11y.current.findings.filter((f) => !now.has(`${f.check}\u0000${f.what}`)) } : undefined, disposition }) : []
+    const resolved = [...inCode, ...liveGone]
     const split = drawnElsewhere(openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(asksButtons && n.check === "theme-button-corners")), { entry, findings: a11y?.draft?.findings, owners: routing.entries })
     const open = split.mine
     elsewhere = split.theirs
@@ -566,7 +570,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     <div className="space-y-5">
       {!autofixBlocked(entry) && all > 1 && (
         <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
-          <span className="text-muted-foreground min-w-0 flex-1">The rules can make {all} changes here. Each finding&apos;s Autofix changes that finding only.</span>
+          <span className="text-muted-foreground min-w-0 flex-1">The rules can make {all} changes in the code here (a finding can take several). Each finding&apos;s own Autofix changes that finding only.</span>
           <Button variant="ghost" size="xs" onClick={() => onSuggest("autofix")} className={ROUTE.autofix.className} title={`Autofix everything the rules can on ${entry.title}: ${all} changes, every kind at once. No AI. Each can be reverted.`}>
             <Wand2 className="size-3" /> Autofix all
           </Button>

@@ -37,9 +37,9 @@ export function plainFix(type: string | undefined, c: Choice): string | null {
           ? "Makes buttons and links at least 24px each way (the WCAG minimum), so they can be hit reliably."
           : "Makes small buttons and links at least 44px tall and wide, so they are easy to tap."
     case "media":
-      return c("images") === "describe"
-        ? "Turns clickable boxes into real buttons; image descriptions are left to AI fix."
-        : 'Gives images without a description alt="" (decorative, skipped by screen readers) and turns clickable boxes into real buttons.'
+      return c("images") === "describe" ? "Leaves image descriptions to AI fix: each image gets alt text that says what it shows." : 'Gives images without a description alt="" (decorative, skipped by screen readers).'
+    case "clickable":
+      return "Turns clickable boxes into real buttons, so a keyboard can reach them and a screen reader says they can be pressed."
     case "scroll":
       return "Lets keyboard users reach scrolling areas (they can be focused and scrolled with the arrow keys)."
     case "consistency":

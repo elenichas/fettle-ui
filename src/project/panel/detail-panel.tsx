@@ -93,6 +93,9 @@ type Props = {
  * Checks: only what the canvas found. AI fix: Claude, for what the rules cannot fix. Autofix runs from Checks; undo and redo are in the header.
  * Removing and choosing between components happen on the canvas itself.
  */
+/** The checks a result fails, each once: "<check> on <element>", whatever its value or how many copies show it. */
+const failingIn = (r: { findings: Array<{ level: string; check: string; what: string }> } | undefined) => new Set((r?.findings ?? []).filter((f) => f.level === "fail").map((f) => `${f.check} on ${f.what}`))
+
 export function DetailPanel(p: Props) {
   const { project, entry, status, a11y, hasDraft, panelTab, setPanelTab } = p
   const fixer = useAiFixer(p)
@@ -105,22 +108,23 @@ export function DetailPanel(p: Props) {
   const [autofixError, setAutofixError] = useState<string | null>(null)
   const [autofixBusy, setAutofixBusy] = useState(false)
   useEffect(() => (setAutofixReport(null), setAutofixError(null)), [entry.id])
-  // After Autofix the canvas re-checks the result; a result with more failures than before is undone at once.
-  const guard = useRef<{ before: number; at: number } | null>(null)
+  // After Autofix the canvas re-checks the result; a result that fails a check the version before passed is undone at
+  // once. Failures are compared as findings are counted everywhere: one check on one element is one, however many
+  // copies of the component the frame draws (a fix's frame can draw more than the original's).
+  const guard = useRef<{ failing: Set<string>; at: number } | null>(null)
   useEffect(() => {
     const g = guard.current
     const r = a11y?.draft
     // any result after the fix was written counts (the frame reloads with the new draft), a render failure included
     if (!g || !r?.at || r.at < g.at) return
     guard.current = null
-    if (r.issues <= g.before) return
+    const worse = [...failingIn(r)].filter((k) => !g.failing.has(k))
+    if (!worse.length) return
     void fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), action: "undo" }) }).then(() => {
       p.onDraftsChanged()
       setAutofixReport(null)
       // name what fails now that did not before, so the person knows what the rules broke
-      const was = new Set((a11y?.current?.findings ?? []).filter((f) => f.level === "fail").map((f) => `${f.check} on ${f.what}`))
-      const worse = [...new Set(r.findings.filter((f) => f.level === "fail").map((f) => `${f.check} on ${f.what}`).filter((k) => !was.has(k)))]
-      setAutofixError(`Autofix was undone: its result failed ${r.issues} check${r.issues === 1 ? "" : "s"}, ${g.before} before${worse.length ? ` (now failing: ${worse.slice(0, 3).join("; ")}${worse.length > 3 ? `, and ${worse.length - 3} more` : ""})` : ""}. Use AI fix, or change it yourself in the Edit tab.`)
+      setAutofixError(`Autofix was undone: its result fails ${worse.length === 1 ? "a check" : `${worse.length} checks`} that passed before (${worse.slice(0, 3).join("; ")}${worse.length > 3 ? `, and ${worse.length - 3} more` : ""}). Use AI fix, or change it yourself in the Edit tab.`)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a11y?.draft?.at])
@@ -130,12 +134,12 @@ export function DetailPanel(p: Props) {
     p.setShowOriginal(false)
     p.setFixing("autofix")
     const started = Date.now()
-    const before = (p.hasCode ? a11y?.draft?.issues : a11y?.current?.issues) ?? 0
+    const failing = failingIn(p.hasCode ? a11y?.draft : a11y?.current)
     try {
       const report = await autofixCodeApi({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, ...(only?.length ? { only } : {}), ...(policies?.length ? { policies } : {}) })
       await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - started))))
       setAutofixReport(report)
-      if (report.changes.length) guard.current = { before, at: started }
+      if (report.changes.length) guard.current = { failing, at: started }
       p.onDraftsChanged()
     } catch (e) {
       setAutofixError(String((e as Error).message))

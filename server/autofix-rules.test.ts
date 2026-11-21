@@ -171,3 +171,12 @@ describe("themes that do not write their colours in hex", () => {
   })
 })
 
+
+describe("Autofix leaves what it does not fix as written", () => {
+  it("keeps an element no rule changed exactly as it is, line breaks and trailing commas included", () => {
+    const code = `<motion.div\n  transition={{\n    damping: 32,\n    mass: 0.8,\n  }}\n  className="text-[14px]"\n>x</motion.div>`
+    const out = autofixCode(code, [], cfg).code
+    expect(out.split("\n")).toHaveLength(code.split("\n").length)
+    expect(out).toContain("mass: 0.8,\n  }}")
+  })
+})

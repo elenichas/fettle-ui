@@ -51,7 +51,9 @@ export const ISSUES: IssueType[] = [
   // An app with several themes: a component that sits outside its theme's scope, or borrows another theme's colours.
   { id: "theme", title: "Theme scope", route: "ai", policies: ["colour-tokens", "theme-alignment"], match: (n) => /^Accessibility: Theme |another theme's colours|outside [^ ]+ ?(scope|so the)|theme's variables do not reach|none of the [\w ]+ theme's variables/i.test(t(n)) },
   { id: "tokens", title: "Colours, radii and spacing off the theme", route: "autofix", policies: ["colour-tokens", "shape", "theme-alignment"], byHand: true, match: (n) => /hard-coded|inline style|tokens?\b|radi(us|i)|own font|rgb values|rounded-|colours? not in the/i.test(t(n)) },
-  { id: "media", title: "Images and clickable divs", route: "autofix", policies: ["images", "touch-target"], match: (n) => /alt text|clickable div/i.test(t(n)) },
+  // (two kinds, so Autofix on one never does the other: alt text on images, buttons for clickable boxes)
+  { id: "media", title: "Images without alt text", route: "autofix", policies: ["images"], match: (n) => /alt text/i.test(t(n)) },
+  { id: "clickable", title: "Clickable divs", route: "autofix", policies: ["touch-target"], match: (n) => /clickable div/i.test(t(n)) },
   { id: "fits", title: "Wider than the screen", route: "ai", policies: [], match: (n) => /^Accessibility: Fits the screen /.test(t(n)) },
   { id: "scroll", title: "Scrolling areas", route: "autofix", policies: ["scroll-region"], match: (n) => /scrolls but can't be reached|scrollable/i.test(t(n)) },
   // axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts)
