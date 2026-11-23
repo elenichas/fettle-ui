@@ -10,7 +10,7 @@ import path from "node:path"
 import { AGENT_TOOLS, type AgentItem, type AgentToolName } from "../../src/project/model/agent.ts"
 import type { EditOp, EditOpsResult } from "../../src/project/model/edit-ops.ts"
 import { POLICIES, policyBrief } from "../../src/project/fixes/policies.ts"
-import { draftFromSource, parseError, readDraft, screenWhere, writeDraft } from "../drafts.ts"
+import { draftFromSource, parseError, readDraft, readManual, screenWhere, writeDraft } from "../drafts.ts"
 import { afterFix, beforeFix, historyOf, moveHistory } from "../history.ts"
 import { isPage, pageDraftDiff } from "../page-draft.ts"
 import { root } from "../paths.ts"
@@ -292,7 +292,9 @@ async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: num
     fs.mkdirSync(path.dirname(shotFile(ctx.project.id, ctx.entry, name)), { recursive: true })
     fs.writeFileSync(shotFile(ctx.project.id, ctx.entry, name), buf)
     ctx.push({ kind: "tool", tool: "look", summary: `Looked at the ${version === "fix" ? "fix" : "original"} at ${width}px`, ok: true, at: now(), shot: name })
-    return { content: [{ type: "image", data: buf.toString("base64"), mimeType: "image/jpeg" }, { type: "text", text: `The ${version === "fix" ? "fix" : "original"}, ${width}px wide.` }] }
+    const visual = version === "fix" ? readManual(ctx.project.id, ctx.entry).length : 0
+    const note = visual ? ` Not in this picture: ${visual} visual edit${visual === 1 ? "" : "s"} from the Edit tab (the canvas draws them over the code; they are written in at Send to repo). Do not say you saw them.` : ""
+    return { content: [{ type: "image", data: buf.toString("base64"), mimeType: "image/jpeg" }, { type: "text", text: `The ${version === "fix" ? "fix" : "original"}, ${width}px wide.${note}` }] }
   } catch (e) {
     ctx.push({ kind: "tool", tool: "look", summary: "Could not look at the frame", ok: false, at: now() })
     return text(`Could not take a picture: ${String((e as Error).message).slice(0, 300)}`, true)
