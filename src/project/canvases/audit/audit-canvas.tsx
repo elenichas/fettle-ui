@@ -17,7 +17,7 @@ import { KIND_LABEL, type FindingKind } from "../../model/review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
 import { useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "../../shell/ai-activity"
-import { PatternActions, fixedHere } from "../../panel/pattern-actions"
+import { PatternActions, whereFixed } from "../../panel/pattern-actions"
 import { BadgeView, stateBadge } from "../components/badges"
 import { POLICIES, chosen } from "../../fixes/policies"
 import { plainFix } from "./plain-fix"
@@ -402,8 +402,21 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
 
 const FIX_PROGRESS = new Set<string>(["changed", "applying", "apply-failed", "in-branch", "merged", "merged-failing", "removal"])
 
+/**
+ * A kind the agent fixes opens on the Agent tab of the component where it is fixed, the request ready, as How to fix
+ * says (a finding another component draws is fixed in that one); anything else opens on Checks.
+ */
+function agentAt(project: Project, x: AuditIssue): { entry: string; ask: AgentRequest; title: string } | null {
+  if (x.fix.route !== "agent") return null
+  const at = whereFixed(project, x)
+  if (!at) return null
+  const where = at.entry === x.entry ? x.component : `${at.title} (it draws this)`
+  return { entry: at.entry, ask: { kind: x.fix.type ?? OTHER.id, next: [] }, title: `Open ${where} on the Components canvas, on the Agent tab with a request about this problem ready` }
+}
+
 function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, openOnMap }: { issue: AuditIssue } & RowContext) {
   const expanded = openId === x.id
+  const at = agentAt(project, x)
   // the component's own status only when it says how a fix is getting on: "Nothing open" or "In library" on a row that
   // is an open issue would contradict it
   const st = x.entryStatus && FIX_PROGRESS.has(x.entryStatus) ? stateBadge(x.entryStatus) : null
@@ -425,7 +438,7 @@ function IssueRow({ issue: x, project, audit, openId, setOpenId, openEntry, open
         </button>
         <div className="flex shrink-0 items-center gap-1">
           {/* "Open" beside an Open filter read like a status: these say where they go, and whose */}
-          <Button variant="ghost" size="compact" onClick={() => openEntry(x.entry)} aria-label={`View ${x.component} on the Components canvas`} className="text-xs" title={`View ${x.entryTitle} on the Components canvas`}>
+          <Button variant="ghost" size="compact" onClick={() => (at ? openEntry(at.entry, at.ask) : openEntry(x.entry))} aria-label={at ? at.title : `View ${x.component} on the Components canvas`} className="text-xs" title={at ? at.title : `View ${x.entryTitle} on the Components canvas`}>
             View <ArrowUpRight className="size-3.5" />
           </Button>
           {onMap && (
@@ -451,8 +464,7 @@ function TriageChip({ issue: x }: { issue: AuditIssue }) {
 
 function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue: AuditIssue; audit: Audit; project: Project; openEntry: (id: string, ask?: AgentRequest) => void; openOnMap?: () => void }) {
   // a kind the agent fixes opens on the Agent tab, its request ready, as How to fix says; anything else on Checks
-  // (a finding another component draws is fixed there: Checks says so and links to it)
-  const ask = x.fix.route === "agent" && fixedHere(x) ? { kind: x.fix.type ?? OTHER.id, next: [] } : undefined
+  const at = agentAt(project, x)
   const [mode, setMode] = useState<null | "intentional" | "filed">(null)
   const [text, setText] = useState("")
   const h = "mb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
@@ -490,7 +502,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
       <section>
         <h3 className={h}>See it</h3>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => openEntry(x.entry, ask)} className="gap-1 text-ui" title={ask ? "Opens it on the canvas, on the Agent tab with a request about this problem ready" : "Opens it on the canvas, on Checks"}>
+          <Button variant="outline" size="sm" onClick={() => (at ? openEntry(at.entry, at.ask) : openEntry(x.entry))} className="gap-1 text-ui" title={at ? at.title : "Opens it on the canvas, on Checks"}>
             Open on the canvas <ArrowUpRight className="size-3.5" />
           </Button>
           {openOnMap && (

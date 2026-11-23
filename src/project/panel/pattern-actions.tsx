@@ -13,6 +13,7 @@ import { draftKey, type Project } from "@/projects"
 import type { AuditIssue } from "../canvases/audit/audit"
 import { autofixCodeApi } from "../model/draft-api"
 import { OTHER } from "../fixes/issues"
+import { entriesByComponent, withFound } from "../canvases/flows/flows"
 import { actionById } from "../specs/fixes"
 import type { AgentRequest } from "./agent-panel"
 import { AutofixTheme } from "./theme-align-panel"
@@ -23,14 +24,27 @@ type Outcome = { entry: string; title: string; result: "drafted" | "other" | "no
 const WAITING_STATUS = new Set(["needs-fix", "regressed", undefined])
 
 /**
- * Whether this component is where the finding is fixed: the component that draws it (or, for how it uses a library
- * component, the one that uses it). A finding another component draws is fixed there, and shows under "Drawn by other
- * components" in this one's Checks, so the agent is not asked about it here.
+ * Where a finding is fixed: the component that draws it (or, for how it uses a library component, the one that uses
+ * it). A finding another component draws shows in this one's Checks under "Drawn by other components" and is fixed in
+ * that one, so that is where the agent is asked. The entry to open there, and its name; null when the canvas has no
+ * entry for it.
  */
-export const fixedHere = (x: AuditIssue) => {
+export function whereFixed(project: Project, x: AuditIssue): { entry: string; title: string } | null {
   const o = x.ownership
   const target = o ? (o.scope === "usage" ? o.via : o.owner) : undefined
-  return !target || target.name === x.component
+  if (!target || target.name === x.component) return { entry: x.entry, title: x.component }
+  const e = entriesByComponent(project, withFound(project, project.manifest.pages))[target.name]
+  return e ? { entry: e.id, title: e.title } : null
+}
+
+/** The places a group of findings is fixed, each once, in the group's order. */
+export function placesToFix(project: Project, list: AuditIssue[]): Array<{ entry: string; title: string }> {
+  const out = new Map<string, { entry: string; title: string }>()
+  for (const x of list) {
+    const at = whereFixed(project, x)
+    if (at && !out.has(at.entry)) out.set(at.entry, at)
+  }
+  return [...out.values()]
 }
 
 export function PatternActions({ project, issues, askAgent }: { project: Project; issues: AuditIssue[]; /** open a component on its Agent tab with this request ready */ askAgent: (entry: string, ask: AgentRequest) => void }) {
@@ -70,9 +84,8 @@ export function PatternActions({ project, issues, askAgent }: { project: Project
   }
   /** One component at a time on its Agent tab, the request about this kind ready; the canvas offers the next. */
   const ask = (list: AuditIssue[]) => {
-    // the components where it is fixed (a finding drawn by another component is fixed there, often first in the list)
-    const entries = [...new Set(list.filter(fixedHere).map((x) => x.entry))]
-    if (entries.length) askAgent(entries[0], { kind: issues[0]?.fix.type ?? OTHER.id, next: entries.slice(1) })
+    const places = placesToFix(project, list)
+    if (places.length) askAgent(places[0].entry, { kind: issues[0]?.fix.type ?? OTHER.id, next: places.slice(1).map((p) => p.entry) })
   }
   const agent = actionById("agent")
 
@@ -81,9 +94,14 @@ export function PatternActions({ project, issues, askAgent }: { project: Project
   const failedIds = new Set(outcomes.filter((o) => o.result === "failed").map((o) => o.entry))
   const left = !running && route === "autofix" ? issues.filter((x) => (tried.has(x.entry) || failedIds.has(x.entry)) && x.status === "open") : []
   const drafted = outcomes.filter((o) => o.result === "drafted").length
-  // (only where it is fixed: a finding another component draws is asked about there)
-  const components = (list: AuditIssue[]) => new Set(list.filter(fixedHere).map((x) => x.entry)).size
-  const first = (list: AuditIssue[]) => list.find(fixedHere)?.component
+  // where each is fixed: one component may draw what several show (a dialog's focus, drawn by the Sheet they all use)
+  const todoAt = placesToFix(project, todo)
+  const leftAt = placesToFix(project, left)
+  const shown = (list: AuditIssue[]) => new Set(list.map((x) => x.entry)).size
+  const askLabel = (at: Array<{ title: string }>, list: AuditIssue[]) =>
+    at.length > 1 ? `${agent.label}: ${at[0].title} (1 of ${at.length})` : shown(list) > 1 ? `${agent.label}: ${at[0].title} (fixes all ${shown(list)})` : (agent.button ?? agent.label)
+  const askTitle = (at: Array<{ title: string }>, list: AuditIssue[]) =>
+    `${agent.hint}${at.length > 1 ? ` Opens ${at[0].title} first; “Next” on the canvas opens the other ${at.length - 1}, one at a time.` : shown(list) > 1 ? ` ${at[0].title} draws what all ${shown(list)} components show, so it is fixed there, once.` : ""}`
   return (
     <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-xs">
       {route === "autofix" && (todo.length > 0 || running) && <Button variant="outline" size="compact"
@@ -94,20 +112,20 @@ export function PatternActions({ project, issues, askAgent }: { project: Project
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />}
         {running ? `Fettling ${Math.min(outcomes.length + 1, todo.length)} of ${todo.length}…` : `Autofix${issues.length > 1 ? ` all ${todo.length}` : ""}`}
       </Button>}
-      {route === "agent" && components(todo) > 0 && (
+      {route === "agent" && todoAt.length > 0 && (
         <Button variant="outline" size="compact"
           onClick={(e) => (e.stopPropagation(), ask(todo))}
-          title={`${agent.hint}${components(todo) > 1 ? ` Opens ${first(todo)} first; the canvas offers the next of the ${components(todo)} from there.` : ""}`}
+          title={askTitle(todoAt, todo)}
         >
-          <Sparkles className="size-3.5" /> {components(todo) > 1 ? `${agent.label}: ${first(todo)} (1 of ${components(todo)})` : agent.button ?? agent.label}
+          <Sparkles className="size-3.5" /> {askLabel(todoAt, todo)}
         </Button>
       )}
-      {components(left) > 0 && (
+      {leftAt.length > 0 && (
         <Button variant="outline" size="compact"
           onClick={(e) => (e.stopPropagation(), ask(left))}
-          title={`The rules could not change these. ${agent.hint} Opens ${first(left)} first; the canvas offers the next from there.`}
+          title={`The rules could not change these. ${askTitle(leftAt, left)}`}
         >
-          <Sparkles className="size-3.5" /> {agent.label} about the {components(left)} left
+          <Sparkles className="size-3.5" /> {agent.label} about the {shown(left)} left
         </Button>
       )}
       {!todo.length && !outcomes.length && issues.length > 1 && <span className="text-muted-foreground">Every component here has a fix under way.</span>}
