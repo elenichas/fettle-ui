@@ -550,6 +550,7 @@ async function undo(ctx: ToolCtx): Promise<ToolResult> {
   const last = [...ctx.conv.items].reverse().find((i): i is Extract<AgentItem, { kind: "change" }> => i.kind === "change" && !i.undone)
   if (!last) return text("You have made no change to undo.", true)
   const r = undoChange(ctx, last.id)
+  ctx.push({ kind: "tool", tool: "undo", summary: r.ok ? `Undid its change: ${last.label}` : `Could not undo: ${r.why}`, ok: r.ok, at: now() })
   return text(r.ok ? `Undone: back to the version before “${last.label}”.` : r.why, !r.ok)
 }
 
