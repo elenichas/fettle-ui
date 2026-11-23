@@ -21,7 +21,7 @@ import { lookAt } from "./look.ts"
 import { versionsNow } from "./versions.ts"
 import { newOffTheme, offThemeStyle } from "./theme-guard.ts"
 import { freshLayers } from "../api/routes/edit-ops.ts"
-import { allLayers, findLayer, type EditLayers, type LayerNode } from "../../src/project/model/edit-ops.ts"
+import { allLayers, findLayer, resolveSelector, type EditLayers, type LayerNode } from "../../src/project/model/edit-ops.ts"
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
 export type ToolResult = { content: Content[]; isError?: boolean }
@@ -73,7 +73,7 @@ export function toolSchemas() {
       inputSchema: obj({ changes: { type: "boolean" } }),
     },
     { name: "read_code", description: what("read_code"), inputSchema: obj({}) },
-    { name: "read_layers", description: `${what("read_layers")} Call it before edit actions, and use its selectors exactly as given.`, inputSchema: obj({}) },
+    { name: "read_layers", description: `${what("read_layers")} Call it before edit actions and use its selectors (the Editor also takes CSS and words, e.g. button:has-text("Book now"), but its own are certain).`, inputSchema: obj({}) },
     { name: "read_library", description: `${what("read_library")} Nothing: the list of components and tokens. component: one component's code by name. component "theme": the theme's CSS.`, inputSchema: obj({ component: { type: "string" } }) },
     {
       name: "look",
@@ -447,14 +447,12 @@ ${lines.join("\n")}`)
 
 async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promise<ToolResult> {
   if (!Array.isArray(a.ops) || !a.ops.length) return text("Give at least one edit action.", true)
-  // the elements must be ones the frame draws now: checked here, so a stale or guessed selector is said in words
+  // the elements must be ones the frame draws now (as the Editor resolves a selector: its own, CSS, or by words):
+  // checked here, so a stale or guessed one is said in words before anything is tried. Without the layers, the
+  // Editor's route asks the canvas for them and refuses what it cannot place.
   const s = await freshLayers(ctx.project.id, ctx.entry)
   const layers: EditLayers | null = s?.layers ?? null
-  if (!layers) {
-    ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions need the layers, which the canvas has not reported yet", ok: false, at: now() })
-    return text("Nothing was changed: the canvas has not reported this component's elements yet, and edit actions address elements by them. Call read_layers in a moment, or use write_code.", true)
-  }
-  const unknown = a.ops.flatMap((op, i) => selectorsIn(op).filter((sel) => !findLayer(layers, sel)).map((sel) => `action ${i + 1} (${op.op}): no element at ${sel}`))
+  const unknown = !layers ? [] : a.ops.flatMap((op, i) => selectorsIn(op).filter((sel) => !resolveSelector(layers, sel)).map((sel) => `action ${i + 1} (${op.op}): no element at ${sel}`))
   if (unknown.length) {
     ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions named elements the frame does not draw", ok: false, at: now() })
     return text(`Nothing was changed: ${unknown.join("; ")}. Call read_layers and use its selectors exactly.`, true)
@@ -482,7 +480,8 @@ async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promis
   }
   const said = (op: EditOp) => {
     const sel = selectorsIn(op)[0]
-    const node = sel ? findLayer(layers, sel)?.node : undefined
+    const at = sel ? resolveSelector(layers, sel) : null
+    const node = at ? findLayer(layers, at)?.node : undefined
     return `${op.op}${node ? ` on ${node.instance?.name ?? `<${node.tag}>`}${node.name ? ` “${node.name}”` : ""}` : sel ? ` ${sel}` : ""}`
   }
   const refused = (d.refused ?? []).map((x) => `- ${said(x.op)}: ${x.why}`)
