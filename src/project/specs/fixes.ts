@@ -4,8 +4,8 @@
  * fixes/issues.ts (issue types and routes), model/rules/explain.ts (why and how to fix), fixes/policies.ts (policies),
  * the Audit's plain words and the Fix guide. Its schema is specs/fixes.schema.json; npm run specs:check checks it.
  */
-import raw from "../../../specs/fixes.json"
-import type { FindingFixBy, FindingGroup, FindingSeverity } from "../model/finding"
+import raw from "../../../specs/fixes.json" with { type: "json" }
+import type { FindingFixBy, FindingGroup, FindingSeverity } from "../model/finding.ts"
 
 export type ActionId = "autofix" | "agent" | "edit" | "name" | "consolidate" | "check-by-eye" | "by-hand" | "settle"
 export type Tone = "info" | "brand" | "neutral" | "warning"

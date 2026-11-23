@@ -11,9 +11,9 @@
  * server/prompts.ts) and the canvas.
  */
 
-import { SPEC, type Policy, type Styling } from "../specs/fixes"
+import { SPEC, type Policy, type Styling } from "../specs/fixes.ts"
 
-export type { Policy, PolicyOption, Styling } from "../specs/fixes"
+export type { Policy, PolicyOption, Styling } from "../specs/fixes.ts"
 
 /** The policies, written once in the fix spec (specs/fixes.json). */
 export const POLICIES: Policy[] = SPEC.policies

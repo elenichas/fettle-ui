@@ -14,6 +14,7 @@ import { projectRoutes } from "./api/routes/project.ts"
 import { reviewRoutes } from "./api/routes/review.ts"
 import { sendRoutes } from "./api/routes/send.ts"
 import { studiesRoutes } from "./api/routes/studies.ts"
+import { specsRoutes } from "./api/routes/specs.ts"
 import { createWatcher } from "./api/watcher.ts"
 import { servePage } from "./page-draft.ts"
 import { root } from "./paths.ts"
@@ -24,7 +25,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   const { status, check } = createWatcher()
   const { jobs, saveJobs } = createJobs(projects)
   const ctx: ApiContext = { projects, status, jobs, saveJobs, checkAll: (server) => Promise.all(projects.map((p) => check(server, p))) }
-  const routes: Routes = { ...projectRoutes(ctx), ...fixesRoutes(ctx), ...draftsRoutes(ctx), ...reviewRoutes(ctx), ...sendRoutes(ctx), ...journeysRoutes(ctx), ...studiesRoutes(ctx) }
+  const routes: Routes = { ...projectRoutes(ctx), ...fixesRoutes(ctx), ...draftsRoutes(ctx), ...reviewRoutes(ctx), ...sendRoutes(ctx), ...journeysRoutes(ctx), ...studiesRoutes(ctx), ...specsRoutes() }
 
   return {
     name: "canvas-api",
