@@ -10,7 +10,8 @@ export type Content = { type: "text"; text: string } | { type: "image"; data: st
 export type ToolResult = { content: Content[]; isError?: boolean }
 export type Session = { tools: unknown[]; call: (name: string, args: unknown) => Promise<ToolResult> }
 
-export async function startScreenServer() {
+/** (The design agent starts one too, with its own name and instructions: server/agent/runtime.ts.) */
+export async function startScreenServer(info: { name: string; instructions: string } = { name: "screen", instructions: "The browser window of the app you are testing." }) {
   const sessions = new Map<string, Session>()
   const server = http.createServer((req, res) => {
     const token = req.url?.match(/^\/mcp\/([a-f0-9]{32})$/)?.[1]
@@ -46,7 +47,7 @@ export async function startScreenServer() {
       }
       try {
         if (msg.method === "initialize")
-          return reply({ result: { protocolVersion: msg.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "screen", version: "1.0.0" }, instructions: "The browser window of the app you are testing." } })
+          return reply({ result: { protocolVersion: msg.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: info.name, version: "1.0.0" }, instructions: info.instructions } })
         if (msg.method === "ping") return reply({ result: {} })
         if (msg.method === "tools/list") return reply({ result: { tools: session.tools } })
         if (msg.method === "tools/call") return reply({ result: await session.call(String(msg.params?.name ?? ""), msg.params?.arguments) })

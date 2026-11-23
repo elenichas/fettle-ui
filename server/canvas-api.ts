@@ -7,6 +7,7 @@ import type { Plugin, ViteDevServer } from "vite"
 import type { ApiContext, Routes } from "./api/context.ts"
 import { live } from "./api/http.ts"
 import { createJobs } from "./api/jobs.ts"
+import { agentRoutes } from "./api/routes/agent.ts"
 import { draftsRoutes } from "./api/routes/drafts.ts"
 import { fixesRoutes } from "./api/routes/fixes.ts"
 import { journeysRoutes } from "./api/routes/journeys.ts"
@@ -24,7 +25,7 @@ export function canvasApi(projects: LoadedProject[]): Plugin {
   const { status, check } = createWatcher()
   const { jobs, saveJobs } = createJobs(projects)
   const ctx: ApiContext = { projects, status, jobs, saveJobs, checkAll: (server) => Promise.all(projects.map((p) => check(server, p))) }
-  const routes: Routes = { ...projectRoutes(ctx), ...fixesRoutes(ctx), ...draftsRoutes(ctx), ...reviewRoutes(ctx), ...sendRoutes(ctx), ...journeysRoutes(ctx), ...studiesRoutes(ctx) }
+  const routes: Routes = { ...projectRoutes(ctx), ...fixesRoutes(ctx), ...draftsRoutes(ctx), ...reviewRoutes(ctx), ...sendRoutes(ctx), ...journeysRoutes(ctx), ...studiesRoutes(ctx), ...agentRoutes(ctx, () => routes) }
 
   return {
     name: "canvas-api",
