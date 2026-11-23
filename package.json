@@ -13,6 +13,8 @@
     "lint:ui": "node scripts/lint-ui.mjs",
     "knip": "knip",
     "scan": "node scripts/scan-project.mjs",
+    "specs:check": "node scripts/specs-check.mjs",
+    "specs:docs": "SPECS_WRITE=1 vitest run src/project/specs",
     "onboard": "node scripts/onboard/onboard.mjs",
     "setup:ui-lint": "npm --prefix tools/ui-lint install --no-audit --no-fund",
     "postinstall": "npm run setup:ui-lint || echo \"The design-system linter was not installed (npm run setup:ui-lint): the canvas will say lint did not run.\""

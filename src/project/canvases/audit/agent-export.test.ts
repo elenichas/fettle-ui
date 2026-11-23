@@ -37,7 +37,7 @@ describe("buildAgentExport (AU-10 to AU-12)", () => {
   })
   it("writes tickets with every section (AU-11)", () => {
     const t = files[ticketPath("home.states-submit-button-has-no-disabled")]
-    for (const h of ["## Summary", "## Evidence", "## Where", "## Affected screens", "## Steps to see it", "## Fix (AI fix)", "## Acceptance criteria", "## Verify before filing"]) expect(t).toContain(h)
+    for (const h of ["## Summary", "## Evidence", "## Where", "## Affected screens", "## Steps to see it", "## Fix (Ask the agent)", "## Acceptance criteria", "## Verify before filing"]) expect(t).toContain(h)
     expect(t).toContain("motioncn:fixture:home.states-submit-button-has-no-disabled")
     // the screen the component is, with its kind
     expect(t).toContain("- Home (page), in “Browse and share”")

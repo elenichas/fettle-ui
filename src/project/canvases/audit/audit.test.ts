@@ -187,7 +187,7 @@ describe("ownership, screens and reproduce steps (AU-3, AU-4)", () => {
   })
   it("names the fix route from the issue type", () => {
     expect(get("card.contrast").fix.route).toBe("autofix")
-    expect(get("home.states-submit-button-has-no-disabled").fix.route).toBe("ai")
+    expect(get("home.states-submit-button-has-no-disabled").fix.route).toBe("agent")
   })
 })
 
@@ -246,7 +246,7 @@ describe("decisions per consistency family", () => {
   it("variant sends it to AI fix, with the variant's name in what the fix is given", () => {
     const x = run({ "surface-bg-popover-rounded-xl-border": { choice: "variant", variant: "bordered", at: "t" } })
     expect(x.status).toBe("open")
-    expect(x.fix.route).toBe("ai")
+    expect(x.fix.route).toBe("agent")
     expect(x.findings.at(-1)).toMatch(/named variant "bordered"/)
     expect(x.fix.hypothesis).toMatch(/^Decided for the whole family \(Surface bg-popover, rounded-xl\)/)
   })

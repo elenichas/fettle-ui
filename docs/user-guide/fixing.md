@@ -10,6 +10,10 @@ One path for every component, whichever canvas you start from.
 | 4. Send | **Send to repo** (toolbar) | Every change waits there, with a line each: tick what goes, name the branch, send. One branch, one pull request (below). The component is **Sent**. |
 | 5. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
 
+Every kind of problem, the actions offered for it and their words, each finding's explanation and the fix policies
+are written once, in the fix spec (`specs/fixes.json`); [docs/specs/fixes.md](../specs/fixes.md) is the same spec as a
+page, and `npm run specs:check` checks it against the code.
+
 A component is in one of four places: as the repo has it, **Changed** on the canvas, **Sent** in a pull request, or
 in main once that is merged. There is no separate approval: making a change is the choice, and Send to repo is where
 you decide what goes.

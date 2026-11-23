@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fixes.schema.json",
+  "title": "Fettle fix spec",
+  "description": "Every kind of problem Fettle finds and what can be done about each (specs/README.md). Checked by npm run specs:check (src/project/specs/check.ts), which also checks what a schema cannot: that every id it names exists.",
+  "type": "object",
+  "required": ["version", "actions", "issueTypes", "policies"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" } },
+    "issueTypes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/issueType" } },
+    "policies": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/policy" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "text": { "type": "string", "minLength": 1 },
+    "regex": { "description": "A JavaScript regular expression as written in code: /source/flags.", "type": "string", "pattern": "^/.+/[gimsuy]*$" },
+    "tone": { "description": "The colour the action's button and badge take (src/lib/tones.ts SOFT).", "enum": ["info", "brand", "neutral", "warning"] },
+    "group": { "description": "The question a finding answers (src/project/model/finding.ts FindingGroup).", "enum": ["broken", "a11y", "design", "logic"] },
+    "severity": { "description": "How bad it usually is (FindingSeverity).", "enum": ["issue", "warning", "eye", "decide"] },
+    "fixBy": { "description": "The FindingFixBy a rule says when this action fixes it (src/project/model/finding.ts).", "enum": ["autofix", "ai", "hand", "none"] },
+    "implementation": {
+      "description": "Code that carries the action out. fn: an exported function of file; runBy: the file that calls it (or serves route).",
+      "type": "object",
+      "required": ["id", "runBy", "does"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][\\w-]*$" },
+        "fn": { "type": "string", "pattern": "^[A-Za-z_]\\w*$" },
+        "file": { "type": "string", "pattern": "^(src|server)/.+\\.tsx?$" },
+        "route": { "type": "string", "pattern": "^(GET|POST) /__canvas/" },
+        "runBy": { "type": "string", "pattern": "^(src|server)/.+\\.tsx?$" },
+        "policies": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "does": { "$ref": "#/$defs/text" }
+      }
+    },
+    "action": {
+      "description": "What can be done about a problem, said once: who does it, whether AI is involved, how it shows.",
+      "type": "object",
+      "required": ["id", "label", "by", "ai", "fixBy", "tone", "icon", "hint", "about", "mentionedAs", "implementation"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "enum": ["autofix", "agent", "edit", "name", "consolidate", "check-by-eye", "by-hand", "settle"] },
+        "label": { "$ref": "#/$defs/text" },
+        "button": { "description": "The button's words when they differ from the label.", "$ref": "#/$defs/text" },
+        "by": { "description": "Who carries it out.", "enum": ["rules", "agent", "person"] },
+        "ai": { "type": "boolean" },
+        "fixBy": { "$ref": "#/$defs/fixBy" },
+        "tone": { "$ref": "#/$defs/tone" },
+        "icon": { "type": "string" },
+        "fixGuide": { "description": "The Fix guide lists the issue types this action is the first of.", "type": "boolean" },
+        "hint": { "description": "The button's tooltip.", "$ref": "#/$defs/text" },
+        "about": { "$ref": "#/$defs/text" },
+        "insteadOfAutofix": { "description": "Said in place of an explanation's Autofix sentences when this action is offered instead of Autofix.", "$ref": "#/$defs/text" },
+        "rulesActHint": { "$ref": "#/$defs/text" },
+        "rulesCannotActHint": { "$ref": "#/$defs/text" },
+        "mentionedAs": { "description": "The words explanations use for it: an explanation that says one promises this action.", "type": "array", "items": { "$ref": "#/$defs/text" } },
+        "implementation": { "type": "array", "items": { "$ref": "#/$defs/implementation" } }
+      }
+    },
+    "matcher": {
+      "description": "How a finding is recognised. Every key given must hold; text may be several patterns, all of which must match.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "rule": { "$ref": "#/$defs/regex" },
+        "check": { "$ref": "#/$defs/regex" },
+        "level": { "enum": ["issue", "warn", "info"] },
+        "text": { "anyOf": [{ "$ref": "#/$defs/regex" }, { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/regex" } }] }
+      }
+    },
+    "offer": {
+      "description": "An action offered for an issue type. The first without `if` is the type's route; `if: rules-cannot-act` is offered instead when a dry run shows the rules would change nothing for it.",
+      "type": "object",
+      "required": ["action", "when"],
+      "additionalProperties": false,
+      "properties": {
+        "action": { "$ref": "#/$defs/id" },
+        "if": { "enum": ["rules-cannot-act"] },
+        "policies": { "description": "The policies that drive it: on one finding, only their rules run.", "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "steps": { "description": "The autofix action's implementation ids that carry it out.", "type": "array", "items": { "type": "string" } },
+        "when": { "$ref": "#/$defs/text" }
+      }
+    },
+    "example": {
+      "description": "A finding as the app shows it. The check runs each through the matchers: it must land in its issue type.",
+      "type": "object",
+      "required": ["rule", "level", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": { "type": "string" },
+        "level": { "enum": ["issue", "warn", "info"] },
+        "check": { "type": "string" },
+        "text": { "type": "string" }
+      }
+    },
+    "issueType": {
+      "type": "object",
+      "required": ["id", "subtype", "title", "severity", "rules", "match", "recommended", "actions", "explanations", "examples"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "group": { "$ref": "#/$defs/group" },
+        "subtype": { "$ref": "#/$defs/id" },
+        "title": { "description": "The group heading in Checks.", "$ref": "#/$defs/text" },
+        "about": { "$ref": "#/$defs/text" },
+        "fallback": { "description": "Where a finding no other type matches goes. Exactly one.", "const": true },
+        "shownIn": { "description": "Where its findings show (default: a component's or screen's Checks).", "enum": ["checks", "journeys", "studies"] },
+        "severity": { "$ref": "#/$defs/severity" },
+        "rules": { "description": "The rules (src/project/model/rules) whose findings this type takes: \"<tool>/<rule>\".", "type": "array", "items": { "type": "string", "pattern": "^(fettle|axe|shadcn-lint|study)/[\\w-]+$" } },
+        "match": { "description": "First issue type (in order) with a matcher that holds takes the finding.", "type": "array", "items": { "$ref": "#/$defs/matcher" } },
+        "recommended": {
+          "description": "The recommended fix: an action, and the policy whose chosen option it follows (or the words, when no policy says it).",
+          "type": "object",
+          "required": ["action"],
+          "additionalProperties": false,
+          "properties": { "action": { "$ref": "#/$defs/id" }, "policy": { "$ref": "#/$defs/id" }, "text": { "$ref": "#/$defs/text" } }
+        },
+        "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/offer" } },
+        "says": {
+          "description": "What Autofix does about it, in one plain sentence (the Audit's rows): the first whose `if` holds for the chosen policy options.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text"],
+            "additionalProperties": false,
+            "properties": { "if": { "type": "object", "additionalProperties": { "type": "string" } }, "text": { "$ref": "#/$defs/text" } }
+          }
+        },
+        "display": {
+          "description": "How the fallback's button shows, when it is not one action's.",
+          "type": "object",
+          "required": ["button", "tone", "hint"],
+          "additionalProperties": false,
+          "properties": { "button": { "$ref": "#/$defs/text" }, "tone": { "$ref": "#/$defs/tone" }, "hint": { "$ref": "#/$defs/text" } }
+        },
+        "explanations": {
+          "description": "Per rule: why it matters to the people using the app, and how to fix it. Each rule's explanation is written once in the spec.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["why", "fix"],
+            "additionalProperties": false,
+            "properties": { "why": { "$ref": "#/$defs/text" }, "fix": { "$ref": "#/$defs/text" } }
+          }
+        },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } }
+      }
+    },
+    "policy": {
+      "description": "How this project fixes one kind of problem when several fixes would be valid (the Fix guide).",
+      "type": "object",
+      "required": ["id", "area", "title", "problem", "autofix", "default", "options"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "area": { "enum": ["Accessibility", "Theme", "Consolidation", "Behaviour"] },
+        "only": { "description": "Only meaningful for this styling; left out for other projects.", "enum": ["tailwind", "css-in-js", "css"] },
+        "title": { "$ref": "#/$defs/text" },
+        "problem": { "$ref": "#/$defs/text" },
+        "autofix": { "description": "Autofix's rules carry it out; otherwise it guides the agent and Send to repo only.", "type": "boolean" },
+        "default": { "$ref": "#/$defs/id" },
+        "options": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "rule"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "label": { "$ref": "#/$defs/text" },
+              "rule": { "$ref": "#/$defs/text" },
+              "css": { "description": "The rule for a project styled with plain CSS, when it differs.", "$ref": "#/$defs/text" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

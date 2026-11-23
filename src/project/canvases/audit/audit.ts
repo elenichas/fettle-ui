@@ -294,7 +294,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const famKey = familyOfCheck(first.check ? slug(first.check) : undefined)
       const famChoice = famKey ? i.families?.[famKey] : undefined
       const famBrief = famChoice ? choiceBrief(famChoice, first.text.replace(/^Consistency: /, "").split(":")[0]) : ""
-      const route = famChoice?.choice === "variant" ? "ai" : famChoice?.choice === "align" ? "autofix" : (type?.route ?? "other")
+      const route = famChoice?.choice === "variant" ? "agent" : famChoice?.choice === "align" ? "autofix" : (type?.route ?? "other")
       const policies = (type?.policies ?? []).map((p) => POLICIES.find((x) => x.id === p)?.title).filter(Boolean)
       const evidence = g.items.map((x) => (x.viewports?.length ? `${x.text.replace(LIVE, "")} (${[...new Set(x.viewports)].join(", ")})` : x.text.replace(LIVE, "")))
       // (an Intentional saved before it was the canvas's Settle still counts)

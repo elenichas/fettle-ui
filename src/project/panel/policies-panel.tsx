@@ -9,7 +9,8 @@ import { BookOpenCheck, Sparkles, Wand2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { chosen, forTheme, policiesFor, type PolicyChoices, type Styling } from "../fixes/policies"
 import { useStored } from "../model/store"
-import { ISSUES, ROUTE } from "../fixes/issues"
+import { ISSUES, ROUTE, type Route } from "../fixes/issues"
+import { SPEC } from "../specs/fixes"
 import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
@@ -72,7 +73,8 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
             <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
             {/* by how each is fixed: what the rules do, what AI does, what a person decides */}
             <div className="mt-2 space-y-2.5">
-              {(["autofix", "ai", "eye", "consolidate"] as const).map((route) => {
+              {/* the spec's actions the Fix guide lists (specs/fixes.json, fixGuide), in its order */}
+              {SPEC.actions.filter((a) => a.fixGuide).map((a) => a.id as Route).map((route) => {
                 const list = ISSUES.filter((i) => i.route === route)
                 if (!list.length) return null
                 return (

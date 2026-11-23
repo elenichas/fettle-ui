@@ -1,0 +1,3113 @@
+{
+  "$schema": "./fixes.schema.json",
+  "version": 1,
+  "actions": [
+    {
+      "id": "autofix",
+      "label": "Autofix",
+      "by": "rules",
+      "ai": false,
+      "fixBy": "autofix",
+      "tone": "info",
+      "icon": "wand",
+      "fixGuide": true,
+      "mentionedAs": [
+        "Autofix"
+      ],
+      "hint": "Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.",
+      "about": "Rules carry out a written policy. Instant, predictable, every change listed. On one finding only the rules of its type's policies run; Autofix all runs every rule. Offered only when a dry run shows the rules would change something; otherwise the type's fallback action is offered instead.",
+      "implementation": [
+        {
+          "id": "autofixCode",
+          "fn": "autofixCode",
+          "file": "server/autofix/code/index.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "text-contrast",
+            "translucent-text",
+            "glass-surface",
+            "photo-text",
+            "scroll-region",
+            "touch-target",
+            "type-size",
+            "colour-tokens",
+            "shape",
+            "disabled-state",
+            "images",
+            "keyboard"
+          ],
+          "does": "Tailwind/JSX projects: walks the component's tags and applies the element rules (server/autofix/code: brand colours, type and radius scales, classes, accessibility, surfaces) and makes a radio group or tab list one Tab stop (server/autofix/roving.ts)."
+        },
+        {
+          "id": "autofixCssInJs",
+          "fn": "autofixCssInJs",
+          "file": "server/autofix/css-in-js.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "colour-tokens"
+          ],
+          "does": "CSS-in-JS projects: only the rule that is safe there, hard-coded colours to the theme's constants."
+        },
+        {
+          "id": "autofixCss",
+          "fn": "autofixCss",
+          "file": "server/autofix/css.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "colour-tokens",
+            "scroll-region",
+            "text-contrast",
+            "touch-target",
+            "type-size"
+          ],
+          "does": "Plain CSS projects: the component's own CSS rules, within its theme."
+        },
+        {
+          "id": "autofixMarkup",
+          "fn": "autofixMarkup",
+          "file": "server/autofix/css.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "scroll-region"
+          ],
+          "does": "Plain CSS projects: the markup the component's rules make scroll gets a focusable region."
+        },
+        {
+          "id": "restyleByRole",
+          "fn": "restyleByRole",
+          "file": "server/autofix/restyle.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "theme-alignment"
+          ],
+          "does": "Inline-styled headings, text, fields and buttons get the app's own classes for their role (when the project has recipes)."
+        },
+        {
+          "id": "alignToFamilies",
+          "fn": "alignToFamilies",
+          "file": "server/autofix/consistency.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "consistency"
+          ],
+          "does": "Class lists that differ from their family get what most of the family has."
+        },
+        {
+          "id": "lintSwaps",
+          "fn": "lintSwaps",
+          "file": "server/autofix/lint-swaps.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "colour-tokens",
+            "type-size",
+            "shape"
+          ],
+          "does": "The design-system linter's replacements: the same value by its theme name always; the nearest step when the policy says snap; greys to the token for the same job."
+        },
+        {
+          "id": "growTargets",
+          "fn": "growTargets",
+          "file": "server/autofix/touch-targets.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "touch-target"
+          ],
+          "does": "Controls the live check measured as too small grow to the policy's size."
+        },
+        {
+          "id": "alignButtonCorners",
+          "fn": "alignButtonCorners",
+          "file": "server/autofix/button-corners.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "shape"
+          ],
+          "does": "Hand-written buttons the Theme counts as off the library's corners get the library button's corners."
+        },
+        {
+          "id": "restoreButtonVariants",
+          "fn": "restoreButtonVariants",
+          "file": "server/autofix/button-variant.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "theme-alignment"
+          ],
+          "does": "Library buttons a caller restyled bare get their variant's fill back."
+        },
+        {
+          "id": "fixAxeAttrs",
+          "fn": "fixAxeAttrs",
+          "file": "server/autofix/axe-attrs.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "policies": [
+            "keyboard"
+          ],
+          "does": "What axe-core found that one attribute fixes: a positive tabindex to 0, a duplicate id gets a suffix, an unknown or invalid ARIA attribute is removed."
+        },
+        {
+          "id": "planThemeAlign",
+          "fn": "planThemeAlign",
+          "file": "src/project/fixes/theme-align.ts",
+          "runBy": "src/project/panel/theme-align-panel.tsx",
+          "policies": [
+            "type-size",
+            "shape",
+            "colour-tokens"
+          ],
+          "does": "The Theme entry: each value typed by hand becomes the theme's own class everywhere in the app at once (class swaps, server/ops.ts)."
+        },
+        {
+          "id": "addWayBack",
+          "fn": "addWayBack",
+          "file": "server/autofix/journeys.ts",
+          "runBy": "server/api/routes/journeys.ts",
+          "policies": [],
+          "does": "A sheet, modal or page with no way back gets a Close or Back control (the library's button when there is one)."
+        },
+        {
+          "id": "addConfirm",
+          "fn": "addConfirm",
+          "file": "server/autofix/journeys.ts",
+          "runBy": "server/api/routes/journeys.ts",
+          "policies": [],
+          "does": "A destructive action gets a confirmation step (the library's alert dialog when there is one)."
+        },
+        {
+          "id": "renameLabel",
+          "fn": "renameLabel",
+          "file": "server/autofix/journeys.ts",
+          "runBy": "server/api/routes/journeys.ts",
+          "policies": [],
+          "does": "The same action named differently on different screens gets the name most screens use."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "label": "Ask the agent",
+      "button": "Ask the agent…",
+      "by": "agent",
+      "ai": true,
+      "fixBy": "ai",
+      "tone": "brand",
+      "icon": "sparkles",
+      "fixGuide": true,
+      "mentionedAs": [
+        "AI fix",
+        "the agent"
+      ],
+      "hint": "Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.",
+      "insteadOfAutofix": "Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.",
+      "about": "The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands.",
+      "implementation": [
+        {
+          "id": "ai-fix",
+          "route": "POST /__canvas/autofix",
+          "runBy": "server/api/routes/fixes.ts",
+          "does": "Headless Claude Code writes a draft of the component, given its findings and the policies (server/prompts.ts autofixPrompt)."
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "label": "Edit",
+      "by": "person",
+      "ai": false,
+      "fixBy": "hand",
+      "tone": "neutral",
+      "icon": "pen",
+      "mentionedAs": [
+        "Edit tab"
+      ],
+      "hint": "A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.",
+      "insteadOfAutofix": "Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go.",
+      "about": "One visual property to change (a colour, a size, a corner): quicker by hand in the Edit tab than by asking Claude. Where a type goes when the rules have nothing to change for it. What a class can say is written into the code at once; the rest stays a visual edit until Send to repo.",
+      "implementation": [
+        {
+          "id": "bakeEdits",
+          "fn": "bakeEdits",
+          "file": "server/autofix/edit-classes.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "does": "The Edit tab's changes written into the component's code as classes, by rule (POST /__canvas/bake-edits)."
+        }
+      ]
+    },
+    {
+      "id": "name",
+      "label": "Name it",
+      "by": "person",
+      "ai": false,
+      "fixBy": "autofix",
+      "tone": "info",
+      "icon": "tag",
+      "mentionedAs": [
+        "Name it"
+      ],
+      "hint": "A screen reader announces this as just “button”. Say what it does, and that is written as its label. No AI; it can be undone.",
+      "insteadOfAutofix": "Name it writes the name you give.",
+      "about": "A control with no accessible name. A person says what it does, and the rules write that as its label. No AI.",
+      "implementation": [
+        {
+          "id": "nameControl",
+          "fn": "nameControl",
+          "file": "server/autofix/name-control.ts",
+          "runBy": "server/api/routes/fixes.ts",
+          "does": "Writes the given name as the control's aria-label (POST /__canvas/autofix-code with a name); nothing else runs with it."
+        }
+      ]
+    },
+    {
+      "id": "check-by-eye",
+      "label": "Check by eye",
+      "by": "person",
+      "ai": false,
+      "fixBy": "hand",
+      "tone": "warning",
+      "icon": "eye",
+      "fixGuide": true,
+      "mentionedAs": [],
+      "hint": "Over a photo the scan can only estimate. Autofix strengthens scrims; then look and settle it.",
+      "rulesActHint": "Autofix strengthens the scrim first.",
+      "rulesCannotActHint": "Only you can judge this one: the colour behind the text changes across it. Open Edit on it and make the text darker, what is behind it lighter, or add a scrim. Contrast is checked again as you edit; Settle it once it reads well.",
+      "about": "Only a person can tell (text over a photo the scan can only estimate). Autofix may still help (scrims): when its rules act, the button runs them first.",
+      "implementation": []
+    },
+    {
+      "id": "consolidate",
+      "label": "Consolidate",
+      "by": "person",
+      "ai": true,
+      "fixBy": "ai",
+      "tone": "brand",
+      "icon": "boxes",
+      "fixGuide": true,
+      "mentionedAs": [
+        "Consolidate"
+      ],
+      "hint": "Copies of a library component: decide a plan, then apply it.",
+      "about": "Copies of library components and duplicates: decided as a plan (use the library's, make a variant, a new shared component, keep, remove), applied as one change. Using the shared component is done by rule; a new component or a variant is written by Claude when sent.",
+      "implementation": [
+        {
+          "id": "consolidationBrief",
+          "fn": "consolidationBrief",
+          "file": "src/project/fixes/consolidate.ts",
+          "runBy": "src/project/model/decisions.ts",
+          "does": "The consolidation plan, as instructions sent with the decisions (Send to repo)."
+        }
+      ]
+    },
+    {
+      "id": "by-hand",
+      "label": "By hand",
+      "by": "person",
+      "ai": false,
+      "fixBy": "hand",
+      "tone": "neutral",
+      "icon": "hand",
+      "mentionedAs": [],
+      "hint": "No tool on the canvas changes this: a person changes it in the repo (or the flows), then the check runs again.",
+      "about": "Fixed by a person outside the canvas's tools: the flows file, the repo. Shown on the Journeys canvas as “Fixed by hand”.",
+      "implementation": []
+    },
+    {
+      "id": "settle",
+      "label": "Settle",
+      "by": "person",
+      "ai": false,
+      "fixBy": "none",
+      "tone": "neutral",
+      "icon": "check",
+      "mentionedAs": [
+        "settle it",
+        "Settle it"
+      ],
+      "hint": "Set it aside for one of three reasons: kept on purpose, not a real problem, or filed elsewhere. Saved with the project; everyone sees the reason.",
+      "about": "Offered on every finding. A finding no issue type covers shows “No automatic fix”: settle it, or describe the change in writing.",
+      "implementation": []
+    }
+  ],
+  "issueTypes": [
+    {
+      "id": "theme-drift",
+      "group": "design",
+      "subtype": "off-the-theme",
+      "title": "Off the theme",
+      "about": "Where the code departs from the theme (scripts/theme.mjs), on the Theme entry: aligned across the whole app by rules, as the policies say; what the rules cannot decide is left for a person.",
+      "severity": "issue",
+      "rules": [
+        "fettle/theme-type-sizes",
+        "fettle/theme-radii",
+        "fettle/theme-colours",
+        "fettle/theme-button-corners"
+      ],
+      "match": [
+        {
+          "check": "/^theme-/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "type-size"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "type-size",
+            "shape",
+            "colour-tokens"
+          ],
+          "steps": [
+            "planThemeAlign"
+          ],
+          "when": "On the Theme entry: Align runs across the whole app."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "text": "Writes each value typed by hand as the theme's own class, everywhere in the app at once, on one branch: the same value by its name (text-[14px] → text-sm) always, the nearest step when your policy says snap, exactly halfway between two steps the larger, a colour only when it is the theme's."
+        }
+      ],
+      "explanations": {
+        "fettle/theme-type-sizes": {
+          "why": "Text sizes picked by hand drift from the type scale, so the app's text stops looking like one system.",
+          "fix": "Use the theme's sizes. Autofix moves each to the nearest one."
+        },
+        "fettle/theme-radii": {
+          "why": "Corners picked by hand drift from the theme, so similar things look slightly different.",
+          "fix": "Use the theme's radius scale. Autofix moves each to the nearest one."
+        },
+        "fettle/theme-colours": {
+          "why": "Colours outside the theme don't change with it (dark mode, a rebrand) and drift from the palette.",
+          "fix": "Use the theme's colour tokens, or add the colour to the theme if it is new."
+        },
+        "fettle/theme-button-corners": {
+          "why": "Buttons with other corners than the library's look like they come from another app.",
+          "fix": "Use the library button's corners. Autofix does this."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/theme-type-sizes",
+          "level": "warn",
+          "check": "theme-type-sizes",
+          "text": "Text sizes off the type scale"
+        },
+        {
+          "rule": "fettle/theme-radii",
+          "level": "warn",
+          "check": "theme-radii",
+          "text": "Corner radii off the theme's radius scale"
+        },
+        {
+          "rule": "fettle/theme-colours",
+          "level": "warn",
+          "check": "theme-colours",
+          "text": "Colours outside the theme"
+        },
+        {
+          "rule": "fettle/theme-button-corners",
+          "level": "warn",
+          "check": "theme-button-corners",
+          "text": "Buttons with other corners than the library's"
+        }
+      ]
+    },
+    {
+      "id": "consistency",
+      "group": "design",
+      "subtype": "family-consistency",
+      "title": "Inconsistent with its family",
+      "about": "The consistency check (scripts/consistency.mjs): a family member that differs from the rest.",
+      "severity": "issue",
+      "rules": [
+        "fettle/consistency"
+      ],
+      "match": [
+        {
+          "check": "/^consistency-/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "consistency"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "consistency"
+          ],
+          "steps": [
+            "alignToFamilies"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "text": "Gives the few components that look different from their family the look most of them have (adds or removes the border, shadow or ring)."
+        }
+      ],
+      "explanations": {
+        "fettle/consistency": {
+          "why": "One member of a family looks different from the rest (a border, a shadow), so the set looks unfinished.",
+          "fix": "Make it match the others. Autofix gives it what most of the family has."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/consistency",
+          "level": "warn",
+          "check": "consistency-component-card-border",
+          "text": "Consistency: Card uses: this one has no border for its border; 10 of 12 have its own border."
+        }
+      ]
+    },
+    {
+      "id": "lint-colours",
+      "group": "design",
+      "subtype": "raw-palette-colour",
+      "title": "Raw palette colours",
+      "about": "shadcn's design-system linter (src/project/model/lint.ts), typed by its rule, not by its wording.",
+      "severity": "issue",
+      "rules": [
+        "shadcn-lint/no-raw-colors"
+      ],
+      "match": [
+        {
+          "check": "/^lint-no-raw-colors$/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "colour-tokens"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "colour-tokens"
+          ],
+          "steps": [
+            "lintSwaps"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "text": "Replaces palette colours like bg-blue-500 with the theme's colour names for that job, like bg-primary, so a theme change reaches them."
+        }
+      ],
+      "explanations": {
+        "shadcn-lint/no-raw-colors": {
+          "why": "A raw palette colour doesn't follow the theme, so it stays the same in dark mode or after a rebrand.",
+          "fix": "Use the theme's token for the job (for example text-muted-foreground). Autofix picks the nearest."
+        }
+      },
+      "examples": [
+        {
+          "rule": "shadcn-lint/no-raw-colors",
+          "level": "issue",
+          "check": "lint-no-raw-colors",
+          "text": "Lint: \"bg-blue-500\" hardcodes a color. Use the nearest theme token: bg-primary."
+        }
+      ]
+    },
+    {
+      "id": "lint-arbitrary",
+      "group": "design",
+      "subtype": "arbitrary-value",
+      "title": "Arbitrary values",
+      "severity": "issue",
+      "rules": [
+        "shadcn-lint/no-arbitrary-values"
+      ],
+      "match": [
+        {
+          "check": "/^lint-no-arbitrary-values$/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "type-size"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "shape",
+            "type-size"
+          ],
+          "steps": [
+            "lintSwaps"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "if": {
+            "type-size": "keep",
+            "shape": "keep"
+          },
+          "text": "Leaves one-off sizes as they are (your policy says keep them); only text under 12px is raised to 12px."
+        },
+        {
+          "text": "Replaces one-off values written in brackets, like text-[15px], with the closest size of the design system, like text-base, so every component uses the same set of sizes."
+        }
+      ],
+      "explanations": {
+        "shadcn-lint/no-arbitrary-values": {
+          "why": "Values typed in brackets (text-[15px], p-[13px]) skip the theme's scales, so spacing and sizes drift.",
+          "fix": "Use the nearest value on the scale. Autofix moves it."
+        }
+      },
+      "examples": [
+        {
+          "rule": "shadcn-lint/no-arbitrary-values",
+          "level": "warn",
+          "check": "lint-no-arbitrary-values",
+          "text": "Lint: \"text-[15px]\" hardcodes an off-token value. Use a theme token or scale value instead."
+        }
+      ]
+    },
+    {
+      "id": "lint-inline",
+      "group": "design",
+      "subtype": "inline-style",
+      "title": "Inline styles",
+      "severity": "issue",
+      "rules": [
+        "shadcn-lint/no-inline-styles"
+      ],
+      "match": [
+        {
+          "check": "/^lint-no-inline-styles$/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "theme-alignment"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "theme-alignment"
+          ],
+          "steps": [
+            "restyleByRole"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+        }
+      ],
+      "says": [
+        {
+          "if": {
+            "theme-alignment": "off"
+          },
+          "text": "Swaps hard-coded values inside style={{…}} for the theme's own tokens."
+        },
+        {
+          "text": "Replaces style={{…}} on headings, text, fields and buttons with the classes the app already uses for them, so they follow the theme."
+        }
+      ],
+      "explanations": {
+        "shadcn-lint/no-inline-styles": {
+          "why": "Inline styles skip the theme entirely and can't be changed in one place.",
+          "fix": "Move them to theme classes."
+        }
+      },
+      "examples": [
+        {
+          "rule": "shadcn-lint/no-inline-styles",
+          "level": "warn",
+          "check": "lint-no-inline-styles",
+          "text": "Lint: Inline style sets padding. Style through classes; use CSS custom properties for dynamic values."
+        }
+      ]
+    },
+    {
+      "id": "lint-unknown",
+      "group": "design",
+      "subtype": "unknown-colour-class",
+      "title": "Colours the theme doesn't have",
+      "about": "A class naming a colour the theme does not declare (often on a state you cannot click: focus, hover): the code has to change, to one of the theme's colours, or the theme gains the colour; Claude picks the right one for the job.",
+      "severity": "issue",
+      "rules": [
+        "shadcn-lint/no-unknown-classes"
+      ],
+      "match": [
+        {
+          "check": "/^lint-no-unknown-classes$/"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "text": "Use one of the theme's colours for the job, or declare the new colour in the theme first."
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "colour-tokens"
+          ],
+          "when": "Always: the right colour depends on what the class is for."
+        }
+      ],
+      "explanations": {
+        "shadcn-lint/no-unknown-classes": {
+          "why": "The class names a colour or value the theme doesn't declare, so it does nothing, or something unexpected.",
+          "fix": "Use one of the theme's colours (the message lists them), or declare the new one in the theme first. It may sit on a state you can't click, like a focus ring: the file and line say where."
+        }
+      },
+      "examples": [
+        {
+          "rule": "shadcn-lint/no-unknown-classes",
+          "level": "issue",
+          "check": "lint-no-unknown-classes",
+          "text": "Lint: \"toaster\" is not a class this project's Tailwind knows, so no CSS is generated for it."
+        }
+      ]
+    },
+    {
+      "id": "lint-restyle",
+      "group": "design",
+      "subtype": "library-restyled",
+      "title": "Library components restyled",
+      "severity": "warning",
+      "rules": [
+        "shadcn-lint/no-restyle"
+      ],
+      "match": [
+        {
+          "check": "/^lint-no-restyle$/"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "policy": "consolidation"
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "consolidation"
+          ],
+          "when": "Always: a variant or a change of component is a choice."
+        }
+      ],
+      "explanations": {
+        "shadcn-lint/no-restyle": {
+          "why": "A library component restyled by hand stops matching the rest of the app, and future library updates miss it.",
+          "fix": "Use one of the component's variants, or add a variant to the library."
+        }
+      },
+      "examples": [
+        {
+          "rule": "shadcn-lint/no-restyle",
+          "level": "warn",
+          "check": "lint-no-restyle",
+          "text": "Lint: \"bg-input\" is not allowed on <Separator>: <Separator> owns its color."
+        }
+      ]
+    },
+    {
+      "id": "button-style",
+      "group": "design",
+      "subtype": "button-style",
+      "title": "The theme's button styles",
+      "about": "One of the theme's button styles (src/preview/button-style.ts): a library button restyled bare gets its variant back by rule; a hand-written one that matches no variant is changed to the nearest by hand, or settled.",
+      "severity": "issue",
+      "rules": [
+        "fettle/button-restyled",
+        "fettle/button-style"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Button style /"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "theme-alignment"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "theme-alignment"
+          ],
+          "steps": [
+            "restoreButtonVariants"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "explanations": {
+        "fettle/button-restyled": {
+          "why": "A library button restyled to look bare loses its fill, so it reads as text and is easy to miss.",
+          "fix": "Put its variant back. Autofix does this."
+        },
+        "fettle/button-style": {
+          "why": "A button that matches none of the theme's button styles looks like it belongs to another app.",
+          "fix": "Use the nearest of the library's button variants, or settle it if it is meant to look this way."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/button-restyled",
+          "level": "issue",
+          "text": "Accessibility: Button style Book renders without its fill on button “Book”"
+        },
+        {
+          "rule": "fettle/button-style",
+          "level": "warn",
+          "text": "Accessibility: Button style matches none of the theme's on button “Go”"
+        }
+      ]
+    },
+    {
+      "id": "theme-value",
+      "group": "design",
+      "subtype": "value-typed-by-hand",
+      "title": "Values typed by hand",
+      "about": "The render check against the theme (src/preview/theme-check.ts): a value a hair off a token is the token typed by hand (the rules write the token).",
+      "severity": "eye",
+      "rules": [
+        "fettle/render-token"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Theme value .* is almost /"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "colour-tokens"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "colour-tokens",
+            "type-size",
+            "shape"
+          ],
+          "steps": [
+            "autofixCode",
+            "lintSwaps"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "explanations": {
+        "fettle/render-token": {
+          "why": "The value is the theme's own, typed by hand, so it won't change when the theme does.",
+          "fix": "Use the theme's token. Autofix writes it."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/render-token",
+          "level": "warn",
+          "text": "Accessibility: Theme value #1a1a1a is almost ink on p"
+        }
+      ]
+    },
+    {
+      "id": "theme-value-near",
+      "group": "design",
+      "subtype": "value-off-the-theme",
+      "title": "Values off the theme",
+      "about": "The render check against the theme: a value further off a token, or none close, needs a choice.",
+      "severity": "eye",
+      "rules": [
+        "fettle/render-near",
+        "fettle/render-off",
+        "fettle/render-dark"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Theme value /"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "text": "Use the nearest theme value if that is what was meant; otherwise add it to the theme, or keep it and settle it."
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "theme-alignment",
+            "colour-tokens"
+          ],
+          "when": "Always: which theme value was meant is a choice."
+        }
+      ],
+      "explanations": {
+        "fettle/render-near": {
+          "why": "The value is close to a theme value but not on it, so it looks almost, but not quite, the same.",
+          "fix": "Use the nearest theme value if that is what was meant, or keep it and settle it."
+        },
+        "fettle/render-off": {
+          "why": "The value is nowhere near the theme, so it can't follow it.",
+          "fix": "Decide: add it to the theme, or use a theme value instead."
+        },
+        "fettle/render-dark": {
+          "why": "A colour that stays the same in light and dark mode is hard-coded: in one of them it will look wrong.",
+          "fix": "Use the theme's token, which changes with the mode."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/render-near",
+          "level": "warn",
+          "text": "Accessibility: Theme value 15px is near text-base on p"
+        },
+        {
+          "rule": "fettle/render-off",
+          "level": "warn",
+          "text": "Accessibility: Theme value 13px has no theme value close on p"
+        },
+        {
+          "rule": "fettle/render-dark",
+          "level": "warn",
+          "text": "Accessibility: Theme value #ffffff does not follow dark mode on div"
+        }
+      ]
+    },
+    {
+      "id": "photo",
+      "group": "a11y",
+      "subtype": "text-over-photo",
+      "title": "Text or icons over photos",
+      "about": "Only a person can tell: the scan can only estimate contrast over a photo.",
+      "severity": "eye",
+      "rules": [
+        "fettle/contrast"
+      ],
+      "match": [
+        {
+          "level": "warn",
+          "text": [
+            "/^Accessibility: /",
+            "/contrast/i"
+          ]
+        }
+      ],
+      "recommended": {
+        "action": "check-by-eye",
+        "policy": "photo-text"
+      },
+      "actions": [
+        {
+          "action": "check-by-eye",
+          "policies": [
+            "photo-text"
+          ],
+          "steps": [
+            "autofixCode"
+          ],
+          "when": "Always; when the dry run shows the rules would strengthen a scrim, the button runs Autofix first."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "No scrim the rules can strengthen: a person changes the colours in Edit, where contrast is checked as they go."
+        }
+      ],
+      "explanations": {},
+      "examples": [
+        {
+          "rule": "fettle/contrast",
+          "level": "warn",
+          "text": "Accessibility: Text contrast about 3.4:1 over a photo on h2 “Arden House”"
+        }
+      ]
+    },
+    {
+      "id": "contrast",
+      "group": "a11y",
+      "subtype": "text-contrast",
+      "title": "Contrast",
+      "severity": "issue",
+      "rules": [
+        "fettle/contrast",
+        "fettle/nontext",
+        "axe/color-contrast",
+        "axe/color-contrast-enhanced"
+      ],
+      "match": [
+        {
+          "text": "/contrast/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "text-contrast"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "text-contrast",
+            "translucent-text",
+            "glass-surface"
+          ],
+          "steps": [
+            "autofixCode",
+            "autofixCss"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "if": {
+            "text-contrast": "darken-surface"
+          },
+          "text": "Keeps the text colour and makes the background behind it darker or lighter until the text is easy to read."
+        },
+        {
+          "if": {
+            "text-contrast": "strongest-token"
+          },
+          "text": "Changes faint text to the theme's strongest text colour on that background, so it is easy to read."
+        },
+        {
+          "text": "Changes faint text to the closest theme text colour that is easy to read on its background, keeping the look as near as it can."
+        }
+      ],
+      "explanations": {
+        "fettle/contrast": {
+          "why": "Text this faint against its background is hard or impossible to read for many people, and for everyone in bright light.",
+          "fix": "Make the text darker or its background lighter (or the reverse on a dark surface) until it reaches 4.5:1, or 3:1 for large text. Autofix moves it to the nearest theme colour that passes."
+        },
+        "fettle/nontext": {
+          "why": "Icons and the edges of controls this faint are hard to see, so people miss that something is there or can be pressed.",
+          "fix": "Give the icon or the control's border a colour with at least 3:1 against what is behind it."
+        },
+        "axe/color-contrast": {
+          "why": "Text this faint against its background is hard to read for many people.",
+          "fix": "Make the text darker or the background lighter until it reaches 4.5:1."
+        },
+        "axe/color-contrast-enhanced": {
+          "why": "For people with low vision, text below 7:1 can still be hard to read.",
+          "fix": "A stronger contrast helps; this is a recommendation beyond the AA level."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/contrast",
+          "level": "issue",
+          "text": "Accessibility: Text contrast 3.1:1 on p “Total”"
+        },
+        {
+          "rule": "fettle/nontext",
+          "level": "issue",
+          "text": "Accessibility: Graphic contrast 1.8:1 on svg in button “Close”"
+        }
+      ]
+    },
+    {
+      "id": "target",
+      "group": "a11y",
+      "subtype": "touch-target",
+      "title": "Touch targets",
+      "severity": "issue",
+      "rules": [
+        "fettle/target",
+        "axe/target-size"
+      ],
+      "match": [
+        {
+          "text": "/target size|touch target|44px|are \\d+px, under|\\d+px tall/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "touch-target"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "touch-target"
+          ],
+          "steps": [
+            "autofixCode",
+            "growTargets",
+            "autofixCss"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "if": {
+            "touch-target": "hit-area"
+          },
+          "text": "Keeps buttons the size they look and makes the area you can tap at least 44px, so they are easy to hit."
+        },
+        {
+          "if": {
+            "touch-target": "wcag"
+          },
+          "text": "Makes buttons and links at least 24px each way (the WCAG minimum), so they can be hit reliably."
+        },
+        {
+          "text": "Makes small buttons and links at least 44px tall and wide, so they are easy to tap."
+        }
+      ],
+      "explanations": {
+        "fettle/target": {
+          "why": "Controls this small are hard to hit with a finger, and easy to miss or press the wrong one.",
+          "fix": "Make it at least 24 by 24 pixels (44 is better on touch screens), or leave more space around it. Autofix grows it."
+        },
+        "axe/target-size": {
+          "why": "Controls this small are hard to hit with a finger.",
+          "fix": "Make it at least 24 by 24 pixels, or leave more space around it."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/target",
+          "level": "issue",
+          "text": "Accessibility: Target size 32×32px on button “Close”"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "group": "a11y",
+      "subtype": "text-size",
+      "title": "Type sizes",
+      "severity": "warning",
+      "rules": [
+        "fettle/font",
+        "fettle/small-text",
+        "fettle/off-scale-type"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Font |12px minimum|type scale|pixel sizes|text at \\d/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "type-size"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "type-size"
+          ],
+          "steps": [
+            "autofixCode",
+            "lintSwaps",
+            "autofixCss"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "if": {
+            "type-size": "keep"
+          },
+          "text": "Raises text smaller than 12px to 12px; other sizes stay as they are."
+        },
+        {
+          "text": "Changes text sizes that are not in the type scale to the nearest one (15px → 16px), and raises anything under 12px to 12px."
+        }
+      ],
+      "explanations": {
+        "fettle/font": {
+          "why": "Text this small is hard to read for many people, especially on phones.",
+          "fix": "Use at least the project's minimum text size (12px unless the project sets another). Autofix moves it to the nearest size on the type scale."
+        },
+        "fettle/small-text": {
+          "why": "Text this small is hard to read for many people, especially on phones.",
+          "fix": "Use at least the project's minimum text size. Autofix moves it to the nearest size on the type scale."
+        },
+        "fettle/off-scale-type": {
+          "why": "Text sizes off the scale make the app's text look uneven.",
+          "fix": "Use the theme's type scale. Autofix moves each to the nearest."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/font",
+          "level": "warn",
+          "text": "Accessibility: Font 11px on span “per night”"
+        },
+        {
+          "rule": "fettle/small-text",
+          "level": "warn",
+          "text": "Text at 10, 11px, under the 12px minimum for readability."
+        },
+        {
+          "rule": "fettle/off-scale-type",
+          "level": "warn",
+          "text": "Adds 15px to the type scale."
+        }
+      ]
+    },
+    {
+      "id": "theme",
+      "group": "design",
+      "subtype": "theme-scope",
+      "title": "Theme scope",
+      "about": "An app with several themes: a component that sits outside its theme's scope, or borrows another theme's colours.",
+      "severity": "warning",
+      "rules": [
+        "fettle/theme-scope",
+        "fettle/other-theme-colours",
+        "fettle/no-tokens"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Theme |another theme's colours|outside [^ ]+ ?(scope|so the)|theme's variables do not reach|none of the [\\w ]+ theme's variables/i"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "text": "Move it inside the element that sets its theme, or use this theme's tokens."
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "colour-tokens",
+            "theme-alignment"
+          ],
+          "when": "Always: where it belongs is a choice."
+        }
+      ],
+      "explanations": {
+        "fettle/theme-scope": {
+          "why": "This component sits outside its theme's scope, so the theme's colours and fonts don't reach it.",
+          "fix": "Move it inside the element that sets the theme, or apply the theme's class to it."
+        },
+        "fettle/other-theme-colours": {
+          "why": "This component uses another theme's colours, so it looks out of place here.",
+          "fix": "Use this theme's tokens."
+        },
+        "fettle/no-tokens": {
+          "why": "A component that uses none of the theme looks like it comes from another app, and won't change with it.",
+          "fix": "Rebuild its styles on the theme's tokens. The agent can redo it."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/theme-scope",
+          "level": "warn",
+          "text": "Accessibility: Theme outside .theme-night scope on div"
+        },
+        {
+          "rule": "fettle/other-theme-colours",
+          "level": "issue",
+          "text": "Uses another theme's colours: --night-ink"
+        },
+        {
+          "rule": "fettle/no-tokens",
+          "level": "warn",
+          "text": "Uses none of the Arden theme's variables, so a theme change does not reach it."
+        }
+      ]
+    },
+    {
+      "id": "tokens",
+      "group": "design",
+      "subtype": "off-theme-values",
+      "title": "Colours, radii and spacing off the theme",
+      "severity": "issue",
+      "rules": [
+        "fettle/hard-coded-colours",
+        "fettle/off-theme-colours",
+        "fettle/inline-styles",
+        "fettle/own-font"
+      ],
+      "match": [
+        {
+          "text": "/hard-coded|inline style|tokens?\\b|radi(us|i)|own font|rgb values|rounded-|colours? not in the/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "colour-tokens"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "colour-tokens",
+            "shape",
+            "theme-alignment"
+          ],
+          "steps": [
+            "autofixCode",
+            "autofixCssInJs",
+            "autofixCss",
+            "restyleByRole"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "edit",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+        }
+      ],
+      "says": [
+        {
+          "text": "Swaps hard-coded colours, corner radii and spacing for the theme's own values (#1a1a1a → text-ink, 5px → rounded-sm)."
+        }
+      ],
+      "explanations": {
+        "fettle/hard-coded-colours": {
+          "why": "Hard-coded colours don't follow the theme or dark mode.",
+          "fix": "Use the theme's colour tokens."
+        },
+        "fettle/off-theme-colours": {
+          "why": "Colours not in the theme drift from the palette.",
+          "fix": "Use the theme's tokens, or add the colour to the theme."
+        },
+        "fettle/inline-styles": {
+          "why": "Inline styles skip the theme and can't be changed in one place.",
+          "fix": "Move them to theme classes."
+        },
+        "fettle/own-font": {
+          "why": "Its own font makes it look like another app.",
+          "fix": "Use the theme's font."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/hard-coded-colours",
+          "level": "issue",
+          "text": "3 hard-coded colours (#1a1a1a, #fff, #c9b396) instead of brand tokens."
+        },
+        {
+          "rule": "fettle/off-theme-colours",
+          "level": "warn",
+          "text": "2 colours not in the Arden theme (#123456, #abcdef)"
+        },
+        {
+          "rule": "fettle/inline-styles",
+          "level": "warn",
+          "text": "2 inline style objects: styling the scanner and theme cannot see."
+        },
+        {
+          "rule": "fettle/own-font",
+          "level": "warn",
+          "text": "Sets its own font (Georgia) instead of the brand fonts."
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "group": "a11y",
+      "subtype": "image-alt",
+      "title": "Images without alt text",
+      "about": "Two kinds, so Autofix on one never does the other: alt text on images (this one), buttons for clickable boxes.",
+      "severity": "issue",
+      "rules": [
+        "fettle/img-alt",
+        "axe/image-alt",
+        "axe/input-image-alt",
+        "axe/image-redundant-alt",
+        "axe/area-alt"
+      ],
+      "match": [
+        {
+          "text": "/alt text/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "images"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "images"
+          ],
+          "steps": [
+            "autofixCode"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+        }
+      ],
+      "says": [
+        {
+          "if": {
+            "images": "describe"
+          },
+          "text": "Leaves image descriptions to the agent: each image gets alt text that says what it shows."
+        },
+        {
+          "text": "Gives images without a description alt=\"\" (decorative, skipped by screen readers)."
+        }
+      ],
+      "explanations": {
+        "fettle/img-alt": {
+          "why": "A screen reader can't describe this image, so people who can't see it miss what it shows.",
+          "fix": "Add alt text saying what the image shows, or alt=\"\" if it is only decoration."
+        },
+        "axe/image-alt": {
+          "why": "A screen reader can't describe this image, so people who can't see it miss what it shows.",
+          "fix": "Add alt text saying what the image shows, or alt=\"\" if it is only decoration."
+        },
+        "axe/input-image-alt": {
+          "why": "A screen reader can't say what this image button does.",
+          "fix": "Give it alt text saying what it does."
+        },
+        "axe/image-redundant-alt": {
+          "why": "A screen reader reads the same words twice: the image's alt text and the text next to it.",
+          "fix": "Make the alt text add something, or set alt=\"\" if the text already says it."
+        },
+        "axe/area-alt": {
+          "why": "A screen reader can't say where this part of the image map goes.",
+          "fix": "Give each area alt text."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/img-alt",
+          "level": "issue",
+          "text": "1 image without alt text."
+        }
+      ]
+    },
+    {
+      "id": "clickable",
+      "group": "a11y",
+      "subtype": "clickable-div",
+      "title": "Clickable divs",
+      "severity": "issue",
+      "rules": [
+        "fettle/clickable-div"
+      ],
+      "match": [
+        {
+          "text": "/clickable div/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "touch-target"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "touch-target"
+          ],
+          "steps": [
+            "autofixCode"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+        }
+      ],
+      "says": [
+        {
+          "text": "Turns clickable boxes into real buttons, so a keyboard can reach them and a screen reader says they can be pressed."
+        }
+      ],
+      "explanations": {
+        "fettle/clickable-div": {
+          "why": "A clickable div or span can't be reached or pressed with a keyboard, and screen readers don't say it can be pressed.",
+          "fix": "Make it a button (or a link if it goes somewhere). Autofix swaps the element."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/clickable-div",
+          "level": "issue",
+          "text": "2 clickable divs or spans: not reachable by keyboard and not announced as buttons."
+        }
+      ]
+    },
+    {
+      "id": "fits",
+      "group": "a11y",
+      "subtype": "reflow",
+      "title": "Wider than the screen",
+      "severity": "issue",
+      "rules": [
+        "fettle/reflow"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Fits the screen /"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "text": "Let it wrap or shrink at narrow widths instead of keeping a fixed width."
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [],
+          "when": "Always: how the layout should give way is a choice."
+        }
+      ],
+      "explanations": {
+        "fettle/reflow": {
+          "why": "Content that sticks out past the screen makes people scroll sideways, and on a phone they may never see it.",
+          "fix": "Let it wrap or shrink at narrow widths instead of keeping a fixed width."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/reflow",
+          "level": "issue",
+          "text": "Accessibility: Fits the screen 420px wide at 390px on div"
+        }
+      ]
+    },
+    {
+      "id": "scroll",
+      "group": "a11y",
+      "subtype": "scroll-region",
+      "title": "Scrolling areas",
+      "severity": "issue",
+      "rules": [
+        "fettle/scroll-focus",
+        "axe/scrollable-region-focusable"
+      ],
+      "match": [
+        {
+          "text": "/scrolls but can't be reached|scrollable/i"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "scroll-region"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "scroll-region"
+          ],
+          "steps": [
+            "autofixCode",
+            "autofixCss",
+            "autofixMarkup"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+        }
+      ],
+      "says": [
+        {
+          "text": "Lets keyboard users reach scrolling areas (they can be focused and scrolled with the arrow keys)."
+        }
+      ],
+      "explanations": {
+        "fettle/scroll-focus": {
+          "why": "A scrolling area the keyboard cannot reach hides its content from people who don't use a mouse.",
+          "fix": "Make the area focusable (tabIndex 0) and give it a name, so the arrow keys scroll it. Autofix does this."
+        },
+        "axe/scrollable-region-focusable": {
+          "why": "A scrolling area the keyboard can't reach hides its content from people who don't use a mouse.",
+          "fix": "Make the area focusable (tabIndex 0) and give it a name. Autofix does this."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/scroll-focus",
+          "level": "issue",
+          "text": "Accessibility: Keyboard scrolls but can't be reached on scrolling area “Rooms”"
+        }
+      ]
+    },
+    {
+      "id": "axe-attrs",
+      "group": "a11y",
+      "subtype": "aria-attribute",
+      "title": "Tab order, ids and ARIA attributes",
+      "about": "axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts).",
+      "severity": "issue",
+      "rules": [
+        "axe/aria-valid-attr",
+        "axe/aria-valid-attr-value",
+        "axe/aria-allowed-attr",
+        "axe/aria-prohibited-attr",
+        "axe/duplicate-id-aria",
+        "axe/duplicate-id",
+        "axe/duplicate-id-active",
+        "axe/tabindex"
+      ],
+      "match": [
+        {
+          "rule": "/^axe\\/(tabindex|duplicate-id|aria-(valid-attr|valid-attr-value|allowed-attr|prohibited-attr)$)/"
+        },
+        {
+          "text": "/^Accessibility: (Positive tabindex|Duplicate id|Unknown ARIA attribute|Invalid ARIA attribute value|ARIA attribute not allowed here) /"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "keyboard"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "keyboard"
+          ],
+          "steps": [
+            "fixAxeAttrs"
+          ],
+          "when": "The dry run shows the rules would change something under one of these policies."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+        }
+      ],
+      "explanations": {
+        "axe/aria-valid-attr": {
+          "why": "A misspelled or made-up ARIA attribute is ignored, so what it was meant to tell screen readers is lost.",
+          "fix": "Fix the attribute's name or remove it. Autofix removes it."
+        },
+        "axe/aria-valid-attr-value": {
+          "why": "An ARIA attribute with a wrong value tells screen readers something false, or nothing.",
+          "fix": "Use one of the values the attribute allows. Autofix removes values it can't correct."
+        },
+        "axe/aria-allowed-attr": {
+          "why": "This ARIA attribute doesn't belong on this element, so screen readers may ignore it or misreport it.",
+          "fix": "Remove it, or move it to an element where it applies. Autofix removes it."
+        },
+        "axe/aria-prohibited-attr": {
+          "why": "This ARIA attribute is not allowed on this element, so screen readers ignore it.",
+          "fix": "Remove it, and say the same thing with visible text. Autofix removes it."
+        },
+        "axe/duplicate-id-aria": {
+          "why": "Two elements share an id that ARIA points to, so a label or description may land on the wrong one.",
+          "fix": "Give each element its own id. Autofix adds a suffix to the duplicate."
+        },
+        "axe/duplicate-id": {
+          "why": "Two elements share an id, so anything that points to it may find the wrong one.",
+          "fix": "Give each element its own id. Autofix adds a suffix to the duplicate."
+        },
+        "axe/duplicate-id-active": {
+          "why": "Two controls share an id, so labels and keyboard links may reach the wrong one.",
+          "fix": "Give each control its own id. Autofix adds a suffix to the duplicate."
+        },
+        "axe/tabindex": {
+          "why": "A tabindex above 0 changes the Tab order, so keyboard users jump around the page in a surprising order.",
+          "fix": "Use tabIndex 0 (or none) and put elements in the order they should be reached. Autofix sets it to 0."
+        }
+      },
+      "examples": []
+    },
+    {
+      "id": "names",
+      "group": "a11y",
+      "subtype": "accessible-name",
+      "title": "Controls without a name",
+      "severity": "issue",
+      "rules": [
+        "fettle/name",
+        "axe/button-name",
+        "axe/link-name",
+        "axe/input-button-name",
+        "axe/aria-command-name",
+        "axe/aria-toggle-field-name",
+        "axe/aria-input-field-name"
+      ],
+      "match": [
+        {
+          "text": "/Accessible name missing/i"
+        }
+      ],
+      "recommended": {
+        "action": "name",
+        "text": "Say what the control does; it is written as its label."
+      },
+      "actions": [
+        {
+          "action": "name",
+          "policies": [
+            "keyboard"
+          ],
+          "when": "Always: only a person knows what the control does."
+        }
+      ],
+      "explanations": {
+        "fettle/name": {
+          "why": "A screen reader announces this control as just “button”, so people can't tell what it does.",
+          "fix": "Give it visible text, or an aria-label that says what it does. Name it writes the label for you."
+        },
+        "axe/button-name": {
+          "why": "A screen reader announces this button as just “button”, so people can't tell what it does.",
+          "fix": "Give it visible text or an aria-label. Name it writes the label for you."
+        },
+        "axe/link-name": {
+          "why": "A screen reader announces this link with no name, so people can't tell where it goes.",
+          "fix": "Give the link text, or an aria-label saying where it goes. Name it writes the label for you."
+        },
+        "axe/input-button-name": {
+          "why": "A screen reader can't say what this input button does.",
+          "fix": "Give it a value or an aria-label. Name it writes the label for you."
+        },
+        "axe/aria-command-name": {
+          "why": "A screen reader can't say what this control does.",
+          "fix": "Give it visible text or an aria-label. Name it writes the label for you."
+        },
+        "axe/aria-toggle-field-name": {
+          "why": "A screen reader can't say what this switch or checkbox turns on or off.",
+          "fix": "Label it: visible text tied to it, or an aria-label. Name it writes the label for you."
+        },
+        "axe/aria-input-field-name": {
+          "why": "A screen reader can't say what this field is for.",
+          "fix": "Label it: visible text tied to it, or an aria-label. Name it writes the label for you."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/name",
+          "level": "issue",
+          "text": "Accessibility: Accessible name missing on button"
+        }
+      ]
+    },
+    {
+      "id": "roving",
+      "group": "a11y",
+      "subtype": "roving-tab-stop",
+      "title": "One Tab stop per group",
+      "about": "A radio group or tab list with a Tab stop per option: the rules make it one stop when it has the usual shape (server/autofix/roving.ts); when they cannot, the panel offers the agent instead.",
+      "severity": "issue",
+      "rules": [
+        "fettle/roving"
+      ],
+      "match": [
+        {
+          "text": "/^Accessibility: Keyboard \\d+ Tab stops on (radio group|tab list)/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "policy": "keyboard"
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [
+            "keyboard"
+          ],
+          "steps": [
+            "autofixCode"
+          ],
+          "when": "The group is written the usual way (a list of options mapped to buttons, with a picked state)."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+        }
+      ],
+      "explanations": {
+        "fettle/roving": {
+          "why": "Keyboard users must press Tab through every option to get past the group, and a screen reader announces each one as a separate stop.",
+          "fix": "Make the group one Tab stop: Tab lands on the chosen option and the arrow keys change it. Autofix does this when the group is written the usual way. Try it: click the preview and press Tab, then the arrow keys."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/roving",
+          "level": "issue",
+          "text": "Accessibility: Keyboard 3 Tab stops on radio group “Guests”"
+        }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "group": "a11y",
+      "subtype": "keyboard",
+      "title": "Keyboard and names",
+      "severity": "issue",
+      "rules": [
+        "fettle/keyboard",
+        "fettle/dialog-focus",
+        "fettle/aria-children",
+        "axe/aria-required-attr",
+        "axe/aria-roles",
+        "axe/aria-allowed-role",
+        "axe/aria-hidden-focus",
+        "axe/aria-required-children",
+        "axe/aria-required-parent",
+        "axe/aria-deprecated-role",
+        "axe/aria-dialog-name",
+        "axe/aria-text",
+        "axe/aria-conditional-attr",
+        "axe/presentation-role-conflict",
+        "axe/focus-order-semantics"
+      ],
+      "match": [
+        {
+          "text": "/Tab stops?|tab stop|Focus |dialog|\\bARIA\\b|Accessible name|arrow-key|radiogroup|keyboard|focus/i"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "policy": "keyboard"
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "keyboard"
+          ],
+          "when": "Always: it changes how the component behaves."
+        }
+      ],
+      "explanations": {
+        "fettle/keyboard": {
+          "why": "People who use a keyboard (or a switch, or a screen reader) cannot reach this control, so they cannot use it at all.",
+          "fix": "Use a real button or link, or make it focusable and pressable with Enter and Space. Try it: click the preview and press Tab until you reach it."
+        },
+        "fettle/dialog-focus": {
+          "why": "When a dialog opens and the focus stays behind it, keyboard and screen reader users are left on a page they can't see.",
+          "fix": "Move the focus into the dialog when it opens, keep it there, close it on Escape and return the focus to what opened it. The library's Dialog does all of this."
+        },
+        "fettle/aria-children": {
+          "why": "A tab list with other things inside confuses screen readers about how many tabs there are and which is which.",
+          "fix": "Keep only tabs inside the tab list; give any wrapping list markup role=\"presentation\"."
+        },
+        "axe/aria-required-attr": {
+          "why": "This ARIA role is missing an attribute it needs, so screen readers can't report its state.",
+          "fix": "Add the missing attribute (for example aria-checked on a checkbox role)."
+        },
+        "axe/aria-roles": {
+          "why": "An unknown ARIA role is ignored, so screen readers don't know what this is.",
+          "fix": "Use a real role, or a native element that already has it."
+        },
+        "axe/aria-allowed-role": {
+          "why": "This role doesn't fit this element, so screen readers get mixed signals about what it is.",
+          "fix": "Remove the role, or use an element that naturally has it."
+        },
+        "axe/aria-hidden-focus": {
+          "why": "Something hidden from screen readers can still get the keyboard focus, so people land on nothing.",
+          "fix": "Make it unfocusable (tabIndex -1) while hidden, or don't hide it."
+        },
+        "axe/aria-required-children": {
+          "why": "This ARIA role needs certain roles inside it, and screen readers can't navigate it without them.",
+          "fix": "Put the right roles inside (for example options inside a listbox), or use the library's component."
+        },
+        "axe/aria-required-parent": {
+          "why": "This ARIA role only makes sense inside a certain parent, and screen readers can't place it without one.",
+          "fix": "Wrap it in the right parent role, or use the library's component."
+        },
+        "axe/aria-deprecated-role": {
+          "why": "This ARIA role is no longer supported, so screen readers may ignore it.",
+          "fix": "Use the role that replaced it, or a native element."
+        },
+        "axe/aria-dialog-name": {
+          "why": "A screen reader can't say what this dialog is about when it opens.",
+          "fix": "Give it a title tied with aria-labelledby, or an aria-label."
+        },
+        "axe/aria-text": {
+          "why": "Content marked role=text can hide controls inside it from screen readers.",
+          "fix": "Remove role=text from anything that holds controls."
+        },
+        "axe/aria-conditional-attr": {
+          "why": "This ARIA attribute is used in a way its role doesn't allow, so screen readers report it wrongly.",
+          "fix": "Use it only as the role allows, or remove it."
+        },
+        "axe/presentation-role-conflict": {
+          "why": "Something marked as decoration can still get focus, so it is announced with no meaning.",
+          "fix": "Remove the decoration role, or make it unfocusable."
+        },
+        "axe/focus-order-semantics": {
+          "why": "Something you can Tab to has no role, so a screen reader can't say what it is.",
+          "fix": "Use a real button or link, or give it the right role."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/keyboard",
+          "level": "issue",
+          "text": "Accessibility: Keyboard not reachable with Tab on div “Room card”"
+        },
+        {
+          "rule": "fettle/dialog-focus",
+          "level": "issue",
+          "text": "Accessibility: Focus not in the open dialog on dialog “Book a room”"
+        },
+        {
+          "rule": "fettle/aria-children",
+          "level": "issue",
+          "text": "Accessibility: ARIA structure <li> between the list and its tabs on tab list “Stay”"
+        }
+      ]
+    },
+    {
+      "id": "states",
+      "group": "design",
+      "subtype": "missing-state",
+      "title": "Missing states",
+      "severity": "warning",
+      "rules": [
+        "fettle/missing-states"
+      ],
+      "match": [
+        {
+          "text": "/disabled|loading|pending|state\\b|states\\b/i"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "policy": "disabled-state"
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "disabled-state"
+          ],
+          "when": "Always: the state has to be written into how the component behaves."
+        }
+      ],
+      "explanations": {
+        "fettle/missing-states": {
+          "why": "Without a loading, disabled or error state, people can't tell what is happening or why nothing works.",
+          "fix": "Add the missing state. The agent writes it following the library's patterns."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/missing-states",
+          "level": "warn",
+          "text": "Submit button has no disabled state."
+        }
+      ]
+    },
+    {
+      "id": "axe",
+      "group": "a11y",
+      "subtype": "structure-and-labels",
+      "title": "Structure and labels",
+      "about": "The rest of what axe-core finds (labels, heading order, lists, controls inside controls) needs judgment.",
+      "severity": "issue",
+      "rules": [
+        "axe/label",
+        "axe/select-name",
+        "axe/frame-title",
+        "axe/svg-img-alt",
+        "axe/role-img-alt",
+        "axe/object-alt",
+        "axe/aria-hidden-body",
+        "axe/aria-tooltip-name",
+        "axe/aria-progressbar-name",
+        "axe/aria-meter-name",
+        "axe/aria-treeitem-name",
+        "axe/aria-braille-equivalent",
+        "axe/nested-interactive",
+        "axe/list",
+        "axe/listitem",
+        "axe/definition-list",
+        "axe/dlitem",
+        "axe/heading-order",
+        "axe/empty-heading",
+        "axe/empty-table-header",
+        "axe/table-duplicate-name",
+        "axe/td-headers-attr",
+        "axe/th-has-data-cells",
+        "axe/p-as-heading",
+        "axe/form-field-multiple-labels",
+        "axe/autocomplete-valid",
+        "axe/avoid-inline-spacing",
+        "axe/blink",
+        "axe/marquee",
+        "axe/no-autoplay-audio",
+        "axe/video-caption",
+        "axe/server-side-image-map",
+        "axe/summary-name",
+        "axe/link-in-text-block",
+        "axe/identical-links-same-purpose",
+        "axe/region",
+        "axe/landmark-one-main",
+        "axe/landmark-unique",
+        "axe/landmark-no-duplicate-banner",
+        "axe/landmark-no-duplicate-contentinfo",
+        "axe/landmark-no-duplicate-main",
+        "axe/landmark-banner-is-top-level",
+        "axe/landmark-main-is-top-level",
+        "axe/landmark-contentinfo-is-top-level",
+        "axe/landmark-complementary-is-top-level",
+        "axe/page-has-heading-one",
+        "axe/document-title",
+        "axe/html-has-lang",
+        "axe/html-lang-valid",
+        "axe/valid-lang",
+        "axe/bypass",
+        "axe/meta-viewport",
+        "axe/meta-viewport-large",
+        "axe/meta-refresh",
+        "axe/skip-link"
+      ],
+      "match": [
+        {
+          "rule": "/^axe\\//"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "policy": "keyboard"
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [
+            "keyboard"
+          ],
+          "when": "Always: the right structure depends on what the content is."
+        }
+      ],
+      "explanations": {
+        "axe/label": {
+          "why": "A screen reader can't say what this field is for, and clicking its text doesn't focus it.",
+          "fix": "Add a label tied to the field (htmlFor and id, or the field inside the label). A placeholder is not a label."
+        },
+        "axe/select-name": {
+          "why": "A screen reader can't say what this select is for.",
+          "fix": "Add a label tied to it, or an aria-label."
+        },
+        "axe/frame-title": {
+          "why": "A screen reader can't say what this embedded frame holds.",
+          "fix": "Give the iframe a title saying what it shows."
+        },
+        "axe/svg-img-alt": {
+          "why": "A screen reader can't describe this image.",
+          "fix": "Give the svg a title or an aria-label, or aria-hidden=\"true\" if it is decoration."
+        },
+        "axe/role-img-alt": {
+          "why": "A screen reader can't describe this image.",
+          "fix": "Give it an aria-label saying what it shows."
+        },
+        "axe/object-alt": {
+          "why": "A screen reader can't describe this embedded object.",
+          "fix": "Give it text inside, or an aria-label."
+        },
+        "axe/aria-hidden-body": {
+          "why": "The whole page is hidden from screen readers.",
+          "fix": "Remove aria-hidden from the body."
+        },
+        "axe/aria-tooltip-name": {
+          "why": "A screen reader can't read this tooltip.",
+          "fix": "Give the tooltip text."
+        },
+        "axe/aria-progressbar-name": {
+          "why": "A screen reader can't say what this progress bar measures.",
+          "fix": "Give it an aria-label or a visible label tied to it."
+        },
+        "axe/aria-meter-name": {
+          "why": "A screen reader can't say what this meter measures.",
+          "fix": "Give it an aria-label or a visible label tied to it."
+        },
+        "axe/aria-treeitem-name": {
+          "why": "A screen reader can't say what this tree item is.",
+          "fix": "Give it text or an aria-label."
+        },
+        "axe/aria-braille-equivalent": {
+          "why": "A braille-only label leaves speech users with no name.",
+          "fix": "Add the plain aria-label next to the braille one."
+        },
+        "axe/nested-interactive": {
+          "why": "A control inside another control can't be reached or announced properly: pressing one may press both.",
+          "fix": "Move the inner control out, side by side with the outer one."
+        },
+        "axe/list": {
+          "why": "A list with other things inside confuses screen readers about how many items it has.",
+          "fix": "Put only list items (li) directly inside ul and ol."
+        },
+        "axe/listitem": {
+          "why": "A list item outside a list isn't announced as part of one.",
+          "fix": "Put it inside a ul or ol."
+        },
+        "axe/definition-list": {
+          "why": "A definition list with other things inside confuses screen readers.",
+          "fix": "Put only dt and dd (or div groups of them) inside dl."
+        },
+        "axe/dlitem": {
+          "why": "A dt or dd outside a dl isn't announced as part of a list.",
+          "fix": "Put it inside a dl."
+        },
+        "axe/heading-order": {
+          "why": "Skipping heading levels (h2 to h4) makes the page's outline confusing for screen reader users who jump by heading.",
+          "fix": "Use the next level down, and size the text with classes rather than by level."
+        },
+        "axe/empty-heading": {
+          "why": "An empty heading is announced as a heading with nothing in it.",
+          "fix": "Give it text, or make it not a heading."
+        },
+        "axe/empty-table-header": {
+          "why": "A screen reader reads empty table headers as blank, so the column's cells have no name.",
+          "fix": "Give the header text (it can be visually hidden)."
+        },
+        "axe/table-duplicate-name": {
+          "why": "The table's caption and summary say the same, so it is read twice.",
+          "fix": "Make them say different things, or drop one."
+        },
+        "axe/td-headers-attr": {
+          "why": "Cells point at headers that don't exist, so screen readers can't say which column a value belongs to.",
+          "fix": "Point headers at real th ids, or remove the attribute."
+        },
+        "axe/th-has-data-cells": {
+          "why": "A header with no cells under it confuses screen readers about the table's shape.",
+          "fix": "Remove the header, or make sure it has cells."
+        },
+        "axe/p-as-heading": {
+          "why": "Bold text used as a heading isn't a heading to screen readers, so people can't jump to it.",
+          "fix": "Make it a real heading (h2, h3…)."
+        },
+        "axe/form-field-multiple-labels": {
+          "why": "A field with several labels is announced inconsistently across screen readers.",
+          "fix": "Keep one label; put extra help in aria-describedby."
+        },
+        "axe/autocomplete-valid": {
+          "why": "An invalid autocomplete value stops browsers and password managers from filling the field.",
+          "fix": "Use a standard value (email, name, postal-code…) or remove it."
+        },
+        "axe/avoid-inline-spacing": {
+          "why": "Inline text spacing with !important stops people from widening letter and line spacing to read better.",
+          "fix": "Move the spacing to a class without !important."
+        },
+        "axe/blink": {
+          "why": "Blinking content is distracting and can't be stopped.",
+          "fix": "Remove the blink."
+        },
+        "axe/marquee": {
+          "why": "Moving text is hard to read and can't be paused.",
+          "fix": "Show the text still."
+        },
+        "axe/no-autoplay-audio": {
+          "why": "Sound that plays by itself drowns out screen readers.",
+          "fix": "Don't autoplay, or give it a pause control right at the start."
+        },
+        "axe/video-caption": {
+          "why": "Without captions, people who can't hear miss what is said.",
+          "fix": "Add a captions track."
+        },
+        "axe/server-side-image-map": {
+          "why": "A server-side image map can't be used with a keyboard.",
+          "fix": "Use separate links, or a client-side map with areas."
+        },
+        "axe/summary-name": {
+          "why": "A screen reader can't say what this expandable section is.",
+          "fix": "Give the summary text."
+        },
+        "axe/link-in-text-block": {
+          "why": "A link told apart only by colour is invisible to people who can't see the difference.",
+          "fix": "Underline it, or give it 3:1 contrast with the text around it plus a non-colour cue on hover and focus."
+        },
+        "axe/identical-links-same-purpose": {
+          "why": "Links with the same text that go to different places confuse screen reader users, who often list links by text.",
+          "fix": "Make each link's text say where it goes."
+        },
+        "axe/region": {
+          "why": "Content outside any landmark is easy to miss for screen reader users who move by landmark.",
+          "fix": "Put it inside main, header, nav or footer."
+        },
+        "axe/landmark-one-main": {
+          "why": "Without a main landmark, screen reader users can't jump straight to the page's content.",
+          "fix": "Wrap the page's main content in a main element."
+        },
+        "axe/landmark-unique": {
+          "why": "Two landmarks with the same name can't be told apart when moving by landmark.",
+          "fix": "Give each its own aria-label."
+        },
+        "axe/landmark-no-duplicate-banner": {
+          "why": "More than one page header (banner) confuses landmark navigation.",
+          "fix": "Keep one page-level header; others go inside sections."
+        },
+        "axe/landmark-no-duplicate-contentinfo": {
+          "why": "More than one page footer confuses landmark navigation.",
+          "fix": "Keep one page-level footer."
+        },
+        "axe/landmark-no-duplicate-main": {
+          "why": "More than one main landmark confuses where the content starts.",
+          "fix": "Keep one main element."
+        },
+        "axe/landmark-banner-is-top-level": {
+          "why": "A page header inside another landmark is hard to find.",
+          "fix": "Move the header to the top level of the page."
+        },
+        "axe/landmark-main-is-top-level": {
+          "why": "Main inside another landmark is hard to find.",
+          "fix": "Move main to the top level of the page."
+        },
+        "axe/landmark-contentinfo-is-top-level": {
+          "why": "A page footer inside another landmark is hard to find.",
+          "fix": "Move the footer to the top level of the page."
+        },
+        "axe/landmark-complementary-is-top-level": {
+          "why": "An aside inside another landmark is hard to find.",
+          "fix": "Move the aside to the top level of the page."
+        },
+        "axe/page-has-heading-one": {
+          "why": "Without a level-one heading, screen reader users can't find what the page is about.",
+          "fix": "Give the page one h1 saying what it is."
+        },
+        "axe/document-title": {
+          "why": "A page without a title is announced with no name, and its browser tab is unnamed.",
+          "fix": "Set the document's title."
+        },
+        "axe/html-has-lang": {
+          "why": "Without a language, screen readers may read the page with the wrong voice and pronunciation.",
+          "fix": "Set lang on the html element (for example lang=\"en\")."
+        },
+        "axe/html-lang-valid": {
+          "why": "An invalid language makes screen readers guess the voice.",
+          "fix": "Use a valid language code, such as en or en-GB."
+        },
+        "axe/valid-lang": {
+          "why": "An invalid language makes screen readers guess the voice for this part.",
+          "fix": "Use a valid language code."
+        },
+        "axe/bypass": {
+          "why": "Keyboard users must Tab through the same navigation on every page.",
+          "fix": "Add a “Skip to content” link, or landmarks."
+        },
+        "axe/meta-viewport": {
+          "why": "Zooming is turned off, so people who need larger text can't get it.",
+          "fix": "Remove user-scalable=no and maximum-scale from the viewport meta."
+        },
+        "axe/meta-viewport-large": {
+          "why": "Zooming is limited, so people who need much larger text can't get it.",
+          "fix": "Allow zooming to at least 500%."
+        },
+        "axe/meta-refresh": {
+          "why": "A page that refreshes or moves by itself interrupts people mid-task.",
+          "fix": "Remove the automatic refresh."
+        },
+        "axe/skip-link": {
+          "why": "A skip link that goes nowhere leaves keyboard users where they were.",
+          "fix": "Point it at an element that exists (an id on the main content)."
+        }
+      },
+      "examples": []
+    },
+    {
+      "id": "duplicates",
+      "group": "design",
+      "subtype": "duplicate-component",
+      "title": "Duplicates",
+      "severity": "warning",
+      "rules": [
+        "fettle/hand-written-buttons",
+        "fettle/duplicates"
+      ],
+      "match": [
+        {
+          "text": "/duplicate|cop(y|ies)|hand-written|written by hand|same props|merge into|surface styles/i"
+        }
+      ],
+      "recommended": {
+        "action": "consolidate",
+        "policy": "consolidation"
+      },
+      "actions": [
+        {
+          "action": "consolidate",
+          "policies": [
+            "consolidation"
+          ],
+          "when": "Always: decided as a plan, applied as one change."
+        }
+      ],
+      "explanations": {
+        "fettle/hand-written-buttons": {
+          "why": "Hand-written buttons drift from the library's: different sizes, states and focus rings.",
+          "fix": "Use the library's Button with the variant that matches."
+        },
+        "fettle/duplicates": {
+          "why": "Two components that do the same job drift apart, and each fix has to be made twice.",
+          "fix": "Merge them into one: keep one, or pick the best of both."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/hand-written-buttons",
+          "level": "warn",
+          "text": "2 buttons written by hand instead of the library's Button."
+        },
+        {
+          "rule": "fettle/duplicates",
+          "level": "warn",
+          "text": "Same props as RoomCard: a copy of it."
+        }
+      ]
+    },
+    {
+      "id": "journey-way-back",
+      "group": "logic",
+      "subtype": "no-way-back",
+      "title": "No way back",
+      "shownIn": "journeys",
+      "severity": "issue",
+      "rules": [
+        "fettle/journey-no-way-back",
+        "fettle/journey-dead-end"
+      ],
+      "match": [
+        {
+          "rule": "/^fettle\\/journey-no-way-back$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-dead-end$/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "text": "Add a Close or Back control."
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [],
+          "steps": [
+            "addWayBack"
+          ],
+          "when": "A sheet, modal or drawer, or a page reached by pressing that is not a flow start."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The rule cannot add it safely; the AI fix is given the whole flow in order."
+        }
+      ],
+      "explanations": {},
+      "examples": [
+        {
+          "rule": "fettle/journey-no-way-back",
+          "level": "warn",
+          "text": "No way back"
+        },
+        {
+          "rule": "fettle/journey-dead-end",
+          "level": "warn",
+          "text": "Dead end"
+        }
+      ]
+    },
+    {
+      "id": "journey-confirm",
+      "group": "logic",
+      "subtype": "no-confirmation",
+      "title": "No confirmation",
+      "shownIn": "journeys",
+      "severity": "issue",
+      "rules": [
+        "fettle/journey-no-confirm"
+      ],
+      "match": [
+        {
+          "rule": "/^fettle\\/journey-no-confirm$/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "text": "Ask before the destructive action happens."
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [],
+          "steps": [
+            "addConfirm"
+          ],
+          "when": "The action's button can be found in the screen's code."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The rule cannot add it safely."
+        }
+      ],
+      "explanations": {},
+      "examples": [
+        {
+          "rule": "fettle/journey-no-confirm",
+          "level": "warn",
+          "text": "No confirmation"
+        }
+      ]
+    },
+    {
+      "id": "journey-labels",
+      "group": "logic",
+      "subtype": "inconsistent-label",
+      "title": "Inconsistent labels",
+      "shownIn": "journeys",
+      "severity": "warning",
+      "rules": [
+        "fettle/journey-inconsistent-label",
+        "fettle/journey-inconsistent-steps"
+      ],
+      "match": [
+        {
+          "rule": "/^fettle\\/journey-inconsistent-label$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-inconsistent-steps$/"
+        }
+      ],
+      "recommended": {
+        "action": "autofix",
+        "text": "Use the name most screens use."
+      },
+      "actions": [
+        {
+          "action": "autofix",
+          "policies": [],
+          "steps": [
+            "renameLabel"
+          ],
+          "when": "The labels are known (each as written, and the screens that have it)."
+        },
+        {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The rule cannot rename them safely."
+        }
+      ],
+      "explanations": {},
+      "examples": [
+        {
+          "rule": "fettle/journey-inconsistent-label",
+          "level": "warn",
+          "text": "Inconsistent labels"
+        },
+        {
+          "rule": "fettle/journey-inconsistent-steps",
+          "level": "warn",
+          "text": "Inconsistent steps"
+        }
+      ]
+    },
+    {
+      "id": "journey-judgment",
+      "group": "logic",
+      "subtype": "journey-judgment",
+      "title": "Journey problems that need judgment",
+      "shownIn": "journeys",
+      "severity": "warning",
+      "rules": [
+        "fettle/journey-inert",
+        "fettle/journey-no-submit",
+        "fettle/journey-same-name",
+        "fettle/journey-ambiguous",
+        "fettle/journey-stacked",
+        "fettle/journey-deep",
+        "fettle/journey-no-counterpart",
+        "fettle/journey-missing-states",
+        "fettle/journey-no-feedback",
+        "fettle/journey-no-progress",
+        "fettle/journey-friction"
+      ],
+      "match": [
+        {
+          "rule": "/^fettle\\/journey-inert$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-no-submit$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-same-name$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-ambiguous$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-stacked$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-deep$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-no-counterpart$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-missing-states$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-no-feedback$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-no-progress$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-friction$/"
+        }
+      ],
+      "recommended": {
+        "action": "agent",
+        "text": "Change how the screens behave, given the whole flow in order."
+      },
+      "actions": [
+        {
+          "action": "agent",
+          "policies": [],
+          "when": "Always: the AI fix is given every flow through the screen, in order."
+        }
+      ],
+      "explanations": {},
+      "examples": [
+        {
+          "rule": "fettle/journey-inert",
+          "level": "warn",
+          "text": "Does nothing"
+        },
+        {
+          "rule": "fettle/journey-no-submit",
+          "level": "warn",
+          "text": "Can't submit"
+        },
+        {
+          "rule": "fettle/journey-same-name",
+          "level": "warn",
+          "text": "Same name, different place"
+        },
+        {
+          "rule": "fettle/journey-ambiguous",
+          "level": "warn",
+          "text": "One action, two places"
+        },
+        {
+          "rule": "fettle/journey-stacked",
+          "level": "warn",
+          "text": "Overlay on overlay"
+        },
+        {
+          "rule": "fettle/journey-deep",
+          "level": "warn",
+          "text": "Buried deep"
+        },
+        {
+          "rule": "fettle/journey-no-counterpart",
+          "level": "warn",
+          "text": "No way to undo"
+        },
+        {
+          "rule": "fettle/journey-missing-states",
+          "level": "warn",
+          "text": "Missing states"
+        },
+        {
+          "rule": "fettle/journey-no-feedback",
+          "level": "warn",
+          "text": "No feedback"
+        },
+        {
+          "rule": "fettle/journey-no-progress",
+          "level": "warn",
+          "text": "No progress"
+        },
+        {
+          "rule": "fettle/journey-friction",
+          "level": "warn",
+          "text": "Friction"
+        }
+      ]
+    },
+    {
+      "id": "journey-by-hand",
+      "group": "logic",
+      "subtype": "journey-structure",
+      "title": "Flows that need a person",
+      "shownIn": "journeys",
+      "severity": "warning",
+      "rules": [
+        "fettle/journey-broken-exit",
+        "fettle/journey-unreached"
+      ],
+      "match": [
+        {
+          "rule": "/^fettle\\/journey-broken-exit$/"
+        },
+        {
+          "rule": "/^fettle\\/journey-unreached$/"
+        }
+      ],
+      "recommended": {
+        "action": "by-hand",
+        "text": "Fix the flow (its exits and starts), or the screen that cannot be reached."
+      },
+      "actions": [
+        {
+          "action": "by-hand",
+          "when": "Always."
+        }
+      ],
+      "explanations": {},
+      "examples": [
+        {
+          "rule": "fettle/journey-broken-exit",
+          "level": "warn",
+          "text": "Exit to nowhere"
+        },
+        {
+          "rule": "fettle/journey-unreached",
+          "level": "warn",
+          "text": "Unreached screens"
+        }
+      ]
+    },
+    {
+      "id": "study",
+      "group": "logic",
+      "subtype": "agents-stuck",
+      "title": "Where agents got stuck",
+      "shownIn": "studies",
+      "severity": "warning",
+      "rules": [
+        "study/dead-end",
+        "study/wrong-outcome",
+        "study/hesitation",
+        "study/misread"
+      ],
+      "match": [
+        {
+          "rule": "/^study\\//"
+        }
+      ],
+      "recommended": {
+        "action": "by-hand",
+        "text": "Watch the run, then make the way forward, the result or the label clearer."
+      },
+      "actions": [
+        {
+          "action": "by-hand",
+          "when": "Always: what to change is read from the run."
+        }
+      ],
+      "explanations": {
+        "study/dead-end": {
+          "why": "Two or more agents could not get past this screen: people may get stuck here too.",
+          "fix": "Watch the run's screenshots to see where they stopped, then make the way forward clearer."
+        },
+        "study/wrong-outcome": {
+          "why": "Agents thought they were done when they weren't: the screen may suggest success too early.",
+          "fix": "Make the result clear: a confirmation, a changed state, or a message."
+        },
+        "study/hesitation": {
+          "why": "Agents went back and forth here: the choice or the next step may be unclear.",
+          "fix": "Look at what they expected in the run, and make the labels or layout match it."
+        },
+        "study/misread": {
+          "why": "Agents expected something else here: a label or control may say something other than what it does.",
+          "fix": "Read what they expected, and rename or move the control."
+        }
+      },
+      "examples": [
+        {
+          "rule": "study/dead-end",
+          "level": "warn",
+          "text": "Two or more agents could not get past this screen"
+        },
+        {
+          "rule": "study/wrong-outcome",
+          "level": "warn",
+          "text": "Two or more agents thought they were done, but were not"
+        },
+        {
+          "rule": "study/hesitation",
+          "level": "warn",
+          "text": "Two or more agents hesitated at the same place"
+        },
+        {
+          "rule": "study/misread",
+          "level": "warn",
+          "text": "Two or more agents expected something else here"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "subtype": "other",
+      "title": "Other notes",
+      "about": "What no issue type covers: outside version 1's scope. Settle it, or describe the change in writing.",
+      "fallback": true,
+      "severity": "warning",
+      "rules": [
+        "fettle/renders",
+        "shadcn-lint/require-static-classes",
+        "fettle/no-library",
+        "fettle/unused-css",
+        "fettle/review"
+      ],
+      "match": [],
+      "recommended": {
+        "action": "settle",
+        "text": "If it is real, describe the change in writing; if not, settle it."
+      },
+      "actions": [
+        {
+          "action": "settle",
+          "when": "It is not a real problem, kept on purpose, or filed elsewhere."
+        },
+        {
+          "action": "agent",
+          "when": "It is real: describe the change to the agent (the Agent tab)."
+        }
+      ],
+      "display": {
+        "button": "No automatic fix",
+        "tone": "neutral",
+        "hint": "Neither Autofix nor the agent's findings cover this kind. If it is real, describe the change to the agent in the Agent tab; if not, Settle it."
+      },
+      "explanations": {
+        "fettle/renders": {
+          "why": "The component throws an error, or its sample content is missing what it needs, so nothing else about it can be checked, and people may see a blank or broken screen.",
+          "fix": "Read the error under it and fix the code, or the sample content if that is what is missing. When every component is broken, the project's packages are probably not installed."
+        },
+        "shadcn-lint/require-static-classes": {
+          "why": "Class names built at runtime can't be checked, and Tailwind may not generate them.",
+          "fix": "Write each full class name out, and pick between them in code."
+        },
+        "fettle/no-library": {
+          "why": "Built without the component library, it repeats work and drifts from the rest of the app.",
+          "fix": "Build it from the library's components."
+        },
+        "fettle/unused-css": {
+          "why": "Leftover CSS makes the code harder to change, and may still style things by accident.",
+          "fix": "Remove what nothing uses."
+        },
+        "fettle/review": {
+          "why": "A note from the code review.",
+          "fix": "Read it, then fix it or settle it."
+        }
+      },
+      "examples": [
+        {
+          "rule": "fettle/renders",
+          "level": "issue",
+          "text": "Accessibility: Renders an error on BookingCard"
+        },
+        {
+          "rule": "shadcn-lint/require-static-classes",
+          "level": "warn",
+          "check": "lint-require-static-classes",
+          "text": "Lint: Dynamically built className on <Button> cannot be checked. Use static class strings."
+        },
+        {
+          "rule": "fettle/no-library",
+          "level": "warn",
+          "text": "Imports nothing from the component library."
+        },
+        {
+          "rule": "fettle/unused-css",
+          "level": "warn",
+          "text": "No markup in the page or its scripts has .promo: its 3 CSS rules are probably left over."
+        },
+        {
+          "rule": "fettle/review",
+          "level": "warn",
+          "text": "The price is computed in two places."
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "id": "text-contrast",
+      "area": "Accessibility",
+      "title": "Text that fails contrast",
+      "problem": "Text under 4.5:1 (3:1 when large) against what is behind it.",
+      "autofix": true,
+      "default": "nearest-token",
+      "options": [
+        {
+          "id": "nearest-token",
+          "label": "Nearest passing text token",
+          "rule": "Change the text colour to the brand text token closest to the original that reaches AA on every surface it sits on. Never invent a colour; keep the surface."
+        },
+        {
+          "id": "strongest-token",
+          "label": "Strongest text token",
+          "rule": "Change the text colour to the brand text token with the highest contrast on its surface (usually ink on light, white on dark). Keep the surface."
+        },
+        {
+          "id": "darken-surface",
+          "label": "Change the surface, keep the text",
+          "rule": "Keep the text colour (it is part of the look) and darken or lighten the surface or scrim behind it until it reaches AA. Use a surface token."
+        }
+      ]
+    },
+    {
+      "id": "translucent-text",
+      "area": "Accessibility",
+      "only": "tailwind",
+      "title": "Faded text (token with opacity)",
+      "problem": "Text in a token class with opacity, like text-on-status/70 or text-ink/60, that reads too faint over glass or photos.",
+      "autofix": true,
+      "default": "solid",
+      "options": [
+        {
+          "id": "solid",
+          "label": "Make it solid",
+          "rule": "Drop the opacity from text colour classes (text-on-status/70 → text-on-status). Show hierarchy with size and weight instead of fading."
+        },
+        {
+          "id": "raise",
+          "label": "Raise it to 90%",
+          "rule": "Raise the opacity of faded text classes to /90 (text-on-status/70 → text-on-status/90): keeps a hint of hierarchy and nearly always passes."
+        },
+        {
+          "id": "keep",
+          "label": "Leave it (fix by hand)",
+          "rule": "Do not change text opacity automatically; fix each case by hand."
+        }
+      ]
+    },
+    {
+      "id": "glass-surface",
+      "area": "Accessibility",
+      "only": "tailwind",
+      "title": "Light text on a see-through light surface",
+      "problem": "White text on bg-card/10–40 glass (chips, pills over a gradient or photo): the surface lightens what is behind it and the text loses contrast.",
+      "autofix": true,
+      "default": "dark-glass",
+      "options": [
+        {
+          "id": "dark-glass",
+          "label": "Use dark glass",
+          "rule": "Under light text, a see-through white surface becomes see-through ink (bg-card/15 → bg-ink/40): it still reads as glass and the text passes AA."
+        },
+        {
+          "id": "solid",
+          "label": "Use a solid surface",
+          "rule": "Under light text, a see-through surface becomes the solid dark surface token (bg-ink)."
+        },
+        {
+          "id": "keep",
+          "label": "Leave it (fix by hand)",
+          "rule": "Do not change see-through surfaces automatically."
+        }
+      ]
+    },
+    {
+      "id": "photo-text",
+      "area": "Accessibility",
+      "only": "tailwind",
+      "title": "Text over photos",
+      "problem": "Text set over a photograph: its contrast depends on the picture, so it needs a scrim and a colour that work on any part of it.",
+      "autofix": true,
+      "default": "white-and-scrim",
+      "options": [
+        {
+          "id": "white-and-scrim",
+          "label": "White text on a stronger scrim",
+          "rule": "Text over a photo is white (no tinted or faded text), and the scrim layer between them is at least bg-obsidian/40."
+        },
+        {
+          "id": "white-only",
+          "label": "White text, keep the scrim",
+          "rule": "Text over a photo is white; scrims are left as designed."
+        },
+        {
+          "id": "keep",
+          "label": "Leave it (check by eye)",
+          "rule": "Do not change text over photos automatically; check each by eye."
+        }
+      ]
+    },
+    {
+      "id": "scroll-region",
+      "area": "Accessibility",
+      "title": "Scrolling areas the keyboard cannot reach",
+      "problem": "A horizontal scroller (overflow-x-auto) with nothing focusable in it: keyboard users cannot scroll it.",
+      "autofix": true,
+      "default": "region",
+      "options": [
+        {
+          "id": "region",
+          "label": "Make it a focusable region",
+          "rule": "A scroller becomes tabIndex=0, role=region, named after the heading above it, with a visible focus ring."
+        },
+        {
+          "id": "keep",
+          "label": "Leave it (fix by hand)",
+          "rule": "Do not change scrollers automatically."
+        }
+      ]
+    },
+    {
+      "id": "touch-target",
+      "area": "Accessibility",
+      "title": "Small touch targets",
+      "problem": "Buttons under the product's 44px target (WCAG AA itself asks for 24px).",
+      "autofix": true,
+      "default": "grow",
+      "options": [
+        {
+          "id": "grow",
+          "label": "Grow the control to 44px",
+          "rule": "Make the control itself at least 44px tall and wide (h-11 / size-11 / min-h-11 min-w-11). Keep its padding and type.",
+          "css": "Make the control itself at least 44px tall and wide (min-height / min-width: 44px). Keep its padding and type."
+        },
+        {
+          "id": "wcag",
+          "label": "WCAG minimum (24px)",
+          "rule": "Controls are at least 24px in each direction (WCAG 2.2 AA 2.5.8), or spaced so a 24px circle on each touches no other target. Suits dense tools used with a mouse; grow them to 44px where the pointer is coarse (touch)."
+        },
+        {
+          "id": "hit-area",
+          "label": "Keep the look, enlarge the hit area",
+          "rule": "Keep the visible size and extend the clickable area to 44px with an invisible overlay (relative + after:absolute after:-inset-*), as long as targets do not overlap.",
+          "css": "Keep the visible size and extend the clickable area to 44px with an invisible ::after overlay (position: relative on the control, absolute inset on the overlay), as long as targets do not overlap."
+        }
+      ]
+    },
+    {
+      "id": "type-size",
+      "area": "Theme",
+      "title": "Text sizes off the scale",
+      "problem": "Hard-coded pixel sizes, sizes not in the type scale, and text under 12px.",
+      "autofix": true,
+      "default": "snap",
+      "options": [
+        {
+          "id": "snap",
+          "label": "Snap to the type scale",
+          "rule": "Snap every text size to the nearest step of the project's type scale (exactly halfway between two: the larger), never below 12px."
+        },
+        {
+          "id": "keep",
+          "label": "Keep sizes, only fix under 12px",
+          "rule": "Leave sizes as they are except text under 12px, which goes up to 12px."
+        }
+      ]
+    },
+    {
+      "id": "colour-tokens",
+      "area": "Theme",
+      "title": "Hard-coded colours",
+      "problem": "Hex colours, gradients and inline colours instead of the theme's tokens.",
+      "autofix": true,
+      "default": "nearest",
+      "options": [
+        {
+          "id": "nearest",
+          "label": "Nearest token for its role",
+          "rule": "Replace each hard-coded colour with the nearest token of its role (text, surface, border); gradients become one surface token."
+        }
+      ]
+    },
+    {
+      "id": "shape",
+      "area": "Theme",
+      "title": "Radii and spacing off the system",
+      "problem": "Corner radii and padding that are not the theme's steps.",
+      "autofix": true,
+      "default": "snap",
+      "options": [
+        {
+          "id": "snap",
+          "label": "Snap to the theme's steps",
+          "rule": "Snap corner radii to the theme's nearest radius step (exactly halfway between two: the larger) and spacing to the 4px grid."
+        },
+        {
+          "id": "keep",
+          "label": "Leave them",
+          "rule": "Do not change radii or spacing automatically."
+        }
+      ]
+    },
+    {
+      "id": "disabled-state",
+      "area": "Behaviour",
+      "title": "Missing disabled state",
+      "problem": "Buttons with no disabled style, or disabled shown by opacity alone.",
+      "autofix": true,
+      "default": "muted",
+      "options": [
+        {
+          "id": "muted",
+          "label": "Muted tokens",
+          "rule": "Disabled controls use the native disabled attribute and a muted token look (muted surface, ink-3 text), not just opacity, and leave the tab order.",
+          "css": "Disabled controls use the native disabled attribute and a muted look from the theme's variables (secondary surface, secondary text), not just opacity, and leave the tab order."
+        },
+        {
+          "id": "opacity",
+          "label": "Opacity",
+          "rule": "Disabled controls use the native disabled attribute and 45% opacity with a not-allowed cursor."
+        }
+      ]
+    },
+    {
+      "id": "images",
+      "area": "Accessibility",
+      "title": "Images without alt text",
+      "problem": "<img> with no alt attribute.",
+      "autofix": true,
+      "default": "decorative",
+      "options": [
+        {
+          "id": "decorative",
+          "label": "Mark as decorative",
+          "rule": "Add alt=\"\" so screen readers skip it; describe it instead when the image carries meaning."
+        },
+        {
+          "id": "describe",
+          "label": "Describe every image (AI)",
+          "rule": "Every image gets alt text that says what it shows; Autofix leaves these to the agent."
+        }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "area": "Behaviour",
+      "title": "Keyboard behaviour",
+      "problem": "Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); the agent does the rest, following this pattern.",
+      "autofix": true,
+      "default": "aria-patterns",
+      "options": [
+        {
+          "id": "aria-patterns",
+          "label": "Follow the ARIA patterns",
+          "rule": "Radio groups and tab lists are one Tab stop with arrow keys moving inside (roving tabindex); use the library's OptionGroup where it fits. Dialogs move focus in on open, keep it inside, close on Escape and return focus to the trigger. Every control has an accessible name. Use native elements where they exist."
+        }
+      ]
+    },
+    {
+      "id": "consolidation",
+      "area": "Consolidation",
+      "title": "The same component written several ways",
+      "problem": "Hand-written buttons and copies that repeat a library component with their own styles.",
+      "autofix": false,
+      "default": "library-first",
+      "options": [
+        {
+          "id": "library-first",
+          "label": "Library first, then a variant, then a new component",
+          "rule": "Replace a copy with the library component when one matches. If it differs only in look, add a named variant to the closest library component. Only when three or more copies share a shape the library does not have, add a new library component. Remove copies that are not used."
+        },
+        {
+          "id": "variants",
+          "label": "Prefer variants",
+          "rule": "Fold every look into variants of existing library components; add a new component only when no library component has the same role."
+        }
+      ]
+    },
+    {
+      "id": "consistency",
+      "area": "Theme",
+      "title": "Things that should look the same",
+      "problem": "Surfaces and uses of a component that differ from the rest of their family: a border on 3 of 10 popup cards, a Card whose border is removed on 2 pages.",
+      "autofix": true,
+      "default": "majority",
+      "options": [
+        {
+          "id": "majority",
+          "label": "Align with the majority",
+          "rule": "Give the ones that differ the look most of their family has: add or remove the border, shadow or ring, and change nothing else."
+        },
+        {
+          "id": "keep",
+          "label": "Report only",
+          "rule": "Do not change them automatically. Decide each: align it, or keep the difference and make it a named variant."
+        }
+      ]
+    },
+    {
+      "id": "theme-alignment",
+      "area": "Theme",
+      "title": "Components that ignore the theme",
+      "problem": "Components built with their own colours, fonts and shapes instead of the library's parts.",
+      "autofix": true,
+      "default": "inline-only",
+      "options": [
+        {
+          "id": "inline-only",
+          "label": "Restyle inline styles by role",
+          "rule": "Elements styled inline get the app's own classes for their role (heading, body, caption, field, action, image). Layout, classes computed in code and the outer frame are left as written."
+        },
+        {
+          "id": "off",
+          "label": "Tokens only",
+          "rule": "Only replace values with tokens; do not restyle elements by role."
+        }
+      ]
+    }
+  ]
+}

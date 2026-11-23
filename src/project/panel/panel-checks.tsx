@@ -19,6 +19,7 @@ import { familyText } from "./family-text"
 import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
 import type { FindingGroup, SettleReason } from "../model/finding"
 import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
+import { actionById } from "../specs/fixes"
 import { SETTLE_LABEL, dispositionFor, settledOf, type Disposition } from "../model/decisions"
 import type { ResponsiveResult } from "../model/responsive"
 import type { Reach } from "../canvases/flows/flows"
@@ -52,18 +53,12 @@ const firstOfRule = (notes: Note[], f: Note) => {
  * the policies), so that sentence follows the button actually offered: here, the route the findings take.
  */
 export function fixText(fix: string, route: Route | "other" | undefined): string {
-  if (!route || route === "autofix" || route === "eye") return fix
+  if (!route || route === "autofix" || route === "check-by-eye") return fix
   const sentences = fix.split(/(?<=\.)\s+/)
   const said = sentences.filter((x) => !/^Autofix\b/.test(x))
   if (said.length === sentences.length) return fix
-  const instead =
-    route === "edit"
-      ? "Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go."
-      : route === "ai"
-        ? "Autofix's rules can't change this one as it is written, so AI fix does it, or change it yourself in the code."
-        : route === "name"
-          ? "Name it writes the name you give."
-          : ""
+  // what the offered action says instead (specs/fixes.json, insteadOfAutofix)
+  const instead = route === "other" ? "" : (actionById(route).insteadOfAutofix ?? "")
   return [...said, instead].filter(Boolean).join(" ")
 }
 
@@ -337,14 +332,14 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
         let route: Route | "other" = type?.route ?? "other"
         const rulesAct = !!type && type.policies.some((p) => acting.has(p))
         // the rules have nothing to change for it: a small visual change is quicker by hand (Edit) than by AI
-        if (route === "autofix" && (blocked || (preview && !rulesAct))) route = type?.byHand ? "edit" : "ai"
+        if (route === "autofix" && (blocked || (preview && !rulesAct))) route = type?.byHand ? "edit" : "agent"
         // text over a photo or a see-through surface, and no scrim the rules can strengthen: a person looks and changes the
         // colours (darker text, a lighter surface, or a scrim) in the Edit tab, where contrast is checked as they go
-        const byEye = route === "eye" && !rulesAct
+        const byEye = route === "check-by-eye" && !rulesAct
         if (byEye) route = "edit"
         const R = ROUTE[route]
-        const go = route === "autofix" ? "autofix" : route === "ai" ? "ai" : route === "edit" ? "manual" : null
-        const can = !!go || (route === "eye" && rulesAct) || (route === "name" && !!nameIt)
+        const go = route === "autofix" ? "autofix" : route === "agent" ? "ai" : route === "edit" ? "manual" : null
+        const can = !!go || (route === "check-by-eye" && rulesAct) || (route === "name" && !!nameIt)
         return (
           <section key={type?.id ?? "other"} className="space-y-2 px-3 py-2.5">
             <header className="flex items-center gap-2">
@@ -367,9 +362,9 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
                       : can && onSuggest?.("autofix", undefined, undefined, type?.policies)
                 }
                 className={cn("disabled:cursor-default", R.className)}
-                title={byEye ? BY_EYE : route === "eye" && rulesAct ? `${R.hint} Autofix strengthens the scrim first.` : R.hint}
+                title={byEye ? BY_EYE : route === "check-by-eye" && rulesAct ? `${R.hint} ${actionById("check-by-eye").rulesActHint}` : R.hint}
               >
-                {route === "autofix" ? <Wand2 className="size-3" /> : route === "ai" ? <Sparkles className="size-3" /> : route === "edit" ? <PenTool className="size-3" /> : route === "name" ? <Tag className="size-3" /> : null} {route === "ai" ? "AI fix…" : route === "autofix" && list.length > 1 ? `${R.label} these ${list.length}` : R.label}
+                {route === "autofix" ? <Wand2 className="size-3" /> : route === "agent" ? <Sparkles className="size-3" /> : route === "edit" ? <PenTool className="size-3" /> : route === "name" ? <Tag className="size-3" /> : null} {route === "agent" ? actionById("agent").button : route === "autofix" && list.length > 1 ? `${R.label} these ${list.length}` : R.label}
               </Button>
             </header>
             {byEye && <p className="text-muted-foreground text-xs">{BY_EYE}</p>}
@@ -383,7 +378,7 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
 }
 
 /** What a person does about contrast that only they can judge (text over a photo or a see-through surface). */
-const BY_EYE = "Only you can judge this one: the colour behind the text changes across it. Open Edit on it and make the text darker, what is behind it lighter, or add a scrim. Contrast is checked again as you edit; Settle it once it reads well."
+const BY_EYE = actionById("check-by-eye").rulesCannotActHint!
 
 /** What the fix took care of, as a card like the kinds above it: each finding, with a way to take that one fix back. */
 function FixedCard({ notes, onRevert }: { notes: Note[]; onRevert?: (classes: string[]) => Promise<void> }) {
