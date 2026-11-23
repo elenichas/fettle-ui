@@ -8,13 +8,13 @@ describe("To fix follows the fix offered", () => {
     expect(fixText(roving, "autofix")).toBe(roving)
   })
   it("says why the rules can't act, and what to use instead, when Autofix is not offered", () => {
-    const ai = fixText(roving, "ai")
+    const ai = fixText(roving, "agent")
     expect(ai).not.toContain("Autofix does this")
     expect(ai).toContain("Try it:")
     expect(ai).toMatch(/AI fix does it/)
     expect(fixText("Use the theme's sizes. Autofix moves each to the nearest one.", "edit")).toBe("Use the theme's sizes. Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go.")
   })
   it("leaves a text that promises nothing as it is", () => {
-    expect(fixText("Give it a name.", "ai")).toBe("Give it a name.")
+    expect(fixText("Give it a name.", "agent")).toBe("Give it a name.")
   })
 })

@@ -91,7 +91,7 @@ export function ScreenButtons({ project, buttons, consolidation, point }: { proj
                     It becomes the app's {lib.component}: it looks like every other {lib.component}, and changes when it does. The usual answer.
                   </Option>
                 )}
-                <Option icon={<Sparkles className="size-3.5" />} tone={ROUTE.ai.className} title="Make it a new shared component" note="Uses AI" onClick={() => void makeNew(b)}>
+                <Option icon={<Sparkles className="size-3.5" />} tone={ROUTE.agent.className} title="Make it a new shared component" note="Uses AI" onClick={() => void makeNew(b)}>
                   {lib ? `For when ${lib.component} is not what this is. ` : ""}You name it, and other screens can then use it too.
                 </Option>
                 <Option icon={<Check className="size-3.5" />} title="Keep it as it is" onClick={() => set(b, { action: "keep" })}>
