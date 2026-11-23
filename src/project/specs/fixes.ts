@@ -45,7 +45,7 @@ export type SpecIssueType = {
   group?: FindingGroup
   subtype: string
   title: string
-  about?: string
+  about: string
   fallback?: true
   shownIn?: "checks" | "journeys" | "studies"
   severity: FindingSeverity

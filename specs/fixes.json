@@ -535,6 +535,7 @@
       "group": "design",
       "subtype": "arbitrary-value",
       "title": "Arbitrary values",
+      "about": "shadcn's design-system linter: a value typed in brackets (text-[15px], p-[13px]) instead of a step of the theme's scales.",
       "severity": "issue",
       "rules": [
         "shadcn-lint/no-arbitrary-values"
@@ -598,6 +599,7 @@
       "group": "design",
       "subtype": "inline-style",
       "title": "Inline styles",
+      "about": "shadcn's design-system linter: style={{…}} on an element, which the theme cannot reach.",
       "severity": "issue",
       "rules": [
         "shadcn-lint/no-inline-styles"
@@ -702,6 +704,7 @@
       "group": "design",
       "subtype": "library-restyled",
       "title": "Library components restyled",
+      "about": "shadcn's design-system linter: classes on a library component that its contract does not allow (its colour, its corners), so it stops looking like the library's.",
       "severity": "warning",
       "rules": [
         "shadcn-lint/no-restyle"
@@ -757,7 +760,8 @@
       ],
       "recommended": {
         "action": "autofix",
-        "policy": "theme-alignment"
+        "policy": "theme-alignment",
+        "text": "Put its variant back (a library button restyled bare); a hand-written one becomes the nearest of the library's button variants, or is settled."
       },
       "actions": [
         {
@@ -848,7 +852,7 @@
         {
           "rule": "fettle/render-token",
           "level": "warn",
-          "text": "Accessibility: Theme value #1a1a1a is almost ink on p"
+          "text": "Accessibility: Theme value #1a1a1a is almost ink on text"
         }
       ]
     },
@@ -901,17 +905,17 @@
         {
           "rule": "fettle/render-near",
           "level": "warn",
-          "text": "Accessibility: Theme value 15px is near text-base on p"
+          "text": "Accessibility: Theme value 15px is near text-base on text"
         },
         {
           "rule": "fettle/render-off",
           "level": "warn",
-          "text": "Accessibility: Theme value 13px has no theme value close on p"
+          "text": "Accessibility: Theme value 13px has no theme value close on text"
         },
         {
           "rule": "fettle/render-dark",
           "level": "warn",
-          "text": "Accessibility: Theme value #ffffff does not follow dark mode on div"
+          "text": "Accessibility: Theme value #ffffff does not follow dark mode on text"
         }
       ]
     },
@@ -960,7 +964,7 @@
         {
           "rule": "fettle/contrast",
           "level": "warn",
-          "text": "Accessibility: Text contrast about 3.4:1 over a photo on h2 “Arden House”"
+          "text": "Accessibility: Text contrast about 3.4:1 over a photo on heading “Arden House”"
         }
       ]
     },
@@ -969,6 +973,7 @@
       "group": "a11y",
       "subtype": "text-contrast",
       "title": "Contrast",
+      "about": "Text, icons or control edges too faint against what is behind them, measured on the rendered component (Fettle's own check; axe-core's is dropped for it).",
       "severity": "issue",
       "rules": [
         "fettle/contrast",
@@ -1044,12 +1049,12 @@
         {
           "rule": "fettle/contrast",
           "level": "issue",
-          "text": "Accessibility: Text contrast 3.1:1 on p “Total”"
+          "text": "Accessibility: Text contrast 3.1:1 on text “Total”"
         },
         {
           "rule": "fettle/nontext",
           "level": "issue",
-          "text": "Accessibility: Graphic contrast 1.8:1 on svg in button “Close”"
+          "text": "Accessibility: Graphic contrast 1.8:1 on graphic"
         }
       ]
     },
@@ -1058,6 +1063,7 @@
       "group": "a11y",
       "subtype": "touch-target",
       "title": "Touch targets",
+      "about": "Buttons and links too small to hit reliably, measured on the rendered component.",
       "severity": "issue",
       "rules": [
         "fettle/target",
@@ -1131,6 +1137,7 @@
       "group": "a11y",
       "subtype": "text-size",
       "title": "Type sizes",
+      "about": "Text too small to read, or sizes off the type scale: measured on the rendered component (under the minimum) and read from the code (sizes the scale does not have).",
       "severity": "warning",
       "rules": [
         "fettle/font",
@@ -1194,7 +1201,7 @@
         {
           "rule": "fettle/font",
           "level": "warn",
-          "text": "Accessibility: Font 11px on span “per night”"
+          "text": "Accessibility: Font 11px on text “per night”"
         },
         {
           "rule": "fettle/small-text",
@@ -1257,7 +1264,7 @@
         {
           "rule": "fettle/theme-scope",
           "level": "warn",
-          "text": "Accessibility: Theme outside .theme-night scope on div"
+          "text": "Accessibility: Theme outside .theme-night scope on text"
         },
         {
           "rule": "fettle/other-theme-colours",
@@ -1276,6 +1283,7 @@
       "group": "design",
       "subtype": "off-theme-values",
       "title": "Colours, radii and spacing off the theme",
+      "about": "Colours, fonts, radii and spacing written by hand in the code instead of the theme's tokens, found by the scan.",
       "severity": "issue",
       "rules": [
         "fettle/hard-coded-colours",
@@ -1446,6 +1454,7 @@
       "group": "a11y",
       "subtype": "clickable-div",
       "title": "Clickable divs",
+      "about": "A div or span that acts as a button: a keyboard cannot reach it and a screen reader does not say it can be pressed.",
       "severity": "issue",
       "rules": [
         "fettle/clickable-div"
@@ -1457,7 +1466,8 @@
       ],
       "recommended": {
         "action": "autofix",
-        "policy": "touch-target"
+        "policy": "touch-target",
+        "text": "Make it a real button (or a link if it goes somewhere)."
       },
       "actions": [
         {
@@ -1500,6 +1510,7 @@
       "group": "a11y",
       "subtype": "reflow",
       "title": "Wider than the screen",
+      "about": "Content wider than the screen at the width checked, so people scroll sideways or never see it.",
       "severity": "issue",
       "rules": [
         "fettle/reflow"
@@ -1530,7 +1541,7 @@
         {
           "rule": "fettle/reflow",
           "level": "issue",
-          "text": "Accessibility: Fits the screen 420px wide at 390px on div"
+          "text": "Accessibility: Fits the screen 420px wide at 390px on text"
         }
       ]
     },
@@ -1539,6 +1550,7 @@
       "group": "a11y",
       "subtype": "scroll-region",
       "title": "Scrolling areas",
+      "about": "A scrolling area the keyboard cannot reach, so its content is hidden from people who do not use a mouse.",
       "severity": "issue",
       "rules": [
         "fettle/scroll-focus",
@@ -1682,6 +1694,7 @@
       "group": "a11y",
       "subtype": "accessible-name",
       "title": "Controls without a name",
+      "about": "A control a screen reader announces with no name (just “button”), from axe-core's name rules.",
       "severity": "issue",
       "rules": [
         "fettle/name",
@@ -1803,6 +1816,7 @@
       "group": "a11y",
       "subtype": "keyboard",
       "title": "Keyboard and names",
+      "about": "What keyboard and screen reader users cannot do: reach a control, keep focus in a dialog, understand a role. It changes how the component behaves.",
       "severity": "issue",
       "rules": [
         "fettle/keyboard",
@@ -1905,7 +1919,7 @@
         {
           "rule": "fettle/keyboard",
           "level": "issue",
-          "text": "Accessibility: Keyboard not reachable with Tab on div “Room card”"
+          "text": "Accessibility: Keyboard not reachable with Tab on text “Room card”"
         },
         {
           "rule": "fettle/dialog-focus",
@@ -1924,6 +1938,7 @@
       "group": "design",
       "subtype": "missing-state",
       "title": "Missing states",
+      "about": "A component with no loading, disabled or error state, so people cannot tell what is happening.",
       "severity": "warning",
       "rules": [
         "fettle/missing-states"
@@ -2271,6 +2286,7 @@
       "group": "design",
       "subtype": "duplicate-component",
       "title": "Duplicates",
+      "about": "The same component written more than once: copies of a library component, or hand-written buttons instead of the library's.",
       "severity": "warning",
       "rules": [
         "fettle/hand-written-buttons",
@@ -2322,6 +2338,7 @@
       "group": "logic",
       "subtype": "no-way-back",
       "title": "No way back",
+      "about": "A sheet, modal or page with nothing to go back with: people are stuck.",
       "shownIn": "journeys",
       "severity": "issue",
       "rules": [
@@ -2374,6 +2391,7 @@
       "group": "logic",
       "subtype": "no-confirmation",
       "title": "No confirmation",
+      "about": "Delete, remove, sign out and the like happen at once, with nothing to confirm.",
       "shownIn": "journeys",
       "severity": "issue",
       "rules": [
@@ -2417,6 +2435,7 @@
       "group": "logic",
       "subtype": "inconsistent-label",
       "title": "Inconsistent labels",
+      "about": "The same action named differently on different screens, or a flow's steps named inconsistently.",
       "shownIn": "journeys",
       "severity": "warning",
       "rules": [
@@ -2469,6 +2488,7 @@
       "group": "logic",
       "subtype": "journey-judgment",
       "title": "Journey problems that need judgment",
+      "about": "Journey problems whose fix depends on what the screens are for: buttons that do nothing, nothing to submit, actions with two destinations, screens buried deep.",
       "shownIn": "journeys",
       "severity": "warning",
       "rules": [
@@ -2594,6 +2614,7 @@
       "group": "logic",
       "subtype": "journey-structure",
       "title": "Flows that need a person",
+      "about": "The flows themselves are wrong: an exit to a screen that does not exist, or a screen no flow reaches.",
       "shownIn": "journeys",
       "severity": "warning",
       "rules": [
@@ -2637,6 +2658,7 @@
       "group": "logic",
       "subtype": "agents-stuck",
       "title": "Where agents got stuck",
+      "about": "Places where two or more agents using the app got stuck, hesitated, misread or thought they were done when they were not.",
       "shownIn": "studies",
       "severity": "warning",
       "rules": [

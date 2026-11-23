@@ -40,10 +40,66 @@ function byText(doc: Document, text: string, within = "*"): Element[] {
 
 const named = (el: Element) => !!((el.textContent ?? "").trim() || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.getAttribute("title") || (el as HTMLInputElement).labels?.length)
 
+/** How a finding's element is found, decided from the finding alone (no frame needed): what pointing at it marks. */
+export type MarkBy =
+  | { by: "theme-value"; value: string; label?: string; add?: boolean }
+  | { by: "live-group"; role: string; name?: string }
+  | { by: "live-name"; role: string; name: string; ratio?: string }
+  | { by: "live-size"; width: number; height: number }
+  | { by: "live-unnamed" }
+  | { by: "classes"; classes: string[]; from: "consistency" | "lint" }
+  | { by: "inline-style"; prop?: string }
+  | { by: "nothing" }
+
+export function markedBy(note: Note): MarkBy {
+  const text = note.text
+  // off the theme: the value typed in the code, on a button by its label when the finding names one
+  const item = note.check?.startsWith("theme-") ? note.items?.[0] : undefined
+  if (item) return { by: "theme-value", value: item.value, ...(item.label ? { label: item.label } : {}), ...(item.add ? { add: true } : {}) }
+  // accessibility, measured on the frame: “name” is the element's text; without one, what the check measured
+  // (the role can be two words: "radio group", "tab list")
+  const live = /^Accessibility: (.+?) on ((?:radio |tab |menu )?\S+)(?: “([^”]*)”)?/.exec(text)
+  if (live) {
+    const [, what, role, name] = live
+    if (GROUP_ROLES[role]) return { by: "live-group", role, ...(name ? { name } : {}) }
+    if (name) return { by: "live-name", role, name, ...(/contrast ([\d.]+):1/i.exec(what) ? { ratio: /contrast ([\d.]+):1/i.exec(what)![1] } : {}) }
+    const size = /(\d+)×(\d+)px/.exec(what)
+    if (size) return { by: "live-size", width: Number(size[1]), height: Number(size[2]) }
+    if (/name missing/i.test(what)) return { by: "live-unnamed" }
+    return { by: "nothing" }
+  }
+  // consistency: "this one has <classes> for its <border>"
+  const own = /this one has (.+?) for its /.exec(text)?.[1]
+  if (own && !/^(no|its own) /.test(own)) return { by: "classes", classes: own.split(/\s+/), from: "consistency" }
+  // the linter: the class it quotes
+  const quoted = /^Lint: "([^"\s]+)"/.exec(text)?.[1]
+  if (quoted) return { by: "classes", classes: [quoted], from: "lint" }
+  // an inline style: the elements that carry one (the linter names the properties, not the element)
+  if (note.check === "lint-no-inline-styles") return { by: "inline-style", ...(/Inline style sets (\w+)/.exec(text) ? { prop: /Inline style sets (\w+)/.exec(text)![1] } : {}) }
+  return { by: "nothing" }
+}
+
+/** What pointing at a finding marks, in plain words (docs/specs/fixes.md). axe-core's findings say their element. */
+export function markedWords(note: Note): string {
+  const prefix = note.target || note.rule?.startsWith("axe/") ? "the element axe-core names (its selector in the frame); failing that, " : ""
+  // (the spec's examples of what is off the theme carry no list of values: each real one does)
+  if (note.check?.startsWith("theme-") && !note.items?.length) return "each element with the value typed by hand, or the button the finding names"
+  const m = markedBy(note)
+  const words =
+    m.by === "theme-value" ? (m.label ? "the button the finding names" : "each element with the value typed by hand")
+    : m.by === "live-group" ? `the ${m.role} the finding names (or the only one)`
+    : m.by === "live-name" ? `the ${m.role === "text" ? "element" : "control (button, link, field…)"} whose text or label starts with the name the finding quotes${m.ratio ? " (the one measuring that contrast, when the words appear twice)" : ""}`
+    : m.by === "live-size" ? "the controls measuring the size the finding says"
+    : m.by === "live-unnamed" ? "the controls with no name"
+    : m.by === "classes" ? (m.from === "lint" ? "the elements with the class the linter quotes" : "the elements with the classes that make it differ from its family")
+    : m.by === "inline-style" ? "the element with the most inline styles setting the property the linter names"
+    : "nothing: the finding does not say which element"
+  return prefix + words
+}
+
 /** The elements a finding is about, in one frame's document. */
 function elementsFor(doc: Document, note: Note): Element[] {
   if (!doc.body) return []
-  const text = note.text
   // axe-core says which element, as a selector in the frame
   if (note.target) {
     try {
@@ -53,40 +109,33 @@ function elementsFor(doc: Document, note: Note): Element[] {
       /* not a selector this document understands: find it by its words below */
     }
   }
-  // off the theme: the value typed in the code, on a button by its label when the finding names one
-  const item = note.check?.startsWith("theme-") ? note.items?.[0] : undefined
-  if (item) {
-    const buttons = item.label ? byText(doc, item.label, "button") : []
-    if (item.add) return buttons
-    const hits = byClasses(doc, [item.value])
-    const both = hits.filter((el) => buttons.includes(el))
-    // a finding that names its button points at that button, even when a fix on the canvas has changed its classes;
-    // never at other buttons that happen to share the class (a round "+" for a round "Pay later")
-    if (item.label) return both.length ? both : buttons
-    return hits
-  }
-  // accessibility, measured on the frame: “name” is the element's text; without one, what the check measured
-  // (the role can be two words: "radio group", "tab list")
-  const live = /^Accessibility: (.+?) on ((?:radio |tab |menu )?\S+)(?: “([^”]*)”)?/.exec(text)
-  if (live) {
-    const [, what, role, name] = live
-    // a group or a dialog: the element with that role, by its name (its aria-label, or the words in it)
-    const box = GROUP_ROLES[role]
-    if (box) {
-      const all = [...doc.body.querySelectorAll(box)]
-      const want = (name ?? "").trim().toLowerCase()
+  const m = markedBy(note)
+  switch (m.by) {
+    case "theme-value": {
+      const buttons = m.label ? byText(doc, m.label, "button") : []
+      if (m.add) return buttons
+      const hits = byClasses(doc, [m.value])
+      const both = hits.filter((el) => buttons.includes(el))
+      // a finding that names its button points at that button, even when a fix on the canvas has changed its classes;
+      // never at other buttons that happen to share the class (a round "+" for a round "Pay later")
+      if (m.label) return both.length ? both : buttons
+      return hits
+    }
+    case "live-group": {
+      // a group or a dialog: the element with that role, by its name (its aria-label, or the words in it)
+      const all = [...doc.body.querySelectorAll(GROUP_ROLES[m.role])]
+      const want = (m.name ?? "").trim().toLowerCase()
       const byName = want ? all.filter((el) => (el.getAttribute("aria-label") ?? "").toLowerCase().startsWith(want) || (el.textContent ?? "").replace(/\s+/g, "").toLowerCase().startsWith(want.replace(/\s+/g, ""))) : []
       return byName.length ? byName : all.length === 1 ? all : []
     }
-    if (name) {
-      const hits = byText(doc, name, role === "text" ? "*" : INTERACTIVE)
+    case "live-name": {
+      const hits = byText(doc, m.name, m.role === "text" ? "*" : INTERACTIVE)
       // the same words can be on screen twice (a caption above the sample, the text itself): for a contrast finding,
       // the one meant is the one that measures what the finding says
-      const ratio = /contrast ([\d.]+):1/i.exec(what)?.[1]
-      if (ratio && hits.length > 1) {
+      if (m.ratio && hits.length > 1) {
         const off = (el: Element) => {
           try {
-            return Math.abs((inspect(el).ratio ?? Infinity) - Number(ratio))
+            return Math.abs((inspect(el).ratio ?? Infinity) - Number(m.ratio))
           } catch {
             return Infinity
           }
@@ -96,31 +145,24 @@ function elementsFor(doc: Document, note: Note): Element[] {
       }
       return hits
     }
-    const controls = [...doc.body.querySelectorAll(INTERACTIVE)]
-    const size = /(\d+)×(\d+)px/.exec(what)
-    if (size)
-      return controls.filter((el) => {
+    case "live-size":
+      return [...doc.body.querySelectorAll(INTERACTIVE)].filter((el) => {
         const r = el.getBoundingClientRect()
-        return Math.abs(r.width - Number(size[1])) <= 1 && Math.abs(r.height - Number(size[2])) <= 1
+        return Math.abs(r.width - m.width) <= 1 && Math.abs(r.height - m.height) <= 1
       })
-    if (/name missing/i.test(what)) return controls.filter((el) => !named(el))
-    return []
+    case "live-unnamed":
+      return [...doc.body.querySelectorAll(INTERACTIVE)].filter((el) => !named(el))
+    case "classes":
+      return byClasses(doc, m.classes)
+    case "inline-style": {
+      const hits = [...doc.body.querySelectorAll<HTMLElement>("[style]")].filter((el) => !m.prop || el.style[m.prop as "color"] !== "")
+      // the canvas's own sample captions are styled inline too: the component's element is the one that sets the most
+      const most = Math.max(0, ...hits.map((el) => el.style.length))
+      return hits.filter((el) => el.style.length === most)
+    }
+    case "nothing":
+      return []
   }
-  // consistency: "this one has <classes> for its <border>"
-  const own = /this one has (.+?) for its /.exec(text)?.[1]
-  if (own && !/^(no|its own) /.test(own)) return byClasses(doc, own.split(/\s+/))
-  // the linter: the class it quotes
-  const quoted = /^Lint: "([^"\s]+)"/.exec(text)?.[1]
-  if (quoted) return byClasses(doc, [quoted])
-  // an inline style: the elements that carry one (the linter names the properties, not the element)
-  if (note.check === "lint-no-inline-styles") {
-    const prop = /Inline style sets (\w+)/.exec(text)?.[1]
-    const hits = [...doc.body.querySelectorAll<HTMLElement>("[style]")].filter((el) => !prop || el.style[prop as "color"] !== "")
-    // the canvas's own sample captions are styled inline too: the component's element is the one that sets the most
-    const most = Math.max(0, ...hits.map((el) => el.style.length))
-    return hits.filter((el) => el.style.length === most)
-  }
-  return []
 }
 
 export function frames(entry: string): Document[] {

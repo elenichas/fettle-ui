@@ -99,7 +99,7 @@
     },
     "issueType": {
       "type": "object",
-      "required": ["id", "subtype", "title", "severity", "rules", "match", "recommended", "actions", "explanations", "examples"],
+      "required": ["id", "subtype", "title", "about", "severity", "rules", "match", "recommended", "actions", "explanations", "examples"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
