@@ -28,13 +28,13 @@ export const AGENT_TOOLS: AgentTool[] = [
   { name: "autofix", label: "Run Autofix", what: "The rules, as the Checks tab runs them: for one kind of problem, or everything they can fix. No AI in the change itself.", changes: true },
   { name: "edit", label: "Edit actions", what: "The Editor's own actions: change a fill, border, radius, spacing or text; add, move, duplicate or remove an element.", changes: true },
   { name: "write_code", label: "Write a new version", what: "A new version of the component's code: from a few changed lines up to a full regeneration with the library's components.", changes: true },
-  { name: "undo", label: "Undo its change", what: "Takes back the agent's own last change, while it is still the version on the canvas.", changes: true },
+  { name: "undo", label: "Undo its change", what: "Takes back the agent's own last change, while it is still the version on the canvas.", changes: false },
   { name: "propose", label: "Propose options", what: "Shows you two or three ways to fix it before changing anything, for you to choose from.", changes: false },
   { name: "cannot", label: "Say what it cannot do", what: "Tells you plainly when something is outside what it can do here, why, and what to do instead.", changes: false },
 ]
 
 /** What it is never given, said in the panel. */
-export const AGENT_NEVER = ["Send to repo: only you send, from Send to repo.", "Run commands or scripts.", "Read or change other components, the theme or the repo's files."]
+export const AGENT_NEVER = ["Send to repo: only you send, from Send to repo.", "Run commands or scripts.", "Change other components, the theme or any file in the repo (it reads the library and the theme, to write like them)."]
 
 type AgentOption = { id: string; title: string; what: string }
 

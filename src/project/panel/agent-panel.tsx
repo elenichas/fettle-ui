@@ -104,8 +104,14 @@ export function AgentTab(p: Props) {
 
   const working = view?.state === "working" || sending
   const onBusy = p.onBusy
-  useEffect(() => onBusy?.(!!working), [working, onBusy])
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [view?.items.length, working])
+  useEffect(() => {
+    onBusy?.(!!working)
+  }, [working, onBusy])
+  // the newest message in view: the panel's own scrolling area only (scrollIntoView would move the panel's header too)
+  useEffect(() => {
+    const area = end.current?.closest<HTMLElement>(".overflow-y-auto")
+    if (area && view?.items.length) area.scrollTop = area.scrollHeight
+  }, [view?.items.length, working])
 
   // asked from Checks: the message is ready, the person adds their guidance and sends it
   useEffect(() => {
@@ -115,15 +121,15 @@ export function AgentTab(p: Props) {
     setTimeout(() => box.current?.focus(), 50)
   }, [p.ask])
 
-  // the canvas re-checks after every change: the agent's read_findings sees what it found, even mid-turn
+  // what the canvas knows (the findings, where it draws it), sent when the tab opens and again whenever the canvas
+  // re-checks: "What the agent knows" shows it, and the agent's read_findings sees it, even mid-turn
   const notesKey = JSON.stringify([p.notes.map((n) => n.text), p.fixed])
   const has = !!view?.items.length
   useEffect(() => {
-    if (!has) return
-    const t = setTimeout(() => void post("/__canvas/agent/context", { project: id, entry: key, context: context() }).catch(() => {}), 1200)
+    const t = setTimeout(() => void post("/__canvas/agent/context", { project: id, entry: key, context: context() }).then((v: AgentView) => setView((was) => (was ? { ...was, knows: v.knows } : v)), () => {}), 1200)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notesKey, has])
+  }, [notesKey, id, key])
 
   const send = async (message: string) => {
     const m = message.trim()
@@ -172,7 +178,7 @@ export function AgentTab(p: Props) {
         </p>
       </header>
 
-      <Section title="What it knows" count={view.knows.length} defaultOpen={!has}>
+      <Section title="What it knows" count={view.knows.length || 7} defaultOpen={!has}>
         {view.knows.length ? (
           <ul className="space-y-1.5">
             {view.knows.map((k) => (
@@ -194,7 +200,7 @@ export function AgentTab(p: Props) {
               <ToolIcon tool={t.name} className="mt-0.5 size-3 shrink-0" />
               <span>
                 <b className="font-medium">{t.label}</b>
-                {t.changes && <span className="text-primary"> · makes a version</span>} <span className="text-muted-foreground">{t.what}</span>
+                {t.changes && <span className="text-primary"> · makes a version you can undo</span>} <span className="text-muted-foreground">{t.what}</span>
                 {!t.available && <span className="text-warning block">{t.why}</span>}
               </span>
             </li>
@@ -267,11 +273,16 @@ export function AgentTab(p: Props) {
   )
 }
 
+/** The agent is asked for plain text; what it still marks as bold is shown bold, not as asterisks. */
+const plain = (t: string) => t.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i} className="font-semibold">{part}</b> : part))
+
 const lastChange = (items: AgentItem[]) => [...items].reverse().find((i) => i.kind === "change" && !i.undone)
 
 function Section({ title, count, defaultOpen, children }: { title: string; count: number; defaultOpen?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(!!defaultOpen)
-  useEffect(() => setOpen(!!defaultOpen), [defaultOpen])
+  useEffect(() => {
+    setOpen(!!defaultOpen)
+  }, [defaultOpen])
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border">
       <CollapsibleTrigger className="hover:bg-accent/50 flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium">
@@ -321,7 +332,7 @@ function Item({ item, project, entry, last, working, onTry, act }: { item: Agent
       return (
         <li className="flex gap-2 text-ui leading-snug">
           <Bot className="text-primary mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 whitespace-pre-wrap">{item.text}</span>
+          <span className="min-w-0 whitespace-pre-wrap">{plain(item.text)}</span>
         </li>
       )
     case "tool":

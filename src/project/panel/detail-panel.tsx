@@ -101,7 +101,9 @@ export function DetailPanel(p: Props) {
   const { project, entry, status, a11y, hasDraft, panelTab, setPanelTab } = p
   // the design agent: opened from Checks on one kind of problem, and working (the cloud on the frame)
   const [agentAsk, setAgentAsk] = useState<AgentAsk | null>(null)
-  useEffect(() => setAgentAsk(null), [entry.id])
+  useEffect(() => {
+    setAgentAsk(null)
+  }, [entry.id])
   const [agentBusy, setAgentBusy] = useState(false)
   const variantOf = variantComponentOf(project, entry)
   // this component and another take the same props: they can be merged

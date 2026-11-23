@@ -23,7 +23,12 @@ export async function lookAt(url: string, width: number): Promise<Buffer> {
     // its screen first, which takes a few seconds more
     await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {})
     await page.waitForTimeout(/[?&]drive=/.test(url) ? 4000 : 1200)
-    const height = await page.evaluate(() => Math.min(2400, Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0, 200)))
+    // as tall as what is drawn (a component is often far shorter than the window), within reason
+    const height = await page.evaluate(() => {
+      let bottom = 0
+      for (const el of document.body?.querySelectorAll("*") ?? []) bottom = Math.max(bottom, el.getBoundingClientRect().bottom + window.scrollY)
+      return Math.round(Math.min(2400, Math.max(160, bottom + 16, document.documentElement.scrollHeight > 900 ? document.documentElement.scrollHeight : 0)))
+    })
     return await page.screenshot({ type: "jpeg", quality: 72, clip: { x: 0, y: 0, width, height }, animations: "disabled", caret: "hide", timeout: 15_000 })
   } finally {
     await context.close().catch(() => {})

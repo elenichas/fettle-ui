@@ -423,7 +423,8 @@ export function restoreChange(ctx: Pick<ToolCtx, "project" | "entry" | "conv" | 
 
 function propose(ctx: ToolCtx, a: { intro?: string; options: Array<{ title: string; what: string }> }): ToolResult {
   if (!Array.isArray(a.options) || !a.options.length) return text("Give at least one option.", true)
-  const options = a.options.slice(0, 4).map((o, i) => ({ id: String.fromCharCode(65 + i), title: String(o.title).slice(0, 120), what: String(o.what).slice(0, 600) }))
+  // (lettered here: a title that letters itself, "A. Solid fill", loses its own)
+  const options = a.options.slice(0, 4).map((o, i) => ({ id: String.fromCharCode(65 + i), title: String(o.title).replace(/^(option\s+)?[A-D][.:)]\s+/i, "").slice(0, 120), what: String(o.what).slice(0, 600) }))
   ctx.push({ kind: "options", id: `o${Date.now().toString(36)}`, intro: String(a.intro ?? "").slice(0, 400), options, at: now() })
   return text(`Shown to the person as options ${options.map((o) => o.id).join(", ")}. End your turn now: they choose, or say what they want instead.`)
 }

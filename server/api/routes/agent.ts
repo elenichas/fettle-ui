@@ -17,7 +17,9 @@ import { live, readBody } from "../http.ts"
 function baseOf(server: ViteDevServer) {
   const a = live(server).httpServer?.address() as AddressInfo | string | null | undefined
   const port = a && typeof a === "object" ? a.port : (live(server).config.server.port ?? 5173)
-  return `http://127.0.0.1:${port}`
+  // where it listens: "localhost" is often only IPv6 (::1) on a Mac; every address ("::", "0.0.0.0") includes 127.0.0.1
+  const host = a && typeof a === "object" && a.address !== "::" && a.address !== "0.0.0.0" ? (a.family === "IPv6" ? `[${a.address}]` : a.address) : "127.0.0.1"
+  return `http://${host}:${port}`
 }
 
 const okContext = (c: unknown): c is AgentContext => !!c && typeof c === "object" && typeof (c as AgentContext).title === "string" && typeof (c as AgentContext).id === "string" && Array.isArray((c as AgentContext).findings)
@@ -116,14 +118,12 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
       const body = (await readBody(req)) as unknown as Record<string, unknown>
       const t = target(body)
       if (!t || !okContext(body.context)) return send(400, { error: "unknown project or entry" })
+      // (before the first message too: "What the agent knows" shows what it will be given)
       const c = readConversation(t.p.id, t.entry)
-      // only for a conversation that has begun: before that, the first message carries it
-      if (!c.items.length) return send(200, { ok: true })
       c.context = body.context
       c.contextAt = new Date().toISOString()
       saveConversation(c)
-      void server
-      return send(200, { ok: true })
+      return send(200, await view(server, t.p.id, t.entry))
     },
     "/agent/stop": async ({ req, send }) => {
       if (req.method !== "POST") return

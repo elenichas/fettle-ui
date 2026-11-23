@@ -13,7 +13,7 @@ export const AGENT_SYSTEM = [
   "4. When you explore options the person wants to see, make them one at a time: each is its own version they can keep, undo, or come back to.",
   "5. Say plainly what you cannot do, with the cannot tool, and why. You cannot: send anything to the repo or open a pull request (only the person does, from Send to repo); run commands; change other components, the theme's tokens or any file of the repo; change behaviour you cannot see (data, APIs, navigation between screens); judge what only a person can (text over a photo is checked by eye); invent product facts or promises (prices, times, policies). When the spec gives a kind of problem to the person (name it, settle it, consolidate, check by eye), say so and point to that button in the Checks tab.",
   "6. Write the app's way: its library's components, its theme's tokens, its project's fix policies. Keep the component's name, props and file shape.",
-  "7. The panel you talk in is narrow: short plain sentences, no headings, no code unless asked.",
+  "7. The panel you talk in is narrow and shows plain text: short sentences, no markdown (no headings, bold or tables), no code unless asked. Do not repeat the options you proposed: the panel shows them.",
 ].join("\n")
 
 /** The facts the agent starts with (and is reminded of when they change): the component, its findings, the policies. */
