@@ -17,7 +17,7 @@ import { KIND_LABEL, type FindingKind } from "../../model/review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
 import { useAudit, type Audit } from "./audit-data"
 import { AiActivity } from "../../shell/ai-activity"
-import { PatternActions } from "../../panel/pattern-actions"
+import { PatternActions, fixedHere } from "../../panel/pattern-actions"
 import { BadgeView, stateBadge } from "../components/badges"
 import { POLICIES, chosen } from "../../fixes/policies"
 import { plainFix } from "./plain-fix"
@@ -451,7 +451,8 @@ function TriageChip({ issue: x }: { issue: AuditIssue }) {
 
 function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue: AuditIssue; audit: Audit; project: Project; openEntry: (id: string, ask?: AgentRequest) => void; openOnMap?: () => void }) {
   // a kind the agent fixes opens on the Agent tab, its request ready, as How to fix says; anything else on Checks
-  const ask = x.fix.route === "agent" ? { kind: x.fix.type ?? OTHER.id, next: [] } : undefined
+  // (a finding another component draws is fixed there: Checks says so and links to it)
+  const ask = x.fix.route === "agent" && fixedHere(x) ? { kind: x.fix.type ?? OTHER.id, next: [] } : undefined
   const [mode, setMode] = useState<null | "intentional" | "filed">(null)
   const [text, setText] = useState("")
   const h = "mb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"

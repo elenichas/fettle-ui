@@ -127,12 +127,22 @@ export function AgentTab(p: Props) {
     if (area && view?.items.length) area.scrollTop = area.scrollHeight
   }, [view?.items.length, working])
 
-  // asked from Checks: the message is ready, the person adds their guidance and sends it
+  // asked from Checks (or opened from the Audit): the message is ready, the person adds their guidance and sends it.
+  // Opened from the Audit, the findings may arrive after the tab: the message follows them until the person types.
+  const auto = useRef("")
+  const asked = p.ask ? askFor(p.ask.kind, p.notes, entry.title) : ""
   useEffect(() => {
     if (!p.ask) return
-    setText(askFor(p.ask.kind, p.notes, entry.title))
+    auto.current = asked
+    setText(asked)
     setTimeout(() => box.current?.focus({ preventScroll: true }), 50)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.ask])
+  useEffect(() => {
+    if (!p.ask || asked === auto.current) return
+    setText((t) => (t === auto.current ? asked : t))
+    auto.current = asked
+  }, [asked, p.ask])
 
   // what the canvas knows (the findings, where it draws it), sent when the tab opens and again whenever the canvas
   // re-checks: "What the agent knows" shows it, and the agent's read_state sees it, even mid-turn

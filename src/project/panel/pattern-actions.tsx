@@ -22,6 +22,17 @@ import { Button } from "@/components/ui/button"
 type Outcome = { entry: string; title: string; result: "drafted" | "other" | "nothing" | "skipped" | "failed"; why?: string }
 const WAITING_STATUS = new Set(["needs-fix", "regressed", undefined])
 
+/**
+ * Whether this component is where the finding is fixed: the component that draws it (or, for how it uses a library
+ * component, the one that uses it). A finding another component draws is fixed there, and shows under "Drawn by other
+ * components" in this one's Checks, so the agent is not asked about it here.
+ */
+export const fixedHere = (x: AuditIssue) => {
+  const o = x.ownership
+  const target = o ? (o.scope === "usage" ? o.via : o.owner) : undefined
+  return !target || target.name === x.component
+}
+
 export function PatternActions({ project, issues, askAgent }: { project: Project; issues: AuditIssue[]; /** open a component on its Agent tab with this request ready */ askAgent: (entry: string, ask: AgentRequest) => void }) {
   const route = issues[0]?.fix.route
   const [running, setRunning] = useState(false)
@@ -59,7 +70,8 @@ export function PatternActions({ project, issues, askAgent }: { project: Project
   }
   /** One component at a time on its Agent tab, the request about this kind ready; the canvas offers the next. */
   const ask = (list: AuditIssue[]) => {
-    const entries = [...new Set(list.map((x) => x.entry))]
+    // the components where it is fixed (a finding drawn by another component is fixed there, often first in the list)
+    const entries = [...new Set(list.filter(fixedHere).map((x) => x.entry))]
     if (entries.length) askAgent(entries[0], { kind: issues[0]?.fix.type ?? OTHER.id, next: entries.slice(1) })
   }
   const agent = actionById("agent")
@@ -69,7 +81,9 @@ export function PatternActions({ project, issues, askAgent }: { project: Project
   const failedIds = new Set(outcomes.filter((o) => o.result === "failed").map((o) => o.entry))
   const left = !running && route === "autofix" ? issues.filter((x) => (tried.has(x.entry) || failedIds.has(x.entry)) && x.status === "open") : []
   const drafted = outcomes.filter((o) => o.result === "drafted").length
-  const components = (list: AuditIssue[]) => new Set(list.map((x) => x.entry)).size
+  // (only where it is fixed: a finding another component draws is asked about there)
+  const components = (list: AuditIssue[]) => new Set(list.filter(fixedHere).map((x) => x.entry)).size
+  const first = (list: AuditIssue[]) => list.find(fixedHere)?.component
   return (
     <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-xs">
       {route === "autofix" && (todo.length > 0 || running) && <Button variant="outline" size="compact"
@@ -80,18 +94,18 @@ export function PatternActions({ project, issues, askAgent }: { project: Project
         {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />}
         {running ? `Fettling ${Math.min(outcomes.length + 1, todo.length)} of ${todo.length}…` : `Autofix${issues.length > 1 ? ` all ${todo.length}` : ""}`}
       </Button>}
-      {route === "agent" && todo.length > 0 && (
+      {route === "agent" && components(todo) > 0 && (
         <Button variant="outline" size="compact"
           onClick={(e) => (e.stopPropagation(), ask(todo))}
-          title={`${agent.hint}${components(todo) > 1 ? ` Opens ${todo[0].component} first; the canvas offers the next of the ${components(todo)} from there.` : ""}`}
+          title={`${agent.hint}${components(todo) > 1 ? ` Opens ${first(todo)} first; the canvas offers the next of the ${components(todo)} from there.` : ""}`}
         >
-          <Sparkles className="size-3.5" /> {components(todo) > 1 ? `${agent.label}: ${todo[0].component} (1 of ${components(todo)})` : agent.button ?? agent.label}
+          <Sparkles className="size-3.5" /> {components(todo) > 1 ? `${agent.label}: ${first(todo)} (1 of ${components(todo)})` : agent.button ?? agent.label}
         </Button>
       )}
-      {left.length > 0 && (
+      {components(left) > 0 && (
         <Button variant="outline" size="compact"
           onClick={(e) => (e.stopPropagation(), ask(left))}
-          title={`The rules could not change these. ${agent.hint} Opens ${left[0].component} first; the canvas offers the next from there.`}
+          title={`The rules could not change these. ${agent.hint} Opens ${first(left)} first; the canvas offers the next from there.`}
         >
           <Sparkles className="size-3.5" /> {agent.label} about the {components(left)} left
         </Button>
