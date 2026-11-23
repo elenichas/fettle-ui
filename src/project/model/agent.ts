@@ -28,7 +28,7 @@ export const AGENT_TOOLS: AgentTool[] = [
   { name: "read_library", label: "Read the library and theme", what: "The app's own components (their props and code) and the theme's tokens, so what it writes looks like the app.", changes: false },
   { name: "look", label: "Look at the frame", what: "A picture of the component as the canvas draws it, at a width it chooses, the fix or the original.", changes: false },
   { name: "autofix", label: "Run Autofix", what: "The rules, as the Checks tab runs them: for one kind of problem, or everything they can fix. No AI in the change itself.", changes: true },
-  { name: "edit", label: "Edit actions", what: "The Editor's own actions: change a fill, border, radius, spacing or text; add, move, duplicate or remove an element.", changes: true },
+  { name: "edit", label: "Edit actions", what: "The Editor's own actions: change a fill, border, radius, spacing or text; add, move, duplicate or remove an element; switch a library button's variant.", changes: true },
   { name: "write_code", label: "Write a new version", what: "A new version of the component's code: from a few changed lines up to a full regeneration with the library's components.", changes: true },
   { name: "undo", label: "Undo its change", what: "Takes back the agent's own last change, while it is still the version on the canvas.", changes: false },
   { name: "propose", label: "Propose options", what: "Shows you two or three ways to fix it before changing anything, for you to choose from.", changes: false },

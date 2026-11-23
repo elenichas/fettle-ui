@@ -45,9 +45,9 @@ const obj = (props: Record<string, unknown>, required: string[] = []) => ({ type
 const STYLE_HINT = "CSS property names (camelCase or kebab-case) and values; prefer the theme's tokens, e.g. var(--sea)."
 const editOpSchema = {
   type: "object",
-  description: "One edit action, as the Editor makes it. op is one of: style {selector, styles}, text {selector, text}, insert {parent, index?, kind, variant?, text?, component?, props?, styles?}, move {selector, parent, index}, remove {selector}, duplicate {selector}. Selectors are CSS selectors from the preview's root.",
+  description: "One edit action, as the Editor makes it. op is one of: style {selector, styles}, text {selector, text}, insert {parent, index?, kind, variant?, text?, component?, props?, styles?}, move {selector, parent, index}, remove {selector}, duplicate {selector}, props {selector, props}: an existing library component's props (a Button's variant or size), keeping its others; its selector is the component's layer (read_layers shows <Button variant=…>). Selectors come from read_layers.",
   properties: {
-    op: { type: "string", enum: ["style", "text", "insert", "move", "remove", "duplicate"] },
+    op: { type: "string", enum: ["style", "text", "insert", "move", "remove", "duplicate", "props"] },
     selector: { type: "string" },
     styles: { type: "object", additionalProperties: { type: "string" }, description: STYLE_HINT },
     text: { type: "string" },
