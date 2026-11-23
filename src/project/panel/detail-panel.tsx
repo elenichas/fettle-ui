@@ -175,6 +175,8 @@ export function DetailPanel(p: Props) {
   // component's code where a class says the same (a theme colour, a weight, a size on the scale), so every screen that
   // shows the component gets it. An edit on an element another component drew asks where it belongs.
   const manualKey = JSON.stringify(p.manual)
+  const drewAt = useRef(a11y?.draft?.at)
+  drewAt.current = a11y?.draft?.at
   const baking = useRef(false)
   useEffect(() => {
     if (panelTab !== "edit" || !p.manual.length || baking.current) return
@@ -209,8 +211,12 @@ export function DetailPanel(p: Props) {
         }
         if (r.baked || edits !== r.edits) {
           const keep = p.picked?.selector
-          p.setManual(edits)
+          const at = Date.now()
           p.onDraftsChanged()
+          // the visual edits that are now in the code go once the frame has drawn that code (checked it again), so the
+          // canvas and its checks never show the look from before in between
+          for (let i = 0; i < 40 && (drewAt.current ?? 0) < at; i++) await new Promise((res) => setTimeout(res, 100))
+          p.setManual(edits)
           // the frame redraws with the new code: stay on what was selected
           if (keep) setWantPick(keep)
         }
@@ -380,7 +386,7 @@ export function DetailPanel(p: Props) {
         {panelTab === "variants" && variantOf ? (
           <VariantsTab project={project} component={variantOf} merges={p.merges} setMerge={p.setMerge} />
         ) : panelTab === "edit" ? (
-          <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} layers={layers} onDraftsChanged={p.onDraftsChanged} />
+          <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} layers={layers} onDraftsChanged={p.onDraftsChanged} owners={p.routing.entries} />
         ) : panelTab === "checks" ? (
           <>
           {/* the buttons its file builds instead of taking them from the library (a screen's, or a component's), each asked about here */}

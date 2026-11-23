@@ -337,9 +337,16 @@ export type EditorKey = { key: string; shift: boolean; meta: boolean; alt: boole
  * else focused: ⌫ delete, ⌘D duplicate, ⌘Z / ⇧⌘Z undo and redo, arrows nudge (⇧ by 10), ⌥↑ ⌥↓ and ⌘[ ⌘] reorder,
  * Esc / ⇧Enter the parent, Enter the first child, Tab / ⇧Tab the next and previous layer.
  */
+/** The components whose Edit tab is open: their keys are the Editor's (usePanelUndoKeys gives way). */
+const EDITING = new Map<string, number>()
+
 export function useEditorKeys(entryId: string, act: (k: EditorKey) => boolean) {
   const ref = useRef(act)
   ref.current = act
+  useEffect(() => {
+    EDITING.set(entryId, (EDITING.get(entryId) ?? 0) + 1)
+    return () => void EDITING.set(entryId, (EDITING.get(entryId) ?? 1) - 1)
+  }, [entryId])
   useEffect(() => {
     const fromFrame = (e: Event) => {
       const d = (e as CustomEvent<EditorKey & { entry: string }>).detail
@@ -362,6 +369,32 @@ export function useEditorKeys(entryId: string, act: (k: EditorKey) => boolean) {
       removeEventListener("fettle:edit-key", fromFrame)
       removeEventListener("keydown", onKey, true)
     }
+  }, [entryId])
+}
+
+/**
+ * ⌘Z / ⇧⌘Z wherever the component's panel is open (any tab, and on the canvas with it selected), except while typing
+ * in a field: what the header's Undo and Redo do. In the Edit tab the Editor's own undo takes them (useEditorKeys).
+ */
+export function usePanelUndoKeys(entryId: string, go: (dir: "undo" | "redo") => void) {
+  const ref = useRef(go)
+  ref.current = go
+  useEffect(() => {
+    const mine = () => !(EDITING.get(entryId) ?? 0)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !mine() || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "z") return
+      const t = e.target as HTMLElement
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable) return
+      e.preventDefault()
+      ref.current(e.shiftKey ? "redo" : "undo")
+    }
+    const fromFrame = (e: Event) => {
+      const d = (e as CustomEvent<EditorKey & { entry: string }>).detail
+      if (d.entry === entryId && mine() && d.meta && d.key.toLowerCase() === "z") ref.current(d.shift ? "redo" : "undo")
+    }
+    addEventListener("keydown", onKey)
+    addEventListener("fettle:edit-key", fromFrame)
+    return () => (removeEventListener("keydown", onKey), removeEventListener("fettle:edit-key", fromFrame))
   }, [entryId])
 }
 

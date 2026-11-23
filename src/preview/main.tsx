@@ -283,6 +283,8 @@ function audit(delay: number, waited = 0) {
     // component that really renders nothing gets its result once it has had time to appear.
     if (blank && !findings.length && Date.now() - startedAt < 5000) return
     post({ type: "a11y", issues: count("fail") + layout.length, warnings: count("warn"), findings: [...findings, ...layout] })
+    // the inspector reads the selected element again with every check, so its contrast and the checks agree
+    if (tools.selected) reportPicked()
     post({ type: "layout", metrics: measureLayout() })
   }, delay)
 }
@@ -551,6 +553,14 @@ const EDIT_KEYS = new Set(["Delete", "Backspace", "Escape", "Enter", "Tab", "Arr
 document.addEventListener(
   "keydown",
   (e) => {
+    // ⌘Z / ⇧⌘Z anywhere in a frame of the component that is open (not while typing in the app's own fields): the
+    // panel undoes and redoes, as its header does
+    const t = e.target as HTMLElement
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !typing && watchingLayers && !(isFix && tools.tool === "edit" && !tools.busy)) {
+      e.preventDefault()
+      return post({ type: "edit-key", key: e.key, shift: e.shiftKey, meta: true, alt: e.altKey })
+    }
     if (!isFix || tools.tool !== "edit" || tools.busy || !EDIT_KEYS.has(e.key)) return
     const meta = e.metaKey || e.ctrlKey
     // a letter only with ⌘ (duplicate, undo): typing in the app is not an editor command
@@ -566,7 +576,8 @@ const tools = createTools({
   roots: () => (focusName ? rootsOf(focusName) : [document.getElementById("root") ?? document.body]),
   canEdit: isFix,
   selectorOf,
-  onSelect: () => reportPicked(),
+  // (and once more when its own transitions have settled: a colour that fades in is read as it ends)
+  onSelect: () => (reportPicked(), clearTimeout(pickedTimer), (pickedTimer = setTimeout(reportPicked, 450))),
   onEdit: (el, styles) => post({ type: "edit", selector: selectorOf(el), label: labelOf(el), styles }),
   onReorder: (el, index) => el.parentElement && post({ type: "reorder", selector: selectorOf(el), parent: selectorOf(el.parentElement), index }),
   onText: (el, text, before) => post({ type: "edit", selector: selectorOf(el), label: `<${el.tagName.toLowerCase()}> “${before.trim().slice(0, 36)}”`, text }),

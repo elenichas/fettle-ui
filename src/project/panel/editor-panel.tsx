@@ -59,6 +59,8 @@ type Props = {
   /** What the component's frame draws (edit-layers.ts): the Layers list, and where an added element goes. */
   layers: EditLayers | null
   onDraftsChanged?: () => void
+  /** The components on the canvas, by name: what another component draws is counted on it (fix-remaining.ts drawnElsewhere). */
+  owners?: Record<string, unknown>
   entry: Entry
   a11y?: FrameA11y
   manual: ManualEdit[]
@@ -426,7 +428,7 @@ export function EditorTab(p: Props) {
   return (
     <div className="text-xs">
       <EditorToolbar lib={lib} onAdd={add} onDuplicate={duplicate} onDelete={remove} undo={h.undo} redo={h.redo} canUndo={h.canUndo} canRedo={h.canRedo} canAdd={!!insertTarget(picked, layers)} canChange={canChange} busy={busy} />
-      <Checked a11y={p.a11y} openChecks={p.openChecks} edited={manual.length > 0 || p.hasCode} entry={p.entry.id} pick={p.pick} />
+      <Checked a11y={p.a11y} openChecks={p.openChecks} edited={manual.length > 0 || p.hasCode} entry={p.entry} owners={p.owners} pick={p.pick} />
       {(busy || note) && (
         <p className={cn("flex items-start gap-1.5 border-b px-3 py-1.5 text-2xs leading-snug", note && !note.ok ? "bg-warning/10" : "bg-success/5")} role="status">
           {busy ? <LoaderCircle className="mt-px size-3 shrink-0 animate-spin" /> : null}
@@ -485,20 +487,37 @@ const mark = (entry: string, selector: string | null) => dispatchEvent(new Custo
  * the edits made worse (which check, on which element). Pointing at one marks the element on the canvas; pressing it
  * selects it.
  */
-function Checked({ a11y, openChecks, edited, entry, pick }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean; entry: string; pick: (s: string) => void }) {
+function Checked({ a11y, openChecks, edited, entry, owners, pick }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean; entry: Entry; owners?: Record<string, unknown>; pick: (s: string) => void }) {
   const now = edited ? a11y?.draft : a11y?.current
   if (!now) return null
   const before = a11y?.current
-  const was = new Set((edited ? before?.findings ?? [] : []).filter((f) => f.level === "fail").map(failKey))
-  const worse = edited && before ? [...new Map(now.findings.filter((f) => f.level === "fail" && !was.has(failKey(f))).map((f) => [failKey(f), f])).values()] : []
-  const fixed = edited && before ? new Set(before.findings.filter((f) => f.level === "fail").map(failKey)).size - new Set(now.findings.filter((f) => f.level === "fail" && was.has(failKey(f))).map(failKey)).size : 0
+  // counted as the header and Checks count: a failing check on an element is one, and what another component draws
+  // (an IconButton inside) is that component's, said apart
+  const self = entry.inPlace?.component ?? entry.title
+  const ownerOf = (f: { owner?: { name: string } }) => (!entry.pageFile && owners && f.owner?.name && f.owner.name !== self && owners[f.owner.name] ? f.owner.name : null)
+  const fails = (r?: typeof now) => [...new Map((r?.findings ?? []).filter((f) => f.level === "fail").map((f) => [failKey(f), f])).values()]
+  const nowFails = fails(now)
+  const mine = nowFails.filter((f) => !ownerOf(f))
+  const theirs = new Map<string, number>()
+  for (const f of nowFails) {
+    const o = ownerOf(f)
+    if (o) theirs.set(o, (theirs.get(o) ?? 0) + 1)
+  }
+  const was = new Set(edited ? fails(before).map(failKey) : [])
+  const worse = edited && before ? nowFails.filter((f) => !was.has(failKey(f))) : []
+  const nowKeys = new Set(nowFails.map(failKey))
+  const fixed = edited && before ? [...was].filter((k) => !nowKeys.has(k)).length : 0
   return (
     <div className={cn("border-b", worse.length && "bg-danger/5")}>
       <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 px-3 py-1 text-left text-2xs" title="Open the Checks tab">
-        <span className={cn("size-1.5 shrink-0 rounded-full", now.issues ? "bg-danger" : "bg-success")} />
+        <span className={cn("size-1.5 shrink-0 rounded-full", mine.length ? "bg-danger" : "bg-success")} />
         <span className="min-w-0 flex-1 truncate">
-          Checked as it changes: <b className="font-semibold tabular-nums">{now.issues ? `${now.issues} failing` : "nothing failing"}</b>
-          {now.warnings ? <span className="text-muted-foreground tabular-nums">, {now.warnings} to look at</span> : null}
+          Checked as it changes: <b className="font-semibold tabular-nums">{mine.length ? `${mine.length} failing` : "nothing failing"}</b>
+          {[...theirs].map(([o, n]) => (
+            <span key={o} className="text-muted-foreground tabular-nums" title={`Drawn by ${o}: counted on ${o}, as in Checks`}>
+              , and {n} in {o}
+            </span>
+          ))}
           {worse.length > 0 && <span className="text-danger font-medium tabular-nums">, {worse.length} new from these edits</span>}
           {fixed > 0 && <span className="text-success font-medium tabular-nums">, {fixed} fixed</span>}
         </span>
@@ -509,10 +528,10 @@ function Checked({ a11y, openChecks, edited, entry, pick }: { a11y?: FrameA11y; 
           {worse.slice(0, 6).map((f) => (
             <li key={failKey(f)}>
               <button
-                onPointerEnter={() => f.target && mark(entry, f.target)}
-                onPointerLeave={() => mark(entry, null)}
-                onFocus={() => f.target && mark(entry, f.target)}
-                onBlur={() => mark(entry, null)}
+                onPointerEnter={() => f.target && mark(entry.id, f.target)}
+                onPointerLeave={() => mark(entry.id, null)}
+                onFocus={() => f.target && mark(entry.id, f.target)}
+                onBlur={() => mark(entry.id, null)}
                 onClick={() => f.target && pick(f.target)}
                 className="hover:bg-danger/10 flex w-full items-start gap-1.5 rounded-xs px-1 py-0.5 text-left text-2xs leading-snug"
                 title={f.target ? "Point to see it on the canvas; press to select it" : undefined}
@@ -520,6 +539,7 @@ function Checked({ a11y, openChecks, edited, entry, pick }: { a11y?: FrameA11y; 
                 <span className="text-danger mt-px font-semibold">✕</span>
                 <span className="min-w-0 flex-1">
                   <b className="font-semibold">{f.check}</b> on {f.what}
+                  {ownerOf(f) && <span className="text-muted-foreground"> (drawn by {ownerOf(f)})</span>}
                   {f.value && <span className="text-muted-foreground"> · {f.value}</span>}
                 </span>
               </button>
