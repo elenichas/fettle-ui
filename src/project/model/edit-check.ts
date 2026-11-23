@@ -41,14 +41,14 @@ export function editCheckOf(a11y: FrameA11y | undefined, edited: boolean, scope?
   const ownerOf = (f: Finding) => (scope && !scope.entry.pageFile && scope.owners && f.owner?.name && f.owner.name !== self && scope.owners[f.owner.name] ? f.owner.name : undefined)
   const fails = (r?: { findings: Finding[] }) => [...new Map((r?.findings ?? []).filter((f) => f.level === "fail").map((f) => [failKey(f), f])).values()]
   const nowFails = fails(now)
-  const elsewhere: Record<string, number> = {}
-  for (const f of nowFails) {
-    const o = ownerOf(f)
-    if (o) elsewhere[o] = (elsewhere[o] ?? 0) + 1
-  }
   const was = new Set(edited && before ? fails(before).map(failKey) : [])
+  // what another component draws is counted on it, unless these edits made it fail: an edit made here counts here (a
+  // library Button added and recoloured here is this component's problem, not Button's)
+  const theirs = (f: Finding) => !!ownerOf(f) && (!edited || was.has(failKey(f)))
+  const elsewhere: Record<string, number> = {}
+  for (const f of nowFails.filter(theirs)) elsewhere[ownerOf(f)!] = (elsewhere[ownerOf(f)!] ?? 0) + 1
   const nowKeys = new Set(nowFails.map(failKey))
   const worse = edited && before ? nowFails.filter((f) => !was.has(failKey(f))).map((f) => ({ ...f, drawnBy: ownerOf(f) })) : []
   const gone = [...was].filter((k) => !nowKeys.has(k))
-  return { failing: nowFails.filter((f) => !ownerOf(f)).length, warnings: now.warnings, elsewhere, worse, fixed: gone.length, gone, at: now.at }
+  return { failing: nowFails.filter((f) => !theirs(f)).length, warnings: now.warnings, elsewhere, worse, fixed: gone.length, gone, at: now.at }
 }
