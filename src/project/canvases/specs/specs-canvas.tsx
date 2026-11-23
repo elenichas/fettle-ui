@@ -54,7 +54,7 @@ function IssueTypeCard({ t, choice, at }: { t: SpecIssueType; choice: (policy: s
         <dt className="text-muted-foreground">Recommended</dt>
         <dd>
           {action(rec.action).label}: {rec.text ?? recOption?.label}
-          {recPolicy && <span className="text-muted-foreground"> · this project&apos;s {recPolicy.title.toLowerCase()} policy: {recOption?.label}</span>}
+          {recPolicy && rec.text && <span className="text-muted-foreground"> · this project&apos;s {recPolicy.title.toLowerCase()} policy: {recOption?.label}</span>}
         </dd>
         <dt className="text-muted-foreground">What the app does</dt>
         <dd>
