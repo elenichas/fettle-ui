@@ -40,6 +40,7 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry } from "../model/types"
 import type { FrameA11y } from "../frames/project-frame"
+import { editCheckOf, failKey } from "../model/edit-check"
 import { applyEdit, describeEdit, type ManualEdit, type Picked } from "../model/manual"
 import { applyEditOps, blueprintFor, editLibrary, findLayer, indexOf, isRoot, moveTarget, parentOf, shiftSelector, type EditLayers, type EditOp, type EditOpsResult, type InsertKind } from "../model/edit-ops"
 import { addedSelector, EditorToolbar, insertTarget, LayersList, neighbour, useEditorHistory, useEditorKeys } from "./editor-structure"
@@ -475,8 +476,6 @@ export function EditorTab(p: Props) {
   )
 }
 
-/** A failing check, once: "<check> on <what>". */
-const failKey = (f: { check: string; what: string }) => `${f.check} on ${f.what}`
 /** Mark an element of the edit layer (pointing at a finding), or none. */
 const mark = (entry: string, selector: string | null) => dispatchEvent(new CustomEvent("fettle:mark", { detail: { entry, selector } }))
 
@@ -486,12 +485,11 @@ const mark = (entry: string, selector: string | null) => dispatchEvent(new Custo
  * selects it.
  */
 function Checked({ a11y, openChecks, edited, entry, pick }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean; entry: string; pick: (s: string) => void }) {
-  const now = edited ? a11y?.draft : a11y?.current
-  if (!now) return null
-  const before = a11y?.current
-  const was = new Set((edited ? before?.findings ?? [] : []).filter((f) => f.level === "fail").map(failKey))
-  const worse = edited && before ? [...new Map(now.findings.filter((f) => f.level === "fail" && !was.has(failKey(f))).map((f) => [failKey(f), f])).values()] : []
-  const fixed = edited && before ? new Set(before.findings.filter((f) => f.level === "fail").map(failKey)).size - new Set(now.findings.filter((f) => f.level === "fail" && was.has(failKey(f))).map(failKey)).size : 0
+  // (model/edit-check.ts: the design agent is told the same)
+  const check = editCheckOf(a11y, edited)
+  if (!check) return null
+  const now = { issues: check.failing, warnings: check.warnings }
+  const { worse, fixed } = check
   return (
     <div className={cn("border-b", worse.length && "bg-danger/5")}>
       <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 px-3 py-1 text-left text-2xs" title="Open the Checks tab">

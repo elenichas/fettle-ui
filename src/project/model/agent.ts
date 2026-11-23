@@ -83,6 +83,11 @@ export type AgentContext = {
   fixed: boolean
   /** when the canvas last checked the version shown (ms): findings are as of then */
   checkedAt?: number
+  /**
+   * The Edit tab's live check of the version on the canvas, visual edits included ("Checked as it changes"): what
+   * fails, and what the edits made worse than the repo's version, by check and element. Present when it has changes.
+   */
+  editCheck?: { failing: number; warnings: number; fixed: number; at?: number; worse: Array<{ check: string; what: string; value?: string; owner?: string }>; visualEdits: number }
   theme?: string
   /** the preview pages the canvas draws it in (same origin), for the agent to look at, and the frame's width */
   frames?: { original?: string; fix?: string; width?: number }

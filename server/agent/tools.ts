@@ -19,6 +19,7 @@ import type { LoadedProject } from "../projects.ts"
 import { type Conversation, keptCode, shotFile } from "./store.ts"
 import { lookAt } from "./look.ts"
 import { versionsNow } from "./versions.ts"
+import { editCheckLines, openKeys } from "./prompt.ts"
 import { newOffTheme, offThemeStyle } from "./theme-guard.ts"
 import { freshLayers } from "../api/routes/edit-ops.ts"
 import { allLayers, findLayer, resolveSelector, type EditLayers, type LayerNode } from "../../src/project/model/edit-ops.ts"
@@ -78,7 +79,7 @@ export function toolSchemas() {
     {
       name: "look",
       description: `${what("look")} Returns a picture. After a change, the canvas takes a moment to redraw: look again if the picture is not of the new version.`,
-      inputSchema: obj({ version: { type: "string", enum: ["fix", "original"], description: "fix: the version with the changes (the default when there is one); original: the repo's" }, width: { type: "integer", minimum: 280, maximum: 1600, description: "the window width in pixels (default: the frame's)" } }),
+      inputSchema: obj({ version: { type: "string", enum: ["fix", "original"], description: "fix: the version on the canvas, its code changes and visual edits included (the default when it has any); original: the repo's version, with neither" }, width: { type: "integer", minimum: 280, maximum: 1600, description: "the window width in pixels (default: the frame's)" } }),
     },
     {
       name: "autofix",
@@ -224,9 +225,9 @@ async function readState(ctx: ToolCtx, a: { changes?: boolean }): Promise<ToolRe
     }
     return [...groups].flatMap(([k, l]) => [`- ${k}`, ...l])
   }
-  const open = new Set(c.findings.map((f) => f.text))
+  const open = new Set(openKeys(c))
   const before = ctx.conv.beforeChange
-  const added = before ? c.findings.filter((f) => !before.includes(f.text)) : []
+  const added = before ? [...open].filter((t) => !before.includes(t)).map((text) => ({ text })) : []
   const gone = before ? before.filter((t) => !open.has(t)) : []
   const dry = await dryRun(ctx)
   let diff: string[] = []
@@ -244,6 +245,7 @@ async function readState(ctx: ToolCtx, a: { changes?: boolean }): Promise<ToolRe
     `Open findings (${c.findings.length}):`,
     ...(c.findings.length ? byKind(c.findings) : ["- none"]),
     ...(c.fixedFindings?.length ? ["", `Fixed (${c.fixedFindings.length}): open on the repo's version, gone on this one:`, ...byKind(c.fixedFindings)] : []),
+    ...(c.editCheck ? ["", ...editCheckLines(c)] : []),
     ...(before
       ? ["", added.length ? `NEW since your last change (${added.length}), so your change or an edit since made them: tell the person, then fix them or undo:\n${added.map((f) => `- ${f.text}`).join("\n")}` : "Nothing new since your last change.", ...(gone.length ? [`Gone since your last change: ${gone.join("; ")}.`] : [])]
       : []),
@@ -324,25 +326,36 @@ async function readLibrary(ctx: ToolCtx, a: { component?: string }): Promise<Too
   )
 }
 
+/**
+ * The preview of the repo's version, from any frame of it: without the draft (the code changes and, with them, the
+ * visual edits) and without what the canvas layers on from elsewhere (other components' fixes, merges).
+ */
+export function repoPreview(url: string): string {
+  const u = new URL(url, "http://canvas")
+  for (const k of ["draft", "key", "fixes", "merges", "mergeview"]) u.searchParams.delete(k)
+  return `${u.pathname}?${u.searchParams}`
+}
+
+const SHOWN = { fix: "the version on the canvas (its code changes and its visual edits)", original: "the repo's version (no code changes, no visual edits)" }
+
 async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: number }): Promise<ToolResult> {
   const f = ctx.conv.context?.frames
-  const fixed = !!ctx.conv.context?.fixed || readDraft(ctx.project.id, ctx.entry) !== null
+  const fixed = !!ctx.conv.context?.fixed || readDraft(ctx.project.id, ctx.entry) !== null || readManual(ctx.project.id, ctx.entry).length > 0
   const version = a.version ?? (fixed ? "fix" : "original")
-  // a fixed component's frame on the canvas may be the fix only: the original is the same page without the draft
-  const unfixed = f?.fix ? f.fix.replace(/&draft=1/, "").replace(/&key=[^&]*/, "") : undefined
-  const url = version === "fix" ? (f?.fix ?? (f?.original ? f.original.replace(/(&draft=1)?$/, "&draft=1") : undefined)) : (f?.original ?? unfixed)
-  if (!url) return text("The canvas did not say where this component is drawn, so there is nothing to look at. Ask the person to reselect it.", true)
-  if (version === "fix" && !fixed) return text("There is no fix yet: only the original can be looked at.", true)
+  const any = f?.fix ?? f?.original
+  if (!any) return text("The canvas did not say where this component is drawn, so there is nothing to look at. Ask the person to reselect it.", true)
+  if (version === "fix" && !fixed) return text("There is no fix and no visual edit: the canvas shows the repo's version. Look at the original.", true)
+  // the fix: the frame the canvas draws (the draft's code with its visual edits, and what else the canvas shows);
+  // the original: the repo's version, whatever frames the canvas has open
+  const url = version === "fix" ? (f?.fix ?? `${repoPreview(any)}&draft=1&key=${encodeURIComponent(ctx.entry)}`) : repoPreview(any)
   const width = a.width ?? f?.width ?? 390
   try {
     const buf = await lookAt(`${ctx.base}${url}`, width)
     const name = `${Date.now()}.jpg`
     fs.mkdirSync(path.dirname(shotFile(ctx.project.id, ctx.entry, name)), { recursive: true })
     fs.writeFileSync(shotFile(ctx.project.id, ctx.entry, name), buf)
-    ctx.push({ kind: "tool", tool: "look", summary: `Looked at the ${version === "fix" ? "fix" : "original"} at ${width}px`, ok: true, at: now(), shot: name })
-    const visual = version === "fix" ? readManual(ctx.project.id, ctx.entry).length : 0
-    const note = visual ? ` Not in this picture: ${visual} visual edit${visual === 1 ? "" : "s"} from the Edit tab (the canvas draws them over the code; they are written in at Send to repo). Do not say you saw them.` : ""
-    return { content: [{ type: "image", data: buf.toString("base64"), mimeType: "image/jpeg" }, { type: "text", text: `The ${version === "fix" ? "fix" : "original"}, ${width}px wide.${note}` }] }
+    ctx.push({ kind: "tool", tool: "look", summary: `Looked at ${version === "fix" ? "the version on the canvas" : "the repo's version"} at ${width}px`, ok: true, at: now(), shot: name })
+    return { content: [{ type: "image", data: buf.toString("base64"), mimeType: "image/jpeg" }, { type: "text", text: `This is ${SHOWN[version]}, ${width}px wide.` }] }
   } catch (e) {
     ctx.push({ kind: "tool", tool: "look", summary: "Could not look at the frame", ok: false, at: now() })
     return text(`Could not take a picture: ${String((e as Error).message).slice(0, 300)}`, true)
@@ -373,7 +386,7 @@ const mark = (ctx: ToolCtx) => {
 }
 function recordChange(ctx: ToolCtx, tool: AgentToolName, label: string, detail: string[], before: ReturnType<typeof mark>) {
   // what was open before it: read_state says what the change made new, once the canvas has re-checked
-  ctx.conv.beforeChange = (ctx.conv.context?.findings ?? []).map((f) => f.text)
+  ctx.conv.beforeChange = ctx.conv.context ? openKeys(ctx.conv.context) : []
   ctx.conv.lastChangeAt = Date.now()
   const h = historyOf(ctx.project.id, ctx.entry)
   const now_ = h?.versions[h.index]

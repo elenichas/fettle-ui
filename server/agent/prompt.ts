@@ -10,6 +10,7 @@ export const AGENT_SYSTEM = [
   "- What you change is that component's code (a draft beside the repo's; the person sends it to the repo, never you). A change to a component reaches every screen that shows it; the context says which.",
   "- The canvas shows the change at once and re-checks it: the findings on the panel are its verdict, not yours. read_state gives what the panel shows (the version on the canvas, whether it differs from the repo, open findings, what is fixed, what is new) and waits for the re-check after a change.",
   "- The person changes things too: they run Autofix, edit in the Edit tab, undo and redo. Their edits can create findings (text made unreadable, a colour off the theme); that is expected. When read_state or a message shows new findings, mention them and offer to fix them.",
+  "- The Edit tab checks the version on the canvas as it changes, visual edits included (an element added or recoloured there is checked only there). That live check is part of what is on the canvas: read_state gives it, and a failure it names (which check, on which element) is a finding like any other, even when the element is drawn by another component.",
   "- The fix spec says, for each kind of problem, whether Autofix's rules fix it, whether it is yours, or whether only the person can decide.",
   "",
   "How you work:",
@@ -35,6 +36,7 @@ export function contextBlock(p: LoadedProject, c: AgentContext, o: { code: strin
   return [
     `The selected ${c.scope?.kind ?? "component"}: ${c.title}${c.where ? ` (${c.where} in the repo ${p.repo})` : ""}.${c.scope ? ` ${c.scope.text}` : ""}`,
     `On the canvas now: ${c.fixed ? "a fix (the version with changes), next to the original" : "the original as the repo has it; no fix yet"}.`,
+    ...editCheckLines(c),
     o.versions,
     "",
     `The app is styled with ${isPage(p) ? "plain CSS" : o.styling}${c.theme ? `; its theme is ${c.theme}` : ""}. read_library gives its components and tokens.`,
@@ -55,11 +57,33 @@ export function contextBlock(p: LoadedProject, c: AgentContext, o: { code: strin
   ].join("\n")
 }
 
+/** A failure the Edit tab's live check found that the repo's version did not have, as one line. */
+const editLine = (f: NonNullable<AgentContext["editCheck"]>["worse"][number]) => `${f.check}${f.value ? ` ${f.value}` : ""} on ${f.what}${f.owner ? ` (drawn by ${f.owner})` : ""}`
+
+/**
+ * Everything failing on the canvas now, as lines to compare between two moments: the panel's open findings, and what
+ * the Edit tab's live check found worse than the repo's version (visual edits included). Either can be where a change
+ * made something new: an element the person added in the edit layer is checked there only.
+ */
+export function openKeys(c: AgentContext): string[] {
+  return [...c.findings.map((f) => f.text), ...(c.editCheck?.worse ?? []).map((f) => `Edit tab's live check: ${editLine(f)}`)]
+}
+
+/** The Edit tab's live check, in words: the agent treats it as what is on the canvas. */
+export function editCheckLines(c: AgentContext): string[] {
+  const e = c.editCheck
+  if (!e) return []
+  return [
+    `The Edit tab's live check of the version on the canvas${e.visualEdits ? `, its ${e.visualEdits} visual edit${e.visualEdits === 1 ? "" : "s"} included` : ""} (“Checked as it changes”: this is what is on the canvas): ${e.failing ? `${e.failing} failing` : "nothing failing"}${e.warnings ? `, ${e.warnings} to look at` : ""}${e.fixed ? `, ${e.fixed} fixed` : ""}.`,
+    ...(e.worse.length ? [`Failing now and not on the repo's version (${e.worse.length}), made by the changes and edits:`, ...e.worse.map((f) => `- ${editLine(f)}`)] : ["No failure that the repo's version did not have."]),
+  ]
+}
+
 /** What changed on the canvas since the agent last heard, for the next message. */
 export function sinceBlock(c: AgentContext, before: AgentContext | undefined) {
   if (!before) return ""
-  const now = new Set(c.findings.map((f) => f.text))
-  const was = new Set(before.findings.map((f) => f.text))
+  const now = new Set(openKeys(c))
+  const was = new Set(openKeys(before))
   const gone = [...was].filter((t) => !now.has(t))
   const added = [...now].filter((t) => !was.has(t))
   if (!gone.length && !added.length && c.fixed === before.fixed) return ""
