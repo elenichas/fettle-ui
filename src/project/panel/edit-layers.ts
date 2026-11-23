@@ -23,17 +23,30 @@ export function useEditLayers(project: Project, entry: Entry, hasDraft: boolean)
     return () => removeEventListener("fettle:layers", on)
   }, [entry.id])
   const layers = (hasDraft ? seen.draft : seen.current) ?? null
-  // told to the server (once they settle), with where the component's code is, so an edit can start its draft
-  const sent = useRef("")
+  // told to the server each time the frame reports (it may report the same again: the server then knows that what
+  // it has is current), with where the component's code is, so an edit can start its draft
+  const [tick, setTick] = useState(0)
   useEffect(() => {
-    if (!layers) return
-    const body = JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, layers })
-    if (body === sent.current) return
+    const on = (e: Event) => (e as CustomEvent<Report>).detail.entry === entry.id && setTick((n) => n + 1)
+    addEventListener("fettle:layers", on)
+    return () => removeEventListener("fettle:layers", on)
+  }, [entry.id])
+  const latest = useRef(layers)
+  latest.current = layers
+  useEffect(() => {
+    if (!latest.current) return
     const t = setTimeout(() => {
-      sent.current = body
+      const body = JSON.stringify({ project: project.manifest.id, entry: draftKey(entry.id), where: entry.where, title: entry.title, layers: latest.current })
       void fetch("/__canvas/edit-layers", { method: "PUT", headers: { "Content-Type": "application/json" }, body }).catch(() => {})
     }, 150)
     return () => clearTimeout(t)
-  }, [layers, project.manifest.id, entry.id, entry.where, entry.title])
+  }, [tick, layers, project.manifest.id, entry.id, entry.where, entry.title])
+  // the server asks when what it has is older than the code (an edit came while the frame had nothing new to say)
+  useEffect(() => {
+    const hot = import.meta.hot
+    const on = (d: { project: string; entry: string }) => d.project === project.manifest.id && d.entry === draftKey(entry.id) && dispatchEvent(new CustomEvent("fettle:layers-wanted", { detail: { entry: entry.id } }))
+    hot?.on("canvas:layers-wanted", on)
+    return () => hot?.off("canvas:layers-wanted", on)
+  }, [project.manifest.id, entry.id])
   return layers
 }

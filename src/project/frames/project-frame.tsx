@@ -483,6 +483,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
       // the Editor (editor-panel.tsx) listens for these: the layers of the component open in the panel, and the
       // keys pressed in its edit layer
       else if (e.data.type === "layers") dispatchEvent(new CustomEvent("fettle:layers", { detail: { entry: entry.id, draft: e.data.draft, layers: e.data.layers } }))
+      else if (e.data.type === "reorder") dispatchEvent(new CustomEvent("fettle:reorder", { detail: { entry: entry.id, selector: e.data.selector, parent: e.data.parent, index: e.data.index } }))
       else if (e.data.type === "edit-key") dispatchEvent(new CustomEvent("fettle:edit-key", { detail: { entry: entry.id, ...e.data } }))
     }
     window.addEventListener("message", onMsg)
@@ -515,6 +516,23 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
   const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => sendFix(), [manual, tool, zoomStep, selected])
+  // the Editor points at a finding: the fix frame marks its element
+  useEffect(() => {
+    if (!draft) return
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ entry: string; selector: string | null }>).detail
+      if (d.entry === entry.id) ref.current?.contentWindow?.postMessage({ type: "mark", selector: d.selector }, location.origin)
+    }
+    addEventListener("fettle:mark", on)
+    return () => removeEventListener("fettle:mark", on)
+  }, [draft, entry.id])
+  // the server asks for the layers again (edit-layers.ts): the frame says what it draws once more
+  useEffect(() => {
+    if (!selected) return
+    const on = (e: Event) => (e as CustomEvent<{ entry: string }>).detail.entry === entry.id && ref.current?.contentWindow?.postMessage({ type: "layers-watch", on: true }, location.origin)
+    addEventListener("fettle:layers-wanted", on)
+    return () => removeEventListener("fettle:layers-wanted", on)
+  }, [selected, entry.id])
   useEffect(() => {
     if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector, add: pick.add }, location.origin)
   }, [pick])

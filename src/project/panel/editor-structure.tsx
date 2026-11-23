@@ -16,66 +16,87 @@ import { childSelector, findLayer, indexOf, isRoot, parentOf, within, type EditL
 
 /* ── undo and redo, across the edit layer and the code ── */
 
-type Step = { manual: ManualEdit[]; history: number | null }
+type Snap = { manual: ManualEdit[]; history: number | null }
+type Steps = { past: Snap[]; future: Snap[]; seen: Snap | null; at: number }
 const historyUrl = (project: string, entry: string) => `/__canvas/history?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}`
+/** Per component, for the session: kept when the tab closes (switching to Checks and back keeps what can be undone). */
+const STEPS = new Map<string, Steps>()
+const same = (a: Snap, b: Snap) => a.history === b.history && JSON.stringify(a.manual) === JSON.stringify(b.manual)
 
 /**
- * Each change is a step back. A step remembers the edits and the code's version (its place in the component's
- * history) before it, so undoing a change that was written into the code takes the code back too. A run of changes
- * to the same thing (scrubbing, the colour picker) is one step.
+ * Every change to the component is a step back: its edits and its code's version (its place in the component's
+ * history) before it, whoever made it (a field, a drag on the canvas, an edit written into the code, the agent). So
+ * ⌘Z undoes an edit written into the code as it undoes a colour. Changes close together (scrubbing a value, an edit
+ * and the rules writing it in) are one step. With nothing recorded, undo and redo move the component's history, as
+ * the header's Undo does.
  */
 export function useEditorHistory(project: Project, entry: Entry, manual: ManualEdit[], setManual: (m: ManualEdit[]) => void, onDraftsChanged?: () => void) {
   const id = project.manifest.id
   const key = draftKey(entry.id)
-  const past = useRef<Step[]>([])
-  const future = useRef<Step[]>([])
-  const last = useRef<{ key: string; at: number }>({ key: "", at: 0 })
-  const version = useRef<number | null>(null)
+  const k = `${id}/${key}`
+  if (!STEPS.has(k)) STEPS.set(k, { past: [], future: [], seen: null, at: 0 })
+  const steps = STEPS.get(k)!
+  const [version, setVersion] = useState<{ index: number; count: number } | null>(null)
   const [, bump] = useState(0)
-  const manualRef = useRef(manual)
-  manualRef.current = manual
+  /** An undo or redo on its way: the changes it brings are not new steps. */
+  const applying = useRef<{ to: Snap; until: number } | null>(null)
   useEffect(() => {
-    past.current = []
-    future.current = []
-    version.current = null
     const load = () =>
       fetch(historyUrl(id, key))
         .then((r) => r.json())
-        .then((h: { index: number }) => void (version.current = h.index), () => {})
+        .then((h: { index: number; versions: unknown[] }) => setVersion({ index: h.index, count: h.versions.length }), () => {})
     void load()
     const hot = import.meta.hot
     const on = (d: { project: string; entry: string }) => d.project === id && d.entry === key && void load()
     hot?.on("canvas:history", on)
     return () => hot?.off("canvas:history", on)
   }, [id, key])
-  const now = (): Step => ({ manual: manualRef.current, history: version.current })
-  /** Remember the state before a change (a structural one is made on the server). */
-  const record = (runKey = "") => {
-    const t = Date.now()
-    const run = !!runKey && runKey === last.current.key && t - last.current.at < 800
-    last.current = { key: runKey, at: t }
-    if (!run) past.current = [...past.current.slice(-49), now()]
-    future.current = []
-    bump((n) => n + 1)
-  }
-  const commit = (next: ManualEdit[], runKey = "") => {
-    record(runKey)
-    setManual(next)
-  }
-  const go = async (from: typeof past, to: typeof future) => {
-    const step = from.current.pop()
-    if (!step) return
-    to.current.push(now())
-    last.current = { key: "", at: 0 }
-    bump((n) => n + 1)
-    if (step.history !== null && version.current !== null && step.history !== version.current) {
-      await fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: id, entry: key, to: step.history }) }).catch(() => {})
-      version.current = step.history
-      onDraftsChanged?.()
+  const manualKey = JSON.stringify(manual)
+  useEffect(() => {
+    if (!version) return
+    const now: Snap = { manual, history: version.index }
+    const a = applying.current
+    if (a && Date.now() < a.until) {
+      if (same(now, a.to)) applying.current = null
+      steps.seen = now
+      return
     }
-    setManual(step.manual)
+    applying.current = null
+    if (!steps.seen || same(steps.seen, now)) return void (steps.seen = now)
+    // a new step, unless this change follows another closely (one gesture, or an edit and its writing-in)
+    if (Date.now() - steps.at > 1500) {
+      steps.past = [...steps.past.slice(-79), steps.seen]
+      steps.future = []
+    }
+    steps.at = Date.now()
+    steps.seen = now
+    bump((n) => n + 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualKey, version?.index])
+  const moveHistory = async (body: Record<string, unknown>) => {
+    await fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: id, entry: key, ...body }) }).catch(() => {})
+    onDraftsChanged?.()
   }
-  return { record, commit, undo: () => go(past, future), redo: () => go(future, past), canUndo: past.current.length > 0, canRedo: future.current.length > 0 }
+  const go = async (dir: "undo" | "redo") => {
+    const from = dir === "undo" ? steps.past : steps.future
+    const to = dir === "undo" ? steps.future : steps.past
+    const step = from.pop()
+    const now: Snap = { manual, history: version?.index ?? null }
+    if (!step) {
+      // nothing recorded here: step through the component's versions, as the header does
+      if (version && (dir === "undo" ? version.index > 0 : version.index < version.count - 1)) await moveHistory({ action: dir })
+      return
+    }
+    to.push(now)
+    steps.at = 0
+    applying.current = { to: step, until: Date.now() + 4000 }
+    bump((n) => n + 1)
+    if (step.history !== null && version && step.history !== version.index) await moveHistory({ to: step.history })
+    if (JSON.stringify(step.manual) !== manualKey) setManual(step.manual)
+  }
+  const canUndo = steps.past.length > 0 || (!!version && version.index > 0)
+  const canRedo = steps.future.length > 0 || (!!version && version.index < version.count - 1)
+  return { commit: (next: ManualEdit[]) => setManual(next), undo: () => go("undo"), redo: () => go("redo"), canUndo, canRedo }
 }
 
 /* ── where an added element goes ── */
@@ -204,6 +225,48 @@ export function LayersList({ layers, picked, pick, onMove }: { layers: EditLayer
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [drag, setDrag] = useState<string | null>(null)
   const [drop, setDrop] = useState<Drop | null>(null)
+  // dragging a layer, with the pointer (it works with a mouse, a pen and touch alike): a line shows where it goes,
+  // or a ring the frame it goes into
+  const press = useRef<{ sel: string; x: number; y: number; started: boolean } | null>(null)
+  const dropRef = useRef<Drop | null>(null)
+  dropRef.current = drop
+  const swallowClick = useRef(false)
+  const moveRef = useRef(onMove)
+  moveRef.current = onMove
+  const layersRef = useRef(layers)
+  layersRef.current = layers
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const p = press.current
+      if (!p) return
+      if (!p.started && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return
+      if (!p.started) (p.started = true), setDrag(p.sel)
+      const row = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest<HTMLElement>("[data-layer-row]")
+      const target = row?.dataset.selector
+      if (!row || !target || within(target, p.sel)) return setDrop(null)
+      const r = row.getBoundingClientRect()
+      const y = (e.clientY - r.top) / r.height
+      const node = findLayer(layersRef.current, target)
+      const root = !node?.parent
+      const box = isBox(node?.node)
+      setDrop({ target, where: root ? "into" : box ? (y < 0.3 ? "before" : y > 0.7 ? "after" : "into") : y < 0.5 ? "before" : "after" })
+    }
+    const up = () => {
+      const p = press.current
+      press.current = null
+      if (p?.started) {
+        swallowClick.current = true
+        const d = dropRef.current
+        const m = d && layersRef.current ? dropMove(layersRef.current, p.sel, d) : null
+        if (m) moveRef.current(p.sel, m.parent, m.index)
+      }
+      setDrag(null)
+      setDrop(null)
+    }
+    addEventListener("pointermove", move)
+    addEventListener("pointerup", up)
+    return () => (removeEventListener("pointermove", move), removeEventListener("pointerup", up))
+  }, [])
   if (!layers?.roots.length) return <p className="text-muted-foreground px-3 py-2 text-2xs">The layers show once the component has drawn.</p>
   // what holds the selection is open; the first two levels are open to start with
   const isOpen = (n: LayerNode, depth: number) => open[n.selector] ?? (depth < 2 || [...selected].some((s) => s !== n.selector && within(s, n.selector)))
@@ -216,36 +279,24 @@ export function LayersList({ layers, picked, pick, onMove }: { layers: EditLayer
         <div
           data-layer-row=""
           tabIndex={on ? 0 : -1}
-          draggable={depth > 0}
-          onDragStart={(e) => (setDrag(n.selector), e.dataTransfer.setData("text/plain", n.selector), (e.dataTransfer.effectAllowed = "move"))}
-          onDragEnd={() => (setDrag(null), setDrop(null))}
-          onDragOver={(e) => {
-            if (!drag || within(n.selector, drag)) return
-            e.preventDefault()
-            const r = e.currentTarget.getBoundingClientRect()
-            const y = (e.clientY - r.top) / r.height
-            setDrop({ target: n.selector, where: depth === 0 ? "into" : y < 0.3 ? "before" : y > 0.7 || !isBox(n) ? "after" : "into" })
+          data-selector={n.selector}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || depth === 0 || (e.target as Element).closest("button")) return
+            press.current = { sel: n.selector, x: e.clientX, y: e.clientY, started: false }
           }}
-          onDragLeave={() => setDrop((d) => (d?.target === n.selector ? null : d))}
-          onDrop={(e) => {
-            e.preventDefault()
-            const m = drag && drop ? dropMove(layers, drag, drop) : null
-            if (m && drag) onMove(drag, m.parent, m.index)
-            setDrag(null)
-            setDrop(null)
-          }}
-          onClick={(e) => pick(n.selector, e.shiftKey)}
+          onClick={(e) => (swallowClick.current ? (swallowClick.current = false) : pick(n.selector, e.shiftKey))}
           className={cn(
             "group relative flex h-6 cursor-default items-center gap-1 rounded-xs pr-1 text-xs select-none",
             on ? "bg-selection/15 text-foreground" : "hover:bg-accent",
             n.hidden && "opacity-50",
-            here === "into" && "ring-selection ring-1",
+            here === "into" && "ring-selection bg-selection/10 ring-2",
+            drag === n.selector && "opacity-40",
           )}
           style={{ paddingLeft: 4 + depth * 12 }}
           title={n.cls ? `<${n.tag} class="${n.cls}">` : `<${n.tag}>`}
         >
-          {here === "before" && <span className="bg-selection absolute inset-x-0 top-0 h-0.5" />}
-          {here === "after" && <span className="bg-selection absolute inset-x-0 bottom-0 h-0.5" />}
+          {here === "before" && <span aria-hidden className="bg-selection pointer-events-none absolute right-0 -top-px h-0.5 rounded-full" style={{ left: 4 + depth * 12 }} />}
+          {here === "after" && <span aria-hidden className="bg-selection pointer-events-none absolute right-0 -bottom-px h-0.5 rounded-full" style={{ left: 4 + depth * 12 }} />}
           {kids ? (
             <button onClick={(e) => (e.stopPropagation(), setOpen((o) => ({ ...o, [n.selector]: !isOpen(n, depth) })))} aria-label={isOpen(n, depth) ? "Close" : "Open"} className="text-muted-foreground flex size-4 shrink-0 items-center justify-center">
               <ChevronRight className={cn("size-3 transition-transform", isOpen(n, depth) && "rotate-90")} />
@@ -271,7 +322,7 @@ export function LayersList({ layers, picked, pick, onMove }: { layers: EditLayer
     )
   }
   return (
-    <ul role="tree" aria-label="Layers" aria-multiselectable className="max-h-64 overflow-y-auto px-1.5 pb-2">
+    <ul role="tree" aria-label="Layers" aria-multiselectable className={cn("max-h-64 overflow-y-auto px-1.5 pb-2", drag && "cursor-grabbing")}>
       {layers.roots.map((r) => row(r, 0))}
     </ul>
   )
