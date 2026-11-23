@@ -67,6 +67,8 @@ type Props = {
   pick: (selector: string, add?: boolean) => void
   tab: FixType | null
   setTab: (t: FixType | null) => void
+  /** Opened to ask the agent about this kind of problem (an issue type id): the Agent tab has the request ready. */
+  ask?: string
   /** Turns the sparkly cloud on the frame on or off. */
   setFixing: (kind: "autofix" | "ai" | null) => void
   showOriginal: boolean
@@ -103,10 +105,11 @@ export function DetailPanel(p: Props) {
   // what the component's frame draws, for the Editor and for the edit actions (the agent's too)
   const layers = useEditLayers(project, entry, hasDraft)
   // the design agent: opened from Checks on one kind of problem, and working (the cloud on the frame)
-  const [agentAsk, setAgentAsk] = useState<AgentAsk | null>(null)
+  // (opened from the Audit to ask the agent about one kind: the request is ready in the Agent tab)
+  const [agentAsk, setAgentAsk] = useState<AgentAsk | null>(p.ask ? { kind: p.ask, n: 1 } : null)
   useEffect(() => {
-    setAgentAsk(null)
-  }, [entry.id])
+    setAgentAsk(p.ask ? { kind: p.ask, n: 1 } : null)
+  }, [entry.id, p.ask])
   const [agentBusy, setAgentBusy] = useState(false)
   const variantOf = variantComponentOf(project, entry)
   // this component and another take the same props: they can be merged

@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils"
 import { useRepoStatus } from "../../model/repo-status"
 import { type CanvasId } from "../../shell/canvas-switch"
 import { useToolbarHeight } from "../../shell/project-toolbar"
-import { ROUTE } from "../../fixes/issues"
+import { OTHER, ROUTE } from "../../fixes/issues"
+import type { AgentRequest } from "../../panel/agent-panel"
 import { KIND_LABEL, type FindingKind } from "../../model/review-model"
 import { IMPACT_LABEL, PRIORITY_STYLE, countBy, filterIssues, type AuditFilter, type AuditIssue, type Impact, type Pattern, type Priority } from "./audit"
 import { useAudit, type Audit } from "./audit-data"
@@ -36,7 +37,8 @@ import { Badge } from "@/components/ui/badge"
 type Props = {
   project: Project
   /** Open an entry on the Components canvas (its Checks tab). */
-  openEntry: (id: string) => void
+  /** Open a component on the Components canvas: on Checks, or with a request for the agent on its Agent tab. */
+  openEntry: (id: string, ask?: AgentRequest) => void
   /** Open a flow screen on the Map. */
   openOnMap: (screenKey: string) => void
   setCanvas: (c: CanvasId) => void
@@ -293,7 +295,7 @@ const PRIORITY_HINT: Record<Priority, string> = {
   P4: "Polish",
 }
 
-type RowContext = { project: Project; audit: Audit; openId: string | null; setOpenId: (id: string | null) => void; openEntry: (id: string) => void; openOnMap: (key: string) => void }
+type RowContext = { project: Project; audit: Audit; openId: string | null; setOpenId: (id: string | null) => void; openEntry: (id: string, ask?: AgentRequest) => void; openOnMap: (key: string) => void }
 
 /** One kind of problem across the project: the same check in every component it is in, or a consolidation plan. */
 type CheckGroup = { id: string; title: string; issues: AuditIssue[]; places: number; components: number; priority: Priority; consolidation?: Pattern }
@@ -380,7 +382,7 @@ function CheckGroupRow({ group: g, ...ctx }: { group: CheckGroup } & RowContext)
                 {settleable.length > 1 ? "Settle all" : "Settle"}
               </Button>
             )}
-            <PatternActions project={ctx.project} issues={g.issues} />
+            <PatternActions project={ctx.project} issues={g.issues} askAgent={(entry, ask) => ctx.openEntry(entry, ask)} />
           </div>
         )}
       </div>
@@ -447,7 +449,9 @@ function TriageChip({ issue: x }: { issue: AuditIssue }) {
   )
 }
 
-function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue: AuditIssue; audit: Audit; project: Project; openEntry: (id: string) => void; openOnMap?: () => void }) {
+function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue: AuditIssue; audit: Audit; project: Project; openEntry: (id: string, ask?: AgentRequest) => void; openOnMap?: () => void }) {
+  // a kind the agent fixes opens on the Agent tab, its request ready, as How to fix says; anything else on Checks
+  const ask = x.fix.route === "agent" ? { kind: x.fix.type ?? OTHER.id, next: [] } : undefined
   const [mode, setMode] = useState<null | "intentional" | "filed">(null)
   const [text, setText] = useState("")
   const h = "mb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
@@ -485,7 +489,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
       <section>
         <h3 className={h}>See it</h3>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => openEntry(x.entry)} className="gap-1 text-ui">
+          <Button variant="outline" size="sm" onClick={() => openEntry(x.entry, ask)} className="gap-1 text-ui" title={ask ? "Opens it on the canvas, on the Agent tab with a request about this problem ready" : "Opens it on the canvas, on Checks"}>
             Open on the canvas <ArrowUpRight className="size-3.5" />
           </Button>
           {openOnMap && (
@@ -506,7 +510,7 @@ function IssueDetail({ issue: x, audit, project, openEntry, openOnMap }: { issue
         <h3 className={h}>How to fix</h3>
         <p className="text-xs">{x.fix.hypothesis}</p>
         {x.check.startsWith("consistency-") && <div className="mt-2"><FamilyDecision project={project} audit={audit} check={x.check} /></div>}
-        {x.status === "open" && <PatternActions project={project} issues={[x]} />}
+        {x.status === "open" && <PatternActions project={project} issues={[x]} askAgent={(entry, a) => openEntry(entry, a)} />}
       </section>
       <section>
         <h3 className={h}>Done when</h3>

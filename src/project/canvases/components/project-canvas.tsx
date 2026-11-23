@@ -11,6 +11,7 @@ import { componentPages, newFromMain, newScreens } from "./pages"
 import { ProjectFrame, withOtherWidths, type FrameA11y } from "../../frames/project-frame"
 import { ProjectToolbar, canvasTop, type ViewportMode } from "../../shell/project-toolbar"
 import { DetailPanel, type PanelTab } from "../../panel/detail-panel"
+import type { AgentRequest } from "../../panel/agent-panel"
 import { ownerIn, useDecisions, useDispositions } from "../../model/decisions"
 import { UpdateBanner } from "../../shell/update-banner"
 import { draftApi, draftVersions, listDrafts, repoApi } from "../../model/draft-api"
@@ -76,6 +77,10 @@ type CanvasProps = {
   focusTab?: "checks" | "actions"
   /** The flow screen the user came from, to go back to. */
   focusFrom?: { key: string; title: string }
+  /** Opened to ask the agent about one kind of problem (from the Audit): its Agent tab opens with the request ready. */
+  focusAsk?: AgentRequest
+  /** Open the next component to ask the agent about, with the same request. */
+  askNext?: (entry: string, ask: AgentRequest) => void
   /** Open a flow screen ("<flow>/<screen>") on the User flows canvas. */
   openScreen: (key: string) => void
   setCanvas: (c: CanvasId) => void
@@ -84,7 +89,7 @@ type CanvasProps = {
   setPage: (page: string) => void
 }
 
-export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, focusTab, focusFrom, openScreen, setCanvas }: CanvasProps) {
+export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, focusTab, focusFrom, focusAsk, askNext, openScreen, setCanvas }: CanvasProps) {
   const { manifest } = project
   const key = storageKey("project", manifest.id)
   const worldRef = useRef<HTMLDivElement>(null)
@@ -839,6 +844,14 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
       {isoEntry && (
         <div className="left-chrome right-panel top-canvas pointer-events-none absolute flex justify-center transition-[left] duration-200">
           <nav aria-label="Where you are" className="bg-background pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1.5 text-sm shadow-md">
+            {focusAsk && (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setCanvas("audit")} title="Back to the Audit, where this kind of problem is listed across components">
+                  <ArrowLeft className="size-4" /> Audit
+                </Button>
+                <ChevronRight className="text-muted-foreground size-4" />
+              </>
+            )}
             {focusFrom && (
               <>
                 <Button variant="ghost" size="sm" onClick={() => openScreen(focusFrom.key)} title="Back to this screen on Journeys">
@@ -865,6 +878,12 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                 See it on the screen <ArrowUpRight className="size-4" />
               </Button>
             )}
+            {/* asking the agent about one kind across several components (from the Audit): one at a time, the next when you are ready */}
+            {focusAsk && focusAsk.next.length > 0 && askNext && (
+              <Button variant="outline" size="sm" onClick={() => askNext(focusAsk.next[0], { kind: focusAsk.kind, next: focusAsk.next.slice(1) })} title="Open the next component with this kind of problem, with the same request ready for the agent">
+                Next: {all.find((x) => x.id === focusAsk.next[0])?.title ?? focusAsk.next[0]} <span className="text-muted-foreground tabular-nums">({focusAsk.next.length} left)</span> <ChevronRight className="size-4" />
+              </Button>
+            )}
             <Button variant="quiet" size="sm" onClick={showAll} title="Leave this focused view">
               <LayoutGrid className="size-4" /> Show all components
             </Button>
@@ -889,6 +908,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             pick={(selector, add) => setPick((p) => ({ selector, add, n: (p?.n ?? 0) + 1 }))}
             tab={fixTab}
             setTab={setFixTab}
+            ask={focusAsk && selectedEntry.id === focusEntry ? focusAsk.kind : undefined}
             setFixing={(kind) => setFixing(selectedEntry.id, kind, true)}
             showOriginal={showOriginal}
             setShowOriginal={setShowOriginal}

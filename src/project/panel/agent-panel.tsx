@@ -20,6 +20,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 
 /** Asked from the Checks tab: the kind of problem its "Ask the agent" button was on. */
 export type AgentAsk = { kind?: string; n: number }
+/** Opening a component to ask the agent about one kind of problem (from the Audit): the kind, and the components to ask about next. */
+export type AgentRequest = { kind: string; next: string[] }
 
 type Props = {
   project: Project

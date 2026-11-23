@@ -17,6 +17,7 @@ import { AuditCanvas } from "./canvases/audit/audit-canvas"
 import { OverviewCanvas } from "./canvases/overview/overview-canvas"
 import { StudiesCanvas } from "./canvases/studies/studies-canvas"
 import { SpecsCanvas } from "./canvases/specs/specs-canvas"
+import type { AgentRequest } from "./panel/agent-panel"
 import { BackgroundChecks } from "./canvases/components/background-checks"
 import { SaveStatus } from "./shell/save-status"
 import { HealthNotice } from "./shell/project-health"
@@ -49,7 +50,13 @@ import.meta.hot?.on("vite:beforeFullReload", (payload: { path?: string; triggere
  * issue. They link both ways: a component in a flow screen opens on the Components canvas, and a component lists the
  * flow screens it appears in.
  */
-type Focus = { entry?: string; screen?: string; tab?: "checks" | "actions"; from?: { key: string; title: string }; /** a flow screen, opened in its flow's row */ row?: boolean }
+type Focus = { entry?: string; screen?: string; tab?: "checks" | "actions"; from?: { key: string; title: string }; /** a flow screen, opened in its flow's row */ row?: boolean; /** opened to ask the agent about a kind of problem (the Audit), with the components to ask about next */ ask?: AgentRequest }
+
+/** What the address says to open: the component, the screen, and a request for the agent (?t=agent&k=<kind>&next=<ids>). */
+const focusFromUrl = (): Focus => {
+  const kind = urlParam("t") === "agent" ? urlParam("k") : null
+  return { entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined, ...(kind ? { tab: "actions" as const, ask: { kind, next: (urlParam("next") ?? "").split(",").filter(Boolean) } } : {}) }
+}
 
 /** Every canvas, with the live checks of components nobody has opened yet running behind it. */
 function Workspace({ project }: { project: Project }) {
@@ -97,9 +104,9 @@ function Canvases({ project }: { project: Project }) {
   // a canvas this project does not have (flows without traced flows) opens Components
   const canvas: CanvasId = named.canvas && canvasesOf(project).some((x) => x.id === named.canvas) ? named.canvas : "components"
   // a link to a selected component or screen opens it; Back and Forward bring back what the address names
-  const [focus, setFocus] = useState<Focus>(() => ({ entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined }))
+  const [focus, setFocus] = useState<Focus>(focusFromUrl)
   useEffect(() => {
-    const onPop = () => setFocus({ entry: urlParam("e") ?? undefined, screen: urlParam("s") ?? undefined })
+    const onPop = () => setFocus(focusFromUrl())
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
   }, [])
@@ -109,6 +116,7 @@ function Canvases({ project }: { project: Project }) {
     if (f.entry) q.set("e", f.entry)
     if (f.screen) q.set("s", f.screen)
     if (f.row && f.screen?.includes("/")) (q.set("f", f.screen.split("/")[0]), q.set("row", "1"))
+    if (f.ask) (q.set("t", "agent"), q.set("k", f.ask.kind), f.ask.next.length && q.set("next", f.ask.next.join(",")))
     const s = q.toString()
     navigate(`${projectPath(id, c)}${s ? `?${s}` : ""}`, { replace: c === canvas })
     setFocus(f)
@@ -131,7 +139,7 @@ function Canvases({ project }: { project: Project }) {
   if (canvas === "overview") return <OverviewCanvas project={project} setCanvas={go} openEntry={(entry) => go("components", { entry, tab: "checks" })} />
   if (canvas === "studies") return <StudiesCanvas project={project} setCanvas={go} />
   if (canvas === "specs") return <SpecsCanvas project={project} setCanvas={go} />
-  if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry) => go("components", { entry, tab: "checks" })} openOnMap={(screen) => go("journeys", { screen })} setCanvas={go} />
+  if (canvas === "audit") return <AuditCanvas project={project} openEntry={(entry, ask) => go("components", ask ? { entry, tab: "actions", ask } : { entry, tab: "checks" })} openOnMap={(screen) => go("journeys", { screen })} setCanvas={go} />
   if (canvas === "journeys") {
     // Components the flows can link to: everything in the manifest, plus new code from main.
     const pages: Page[] = withFound(project, [
@@ -141,7 +149,7 @@ function Canvases({ project }: { project: Project }) {
     const openEntry = (entry: string, tab?: "checks" | "actions", from?: { key: string; title: string }) => go("components", { entry, tab, from })
     return <JourneysCanvas key={focus.row ? `row:${focus.screen}` : "map"} project={project} pages={pages} focusScreen={focus.screen} openInRow={focus.row ?? named.old?.row} openEntry={openEntry} setCanvas={go} />
   }
-  return <ProjectCanvas project={project} page={named.page} setPage={setPage} focusEntry={focus.entry} focusTab={focus.tab} focusFrom={focus.from} key={focus.entry ?? "all"} openScreen={(screen) => go("journeys", { screen, row: true })} setCanvas={go} />
+  return <ProjectCanvas project={project} page={named.page} setPage={setPage} focusEntry={focus.entry} focusTab={focus.tab} focusFrom={focus.from} focusAsk={focus.ask} askNext={(entry, ask) => go("components", { entry, tab: "actions", ask })} key={`${focus.entry ?? "all"}${focus.ask ? `:${focus.ask.kind}` : ""}`} openScreen={(screen) => go("journeys", { screen, row: true })} setCanvas={go} />
 }
 
 /** /p/<project>/…: the project's canvases. A project changes everything, so each one starts fresh (key). */
