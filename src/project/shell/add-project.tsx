@@ -192,8 +192,7 @@ export function AddProject({ onClose }: { onClose?: () => void }) {
 }
 
 /**
- * Whether onboarding uses AI, said before it runs: what it adds, what the code does without it, and that it runs
- * through Claude Code on this machine (the account it is signed in to).
+ * Whether onboarding uses AI, chosen before it runs.
  */
 function AiChoice({ available, on, set }: { available: boolean | null; on: boolean; set: (v: boolean) => void }) {
   if (available === null) return null
@@ -206,14 +205,7 @@ function AiChoice({ available, on, set }: { available: boolean | null; on: boole
   return (
     <label className="flex items-start gap-1.5 text-xs leading-snug">
       <Checkbox checked={on} onCheckedChange={(c) => set(c === true)} className="mt-0.5" />
-      <span>
-        <span className="font-medium">Use AI for sample content and user flows</span>
-        <span className="text-muted-foreground block">
-          {on
-            ? "Claude Code on this machine (your Claude account) reads the repo and writes them; each AI step is marked, and logged under AI activity."
-            : "Without AI: samples and flows between pages come from the code. You can add AI later."}
-        </span>
-      </span>
+      <span className="font-medium">Use AI for sample content and user flows</span>
     </label>
   )
 }
