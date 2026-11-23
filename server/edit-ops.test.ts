@@ -83,7 +83,7 @@ describe("adding from the library and theme, written into the code", () => {
   })
   it("a card is the theme's surface holding a heading and text", () => {
     const r = run([{ op: "insert", parent: R, index: 0, kind: "card", text: "Breakfast" }])
-    expect(r.code).toContain(`      <div className="flex flex-col gap-2 rounded-2xl glass p-4">\n        <h3 className="text-2xl font-semibold">Breakfast</h3>\n        <p className="text-sm">Text</p>\n      </div>\n      <h2`)
+    expect(r.code).toContain(`      <div className="flex flex-col gap-2 rounded-2xl glass p-4">\n        <h3 className="text-lg font-semibold">Breakfast</h3>\n        <p className="text-sm">Text</p>\n      </div>\n      <h2`)
   })
   it("deletes, duplicates and reorders the JSX that draws an element", () => {
     const removed = run([{ op: "remove", selector: `${R} > p:nth-child(2)` }])
