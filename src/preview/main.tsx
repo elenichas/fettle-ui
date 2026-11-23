@@ -525,7 +525,15 @@ function reportLayers() {
         const lib = rootOf(el) === el ? libraryAuthor(el) : null
         if (!lib) return undefined
         const str = (v: unknown) => (typeof v === "string" ? v : undefined)
-        return { name: lib.name, variant: str(lib.props.variant), size: str(lib.props.size) }
+        // the variant it draws, read from its classes against the library's (React's record of the props can be the
+        // one before a redraw); its props when the classes do not tell
+        const scanned = (project?.scan as { libraryButtons?: Array<{ name: string; props?: Record<string, Record<string, { cls?: string }>> }> } | undefined)?.libraryButtons?.find((b) => b.name === lib.name)
+        const has = new Set(el.classList)
+        const best = (o?: Record<string, { cls?: string }>) => {
+          const scored = Object.entries(o ?? {}).map(([k, v]) => [k, (v.cls ?? "").split(/\s+/).filter((c) => c && has.has(c)).length] as const).sort((a, b) => b[1] - a[1])
+          return scored[0] && scored[0][1] > 0 && (scored[1]?.[1] ?? 0) < scored[0][1] ? scored[0][0] : undefined
+        }
+        return { name: lib.name, variant: best(scanned?.props?.variant) ?? str(lib.props.variant), size: best(scanned?.props?.size) ?? str(lib.props.size) }
       },
       textOnly,
     })

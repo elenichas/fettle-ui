@@ -662,7 +662,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
       {picked.text !== undefined && (
         <Section title="Text">
           <Textarea
-            key={picked.selector + (own?.text ?? "")}
+            key={picked.selector + (own?.text ?? "") + "\0" + picked.text}
             defaultValue={picked.text}
             aria-label="Text"
             rows={2}

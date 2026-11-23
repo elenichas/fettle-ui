@@ -354,6 +354,8 @@ export type EditLibrary = {
   card: string
   /** on the theme's type scale (a named step, never a picked size) */
   heading: string
+  /** a card's title */
+  title: string
   text: string
   /** a rectangle's fill and the theme's usual radius */
   fill: string
@@ -398,7 +400,8 @@ export function editLibrary(id: string, scan: ScanLike, typeSteps?: Record<strin
   // sizes on the type scale: the steps nearest to what the app uses most for headings and for text
   const steps = typeSteps && Object.keys(typeSteps).length ? typeSteps : TYPE_STEPS
   const sizesUsed = [...(scan.typeSizes ?? [])].filter((t) => t.px).sort((a, b) => b.count - a.count)
-  const headingPx = sizesUsed.find((t) => t.px! >= 20)?.px ?? 20
+  // a heading near the app's own section titles (not its display sizes); a card's title a step above its text
+  const headingPx = sizesUsed.find((t) => t.px! >= 20 && t.px! <= 32)?.px ?? 24
   const textPx = sizesUsed.find((t) => t.px! >= 13 && t.px! <= 17)?.px ?? 14
   const library: EditLibrary["library"] = {}
   for (const b of scan.libraryButtons ?? []) library[b.name] = { base: b.base ?? "", variants: cls(b.props?.variant), sizes: cls(b.props?.size) }
@@ -407,6 +410,7 @@ export function editLibrary(id: string, scan: ScanLike, typeSteps?: Record<strin
     button: lb ? { name: lb.name, from: mod(lb.file), base: lb.base ?? "", variants, sizes, variant: prefer(["primary", "default"], variants), size: prefer(["md", "default"], sizes) } : null,
     card: `flex flex-col gap-2 ${radius} ${fill} ${pad}`,
     heading: `text-${nearestStep(headingPx, steps)} font-semibold`,
+    title: `text-${nearestStep(Math.max(textPx + 4, 18), steps)} font-semibold`,
     text: `text-${nearestStep(textPx, steps)}`,
     fill,
     radius,
@@ -445,7 +449,7 @@ export function blueprintFor(op: Extract<EditOp, { op: "insert" }>, lib: EditLib
         cls: lib.card,
         label: `Card “${title}”`,
         children: [
-          { tag: "h3", cls: lib.heading, text: title, label: `Heading “${title}”` },
+          { tag: "h3", cls: lib.title, text: title, label: `Heading “${title}”` },
           { tag: "p", cls: lib.text, text: "Text", label: "Text “Text”" },
         ],
       }
