@@ -989,7 +989,7 @@ A control a screen reader announces with no name (just “button”), from axe-c
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the controls with no name.
 - **Audit:** a row per component with the button “Name it”.
-- **Fix guide:** not listed (it lists Autofix, Ask the agent, Check by eye, Consolidate).
+- **Fix guide:** listed under Name it.
 
 **Found by:**
 
@@ -1501,7 +1501,7 @@ What no issue type covers: outside version 1's scope. Settle it, or describe the
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
-- **Fix guide:** not listed (it lists Autofix, Ask the agent, Check by eye, Consolidate).
+- **Fix guide:** not listed (it lists Autofix, Ask the agent, Name it, Check by eye, Consolidate).
 
 **Found by:**
 
@@ -1724,7 +1724,6 @@ Gaps and contradictions between the spec and the app, found by `npm run specs:ch
 
 ### Contradiction: A rule's own fixBy (src/project/model/rules) that its issue type does not offer
 
-- shadcn-lint/no-unknown-classes says hand; lint-unknown offers agent
 - shadcn-lint/require-static-classes says hand; other offers settle, agent
 - fettle/unused-css says hand; other offers settle, agent
 - fettle/render-off says hand; theme-value-near offers agent
@@ -1743,10 +1742,6 @@ Gaps and contradictions between the spec and the app, found by `npm run specs:ch
 ### Contradiction: A policy Autofix carries out that no issue type's Autofix offers (its findings go to another action)
 
 - disabled-state: named by states (agent)
-
-### Contradiction: Issue types the Fix guide does not list (their action is not one it shows)
-
-- names (name)
 
 ### Gap: Implementations no test calls (nothing checks that they still fix what the spec says)
 

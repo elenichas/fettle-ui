@@ -27,7 +27,7 @@ export const DESIGN_RULES: FindingRule[] = [
   lint("no-arbitrary-values", "Arbitrary values", "autofix"),
   lint("no-inline-styles", "Inline styles", "autofix"),
   lint("no-restyle", "Library component restyled", "ai"),
-  lint("no-unknown-classes", "Unknown classes", "hand"),
+  lint("no-unknown-classes", "Unknown classes", "ai"),
   lint("require-static-classes", "Classes built at runtime", "hand"),
   // the scan's notes on the code (scripts/scan-project.mjs, scan-page.mjs)
   fettle("hard-coded-colours", "Hard-coded colours", "autofix", THEME, "shadcn-lint/no-raw-colors"),

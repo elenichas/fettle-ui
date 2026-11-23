@@ -240,6 +240,7 @@
       "fixBy": "autofix",
       "tone": "info",
       "icon": "tag",
+      "fixGuide": true,
       "mentionedAs": [
         "Name it"
       ],
