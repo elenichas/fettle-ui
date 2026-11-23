@@ -546,7 +546,11 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
     const { resolved: inCode } = remainingIn(reviewClosed ? [] : (entry.findings ?? []), check)
     // and what the live checks found on the repo's version that the fix's render no longer has (once it was measured)
     const now = new Set((a11y?.draft?.findings ?? []).map((f) => `${f.check}\u0000${f.what}`))
-    const liveGone = a11y?.draft ? openFindings({ entry: { ...entry, findings: [] }, result: a11y?.current ? { ...a11y.current, findings: a11y.current.findings.filter((f) => !now.has(`${f.check}\u0000${f.what}`)) } : undefined, disposition }) : []
+    // (a finding counts as gone only where the fix was measured: at its width, once the fix's re-check has reached it.
+    // A first re-check at fewer widths than the original's would otherwise list as fixed what it has not looked at yet)
+    const measured = new Set(a11y?.draft?.viewports ?? (a11y?.draft?.findings ?? []).map((f) => f.viewport ?? "Frame"))
+    const reached = (f: { viewport?: string }) => !f.viewport || f.viewport === "Frame" || measured.has(f.viewport)
+    const liveGone = a11y?.draft && draftNotes !== null ? openFindings({ entry: { ...entry, findings: [] }, result: a11y?.current ? { ...a11y.current, findings: a11y.current.findings.filter((f) => reached(f) && !now.has(`${f.check}\u0000${f.what}`)) } : undefined, disposition }) : []
     const resolved = [...inCode, ...liveGone]
     const split = drawnElsewhere(openNow({ entry, fixed: true, result: a11y?.draft, reviewClosed, check, disposition }).filter((n) => !(asksButtons && n.check === "theme-button-corners")), { entry, findings: a11y?.draft?.findings, owners: routing.entries })
     const open = split.mine
