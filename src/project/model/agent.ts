@@ -7,7 +7,7 @@
  * fix. Claude Code is started with no built-in tools at all (server/agent/runtime.ts), only these.
  */
 
-export type AgentToolName = "read_spec" | "read_findings" | "read_code" | "read_library" | "autofix" | "edit" | "write_code" | "look" | "undo" | "propose" | "cannot"
+export type AgentToolName = "read_spec" | "read_state" | "read_code" | "read_layers" | "read_library" | "autofix" | "edit" | "write_code" | "look" | "undo" | "propose" | "cannot"
 
 export type AgentTool = {
   name: AgentToolName
@@ -21,12 +21,13 @@ export type AgentTool = {
 
 export const AGENT_TOOLS: AgentTool[] = [
   { name: "read_spec", label: "Read the fix spec", what: "Every kind of problem Fettle knows, and what can be done about each: by Autofix's rules, by the agent, by hand, or by eye.", changes: false },
-  { name: "read_findings", label: "Read the findings", what: "The open findings on the version shown, each with its issue type, and what Autofix's rules would change now.", changes: false },
+  { name: "read_state", label: "Read what the canvas shows", what: "What the panel shows now: which version is on the canvas, whether it differs from the repo, the open findings, what is fixed, and what is new since its last change. It waits for the canvas to re-check a change.", changes: false },
   { name: "read_code", label: "Read the code", what: "The component's code as the canvas shows it: its fix when there is one, else a copy of the repo's.", changes: false },
+  { name: "read_layers", label: "Read the layers", what: "The elements the frame draws, as the Editor's Layers list has them: what each is and the selector the edit actions use for it.", changes: false },
   { name: "read_library", label: "Read the library and theme", what: "The app's own components (their props and code) and the theme's tokens, so what it writes looks like the app.", changes: false },
   { name: "look", label: "Look at the frame", what: "A picture of the component as the canvas draws it, at a width it chooses, the fix or the original.", changes: false },
   { name: "autofix", label: "Run Autofix", what: "The rules, as the Checks tab runs them: for one kind of problem, or everything they can fix. No AI in the change itself.", changes: true },
-  { name: "edit", label: "Edit actions", what: "The Editor's own actions: change a fill, border, radius, spacing or text; add, move, duplicate or remove an element.", changes: true },
+  { name: "edit", label: "Edit actions", what: "The Editor's own actions: change a fill, border, radius, spacing or text; add, move, duplicate or remove an element; switch a library button's variant.", changes: true },
   { name: "write_code", label: "Write a new version", what: "A new version of the component's code: from a few changed lines up to a full regeneration with the library's components.", changes: true },
   { name: "undo", label: "Undo its change", what: "Takes back the agent's own last change, while it is still the version on the canvas.", changes: false },
   { name: "propose", label: "Propose options", what: "Shows you two or three ways to fix it before changing anything, for you to choose from.", changes: false },
@@ -43,8 +44,8 @@ export type AgentItem =
   | { kind: "agent"; text: string; at: string }
   /** a tool it used that changed nothing: reading, looking */
   | { kind: "tool"; tool: AgentToolName; summary: string; ok: boolean; at: string; /** a picture it looked at: GET /__canvas/agent/shot?… */ shot?: string }
-  /** a change: one version in the component's history */
-  | { kind: "change"; id: string; tool: AgentToolName; label: string; detail: string[]; version: number; at: string; undone?: boolean; /** kept, so the version can be used again */ kept?: boolean }
+  /** a change: one version in the component's history (version -1: visual edits only, kept outside the code) */
+  | { kind: "change"; id: string; tool: AgentToolName; label: string; detail: string[]; version: number; /** the version's time in the history: tells it from one that replaced it */ versionAt?: string; at: string; undone?: boolean; /** kept, so the version can be used again */ kept?: boolean }
   | { kind: "options"; id: string; intro: string; options: AgentOption[]; at: string }
   | { kind: "cannot"; asked: string; why: string; instead?: string; at: string }
   | { kind: "error"; text: string; at: string }
@@ -76,8 +77,12 @@ export type AgentContext = {
   /** "component" or "screen", and what changing it reaches */
   scope?: { kind: string; text: string }
   findings: AgentFinding[]
+  /** what the Checks tab lists as fixed: open on the repo's version, gone on the fix */
+  fixedFindings?: AgentFinding[]
   /** whether the canvas shows a fix (a draft) */
   fixed: boolean
+  /** when the canvas last checked the version shown (ms): findings are as of then */
+  checkedAt?: number
   theme?: string
   /** the preview pages the canvas draws it in (same origin), for the agent to look at, and the frame's width */
   frames?: { original?: string; fix?: string; width?: number }

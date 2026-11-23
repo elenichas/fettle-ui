@@ -42,6 +42,8 @@ export type EditOp =
   | { op: "move"; selector: string; parent: string; index: number }
   | { op: "remove"; selector: string }
   | { op: "duplicate"; selector: string }
+  /** Props of a component used here (an existing Button's variant), its other props kept. (Added 2026-11-23, approved.) */
+  | { op: "props"; selector: string; props: Record<string, string | number | boolean> }
 
 export type EditOpsRequest = {
   project: string
@@ -95,8 +97,10 @@ export function invalidOp(op: unknown): string | null {
     case "remove":
     case "duplicate":
       return str("selector") ? null : `${o.op} needs a selector.`
+    case "props":
+      return str("selector") && o.props && typeof o.props === "object" && !Array.isArray(o.props) && Object.keys(o.props).length && Object.values(o.props as object).every((v) => ["string", "number", "boolean"].includes(typeof v)) ? null : "props needs a selector and props ({ name: value }: text, a number or true/false)."
     default:
-      return `Unknown edit "${String(o.op)}": one of style, text, insert, move, remove, duplicate.`
+      return `Unknown edit "${String(o.op)}": one of style, text, insert, move, remove, duplicate, props.`
   }
 }
 
@@ -118,6 +122,9 @@ function parse(sel: string): { head: string; steps: Step[] } | null {
   return { head: parts[0], steps }
 }
 const format = (head: string, steps: Step[]) => [head, ...steps.map((s) => `${s.tag}:nth-child(${s.n})`)].join(" > ")
+
+/** A selector by position from the preview's root (what the frame makes): "#root > div:nth-child(1) > …". */
+export const isPositional = (sel: string) => sel.trim().startsWith("#root") && parse(sel.trim()) !== null
 
 /** The selector of the child at `index` (from 0) of `parent`. */
 export const childSelector = (parent: string, tag: string, index: number) => `${parent} > ${tag}:nth-child(${index + 1})`
@@ -150,6 +157,116 @@ export function shiftSelector(sel: string, parent: string, from: number, delta: 
 }
 
 /* ───────────────────────── the layers ───────────────────────── */
+
+/**
+ * An element of the layers named by a selector the way a person or the agent writes one: the layer's own selector,
+ * or a CSS selector (tags, .classes, :nth-child/:nth-of-type/:first-child/:last-child, " " and ">"), with
+ * :contains("words") or :has-text("words") for the words it holds. The first match, as querySelector does; null for
+ * none.
+ */
+export function resolveSelector(layers: EditLayers | null, sel: string): string | null {
+  if (!layers) return null
+  if (findLayer(layers, sel)) return sel
+  const parts = parseCss(sel)
+  if (!parts) return null
+  const all = allLayers(layers)
+  for (const n of all) if (matchesFrom(n, parts.length - 1, parts, layers)) return n.selector
+  return null
+}
+type Compound = { tag?: string; id?: string; classes: string[]; nth?: number; nthType?: number; first?: boolean; last?: boolean; text?: string; child: boolean }
+function parseCss(sel: string): Compound[] | null {
+  // split into compounds at spaces and ">", outside brackets and quotes
+  const tokens: Array<{ text: string; child: boolean }> = []
+  let cur = ""
+  let child = false
+  let depth = 0
+  let quote: string | null = null
+  const flush = () => {
+    if (cur) tokens.push({ text: cur, child }), (cur = ""), (child = false)
+  }
+  for (const ch of sel.trim()) {
+    if (quote) {
+      cur += ch
+      if (ch === quote) quote = null
+    } else if (ch === '"' || ch === "'") (quote = ch), (cur += ch)
+    else if (ch === "(" || ch === "[") depth++, (cur += ch)
+    else if (ch === ")" || ch === "]") depth--, (cur += ch)
+    else if (depth === 0 && ch === ">") flush(), (child = true)
+    else if (depth === 0 && /\s/.test(ch)) flush()
+    else cur += ch
+  }
+  flush()
+  const out: Compound[] = []
+  for (const t of tokens) {
+    const c: Compound = { classes: [], child: t.child }
+    let rest = t.text
+    const tag = /^[a-z*][\w-]*/i.exec(rest)
+    if (tag) (c.tag = tag[0].toLowerCase()), (rest = rest.slice(tag[0].length))
+    while (rest) {
+      let x: RegExpExecArray | null
+      if ((x = /^#([\w-]+)/.exec(rest))) c.id = x[1]
+      else if ((x = /^\.((?:\\.|[\w-])+)/.exec(rest))) c.classes.push(x[1].replace(/\\(.)/g, "$1"))
+      else if ((x = /^:nth-child\((\d+)\)/.exec(rest))) c.nth = Number(x[1])
+      else if ((x = /^:nth-of-type\((\d+)\)/.exec(rest))) c.nthType = Number(x[1])
+      else if ((x = /^:first-child/.exec(rest))) c.first = true
+      else if ((x = /^:last-child/.exec(rest))) c.last = true
+      else if ((x = /^:(?:contains|has-text|text)\((["']?)(.*?)\1\)/.exec(rest))) c.text = x[2]
+      else return null
+      rest = rest.slice(x[0].length)
+    }
+    out.push(c)
+  }
+  return out.length ? out : null
+}
+/** What is known of an element at a selector: its tag and position, and (inside the layers) its classes, words and siblings. */
+function infoAt(layers: EditLayers, sel: string) {
+  const f = findLayer(layers, sel)
+  const tag = /([a-z*][\w-]*):nth-child\(\d+\)$/i.exec(sel)?.[1]?.toLowerCase() ?? (sel === "#root" ? "div" : "")
+  const sibs = f ? (f.parent?.children ?? null) : null
+  return { node: f?.node, tag: f?.node.tag ?? tag, n: indexOf(sel) + 1, sibs, isRoot: sel === "#root" }
+}
+function compoundMatches(sel: string, c: Compound, layers: EditLayers): boolean {
+  const i = infoAt(layers, sel)
+  if (c.id) return c.id === "root" && i.isRoot
+  if (i.isRoot) return false
+  if (c.tag && c.tag !== "*" && c.tag !== i.tag) return false
+  if (c.classes.length && !(i.node && c.classes.every((k) => i.node!.cls.split(/\s+/).includes(k)))) return false
+  if (c.nth !== undefined && c.nth !== i.n) return false
+  if (c.first && i.n !== 1) return false
+  if (c.last && !(i.sibs && i.sibs[i.sibs.length - 1]?.selector === sel)) return false
+  if (c.nthType !== undefined) {
+    if (!i.sibs) return false
+    if (i.sibs.filter((s) => s.tag === i.tag).findIndex((s) => s.selector === sel) + 1 !== c.nthType) return false
+  }
+  if (c.text !== undefined && !((i.node?.text ?? "").replace(/\s+/g, " ").trim().toLowerCase().includes(c.text.toLowerCase()))) return false
+  return true
+}
+function matchesFrom(n: LayerNode, k: number, parts: Compound[], layers: EditLayers): boolean {
+  const walk = (sel: string, k: number): boolean => {
+    if (!compoundMatches(sel, parts[k], layers)) return false
+    if (k === 0) return true
+    const up = (s: string) => parentOf(s)
+    if (parts[k].child) {
+      const p = up(sel)
+      return !!p && walk(p, k - 1)
+    }
+    for (let p = up(sel); p; p = up(p)) if (walk(p, k - 1)) return true
+    return false
+  }
+  return walk(n.selector, k)
+}
+
+/** The component's layers in a few lines, for a reply that says what can be addressed. */
+export function outline(layers: EditLayers | null, max = 30): string {
+  const lines: string[] = []
+  const walk = (n: LayerNode, d: number) => {
+    if (lines.length >= max) return
+    lines.push(`${"  ".repeat(d)}${n.selector}  (${n.instance?.name ?? n.name}${n.text ? ` “${n.text.slice(0, 30)}”` : ""}${n.added ? ", added" : ""}${n.hidden ? ", hidden" : ""})`)
+    n.children.forEach((c) => walk(c, d + 1))
+  }
+  layers?.roots.forEach((r) => walk(r, 0))
+  return lines.join("\n")
+}
 
 /**
  * The component's elements as the edit layer draws them, outermost first: what the Layers list shows and what the
@@ -199,7 +316,7 @@ function withChildren(layers: EditLayers, parent: string, fn: (kids: LayerNode[]
   const walk = (n: LayerNode): LayerNode => (n.selector === parent ? reindex({ ...n, children: fn(n.children) }) : within(parent, n.selector) ? { ...n, children: n.children.map(walk) } : n)
   return { roots: layers.roots.map(walk) }
 }
-const setNode = (layers: EditLayers, sel: string, fn: (n: LayerNode) => LayerNode): EditLayers => {
+export const setNode = (layers: EditLayers, sel: string, fn: (n: LayerNode) => LayerNode): EditLayers => {
   const walk = (n: LayerNode): LayerNode => (n.selector === sel ? fn(n) : within(sel, n.selector) ? { ...n, children: n.children.map(walk) } : n)
   return { roots: layers.roots.map(walk) }
 }
@@ -235,13 +352,21 @@ export type EditLibrary = {
   button: { name: string; from: string; base: string; variants: Record<string, string>; sizes: Record<string, string>; variant?: string; size?: string } | null
   /** a card's classes: the theme's most used surface (fill, radius, padding) */
   card: string
+  /** on the theme's type scale (a named step, never a picked size) */
   heading: string
+  /** a card's title */
+  title: string
   text: string
   /** a rectangle's fill and the theme's usual radius */
   fill: string
   radius: string
   /** the project's own components that can be added by name (exported ones) */
   components: Array<{ name: string; from: string }>
+  /**
+   * The library's components, with the classes each variant and size gives (Button: primary → "bg-ink text-white
+   * hover:…"): an instance is changed by its variant, never restyled with classes of its own.
+   */
+  library: Record<string, { base: string; variants: Record<string, string>; sizes: Record<string, string> }>
 }
 
 type ScanLike = {
@@ -251,29 +376,46 @@ type ScanLike = {
   components?: Array<{ name: string; file: string; exported?: boolean; library?: boolean }>
 }
 
-/** The library and theme of a project, from its scan: what "Add primary button", "Add card"… are made of. */
-export function editLibrary(id: string, scan: ScanLike): EditLibrary {
+/** Tailwind's own type scale, when the project's config has none. */
+const TYPE_STEPS: Record<string, number> = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, "2xl": 24, "3xl": 30, "4xl": 36 }
+/** The named step of the scale nearest to a size (26 → 2xl on Tailwind's). */
+function nearestStep(px: number, steps: Record<string, number>): string {
+  return Object.entries(steps).sort((a, b) => Math.abs(a[1] - px) - Math.abs(b[1] - px) || a[1] - b[1])[0][0]
+}
+
+/** The library and theme of a project, from its scan and type scale: what "Add primary button", "Add card"… are made of. */
+export function editLibrary(id: string, scan: ScanLike, typeSteps?: Record<string, number>): EditLibrary {
   const mod = (file: string) => `@repo/${id}/${file.replace(/\.(t|j)sx?$/, "")}`
   const lb = scan.libraryButtons?.find((b) => b.name === "Button") ?? scan.libraryButtons?.find((b) => b.props?.variant) ?? null
   const cls = (o?: Record<string, { cls?: string }>) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, v.cls ?? ""]))
   const variants = cls(lb?.props?.variant)
   const sizes = cls(lb?.props?.size)
   const prefer = (names: string[], o: Record<string, string>) => names.find((n) => n in o) ?? Object.keys(o)[0]
-  const surface = [...(scan.surfaces ?? [])].filter((s) => s.radius && s.radius !== "—" && s.fill).sort((a, b) => b.count - a.count)[0]
+  // the most used surface whose classes are the theme's own (no picked values in brackets)
+  const own = (x: string) => !x.includes("[")
+  const surface = [...(scan.surfaces ?? [])].filter((s) => s.radius && s.radius !== "—" && s.fill && own(s.radius) && own(s.fill) && own(s.pad)).sort((a, b) => b.count - a.count)[0]
   const pad = surface && surface.pad !== "no padding" ? surface.pad : "p-4"
   const radius = surface?.radius ?? "rounded-xl"
   const fill = surface?.fill ?? "bg-muted"
+  // sizes on the type scale: the steps nearest to what the app uses most for headings and for text
+  const steps = typeSteps && Object.keys(typeSteps).length ? typeSteps : TYPE_STEPS
   const sizesUsed = [...(scan.typeSizes ?? [])].filter((t) => t.px).sort((a, b) => b.count - a.count)
-  const heading = sizesUsed.find((t) => t.px! >= 20)?.value ?? "text-xl"
-  const text = sizesUsed.find((t) => t.px! >= 13 && t.px! <= 17)?.value ?? "text-sm"
+  // a heading near the app's own section titles (not its display sizes); a card's title a step above its text
+  const headingPx = sizesUsed.find((t) => t.px! >= 20 && t.px! <= 32)?.px ?? 24
+  const textPx = sizesUsed.find((t) => t.px! >= 13 && t.px! <= 17)?.px ?? 14
+  const library: EditLibrary["library"] = {}
+  for (const b of scan.libraryButtons ?? []) library[b.name] = { base: b.base ?? "", variants: cls(b.props?.variant), sizes: cls(b.props?.size) }
+  for (const c of scan.components ?? []) if (c.library && !library[c.name]) library[c.name] = { base: "", variants: {}, sizes: {} }
   return {
     button: lb ? { name: lb.name, from: mod(lb.file), base: lb.base ?? "", variants, sizes, variant: prefer(["primary", "default"], variants), size: prefer(["md", "default"], sizes) } : null,
     card: `flex flex-col gap-2 ${radius} ${fill} ${pad}`,
-    heading: `${heading} font-semibold`,
-    text,
+    heading: `text-${nearestStep(headingPx, steps)} font-semibold`,
+    title: `text-${nearestStep(Math.max(textPx + 4, 18), steps)} font-semibold`,
+    text: `text-${nearestStep(textPx, steps)}`,
     fill,
     radius,
     components: (scan.components ?? []).filter((c) => c.exported !== false && /^[A-Z]/.test(c.name)).map((c) => ({ name: c.name, from: mod(c.file) })),
+    library,
   }
 }
 
@@ -307,7 +449,7 @@ export function blueprintFor(op: Extract<EditOp, { op: "insert" }>, lib: EditLib
         cls: lib.card,
         label: `Card “${title}”`,
         children: [
-          { tag: "h3", cls: lib.heading, text: title, label: `Heading “${title}”` },
+          { tag: "h3", cls: lib.title, text: title, label: `Heading “${title}”` },
           { tag: "p", cls: lib.text, text: "Text", label: "Text “Text”" },
         ],
       }
@@ -452,7 +594,7 @@ export function applyVisual(v: Visual, op: EditOp, lib: EditLibrary): Visual | {
       if ("why" in b) return b
       if (b.tag === "*") return { why: `${b.label} can only be added in the code, and the code of this component cannot take it here.` }
       const index = op.index ?? childCount(v, op.parent) ?? 0
-      const add: AddedElement = { kind: op.kind, html: toHtml(b), jsx: toJsx(b) }
+      const add: AddedElement = { kind: op.kind, html: toHtml(b), jsx: toJsx(b), ...(op.variant ? { variant: op.variant } : {}), ...(op.text !== undefined ? { text: op.text } : {}), ...(op.props ? { props: op.props } : {}) }
       return addAt(v, op.parent, index, b.tag, b.label, add, op.styles, undefined, layerOf(b, "", true))
     }
     case "remove": {
@@ -479,6 +621,19 @@ export function applyVisual(v: Visual, op: EditOp, lib: EditLibrary): Visual | {
       if (own?.add) return addAt(v, parent, indexOf(sel) + 1, tagOf(v, sel), own.label, own.add, styles, own.text, node && { ...node, added: true })
       const from = toBase(sel, v.edits)!
       return addAt(v, parent, indexOf(sel) + 1, tagOf(v, sel), `${labelOf(v, sel)} (copy)`, { kind: "copy", from }, styles, own?.text, node && { ...node, added: true, hidden: false })
+    }
+    case "props": {
+      // an element added in the edit layer is made again with its new props; one the code draws has its props there
+      const own = v.edits.find((e) => e.selector === op.selector)
+      if (!own?.add || own.add.from) return { why: "Props are set in the component's code, and the rules cannot find the JSX that draws this element there." }
+      const { variant, ...rest } = op.props
+      const props = { ...own.add.props, ...rest }
+      const again = blueprintFor({ op: "insert", parent: "", kind: own.add.kind as InsertKind, variant: typeof variant === "string" ? variant : own.add.variant, text: own.text ?? own.add.text, props }, lib)
+      if ("why" in again) return again
+      const add: AddedElement = { ...own.add, html: toHtml(again), jsx: toJsx(again), ...(typeof variant === "string" ? { variant } : {}), props }
+      const edits = v.edits.map((e) => (e === own ? { ...e, add, label: again.label } : e))
+      const layers = v.layers && findLayer(v.layers, op.selector) ? setNode(v.layers, op.selector, (n) => ({ ...n, cls: again.cls, instance: again.jsx ? { name: again.jsx.name, variant: again.jsx.props.variant as string | undefined } : n.instance })) : v.layers
+      return { edits, layers }
     }
     case "move": {
       const sel = op.selector

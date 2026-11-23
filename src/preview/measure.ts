@@ -27,6 +27,34 @@ export type ToolsHost = {
   onEdit: (el: Element, styles: Record<string, string | null>) => void
   /** New words typed in place; `before` is what it said (its label keeps the original). */
   onText: (el: Element, text: string, before: string) => void
+  /**
+   * An element dragged within an auto layout (a flex or grid parent): reordered, as a design tool does, to `index`
+   * among its parent's other children. Without it, a drag moves it freely (a translate).
+   */
+  onReorder?: (el: Element, index: number) => void
+}
+
+/** The parent lays its children out in a row or a column (auto layout): a drag there reorders. */
+function flowOf(el: Element): "row" | "column" | null {
+  const p = el.parentElement
+  if (!p || /^(absolute|fixed)$/.test(getComputedStyle(el).position)) return null
+  const cs = getComputedStyle(p)
+  if (/flex/.test(cs.display)) return cs.flexDirection.startsWith("row") ? "row" : "column"
+  if (/grid/.test(cs.display)) return cs.gridAutoFlow.startsWith("column") ? "column" : "row"
+  return null
+}
+/** Where a drop at (x, y) lands among `el`'s siblings (the others, in order): its index, and a line to show it. */
+function dropIn(el: Element, x: number, y: number, flow: "row" | "column"): { index: number; line: { x: number; y: number; w: number; h: number } } {
+  const others = [...el.parentElement!.children].filter((c) => c !== el)
+  const shown = others.map((c, i) => ({ i, r: c.getBoundingClientRect() })).filter((o) => o.r.width || o.r.height)
+  const pos = flow === "row" ? x : y
+  const after = shown.find((o) => pos < (flow === "row" ? o.r.left + o.r.width / 2 : o.r.top + o.r.height / 2))
+  const index = after ? after.i : others.length
+  const pr = el.parentElement!.getBoundingClientRect()
+  const ref = after?.r ?? shown[shown.length - 1]?.r
+  const at = after ? (flow === "row" ? after.r.left : after.r.top) - 2 : ref ? (flow === "row" ? ref.right : ref.bottom) + 1 : flow === "row" ? pr.left : pr.top
+  const line = flow === "row" ? { x: at, y: ref?.top ?? pr.top, w: 3, h: ref?.height ?? pr.height } : { x: ref?.left ?? pr.left, y: at, w: ref?.width ?? pr.width, h: 3 }
+  return { index, line }
 }
 
 const C = {
@@ -309,6 +337,10 @@ export function createTools(host: ToolsHost) {
   }
   const redraw = () => tool !== "off" && !frame && (frame = requestAnimationFrame(draw))
 
+  /** Where a drag in an auto layout will put it. */
+  const dropLine = document.createElement("div")
+  dropLine.id = "canvas-drop-line"
+  dropLine.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;background:${C.sel};border-radius:2px`
   function setLive(el: Element, css: string) {
     live.textContent = `${host.selectorOf(el)}{${css}}`
   }
@@ -364,7 +396,14 @@ export function createTools(host: ToolsHost) {
     else if (drag.kind === "edit-move") {
       if (!drag.moved && Math.hypot(dx, dy) < 4) return
       drag.moved = true
-      setLive(drag.el, `translate:${Math.round(drag.start.x + dx)}px ${Math.round(drag.start.y + dy)}px !important`)
+      setLive(drag.el, `translate:${Math.round(drag.start.x + dx)}px ${Math.round(drag.start.y + dy)}px !important;opacity:.6 !important`)
+      // in an auto layout it reorders: a line shows where it will go
+      const flow = host.onReorder ? flowOf(drag.el) : null
+      if (flow) {
+        const l = dropIn(drag.el, e.clientX, e.clientY, flow).line
+        Object.assign(dropLine.style, { left: `${l.x}px`, top: `${l.y}px`, width: `${l.w}px`, height: `${l.h}px` })
+        if (!dropLine.isConnected) document.body.append(dropLine)
+      }
     } else if (drag.kind === "edit-size") {
       drag.last = resize(drag.start, drag.corner, dx, dy, e.shiftKey)
       setLive(drag.el, `width:${drag.last.w}px !important;height:${drag.last.h}px !important;box-sizing:border-box !important`)
@@ -416,7 +455,12 @@ export function createTools(host: ToolsHost) {
       if (tool === "edit") select(el ?? d.target, e.shiftKey)
       else pinned = el && el !== pinned ? el : null
     } else if (d.kind === "edit-move") {
-      if (d.moved) host.onEdit(d.el, { translate: `${Math.round(d.start.x + e.clientX - d.x)}px ${Math.round(d.start.y + e.clientY - d.y)}px` })
+      dropLine.remove()
+      const flow = d.moved && host.onReorder ? flowOf(d.el) : null
+      if (flow) {
+        live.textContent = ""
+        host.onReorder!(d.el, dropIn(d.el, e.clientX, e.clientY, flow).index)
+      } else if (d.moved) host.onEdit(d.el, { translate: `${Math.round(d.start.x + e.clientX - d.x)}px ${Math.round(d.start.y + e.clientY - d.y)}px` })
       else select(d.target, e.shiftKey)
     } else if (d.kind === "edit-size" && d.last) host.onEdit(d.el, { width: `${d.last.w}px`, height: `${d.last.h}px`, "box-sizing": "border-box" })
     else if (d.kind === "click") select(d.target)

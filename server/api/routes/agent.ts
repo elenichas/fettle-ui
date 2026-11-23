@@ -10,6 +10,7 @@ import { root } from "../../paths.ts"
 import { isWorking, startTurn, stopTurn } from "../../agent/runtime.ts"
 import { readConversation, resetConversation, saveConversation, shotFile, type Conversation } from "../../agent/store.ts"
 import { currentCode, readSpec, restoreChange, undoChange } from "../../agent/tools.ts"
+import { syncChanges, versionsNow } from "../../agent/versions.ts"
 import type { ApiContext, Routes } from "../context.ts"
 import { live, readBody } from "../http.ts"
 
@@ -55,7 +56,11 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
     return [
       { label: `The ${ctx.scope?.kind ?? "component"}`, detail: `${ctx.title}${ctx.where ? `, ${ctx.where}` : ""}${ctx.scope ? `. ${ctx.scope.text}` : ""}`, ok: true },
       { label: "Its code", detail: code.code ? `${code.fixed ? "The fix on the canvas" : "A copy of the repo's"}, ${code.code.split("\n").length} lines` : (code.why ?? "None it can change"), ok: !!code.code },
-      { label: "Its open findings", detail: `${ctx.findings.length} on the ${ctx.fixed ? "fix" : "original"}${types.size ? `, of ${types.size} issue type${types.size === 1 ? "" : "s"}` : ""}; re-sent as the canvas re-checks`, ok: true },
+      (() => {
+        const v = versionsNow(c.project, c.entry)
+        return { label: "What is on the canvas", detail: `${ctx.fixed && v.index > 0 ? `A fix: version ${v.index + 1} of ${v.versions.length} (“${v.versions[v.index]?.label}”)` : "The repo's code, no fix"}${v.visual.length ? `, ${v.visual.length} visual edit${v.visual.length === 1 ? "" : "s"}` : ""}; read again before it says what is on the canvas`, ok: true }
+      })(),
+      { label: "Its findings", detail: `${ctx.findings.length} open on the ${ctx.fixed ? "fix" : "original"}${types.size ? `, of ${types.size} issue type${types.size === 1 ? "" : "s"}` : ""}${ctx.fixedFindings?.length ? `, ${ctx.fixedFindings.length} fixed` : ""}; re-sent each time the canvas re-checks, so it sees what its changes and yours create`, ok: true },
       { label: "The theme and library", detail: `${ctx.theme ? `${ctx.theme}: ` : ""}${tokens} tokens, ${library} library components`, ok: tokens + library > 0 },
       { label: "The fix policies", detail: policies ? `This project's ${policies} choice${policies === 1 ? "" : "s"}, the defaults for the rest` : "The defaults (none chosen in Fix policies yet)", ok: true },
       { label: "The fix spec", detail: from === "built-in" ? "Not in this build yet: the app's built-in list of issue types instead" : "Every kind of problem and what can be done about it", ok: from !== "built-in" },
@@ -65,6 +70,8 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
 
   async function view(server: ViteDevServer, project: string, entry: string): Promise<AgentView> {
     const c = readConversation(project, entry)
+    // its change cards follow the history, whoever moved it (the header's Undo and Redo, Autofix, the Edit tab)
+    if (!isWorking(project, entry) && syncChanges(c)) saveConversation(c)
     const p = projects.find((x) => x.id === project)!
     const has = (r: string) => r in routes()
     return {
@@ -113,7 +120,7 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
       return send(202, await view(server, t.p.id, t.entry))
     },
     "/agent/context": async ({ req, server, send }) => {
-      // the canvas re-checked: the agent's read_findings sees it, even during a turn
+      // the canvas re-checked: the agent's read_state sees it, even during a turn
       if (req.method !== "POST") return
       const body = (await readBody(req)) as unknown as Record<string, unknown>
       const t = target(body)

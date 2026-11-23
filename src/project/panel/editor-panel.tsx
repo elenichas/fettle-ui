@@ -9,7 +9,7 @@
  * Edits are visual only. They never change the repo's code from here: they are kept with the project and go out with
  * the decisions (the export and the agent brief), for a developer or an agent to make.
  */
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   AlignCenter,
   AlignCenterVertical,
@@ -302,24 +302,31 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
 export function EditorTab(p: Props) {
   const { project, manual, picked, layers } = p
   const sw = useSwatches(project)
-  const lib = useMemo(() => editLibrary(project.manifest.id, project.scan as never), [project])
+  const lib = useMemo(() => editLibrary(project.manifest.id, project.scan as never, (project.config as { autofix?: { typeSteps?: Record<string, number> } }).autofix?.typeSteps), [project])
   // undo and redo: each change is a step back, the code's version included (editor-structure.tsx)
   const h = useEditorHistory(project, p.entry, manual, p.setManual, p.onDraftsChanged)
-  const commit = h.commit
+  const commit = (next: ManualEdit[], _run?: string) => h.commit(next)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null)
   useEffect(() => setNote(null), [p.entry.id])
   // after a change the frame draws again: select what was made once it is there
+  // (asked again only while the frame has not got there: once it reports anything else that is not the component's
+  // outside, which a redrawn frame selects first, the person has chosen, and their choice, several layers included, stays)
   const [want, setWant] = useState<string | null>(null)
+  const roots = new Set(layers?.roots.map((r) => r.selector) ?? [])
   useEffect(() => {
     if (!want) return
     if (picked?.selector === want) return setWant(null)
+    if (picked && !roots.has(picked.selector) && picked.selector !== want && wantAsked.current) return setWant(null)
     let n = 0
     p.pick(want)
+    wantAsked.current = true
     const t = setInterval(() => (++n > 12 ? setWant(null) : p.pick(want)), 450)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [want, picked?.selector])
+  const wantAsked = useRef(false)
+  useEffect(() => void (wantAsked.current = false), [want])
 
   // several selected (Shift-click on the canvas or in the layers): a change goes to every one of them, as one step
   const targets = picked ? [{ selector: picked.selector, label: picked.label }, ...(picked.also ?? [])] : []
@@ -327,12 +334,14 @@ export function EditorTab(p: Props) {
     picked && commit(targets.reduce((m, t) => applyEdit(m, { selector: t.selector, label: t.label, styles }), manual), `${targets.map((t) => t.selector).join("+")}|${Object.keys(styles).join(",")}`)
   const setText = (text: string | null) => picked && commit(applyEdit(manual, { selector: picked.selector, label: picked.label, text }))
   const own = picked ? manual.find((m) => m.selector === picked.selector) : undefined
+  // a library component used here (its outside selected): its variant is chosen, as in a design tool's instance panel
+  const pickedNode = picked ? findLayer(layers, picked.selector)?.node : undefined
+  const instance = pickedNode?.instance && lib.library[pickedNode.instance.name] ? { name: pickedNode.instance.name, variant: pickedNode.instance.variant, variants: lib.library[pickedNode.instance.name].variants } : null
 
   /** Structure: the edit actions the design agent has too, written into the code where a rule can (POST /__canvas/edit-ops). */
   const run = async (ops: EditOp[], select?: (r: EditOpsResult) => string | null) => {
     setBusy(true)
     setNote(null)
-    h.record()
     // a change still being saved lands first
     await new Promise((r) => setTimeout(r, 300))
     try {
@@ -386,6 +395,15 @@ export function EditorTab(p: Props) {
     const s = picked && neighbour(layers, picked.selector, to)
     if (s) p.pick(s)
   }
+  // dragged within an auto layout on the canvas: moved there, in the code where the rules can
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ entry: string; selector: string; parent: string; index: number }>).detail
+      if (d.entry === p.entry.id) move(d.selector, d.parent, d.index)
+    }
+    addEventListener("fettle:reorder", on)
+    return () => removeEventListener("fettle:reorder", on)
+  })
   useEditorKeys(p.entry.id, (k) => {
     const key = k.key.toLowerCase()
     if (k.meta && key === "z") return void (k.shift ? h.redo() : h.undo()), true
@@ -408,7 +426,7 @@ export function EditorTab(p: Props) {
   return (
     <div className="text-xs">
       <EditorToolbar lib={lib} onAdd={add} onDuplicate={duplicate} onDelete={remove} undo={h.undo} redo={h.redo} canUndo={h.canUndo} canRedo={h.canRedo} canAdd={!!insertTarget(picked, layers)} canChange={canChange} busy={busy} />
-      <Checked a11y={p.a11y} openChecks={p.openChecks} edited={manual.length > 0 || p.hasCode} />
+      <Checked a11y={p.a11y} openChecks={p.openChecks} edited={manual.length > 0 || p.hasCode} entry={p.entry.id} pick={p.pick} />
       {(busy || note) && (
         <p className={cn("flex items-start gap-1.5 border-b px-3 py-1.5 text-2xs leading-snug", note && !note.ok ? "bg-warning/10" : "bg-success/5")} role="status">
           {busy ? <LoaderCircle className="mt-px size-3 shrink-0 animate-spin" /> : null}
@@ -428,6 +446,23 @@ export function EditorTab(p: Props) {
       <Section title="Layers">
         <LayersList layers={layers} picked={picked} pick={p.pick} onMove={move} />
       </Section>
+      {picked && instance && Object.keys(instance.variants).length > 0 && (
+        <Section title={`${instance.name} · from the library`}>
+          <Select value={instance.variant ?? ""} onValueChange={(v) => v && v !== instance.variant && void run([{ op: "props", selector: picked.selector, props: { variant: v } }], () => picked.selector)}>
+            <SelectTrigger size="compact" variant="field" aria-label={`${instance.name} variant`} className="w-full text-xs" disabled={busy}>
+              <SelectValue placeholder="Its default variant" />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.keys(instance.variants).map((v) => (
+                <SelectItem key={v} value={v} className="text-xs">
+                  {v}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-muted-foreground text-2xs leading-snug">The variant is the library&apos;s own look, hover included; its other props stay as they are.</p>
+        </Section>
+      )}
       {!picked ? (
         <p className="text-muted-foreground flex items-center gap-2 p-4 text-xs">
           <LoaderCircle className="size-3.5 animate-spin" /> Selecting the component…
@@ -440,22 +475,59 @@ export function EditorTab(p: Props) {
   )
 }
 
-/** The edit layer is checked like any version, as it changes: what fails now, against the original. */
-function Checked({ a11y, openChecks, edited }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean }) {
+/** A failing check, once: "<check> on <what>". */
+const failKey = (f: { check: string; what: string }) => `${f.check} on ${f.what}`
+/** Mark an element of the edit layer (pointing at a finding), or none. */
+const mark = (entry: string, selector: string | null) => dispatchEvent(new CustomEvent("fettle:mark", { detail: { entry, selector } }))
+
+/**
+ * The edit layer is checked like any version, as it changes: what fails now against the original, and by name what
+ * the edits made worse (which check, on which element). Pointing at one marks the element on the canvas; pressing it
+ * selects it.
+ */
+function Checked({ a11y, openChecks, edited, entry, pick }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean; entry: string; pick: (s: string) => void }) {
   const now = edited ? a11y?.draft : a11y?.current
   if (!now) return null
   const before = a11y?.current
-  const delta = edited && before ? now.issues - before.issues : 0
+  const was = new Set((edited ? before?.findings ?? [] : []).filter((f) => f.level === "fail").map(failKey))
+  const worse = edited && before ? [...new Map(now.findings.filter((f) => f.level === "fail" && !was.has(failKey(f))).map((f) => [failKey(f), f])).values()] : []
+  const fixed = edited && before ? new Set(before.findings.filter((f) => f.level === "fail").map(failKey)).size - new Set(now.findings.filter((f) => f.level === "fail" && was.has(failKey(f))).map(failKey)).size : 0
   return (
-    <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 border-b px-3 py-1 text-left text-2xs" title="Open the Checks tab">
-      <span className={cn("size-1.5 shrink-0 rounded-full", now.issues ? "bg-danger" : "bg-success")} />
-      <span className="min-w-0 flex-1 truncate">
-        Checked as it changes: <b className="font-semibold tabular-nums">{now.issues ? `${now.issues} failing` : "nothing failing"}</b>
-        {now.warnings ? <span className="text-muted-foreground tabular-nums">, {now.warnings} to look at</span> : null}
-        {delta !== 0 && <span className={cn("font-medium tabular-nums", delta < 0 ? "text-success" : "text-danger")}> ({delta < 0 ? `${-delta} fewer` : `${delta} more`} than the original)</span>}
-      </span>
-      <ChevronRight className="text-muted-foreground size-3 shrink-0" />
-    </button>
+    <div className={cn("border-b", worse.length && "bg-danger/5")}>
+      <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 px-3 py-1 text-left text-2xs" title="Open the Checks tab">
+        <span className={cn("size-1.5 shrink-0 rounded-full", now.issues ? "bg-danger" : "bg-success")} />
+        <span className="min-w-0 flex-1 truncate">
+          Checked as it changes: <b className="font-semibold tabular-nums">{now.issues ? `${now.issues} failing` : "nothing failing"}</b>
+          {now.warnings ? <span className="text-muted-foreground tabular-nums">, {now.warnings} to look at</span> : null}
+          {worse.length > 0 && <span className="text-danger font-medium tabular-nums">, {worse.length} new from these edits</span>}
+          {fixed > 0 && <span className="text-success font-medium tabular-nums">, {fixed} fixed</span>}
+        </span>
+        <ChevronRight className="text-muted-foreground size-3 shrink-0" />
+      </button>
+      {worse.length > 0 && (
+        <ul className="space-y-px px-2 pb-1.5" aria-label="What these edits made worse">
+          {worse.slice(0, 6).map((f) => (
+            <li key={failKey(f)}>
+              <button
+                onPointerEnter={() => f.target && mark(entry, f.target)}
+                onPointerLeave={() => mark(entry, null)}
+                onFocus={() => f.target && mark(entry, f.target)}
+                onBlur={() => mark(entry, null)}
+                onClick={() => f.target && pick(f.target)}
+                className="hover:bg-danger/10 flex w-full items-start gap-1.5 rounded-xs px-1 py-0.5 text-left text-2xs leading-snug"
+                title={f.target ? "Point to see it on the canvas; press to select it" : undefined}
+              >
+                <span className="text-danger mt-px font-semibold">✕</span>
+                <span className="min-w-0 flex-1">
+                  <b className="font-semibold">{f.check}</b> on {f.what}
+                  {f.value && <span className="text-muted-foreground"> · {f.value}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -590,7 +662,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
       {picked.text !== undefined && (
         <Section title="Text">
           <Textarea
-            key={picked.selector + (own?.text ?? "")}
+            key={picked.selector + (own?.text ?? "") + "\0" + picked.text}
             defaultValue={picked.text}
             aria-label="Text"
             rows={2}

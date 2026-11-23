@@ -338,6 +338,32 @@ export function classesAt(code: string, layers: EditLayers, sel: string, set: Cl
   return code.slice(0, m.first.start) + lit[0] + withClasses(String((m.first as Node & { value: string }).value), set, themeTokens) + lit[0] + code.slice(m.first.end)
 }
 
+/** The JSX element that draws `sel`, when it is a component used here (an instance): its name. */
+export function instanceAt(code: string, layers: EditLayers, sel: string, component: string): string | null {
+  const r = locate(code, layers, sel, component)
+  return "why" in r || r.el.intrinsic ? null : r.el.name
+}
+
+const attrValue = (v: string | number | boolean) => (v === true ? "" : typeof v === "string" && !/["\n{}]/.test(v) ? `="${v}"` : `={${JSON.stringify(v)}}`)
+/** Props set on the JSX element that draws `sel` (each replaced where it is written, else added), the others kept. */
+export function propsAt(code: string, layers: EditLayers, sel: string, props: Record<string, string | number | boolean>, component: string): string | { why: string } {
+  const r = locate(code, layers, sel, component)
+  if ("why" in r) return r
+  const el = r.el
+  if (el.intrinsic) return { why: `It is a plain <${el.name}>, not a component: it has no props to choose (use style or text).` }
+  // the later attributes first, so the earlier offsets still hold
+  const edits: Array<{ from: number; to: number; text: string }> = []
+  for (const [k, v] of Object.entries(props)) {
+    if (!/^[A-Za-z_][\w-]*$/.test(k)) return { why: `"${k}" is not a prop name.` }
+    const a = el.attrs.find((x) => x.name === k)
+    if (a) edits.push({ from: a.start, to: a.end, text: v === false ? `${k}={false}` : `${k}${attrValue(v)}` })
+    else edits.push({ from: el.attrsEnd, to: el.attrsEnd, text: ` ${v === false ? `${k}={false}` : `${k}${attrValue(v)}`}` })
+  }
+  let out = code
+  for (const e of edits.sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.text + out.slice(e.to)
+  return out
+}
+
 const quoteText = (s: string) => s.replace(/[<>{}]/g, (c) => `{"${c}"}`)
 
 /** The words of the element at `sel`, when the code writes them as plain words. */

@@ -19,6 +19,7 @@ import { afterFix, beforeFix } from "../../history.ts"
 import { isPage } from "../../page-draft.ts"
 import { root, stateDir } from "../../paths.ts"
 import type { LoadedProject } from "../../projects.ts"
+import type { ViteDevServer } from "vite"
 import type { ApiContext, Routes } from "../context.ts"
 import { live, readBody } from "../http.ts"
 
@@ -53,12 +54,15 @@ const mtime = (f: string) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0)
  * The layers, once they describe the draft as it is now: after a change to the code the frame redraws and reports
  * again, so a request right after one waits a moment for that (or goes on without them: its edits stay visual).
  */
-export async function freshLayers(project: string, entry: string, wait = 3000): Promise<Stored | null> {
+export async function freshLayers(project: string, entry: string, wait = 3000, ask?: () => void): Promise<Stored | null> {
   const draft = draftPath(project, entry)
+  let asked = false
   for (const until = Date.now() + wait; ; ) {
     const s = readLayers(project, entry)
     if (s && s.at >= mtime(draft) - 50) return s
     if (Date.now() > until) return null
+    // the frame may have nothing new to say (the code changed, what it draws did not): ask it to say it again
+    if (!asked && ask) (ask(), (asked = true))
     await new Promise((r) => setTimeout(r, 150))
   }
 }
@@ -99,9 +103,21 @@ export function editOpsRoutes({ projects }: ApiContext): Routes {
       if (!p || !/^[\w-]+$/.test(entry)) return send(400, { error: "unknown project or entry" })
       if (!Array.isArray(body.ops) || body.ops.length > 200) return send(400, { error: "ops must be a list (at most 200)" })
       const by = body.by === "agent" ? "agent" : "person"
+      try {
+        return send(200, await applyOps(p, entry, body.ops as EditOp[], by, server))
+      } catch (e) {
+        // never a crash for the caller: every op is refused with what went wrong, and nothing was written
+        const why = `The edit actions could not run: ${String((e as Error).message ?? e).slice(0, 200)}. Nothing was changed.`
+        return send(200, { applied: 0, inCode: 0, visual: 0, refused: (body.ops as EditOp[]).map((op) => ({ op, why })) })
+      }
+    },
+  }
+}
+
+async function applyOps(p: LoadedProject, entry: string, ops: EditOp[], by: "agent" | "person", server: ViteDevServer) {
       const theme = editTheme(p)
-      const lib = editLibrary(p.id, theme.scan as never)
-      const stored = await freshLayers(p.id, entry)
+      const lib = editLibrary(p.id, theme.scan as never, theme.typeSteps)
+      const stored = await freshLayers(p.id, entry, 3000, () => live(server).ws.send({ type: "custom", event: "canvas:layers-wanted", data: { project: p.id, entry } }))
       // the code the rules write into: the draft, or the source it starts from (Tailwind React code only)
       const file = draftPath(p.id, entry)
       let code: string | null = null
@@ -118,7 +134,7 @@ export function editOpsRoutes({ projects }: ApiContext): Routes {
         }
       }
       const edits = readManual(p.id, entry)
-      const input = { code, component: code ? componentOf(code) : "", layers: stored?.layers ?? null, edits, ops: body.ops as EditOp[], lib, theme }
+      const input = { code, component: code ? componentOf(code) : "", layers: stored?.layers ?? null, edits, ops, lib, theme }
       let out = runEditOps(input)
       // the whole file must still compile; if the rules' result does not, all of it stays in the edit layer
       if (code !== null && out.code !== code && (await parseError(out.code!, file))) out = runEditOps({ ...input, code: null })
@@ -136,7 +152,5 @@ export function editOpsRoutes({ projects }: ApiContext): Routes {
         else fs.rmSync(manualPath(p.id, entry), { force: true })
         live(server).ws.send({ type: "custom", event: "canvas:manual", data: { project: p.id, entry, from: "edit-ops", by: by === "agent" ? "The design agent" : undefined, ops: [], conflicts: [] } })
       }
-      return send(200, out.result)
-    },
-  }
+      return out.result
 }

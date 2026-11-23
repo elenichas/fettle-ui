@@ -20,7 +20,7 @@ export type ManualEdit = { selector: string; label: string; styles: Record<strin
  * or where a moved one came from), by its selector in the code's own layout (without any added element). `jsx` is how
  * it is written in the code, for Send.
  */
-export type AddedElement = { kind: string; html?: string; from?: string; jsx?: string }
+export type AddedElement = { kind: string; html?: string; from?: string; jsx?: string; /** what it was asked as (its variant, words, props): to make it again with other props */ variant?: string; text?: string; props?: Record<string, string | number | boolean> }
 
 /** What a preview frame reports about the element selected in the Editor. */
 export type Picked = {

@@ -33,13 +33,13 @@ const layers: EditLayers = {
     node(R, "section", "flex flex-col gap-3 rounded-2xl glass p-4", [
       node(`${R} > h2:nth-child(1)`, "h2", "text-[22px] font-semibold", [], { text: "Sea view" }),
       node(`${R} > p:nth-child(2)`, "p", "text-[15px] text-ink-2", [], { text: "Two nights by the sea." }),
-      node(`${R} > div:nth-child(3)`, "div", "flex gap-2", [node(`${R} > div:nth-child(3) > span:nth-child(1)`, "span", "text-sm"), node(`${R} > div:nth-child(3) > span:nth-child(2)`, "span", "text-sm")]),
+      node(`${R} > div:nth-child(3)`, "div", "flex gap-2", [node(`${R} > div:nth-child(3) > span:nth-child(1)`, "span", "text-sm", [], { text: "A" }), node(`${R} > div:nth-child(3) > span:nth-child(2)`, "span", "text-sm", [], { text: "B" })]),
       node(`${R} > ul:nth-child(4)`, "ul", "list-none", [node(`${R} > ul:nth-child(4) > li:nth-child(1)`, "li", "")]),
     ], { name: "Offer" }),
   ],
 }
 const lib = editLibrary("x", {
-  libraryButtons: [{ name: "Button", file: "components/ui.tsx", base: "inline-flex rounded-full", props: { variant: { primary: { cls: "bg-ink text-white" }, ghost: { cls: "bg-transparent" } }, size: { md: { cls: "h-12 px-5" } } } }],
+  libraryButtons: [{ name: "Button", file: "components/ui.tsx", base: "inline-flex rounded-full", props: { variant: { primary: { cls: "bg-ink text-white hover:bg-ink-2" }, sea: { cls: "bg-sea text-white hover:bg-sea-deep" }, ghost: { cls: "bg-transparent" } }, size: { md: { cls: "h-12 px-5" } } } }],
   surfaces: [{ fill: "glass", radius: "rounded-2xl", pad: "p-4", count: 5 }],
   typeSizes: [{ value: "text-[15px]", px: 15, count: 50 }, { value: "text-[26px]", px: 26, count: 9 }],
 })
@@ -54,10 +54,10 @@ describe("adding from the library and theme, written into the code", () => {
     expect(r.code).toContain(`      </div>\n      <Button variant="primary">Book now</Button>\n      <ul className="list-none">`)
     expect(r.code).toContain(`import { Button } from "@repo/x/components/ui"`)
     const added = findLayer(r.layers, `${R} > button:nth-child(4)`)!.node
-    expect(added).toMatchObject({ tag: "button", cls: "inline-flex rounded-full bg-ink text-white h-12 px-5", instance: { name: "Button", variant: "primary" } })
+    expect(added).toMatchObject({ tag: "button", cls: "inline-flex rounded-full bg-ink text-white hover:bg-ink-2 h-12 px-5", instance: { name: "Button", variant: "primary" } })
     expect(findLayer(r.layers, `${R} > ul:nth-child(5)`)).not.toBeNull()
   })
-  it("then its fill and radius become classes on that Button, its words change, and it moves", () => {
+  it("then the fill and radius the person chose are written on that Button, its words change, and it moves", () => {
     const btn = `${R} > button:nth-child(5)`
     const r = run([
       { op: "insert", parent: R, kind: "button", text: "Book now" },
@@ -65,15 +65,25 @@ describe("adding from the library and theme, written into the code", () => {
       { op: "text", selector: btn, text: "Reserve" },
       { op: "move", selector: btn, parent: R, index: 0 },
     ])
-    expect(r.result).toMatchObject({ applied: 4, inCode: 4, refused: [] })
+    expect(r.result).toMatchObject({ applied: 4, inCode: 4, visual: 0, refused: [] })
     expect(r.code).toContain(`    <section className="flex flex-col gap-3 rounded-2xl glass p-4">\n      <Button variant="primary" className="bg-sea rounded-2xl">Reserve</Button>\n      <h2`)
     expect(r.code!.match(/<Button/g)).toHaveLength(1)
     expect(r.edits).toEqual([])
     expect(findLayer(r.layers, `${R} > button:nth-child(1)`)!.node.text).toBe("Reserve")
   })
+  it("switches an existing Button's variant with props, keeping its other props", () => {
+    const withClick = code.replace("<span className=\"text-sm\">A</span>", "<Button variant=\"primary\" onClick={go}>A</Button>")
+    const tree: EditLayers = JSON.parse(JSON.stringify(layers))
+    tree.roots[0].children[2].children[0] = { ...tree.roots[0].children[2].children[0], tag: "button", cls: "inline-flex", author: "Button", instance: { name: "Button", variant: "primary" } }
+    const r = run([{ op: "props", selector: `${R} > div:nth-child(3) > button:nth-child(1)`, props: { variant: "ghost" } }], { code: withClick, layers: tree })
+    expect(r.result.inCode).toBe(1)
+    expect(r.code).toContain(`<Button variant="ghost" onClick={go}>A</Button>`)
+    const bad = run([{ op: "props", selector: `${R} > div:nth-child(3) > button:nth-child(1)`, props: { variant: "loud" } }], { code: withClick, layers: tree })
+    expect(bad.result.refused[0].why).toMatch(/no "loud" variant/)
+  })
   it("a card is the theme's surface holding a heading and text", () => {
     const r = run([{ op: "insert", parent: R, index: 0, kind: "card", text: "Breakfast" }])
-    expect(r.code).toContain(`      <div className="flex flex-col gap-2 rounded-2xl glass p-4">\n        <h3 className="text-[26px] font-semibold">Breakfast</h3>\n        <p className="text-[15px]">Text</p>\n      </div>\n      <h2`)
+    expect(r.code).toContain(`      <div className="flex flex-col gap-2 rounded-2xl glass p-4">\n        <h3 className="text-lg font-semibold">Breakfast</h3>\n        <p className="text-sm">Text</p>\n      </div>\n      <h2`)
   })
   it("deletes, duplicates and reorders the JSX that draws an element", () => {
     const removed = run([{ op: "remove", selector: `${R} > p:nth-child(2)` }])
@@ -148,7 +158,7 @@ describe("what the rules cannot reach stays in the edit layer", () => {
     const r = run([{ op: "insert", parent: `${R} > ul:nth-child(4)`, kind: "text", text: "Late checkout" }])
     expect(r.result).toMatchObject({ applied: 1, inCode: 0, visual: 1 })
     expect(r.code).toBe(code)
-    expect(r.edits).toEqual([{ selector: `${R} > ul:nth-child(4) > p:nth-child(2)`, label: "Text “Late checkout”", styles: {}, add: { kind: "text", html: '<p class="text-[15px]">Late checkout</p>', jsx: '<p className="text-[15px]">Late checkout</p>' } }])
+    expect(r.edits).toEqual([{ selector: `${R} > ul:nth-child(4) > p:nth-child(2)`, label: "Text “Late checkout”", styles: {}, add: { kind: "text", html: '<p class="text-sm">Late checkout</p>', jsx: '<p className="text-sm">Late checkout</p>', text: "Late checkout" } }])
   })
   it("with no code at all, every op is visual: a move hides it and draws a copy where it goes", () => {
     const r = run([{ op: "move", selector: `${R} > p:nth-child(2)`, parent: R, index: 0 }], { code: null })
@@ -205,5 +215,42 @@ describe("classes for the Editor's fields", () => {
     const once = ensureImport(code, "Button", "@repo/x/components/ui")
     expect(ensureImport(once, "Button", "@repo/x/components/ui")).toBe(once)
     expect(ensureImport(`import { Chip } from "@repo/x/components/ui"\n`, "Button", "@repo/x/components/ui")).toBe(`import { Chip, Button } from "@repo/x/components/ui"\n`)
+  })
+})
+
+describe("the agent's selectors and every op from its route", () => {
+  it("finds an element by a CSS selector or by its words, as querySelector would", () => {
+    const r = run([
+      { op: "remove", selector: "section > p" },
+      { op: "text", selector: "h2:has-text('Sea view')", text: "Sea and sky" },
+      { op: "move", selector: 'span:contains("B")', parent: "div.flex.gap-2", index: 0 },
+    ])
+    // (the heading's words are {title} in the code: a visual edit)
+    expect(r.result).toMatchObject({ applied: 3, inCode: 2, visual: 1, refused: [] })
+    expect(r.code).not.toContain("Two nights")
+    expect(r.code).toContain(`<span className="text-sm">B</span>\n        <span className="text-sm">A</span>`)
+  })
+  it("refuses a selector that names nothing, with the elements it can name", () => {
+    const r = run([{ op: "duplicate", selector: ".card-that-is-not-there" }])
+    expect(r.result.applied).toBe(0)
+    expect(r.result.refused[0].why).toMatch(/Nothing in the component matches ".card-that-is-not-there"/)
+    expect(r.result.refused[0].why).toContain(`${R} > p:nth-child(2)  (p “Two nights by the sea.”)`)
+  })
+  it("with no layers, takes only selectors by position (a CSS rule could hide every button on the frame)", () => {
+    const r = run([{ op: "remove", selector: "button" }, { op: "remove", selector: `${R} > p:nth-child(2)` }], { layers: null, code: null })
+    expect(r.result.refused[0].why).toMatch(/layers are not known yet/)
+    expect(r.result.visual).toBe(1)
+    expect(r.edits).toEqual([{ selector: `${R} > p:nth-child(2)`, label: "p:nth-child(2)", styles: { display: "none" }, hidden: "removed" }])
+  })
+  it("switches the variant of a button added in the edit layer only, making it again", () => {
+    const r = run([{ op: "insert", parent: `${R} > ul:nth-child(4)`, kind: "button", text: "Later" }, { op: "props", selector: `${R} > ul:nth-child(4) > button:nth-child(2)`, props: { variant: "ghost" } }])
+    expect(r.result).toMatchObject({ applied: 2, visual: 2 })
+    expect(r.edits[0].add).toMatchObject({ variant: "ghost", text: "Later", jsx: '<Button variant="ghost">Later</Button>' })
+    expect(r.edits[0].add!.html).toContain("bg-transparent")
+  })
+  it("adds a heading and a card on the type scale and the theme's surface, never a picked size", () => {
+    const r = run([{ op: "insert", parent: R, index: 0, kind: "heading" }, { op: "insert", parent: R, index: 0, kind: "card" }])
+    expect(r.code).not.toMatch(/text-\[/.source.replace("\\[", "\\[\\d"))
+    expect(r.code).toContain('<h2 className="text-2xl font-semibold">Heading</h2>')
   })
 })

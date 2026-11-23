@@ -30,6 +30,9 @@ type Props = FixProps & {
   preview: AutofixPreview
   /** the open findings, as Checks counts them, and whether the canvas shows the fix: what the agent is told */
   notes: Note[]
+  fixedNotes: Note[]
+  /** when the canvas last checked the version shown */
+  checkedAt?: number
   fixed: boolean
   /** "Ask the agent" pressed in Checks, on one kind of problem */
   agentAsk: AgentAsk | null
@@ -53,7 +56,7 @@ export function ActionsTab(p: Props) {
   const plan = applyPlan(p)
   return (
     <div className="space-y-4">
-      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
+      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixedNotes={p.fixedNotes} checkedAt={p.checkedAt} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
       {/* what has no single file to draft (the theme, a refactor): written instructions, followed by Claude when sent */}
       {"blocked" in plan && !p.manual.length && !p.hasCode && !live && (
         <Instruct {...p} />
@@ -98,9 +101,11 @@ export function UndoRedo({ project, entry, onDraftsChanged, setShowOriginal, onV
   const back = h.versions[h.index - 1]
   const forward = h.versions[h.index + 1]
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1" role="group" aria-label="Undo and redo">
-      <span className="text-muted-foreground mr-0.5 text-xs tabular-nums" title={h.versions.map((v, i) => `${i === h.index ? "● " : "○ "}${v.label}`).join("\n")}>
-        {at?.label ?? "Original"} · {h.index + 1}/{h.versions.length}
+    // the label gives way (truncated, in full on hover) so Undo and Redo always stay inside the panel
+    <span className="ml-auto flex min-w-0 max-w-full items-center gap-1" role="group" aria-label="Undo and redo">
+      <span className="text-muted-foreground mr-0.5 flex min-w-0 text-xs tabular-nums" title={h.versions.map((v, i) => `${i === h.index ? "● " : "○ "}${v.label}`).join("\n")}>
+        <span className="truncate">{at?.label ?? "Original"}</span>
+        <span className="shrink-0">&nbsp;· {h.index + 1}/{h.versions.length}</span>
       </span>
       <Button variant="outline" size="icon-compact" disabled={!back} onClick={() => void go("undo")} tooltip={back ? `Undo: back to ${back.label}` : "Nothing to undo"} aria-label="Undo">
         <Undo2 className="size-3.5" />

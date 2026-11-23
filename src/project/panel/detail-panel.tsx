@@ -296,6 +296,9 @@ export function DetailPanel(p: Props) {
   // one list for the header's badges, the Checks tab's number and its groups, and the card on the canvas (fix-remaining.ts)
   // (what another component draws inside this one is counted on it: drawnElsewhere)
   const openNotes = drawnElsewhere(openNow({ entry, fixed, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, check: fixCheck, disposition }), { entry, findings: (fixed ? a11y?.draft : a11y?.current)?.findings, owners: p.routing.entries }).mine
+  // for the design agent: what the fix took care of (open on the repo's version, not on the fix), as Checks' Fixed says
+  const openTexts = new Set(openNotes.map((n) => n.text))
+  const fixedNotes = fixed ? drawnElsewhere(openNow({ entry, fixed: false, result: a11y?.current, reviewClosed, check: fixCheck, disposition }), { entry, findings: a11y?.current?.findings, owners: p.routing.entries }).mine.filter((n) => !openTexts.has(n.text)) : []
   // what breaks the theme counts its places in the code, as its badge does (one finding is a kind of value)
   const open = countGroups(openNotes).reduce((n, c) => n + c.n, 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
@@ -314,6 +317,11 @@ export function DetailPanel(p: Props) {
       // on a phone it is a sheet from the bottom, the full width, the component it is about still in view above it
       className="bg-background top-canvas absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
       aria-label={`${entry.title} details`}
+      // the panel itself never scrolls (its tabs' content does): focusing a field deep in a tab could move it, leaving the
+      // header and the content out of sight with no way back
+      onScroll={(e) => {
+        if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0
+      }}
     >
       <header className="p-4 pb-0">
         <div className="flex items-start gap-2">
@@ -443,7 +451,7 @@ export function DetailPanel(p: Props) {
           />
           </>
         ) : (
-          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixedNotes={fixedNotes} checkedAt={(fixed ? a11y?.draft : a11y?.current)?.at} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
       <footer className="text-muted-foreground border-t px-4 py-2 text-xs">
