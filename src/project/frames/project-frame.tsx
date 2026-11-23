@@ -79,7 +79,7 @@ type Props = {
   /** Show the original instead of the fix, for comparing. */
   showOriginal?: boolean
   /** A fix is running: the sparkly cloud covers the component until the new version has rendered. */
-  fixing?: "autofix" | "ai" | null
+  fixing?: "autofix" | "ai" | "agent" | null
   status: Status
   manual?: ManualEdit[]
   /** Measure or Edit, on this component (off on the others). */
@@ -183,7 +183,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, 
   }, [results, kind])
 
   // The cloud: on while fixing, and after that until the fixed version has rendered (or 5s), then poof.
-  const [cloud, setCloud] = useState<null | "autofix" | "ai">(null)
+  const [cloud, setCloud] = useState<null | "autofix" | "ai" | "agent">(null)
   const fixEnded = useRef(0)
   useEffect(() => {
     if (fixing) {
@@ -338,7 +338,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, 
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number; add?: boolean }; cloud?: "autofix" | "ai" | null; ready: boolean }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number; add?: boolean }; cloud?: "autofix" | "ai" | "agent" | null; ready: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -618,7 +618,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
             {data.missing.length ? `${data.missing.length} call${data.missing.length === 1 ? "" : "s"} not recorded` : data.live ? "Recorded and live data" : "Recorded data"}
           </span>
         )}
-        <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "ai" ? "Claude is reimagining it…" : "Fettling…"} />}</AnimatePresence>
+        <AnimatePresence>{cloud && <SparkleCloud key="cloud" width={w} label={cloud === "agent" ? "The agent is changing it…" : cloud === "ai" ? "Claude is fixing it…" : "Fettling…"} />}</AnimatePresence>
       </div>
     </div>
   )

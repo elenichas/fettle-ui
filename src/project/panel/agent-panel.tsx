@@ -30,6 +30,8 @@ type Props = {
   /** the open findings, as the Checks tab counts them, and what it lists as Fixed */
   notes: Note[]
   fixedNotes?: Note[]
+  /** design findings the changes made: on the fix, not on the repo's version (the live check does not measure them) */
+  newDesign?: Note[]
   /** when the canvas last checked the version shown: every re-check is told to the agent */
   checkedAt?: number
   /** the Edit tab's live check of the version on the canvas (model/edit-check.ts), and how many visual edits it has */
@@ -66,8 +68,8 @@ const asFinding = (n: Note) => {
   return { text: n.text, level: n.level, check: n.check, rule: n.rule, ...(t ? { issueType: t.id, issueTitle: t.title, route: t.route, policies: t.policies } : {}) }
 }
 
-function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNotes" | "fixed" | "checkedAt" | "editCheck" | "visualEdits">): () => AgentContext {
-  const { project, entry, notes, fixed, fixedNotes, checkedAt, editCheck, visualEdits } = p
+function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNotes" | "newDesign" | "fixed" | "checkedAt" | "editCheck" | "visualEdits">): () => AgentContext {
+  const { project, entry, notes, fixed, fixedNotes, newDesign, checkedAt, editCheck, visualEdits } = p
   return useCallback(() => {
     const scope = scopeOf(project, entry)
     return {
@@ -79,6 +81,7 @@ function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNo
       fixedFindings: (fixedNotes ?? []).map(asFinding),
       fixed,
       checkedAt,
+      ...(newDesign?.length ? { newDesign: newDesign.map(asFinding) } : {}),
       ...(editCheck
         ? { editCheck: { failing: editCheck.failing, elsewhere: editCheck.elsewhere, warnings: editCheck.warnings, fixed: editCheck.fixed, gone: editCheck.gone, at: editCheck.at, visualEdits: visualEdits ?? 0, worse: editCheck.worse.map((f) => ({ check: f.check, what: f.what, value: f.value, ...(f.drawnBy ? { owner: f.drawnBy } : {}) })) } }
         : {}),
@@ -86,7 +89,7 @@ function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNo
       frames: framesOf(entry.id),
       issueTypes: ISSUES.map((t) => ({ id: t.id, title: t.title, route: t.route, policies: t.policies, ...(t.spec.actions.some((o) => o.action === "edit") ? { byHand: true } : {}) })),
     }
-  }, [project, entry, notes, fixedNotes, fixed, checkedAt, editCheck, visualEdits])
+  }, [project, entry, notes, fixedNotes, newDesign, fixed, checkedAt, editCheck, visualEdits])
 }
 
 export function AgentTab(p: Props) {
@@ -125,9 +128,12 @@ export function AgentTab(p: Props) {
 
   const working = view?.state === "working" || sending
   const onBusy = p.onBusy
+  // the cloud on the frame only while it changes the component (a change tool running), not while it reads or answers
+  const changing = working ? view?.changing : undefined
   useEffect(() => {
-    onBusy?.(!!working)
-  }, [working, onBusy])
+    onBusy?.(!!changing)
+  }, [changing, onBusy])
+  useEffect(() => () => onBusy?.(false), [onBusy])
   // the newest message in view: the panel's own scrolling area only (scrollIntoView would move the panel's header too)
   useEffect(() => {
     const area = end.current?.closest<HTMLElement>(".overflow-y-auto")
@@ -253,7 +259,7 @@ export function AgentTab(p: Props) {
       )}
       {working && (
         <p className="text-primary flex items-center gap-2 text-xs">
-          <LoaderCircle className="size-3.5 animate-spin" /> Working…
+          <LoaderCircle className="size-3.5 animate-spin" /> {changing ? `${changing}…` : "Working…"}
           <Button variant="quiet" size="xs" className="ml-auto" onClick={() => void act("/__canvas/agent/stop")}>
             <Square className="size-3" /> Stop
           </Button>

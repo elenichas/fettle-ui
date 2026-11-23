@@ -245,7 +245,7 @@ async function readState(ctx: ToolCtx, a: { changes?: boolean }): Promise<ToolRe
     `Open findings (${c.findings.length}):`,
     ...(c.findings.length ? byKind(c.findings) : ["- none"]),
     ...(c.fixedFindings?.length ? ["", `Fixed (${c.fixedFindings.length}): open on the repo's version, gone on this one:`, ...byKind(c.fixedFindings)] : []),
-    ...(c.editCheck ? ["", ...editCheckLines(c)] : []),
+    ...(c.editCheck || c.newDesign?.length ? ["", ...editCheckLines(c)] : []),
     ...(before
       ? ["", added.length ? `NEW since your last change (${added.length}), so your change or an edit since made them: tell the person, then fix them or undo:\n${added.map((f) => `- ${f.text}`).join("\n")}` : "Nothing new since your last change.", ...(gone.length ? [`Gone since your last change: ${gone.join("; ")}.`] : [])]
       : []),

@@ -24,6 +24,8 @@ export type Conversation = {
   /** the open findings when the agent last changed it, and when: what its change made new */
   beforeChange?: string[]
   lastChangeAt?: number
+  /** a change tool in progress: what it is doing ("Running Autofix") */
+  changing?: string
   costUsd?: number
   startedAt?: string
 }
@@ -46,6 +48,7 @@ export function readConversation(project: string, entry: string): Conversation {
     c = JSON.parse(fs.readFileSync(file(project, entry), "utf8")) as Conversation
     // a turn that was running when the process stopped did not finish
     if (c.state === "working") {
+      c.changing = undefined
       c.state = "error"
       c.items.push({ kind: "error", text: "The dev server restarted while the agent was working, so it stopped. Send your message again.", at: new Date().toISOString() })
     }

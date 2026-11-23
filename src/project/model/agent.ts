@@ -63,6 +63,8 @@ export type AgentView = {
   knows: AgentKnows[]
   /** each tool, and whether it works here now (edit actions need the editor; writing code a React component) */
   tools: Array<AgentTool & { available: boolean; why?: string }>
+  /** what the agent is changing right now (a change tool in progress), for the cloud on the frame; none while it reads or talks */
+  changing?: string
   costUsd?: number
   startedAt?: string
 }
@@ -83,6 +85,8 @@ export type AgentContext = {
   fixed: boolean
   /** when the canvas last checked the version shown (ms): findings are as of then */
   checkedAt?: number
+  /** design findings the changes made: open on the fix, not on the repo's version (Checks lists them; the live check, which measures the render, does not) */
+  newDesign?: AgentFinding[]
   /**
    * The Edit tab's live check of the version on the canvas, visual edits included ("Checked as it changes"): what
    * fails, and what the edits made worse than the repo's version, by check and element. Present when it has changes.
