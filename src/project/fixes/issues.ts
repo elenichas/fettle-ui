@@ -32,8 +32,20 @@ const toIssue = (t: SpecIssueType): IssueType => {
 /** The types a component's or screen's Checks group findings by, in the order they are tried. */
 export const ISSUES: IssueType[] = SPEC.issueTypes.filter((t) => !t.fallback && (t.shownIn ?? "checks") === "checks").map(toIssue)
 
-/** The issue type of a finding, or null: outside version 1's scope (settle it, or change it with written instructions). */
-export const issueOf = (n: Note): IssueType | null => ISSUES.find((i) => i.match(n)) ?? null
+/** Each rule the spec lists under exactly one Checks type: that type (a rule listed under two is told apart by its matchers). */
+const BY_RULE = new Map(
+  [...new Set(ISSUES.flatMap((i) => i.spec.rules))].flatMap((r) => {
+    const types = ISSUES.filter((i) => i.spec.rules.includes(r))
+    return types.length === 1 ? [[r, types[0]] as const] : []
+  }),
+)
+
+/**
+ * The issue type of a finding, or null: outside version 1's scope (settle it, or change it with written instructions).
+ * The types' matchers first, in order; then the rule it says, where the spec lists that rule under one type, so a
+ * finding the spec covers never falls through because its words are not the ones a matcher expects.
+ */
+export const issueOf = (n: Note): IssueType | null => ISSUES.find((i) => i.match(n)) ?? (n.rule ? BY_RULE.get(n.rule) : undefined) ?? null
 
 /** The spec's fallback type: where a finding no other type matches goes. */
 export const OTHER: SpecIssueType = SPEC.issueTypes.find((t) => t.fallback)!

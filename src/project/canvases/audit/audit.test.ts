@@ -260,3 +260,23 @@ describe("consistency issue titles", () => {
     expect(list.map((x) => x.title).sort()).toEqual(["Card uses: border differs from the family: Card", "Card uses: shadow differs from the family: Card"])
   })
 })
+
+describe("the fix route follows the spec (specs/fixes.json) for every rule a live check reports", () => {
+  it("an axe-core or live finding gets the action its issue type offers, never No automatic fix by accident", async () => {
+    const { RULES } = await import("../../model/rules")
+    const { SPEC, routeOf } = await import("../../specs/fixes")
+    const NAMES = new Set(["button-name", "link-name", "input-button-name", "aria-command-name", "aria-toggle-field-name", "aria-input-field-name"])
+    // what axe.ts and the live checks write: the check's label, a value, the element, and the rule
+    const live = RULES.filter((r) => (r.source === "axe" && !r.ownedBy) || ["fettle/keyboard", "fettle/dialog-focus", "fettle/aria-children", "fettle/target", "fettle/reflow"].includes(r.id))
+    const wrong: string[] = []
+    for (const r of live) {
+      const check = r.source === "axe" && NAMES.has(r.id.slice(4)) ? "Accessible name" : r.label
+      const value = r.source === "axe" && NAMES.has(r.id.slice(4)) ? "missing" : "<div>"
+      const one = issuesOf({ project, entries, results: { card: { issues: 1, warnings: 0, findings: [{ what: "div", check, value, level: "fail", viewport: "Phone", rule: r.id }] } } })
+      const got = one.find((x) => x.entry === "card" && x.evidenceType === "live-check")!.fix.route
+      const type = SPEC.issueTypes.find((t) => t.rules.includes(r.id))!
+      if (got !== routeOf(type).action) wrong.push(`${r.id}: ${got}, spec ${type.id} → ${routeOf(type).action}`)
+    }
+    expect(wrong).toEqual([])
+  })
+})

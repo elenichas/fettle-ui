@@ -199,7 +199,7 @@ export type AuditInput = {
   statusOf?: (entry: Entry) => Status
 }
 
-type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[]; settled?: { state: string; note: string; at?: string }; /** a typed check (lint-…, consistency-…) */ check?: string }
+type Item = { text: string; level: string; ownership?: Ownership; viewports?: string[]; settled?: { state: string; note: string; at?: string }; /** a typed check (lint-…, consistency-…) */ check?: string; /** its rule, when its source says (axe, the live checks): issue types that recognise a finding by its rule need it */ rule?: string }
 
 /** The kind of a finding whose check is typed (the linter's, the consistency check's): not guessed from its words. */
 /** A consistency finding names its family and what differs ("Card uses: border differs"), so two of them on a screen read apart. */
@@ -263,7 +263,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       for (const n of entry.findings ?? []) {
         if (n.level === "info") continue
         const check = checkOf(n)
-        add(check, false, familyTitle(n) ?? checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[typedKind(n) ?? kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component), check: n.check })
+        add(check, false, familyTitle(n) ?? checkTitle(check, issueOf(n)?.title ?? KIND_LABEL[typedKind(n) ?? kindOf(n)]), { text: n.text, level: n.level, settled: i.settled?.(entry.id, n.text, component), check: n.check, ...(n.rule ? { rule: n.rule } : {}) })
       }
     const live = new Map<string, Item & { check: string }>()
     for (const f of i.results[entry.id]?.findings ?? []) {
@@ -271,7 +271,7 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const text = `Accessibility: ${f.check} ${f.value} on ${f.what}`
       const prev = live.get(text)
       const vp = f.viewport && f.viewport !== "Frame" ? [f.viewport] : []
-      live.set(text, { text, check: f.check, settled: i.settled?.(entry.id, text, f.owner?.name ?? component), level: prev?.level === "fail" || f.level === "fail" ? "fail" : "warn", ownership: prev?.ownership ?? (f.scope ? { owner: f.owner, via: f.via, scope: f.scope, why: f.why } : undefined), viewports: [...(prev?.viewports ?? []), ...vp] })
+      live.set(text, { text, check: f.check, ...(f.rule ? { rule: f.rule } : {}), settled: i.settled?.(entry.id, text, f.owner?.name ?? component), level: prev?.level === "fail" || f.level === "fail" ? "fail" : "warn", ownership: prev?.ownership ?? (f.scope ? { owner: f.owner, via: f.via, scope: f.scope, why: f.why } : undefined), viewports: [...(prev?.viewports ?? []), ...vp] })
     }
     for (const it of live.values()) add(slug(it.check), true, it.check, it)
 
@@ -289,7 +289,8 @@ export function issuesOf(i: AuditInput): AuditIssue[] {
       const impact = impactOf(kind, severity)
       const level = priorityOf(impact, severity)
       const first = g.items[0]
-      const type = issueOf({ level: (first.level === "fail" ? "issue" : first.level) as Level, text: first.text, check: first.check })
+      // typed as the Checks tab types it: by its rule when it has one (axe-core's), else by its check and words
+      const type = issueOf({ level: (first.level === "fail" ? "issue" : first.level) as Level, text: first.text, check: first.check, ...(first.rule ? { rule: first.rule } : {}) })
       // a consistency finding whose family was decided: kept (settled below), aligned (Autofix), or made a variant (AI)
       const famKey = familyOfCheck(first.check ? slug(first.check) : undefined)
       const famChoice = famKey ? i.families?.[famKey] : undefined
