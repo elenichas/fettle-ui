@@ -6,8 +6,21 @@
  * into the code.
  */
 
-/** One edited element: a CSS selector from the preview root, a readable label, CSS properties → values, and its text when changed. */
-export type ManualEdit = { selector: string; label: string; styles: Record<string, string>; text?: string }
+/**
+ * One edited element: a CSS selector from the preview root, a readable label, CSS properties → values, and its text
+ * when changed. Structure that is not in the code yet (model/edit-ops.ts) is an edit too:
+ * - `add`: an element added in the edit layer, at its selector's place (new from the library and theme, or a copy of
+ *   one the code draws, for a duplicate or a move);
+ * - `hidden`: an element the code draws, deleted ("removed") or moved elsewhere ("moved"): hidden in the edit layer.
+ */
+export type ManualEdit = { selector: string; label: string; styles: Record<string, string>; text?: string; add?: AddedElement; hidden?: "removed" | "moved" }
+
+/**
+ * An element added in the edit layer. `html` draws it (new elements); `from` is the element it copies (a duplicate,
+ * or where a moved one came from), by its selector in the code's own layout (without any added element). `jsx` is how
+ * it is written in the code, for Send.
+ */
+export type AddedElement = { kind: string; html?: string; from?: string; jsx?: string }
 
 /** What a preview frame reports about the element selected in the Editor. */
 export type Picked = {
@@ -80,8 +93,11 @@ export const manualCss = (edits: ManualEdit[]) =>
     .map((e) => `${e.selector}{${Object.entries(e.styles).map(([k, v]) => `${k}:${v} !important`).join(";")}}`)
     .join("\n")
 
-/** An edit to one element: styles to set (null or "" clears one), and new text (null puts the original back). */
-export type EditChange = { selector: string; label: string; styles?: Record<string, string | null>; text?: string | null }
+/**
+ * An edit to one element: styles to set (null or "" clears one), and new text (null puts the original back); for
+ * structure (edit-ops.ts), what was added there and whether the code's element is hidden (null clears either).
+ */
+export type EditChange = { selector: string; label: string; styles?: Record<string, string | null>; text?: string | null; add?: AddedElement | null; hidden?: "removed" | "moved" | null }
 
 /** Apply one change to the list of edits, returning the new list; an element left with nothing changed drops out. */
 export function applyEdit(edits: ManualEdit[], change: EditChange): ManualEdit[] {
@@ -95,7 +111,12 @@ export function applyEdit(edits: ManualEdit[], change: EditChange): ManualEdit[]
   const next: ManualEdit = { selector: change.selector, label: current.label || change.label, styles }
   const text = change.text === undefined ? current.text : change.text === null ? undefined : change.text
   if (text !== undefined) next.text = text
-  const keep = Object.keys(styles).length > 0 || next.text !== undefined
+  // what it is (added, deleted, moved) stays with it unless the change says otherwise
+  const add = change.add === undefined ? current.add : (change.add ?? undefined)
+  if (add) next.add = add
+  const hidden = change.hidden === undefined ? current.hidden : (change.hidden ?? undefined)
+  if (hidden && styles.display === "none") next.hidden = hidden
+  const keep = Object.keys(styles).length > 0 || next.text !== undefined || !!next.add
   if (i < 0) return keep ? [...edits, next] : edits
   return keep ? edits.map((e, j) => (j === i ? next : e)) : edits.filter((_, j) => j !== i)
 }
@@ -111,8 +132,9 @@ export function parentSelector(selector: string): string | null {
 
 /** What an edit changes, in a line: "background red; text “Book now”". */
 export function describeEdit(e: ManualEdit): string {
-  const styles = Object.entries(e.styles).map(([k, v]) => `${k} ${v}`)
-  return [...styles, ...(e.text !== undefined ? [`text “${e.text}”`] : [])].join("; ")
+  const what = e.add ? [e.add.from ? (e.add.kind === "move" ? "moved here" : "copy added here") : "added here", ...(e.add.jsx ? [`code: ${e.add.jsx.replace(/\s*\n\s*/g, " ")}`] : [])] : e.hidden ? [e.hidden === "moved" ? "moved elsewhere" : "deleted"] : []
+  const styles = Object.entries(e.styles).filter(([k]) => !(e.hidden && k === "display")).map(([k, v]) => `${k} ${v}`)
+  return [...what, ...styles, ...(e.text !== undefined ? [`text “${e.text}”`] : [])].join("; ")
 }
 
 /* ─── several people editing one component (docs/user-guide/sharing.md) ─── */
@@ -124,11 +146,24 @@ export function describeEdit(e: ManualEdit): string {
 export type ManualOp = { selector: string; label: string; key: string; value: string | null; was: string | null }
 
 const TEXT = "#text"
+/** Structure travels as two more keys: what was added there (as JSON), and whether the code's element is hidden. */
+const ADD = "#add"
+const HIDDEN = "#hidden"
 const valueOf = (edits: ManualEdit[], selector: string, key: string): string | null => {
   const e = edits.find((x) => x.selector === selector)
   if (!e) return null
+  if (key === ADD) return e.add ? JSON.stringify(e.add) : null
+  if (key === HIDDEN) return e.hidden ?? null
   return (key === TEXT ? e.text : e.styles[key]) ?? null
 }
+const changeFor = (op: ManualOp): EditChange =>
+  op.key === TEXT
+    ? { selector: op.selector, label: op.label, text: op.value }
+    : op.key === ADD
+      ? { selector: op.selector, label: op.label, add: op.value ? (JSON.parse(op.value) as AddedElement) : null }
+      : op.key === HIDDEN
+        ? { selector: op.selector, label: op.label, hidden: (op.value as ManualEdit["hidden"]) ?? null }
+        : { selector: op.selector, label: op.label, styles: { [op.key]: op.value } }
 
 /** The property changes from one list of edits to another. */
 export function manualOps(prev: ManualEdit[], next: ManualEdit[]): ManualOp[] {
@@ -138,7 +173,8 @@ export function manualOps(prev: ManualEdit[], next: ManualEdit[]): ManualOp[] {
     const a = prev.find((e) => e.selector === selector)
     const b = next.find((e) => e.selector === selector)
     const label = b?.label || a?.label || selector
-    const keys = new Set([...Object.keys(a?.styles ?? {}), ...Object.keys(b?.styles ?? {}), ...(a?.text !== undefined || b?.text !== undefined ? [TEXT] : [])])
+    // (structure first: an added element must exist before its styles are set, and hidden needs its display)
+    const keys = new Set([...(a?.add || b?.add ? [ADD] : []), ...Object.keys(a?.styles ?? {}), ...Object.keys(b?.styles ?? {}), ...(a?.text !== undefined || b?.text !== undefined ? [TEXT] : []), ...(a?.hidden || b?.hidden ? [HIDDEN] : [])])
     for (const key of keys) {
       const was = valueOf(prev, selector, key)
       const value = valueOf(next, selector, key)
@@ -159,11 +195,11 @@ export function applyManualOps(current: ManualEdit[], ops: ManualOp[]): { edits:
   for (const op of ops) {
     const now = valueOf(edits, op.selector, op.key)
     if (now !== op.was && now !== op.value) conflicts.push(op)
-    edits = applyEdit(edits, op.key === TEXT ? { selector: op.selector, label: op.label, text: op.value } : { selector: op.selector, label: op.label, styles: { [op.key]: op.value } })
+    edits = applyEdit(edits, changeFor(op))
   }
   return { edits, conflicts }
 }
 
 /** "fill on Button label, text on Title" from changes, for a message. */
 export const describeOps = (ops: ManualOp[]) =>
-  [...new Set(ops.map((o) => `${o.key === TEXT ? "text" : o.key} on ${o.label}`))].slice(0, 3).join(", ") + (ops.length > 3 ? "…" : "")
+  [...new Set(ops.map((o) => `${o.key === TEXT ? "text" : o.key === ADD ? (o.value ? "added" : "removed") : o.key === HIDDEN ? "deleted" : o.key} on ${o.label}`))].slice(0, 3).join(", ") + (ops.length > 3 ? "…" : "")

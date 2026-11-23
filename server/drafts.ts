@@ -141,8 +141,9 @@ export function draftTemplate(title: string): string {
   ].join("\n")
 }
 
-/** A manual style edit made on the canvas (see src/project/model/manual.ts). */
-export type ManualEdit = { selector: string; label: string; styles: Record<string, string>; text?: string }
+/** A manual edit made on the canvas: styles, words, and structure not in the code yet (see src/project/model/manual.ts). */
+export type { ManualEdit } from "../src/project/model/manual.ts"
+import type { ManualEdit } from "../src/project/model/manual.ts"
 
 /** Why a draft's code cannot be used (it does not parse), or null. Every fix is checked before it is kept. */
 export async function parseError(code: string, file: string): Promise<string | null> {

@@ -17,6 +17,7 @@ import { useAiFixer, type AutofixReport } from "./fix-step"
 import { autofixBlocked, type Applied, type FixType, type Status } from "../model/review-model"
 import type { ManualEdit, Picked } from "../model/manual"
 import { EditorTab } from "./editor-panel"
+import { useEditLayers } from "./edit-layers"
 import { ChecksTab, type AutofixPreview } from "./panel-checks"
 import { Badges } from "../canvases/components/badges"
 import { ActionsTab, UndoRedo } from "./panel-actions"
@@ -62,7 +63,7 @@ type Props = {
   setManual: (edits: ManualEdit[]) => void
   /** The element selected in the Edit tab, and selecting one by selector (its parent, an edited one). */
   picked: Picked | null
-  pick: (selector: string) => void
+  pick: (selector: string, add?: boolean) => void
   tab: FixType | null
   setTab: (t: FixType | null) => void
   /** Turns the sparkly cloud on the frame on or off. */
@@ -99,6 +100,8 @@ const failingIn = (r: { findings: Array<{ level: string; check: string; what: st
 export function DetailPanel(p: Props) {
   const { project, entry, status, a11y, hasDraft, panelTab, setPanelTab } = p
   const fixer = useAiFixer(p)
+  // what the component's frame draws, for the Editor and for the edit actions (the agent's too)
+  const layers = useEditLayers(project, entry, hasDraft)
   const variantOf = variantComponentOf(project, entry)
   // this component and another take the same props: they can be merged
   const pair = duplicatePairs(project).find((x) => [x.a, x.b].some((s) => entry.where === `${s.file}:${s.line}` || (entry.inPlace?.component === s.name && !!entry.where?.startsWith(`${s.file}:`))))
@@ -363,7 +366,7 @@ export function DetailPanel(p: Props) {
         {panelTab === "variants" && variantOf ? (
           <VariantsTab project={project} component={variantOf} merges={p.merges} setMerge={p.setMerge} />
         ) : panelTab === "edit" ? (
-          <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} />
+          <EditorTab project={project} entry={entry} a11y={a11y} manual={p.manual} setManual={p.setManual} picked={p.picked} pick={p.pick} openChecks={() => setPanelTab("checks")} hasCode={p.hasCode} layers={layers} onDraftsChanged={p.onDraftsChanged} />
         ) : panelTab === "checks" ? (
           <>
           {/* the buttons its file builds instead of taking them from the library (a screen's, or a component's), each asked about here */}

@@ -298,7 +298,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
   useEffect(() => setUrlParams({ e: selected }), [selected])
   const [picked, setPicked] = useState<Picked | null>(null)
   /** Select an element of the edit layer from the Editor panel; n makes the same selector a new request. */
-  const [pick, setPick] = useState<{ selector: string; n: number } | undefined>(undefined)
+  const [pick, setPick] = useState<{ selector: string; n: number; add?: boolean } | undefined>(undefined)
   const [fixTab, setFixTab] = useState<FixType | null>(null)
   useEffect(() => {
     setPicked(null)
@@ -886,7 +886,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
             manual={manual[draftKey(selectedEntry.id)] ?? NO_EDITS}
             setManual={(edits) => setManual(draftKey(selectedEntry.id), edits)}
             picked={picked}
-            pick={(selector) => setPick((p) => ({ selector, n: (p?.n ?? 0) + 1 }))}
+            pick={(selector, add) => setPick((p) => ({ selector, add, n: (p?.n ?? 0) + 1 }))}
             tab={fixTab}
             setTab={setFixTab}
             setFixing={(kind) => setFixing(selectedEntry.id, kind, true)}

@@ -88,7 +88,7 @@ type Props = {
   /** A change made with the pointer in the Editor. */
   onEdit?: (c: EditChange) => void
   /** Select an element in the edit layer by selector (the Editor panel's "Select parent", its list of edits). */
-  pick?: { selector: string; n: number }
+  pick?: { selector: string; n: number; add?: boolean }
   /** For a group of hand-written buttons: the reviewer's plan, shown as the "after" column. */
   plan?: Plan
   /** Draft keys of fixes made on the canvas: screens of the real app render with them swapped in. */
@@ -338,7 +338,7 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, 
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number }; cloud?: "autofix" | "ai" | null; ready: boolean }) {
+function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number; add?: boolean }; cloud?: "autofix" | "ai" | null; ready: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
@@ -480,6 +480,10 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
         const { type: _t, ...c } = e.data
         edited.current?.(c as EditChange)
       }
+      // the Editor (editor-panel.tsx) listens for these: the layers of the component open in the panel, and the
+      // keys pressed in its edit layer
+      else if (e.data.type === "layers") dispatchEvent(new CustomEvent("fettle:layers", { detail: { entry: entry.id, draft: e.data.draft, layers: e.data.layers } }))
+      else if (e.data.type === "edit-key") dispatchEvent(new CustomEvent("fettle:edit-key", { detail: { entry: entry.id, ...e.data } }))
     }
     window.addEventListener("message", onMsg)
     return () => window.removeEventListener("message", onMsg)
@@ -504,14 +508,15 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
     if (draft && manual && (again || edits !== sentEdits.current)) win.postMessage({ type: "manual", edits: manual }, location.origin)
     sentEdits.current = edits
     win.postMessage({ type: "tool", tool, zoom: view.get().z, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
+    win.postMessage({ type: "layers-watch", on: selected }, location.origin)
   }
   // the zoom matters only to a frame with a tool on (its labels keep their size): the others do not follow it, so
   // zooming a page of sixty frames is not sixty messages a step
   const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => sendFix(), [manual, tool, zoomStep])
+  useEffect(() => sendFix(), [manual, tool, zoomStep, selected])
   useEffect(() => {
-    if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector }, location.origin)
+    if (pick) ref.current?.contentWindow?.postMessage({ type: "pick", selector: pick.selector, add: pick.add }, location.origin)
   }, [pick])
   const sendPlan = () => plan && ref.current?.contentWindow?.postMessage({ type: "consolidate", plan }, location.origin)
   // eslint-disable-next-line react-hooks/exhaustive-deps

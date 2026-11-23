@@ -13,7 +13,8 @@ import { themeCheck, type ThemeScan } from "./theme-check"
 import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/model/manual"
 import { createTools, textOnly } from "./measure"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/model/types"
-import { ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
+import { libraryAuthor, ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
+import { addedOutOfPlace, layersOf, placeAdded } from "./structure"
 import { drive } from "./drive"
 import { readControls } from "./controls"
 import { autoConfirm, installPlay, installRecord } from "./play"
@@ -413,11 +414,23 @@ function applyText() {
   writingText = false
 }
 new MutationObserver(() => !writingText && edits.some((e) => e.text !== undefined) && applyText()).observe(document.documentElement, { subtree: true, characterData: true, childList: true })
+// the app drawing again can take an added element out, or put its own elements before it: placed again
+let replacing = 0
+new MutationObserver(() => {
+  if (!edits.some((e) => e.add) || replacing) return
+  replacing = requestAnimationFrame(() => {
+    replacing = 0
+    if (addedOutOfPlace(edits)) (placeAdded(edits), applyText())
+  })
+}).observe(document.documentElement, { subtree: true, childList: true })
 
 function applyManual(next: ManualEdit[]) {
   edits = next
+  // what was added in the edit layer first: its styles and words are set on it like on any element
+  placeAdded(edits)
   manualStyle.textContent = manualCss(edits)
   applyText()
+  reportLayers()
   audit(400)
   tools.refresh()
   requestAnimationFrame(reportPicked)
@@ -487,6 +500,59 @@ function reportPicked() {
   })
 }
 
+/* ─── the layers: what the component open in the panel draws, for the Layers list and the agent ─── */
+
+let watchingLayers = false
+/** The component the Editor works on (the canvas says, with the tool). */
+let editRoot: string | undefined
+let layersTimer: ReturnType<typeof setTimeout> | undefined
+let lastLayers = ""
+function componentRoots(): Element[] {
+  const named = focusName ? rootsOf(focusName) : editRoot ? rootsOf(editRoot) : []
+  if (named.length) return named
+  return [...(document.getElementById("root")?.children ?? [])].filter((el) => el.getBoundingClientRect().width > 0)
+}
+function reportLayers() {
+  if (!watchingLayers) return
+  clearTimeout(layersTimer)
+  layersTimer = setTimeout(() => {
+    const layers = layersOf(componentRoots(), {
+      selectorOf,
+      nameOf: layerName,
+      authorOf: (el) => trail(el)[0]?.name,
+      instanceOf: (el) => {
+        const lib = rootOf(el) === el ? libraryAuthor(el) : null
+        if (!lib) return undefined
+        const str = (v: unknown) => (typeof v === "string" ? v : undefined)
+        return { name: lib.name, variant: str(lib.props.variant), size: str(lib.props.size) }
+      },
+      textOnly,
+    })
+    const json = JSON.stringify(layers)
+    if (json === lastLayers) return
+    lastLayers = json
+    post({ type: "layers", layers, draft: isFix })
+  }, 300)
+}
+new MutationObserver(() => watchingLayers && reportLayers()).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"], characterData: true })
+
+/* ─── keys the Editor acts on, pressed while the pointer is in the edit layer (as in a design tool) ─── */
+
+const EDIT_KEYS = new Set(["Delete", "Backspace", "Escape", "Enter", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "[", "]", "d", "z", "D", "Z"])
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (!isFix || tools.tool !== "edit" || tools.busy || !EDIT_KEYS.has(e.key)) return
+    const meta = e.metaKey || e.ctrlKey
+    // a letter only with ⌘ (duplicate, undo): typing in the app is not an editor command
+    if (/^[a-z]$/i.test(e.key) && !meta) return
+    if ((e.key === "[" || e.key === "]") && !meta) return
+    e.preventDefault()
+    post({ type: "edit-key", key: e.key, shift: e.shiftKey, meta, alt: e.altKey })
+  },
+  true,
+)
+
 const tools = createTools({
   roots: () => (focusName ? rootsOf(focusName) : [document.getElementById("root") ?? document.body]),
   canEdit: isFix,
@@ -539,8 +605,14 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   if (e.data?.type === "theme") applyTheme(e.data.vars, e.data.attrs)
   else if (e.data?.type === "manual" && isFix) applyManual(e.data.edits)
   else if (e.data?.type === "tool") {
+    editRoot = e.data.root
     tools.set(e.data.tool, e.data.zoom)
     if (e.data.tool === "edit" && !tools.selected) void selectRoot(e.data.root)
+  }
+  else if (e.data?.type === "layers-watch") {
+    watchingLayers = e.data.on
+    lastLayers = ""
+    reportLayers()
   }
   else if (e.data?.type === "locate") {
     locating = e.data.on
@@ -550,8 +622,13 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   else if (e.data?.type === "style-overrides") applyStyles(e.data.rules)
   else if (e.data?.type === "pick") {
     // the panel picked an element by selector (e.g. from the list of edited elements)
-    const el = document.querySelector(e.data.selector)
-    if (el) tools.select(el)
+    let el: Element | null = null
+    try {
+      el = document.querySelector(e.data.selector)
+    } catch {
+      // not a selector this document can read
+    }
+    if (el) tools.select(el, e.data.add)
   }
 })
 
