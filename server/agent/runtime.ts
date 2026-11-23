@@ -29,6 +29,9 @@ import { callTool, currentCode, policyLines, readSpec, toolSchemas, type ToolCtx
 import { stateLine, syncChanges, versionsNow } from "./versions.ts"
 
 const SERVER_NAME = "fettle"
+/** The tools that change the component, and what the frame says while one runs. */
+const CHANGING: Record<string, string> = { autofix: "Running Autofix", edit: "Editing it", write_code: "Writing a new version", undo: "Undoing its change" }
+
 export const ALLOWED = AGENT_TOOLS.map((t) => `mcp__${SERVER_NAME}__${t.name}`)
 const TURN_TIMEOUT_MS = Number(process.env.CANVAS_AGENT_TIMEOUT_MS ?? 10 * 60_000)
 
@@ -139,7 +142,23 @@ export async function startTurn(o: TurnOptions): Promise<Conversation> {
   let toolsOk = false
   const { url, remove } = server.add({
     tools: toolSchemas(),
-    call: (name, args) => (toolsOk ? callTool(ctx, name.replace(/^mcp__\w+__/, ""), args) : Promise.resolve({ content: [{ type: "text", text: "Not ready." }], isError: true })),
+    call: async (name, args) => {
+      if (!toolsOk) return { content: [{ type: "text", text: "Not ready." }], isError: true }
+      const tool = name.replace(/^mcp__\w+__/, "")
+      // the frame shows the agent at work only while it changes the component, not while it reads, looks or talks
+      const doing = CHANGING[tool]
+      if (!doing) return callTool(ctx, tool, args)
+      conv.changing = doing
+      saveConversation(conv)
+      o.notify(conv)
+      try {
+        return await callTool(ctx, tool, args)
+      } finally {
+        conv.changing = undefined
+        saveConversation(conv)
+        o.notify(conv)
+      }
+    },
   })
   const conf = fs.mkdtempSync(path.join(os.tmpdir(), "fettle-design-agent-"))
   const confFile = path.join(conf, "mcp.json")
@@ -153,6 +172,7 @@ export async function startTurn(o: TurnOptions): Promise<Conversation> {
   const finish = (error?: string) => {
     if (error) conv.items.push({ kind: "error", text: error, at: new Date().toISOString() })
     conv.state = error ? "error" : "idle"
+    conv.changing = undefined
     runs.delete(key)
     remove()
     fs.rmSync(conf, { recursive: true, force: true })

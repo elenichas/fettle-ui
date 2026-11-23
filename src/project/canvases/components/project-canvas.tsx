@@ -278,9 +278,9 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manifest.id, takeManual])
   // Which components are being fixed right now (the sparkly cloud), and whether to show the original instead of the fix.
-  const [fixing, setFixingState] = useState<Record<string, "autofix" | "ai" | null>>({})
+  const [fixing, setFixingState] = useState<Record<string, "autofix" | "ai" | "agent" | null>>({})
   const panelOwns = useRef(new Set<string>())
-  const setFixing = useCallback((id: string, kind: "autofix" | "ai" | null, fromPanel = false) => {
+  const setFixing = useCallback((id: string, kind: "autofix" | "ai" | "agent" | null, fromPanel = false) => {
     if (fromPanel) kind ? panelOwns.current.add(id) : panelOwns.current.delete(id)
     setFixingState((m) => ({ ...m, [id]: kind }))
   }, [])

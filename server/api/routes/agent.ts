@@ -77,6 +77,7 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
     return {
       available: !!findClaude(),
       state: isWorking(project, entry) ? "working" : c.state === "working" ? "idle" : c.state,
+      changing: isWorking(project, entry) ? c.changing : undefined,
       items: c.items,
       knows: await knows(server, c),
       tools: AGENT_TOOLS.map((t) =>

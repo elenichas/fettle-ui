@@ -122,3 +122,10 @@ describe("the repo's version, from any frame of it", () => {
     expect(repoPreview("/preview.html?p=a&id=place&drive=%5B%5D&focus=AskNefeli&draft=1&key=in-ask-nefeli")).toBe("/preview.html?p=a&id=place&drive=%5B%5D&focus=AskNefeli")
   })
 })
+
+describe("design findings the changes made", () => {
+  it("are named for the agent even with no live check, as Checks lists them", () => {
+    const c = { id: "x", title: "X", fixed: true, findings: [], newDesign: [{ text: "Off the theme: text size text-[17px] is not on the theme's type scale", level: "warn" }] }
+    expect(editCheckLines(c).join("\n")).toMatch(/New from these changes in the code's checks .*\n- Off the theme: text size text-\[17px\]/)
+  })
+})

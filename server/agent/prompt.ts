@@ -72,8 +72,10 @@ export function openKeys(c: AgentContext): string[] {
 /** The Edit tab's live check, in words: the agent treats it as what is on the canvas. */
 export function editCheckLines(c: AgentContext): string[] {
   const e = c.editCheck
-  if (!e) return []
+  const design = c.newDesign?.length ? [`New from these changes in the code's checks (design findings Checks lists on this version and not on the repo's; the live check does not measure them) (${c.newDesign.length}):`, ...c.newDesign.map((f) => `- ${f.text}`)] : []
+  if (!e) return design
   return [
+    ...design,
     `The Edit tab's live check of the version on the canvas${e.visualEdits ? `, its ${e.visualEdits} visual edit${e.visualEdits === 1 ? "" : "s"} included` : ""} (“Checked as it changes”: this is what is on the canvas): ${e.failing ? `${e.failing} failing` : "nothing failing"}${Object.entries(e.elsewhere ?? {}).map(([o, n]) => `, and ${n} on what ${o} draws (fixed in ${o}, not here)`).join("")}${e.warnings ? `, ${e.warnings} to look at` : ""}${e.fixed ? `, ${e.fixed} fixed` : ""}.`,
     ...(e.gone?.length ? [`No longer failing (fixed against the repo's version): ${e.gone.join("; ")}.`] : []),
     ...(e.worse.length ? [`Failing now and not on the repo's version (${e.worse.length}), made by the changes and edits:`, ...e.worse.map((f) => `- ${editLine(f)}`)] : ["No failure that the repo's version did not have."]),
