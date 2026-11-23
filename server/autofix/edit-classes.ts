@@ -8,8 +8,15 @@
  */
 import { tagEnd } from "./jsx.ts"
 
-export type EditTheme = { /** the theme's colour tokens (primary, muted-foreground…) */ tokens: string[]; /** the type scale's steps by name (sm: 14) */ typeSteps: Record<string, number> }
-type Group = "text-colour" | "size" | "fill" | "border-colour" | "weight" | "opacity"
+export type EditTheme = {
+  /** the theme's colour tokens (primary, muted-foreground…) */
+  tokens: string[]
+  /** the type scale's steps by name (sm: 14) */
+  typeSteps: Record<string, number>
+  /** the theme's corner radii by name (lg: 14), in px: a radius on it is written as its class (rounded-lg) */
+  radiusSteps?: Record<string, number>
+}
+type Group = "text-colour" | "size" | "fill" | "border-colour" | "weight" | "opacity" | "radius" | "gap" | "p" | "px" | "py" | "pt" | "pr" | "pb" | "pl"
 export type ClassChange = { group: Group; cls: string }
 
 const WEIGHTS: Record<string, string> = { 100: "thin", 200: "extralight", 300: "light", 400: "normal", 500: "medium", 600: "semibold", 700: "bold", 800: "extrabold", 900: "black", normal: "normal", bold: "bold" }
@@ -19,6 +26,7 @@ const COLOUR_PROPS: Record<string, { prefix: string; group: Group }> = { color: 
 export function classesFor(styles: Record<string, string>, theme: EditTheme): { set: ClassChange[]; rest: Record<string, string> } {
   const set: ClassChange[] = []
   const rest: Record<string, string> = {}
+  const pads: Record<string, number> = {}
   for (const [prop, raw] of Object.entries(styles)) {
     const value = raw.trim()
     const colour = COLOUR_PROPS[prop]
@@ -33,10 +41,68 @@ export function classesFor(styles: Record<string, string>, theme: EditTheme): { 
       const step = px && Object.entries(theme.typeSteps).find(([, n]) => n === Number(px))?.[0]
       if (step) set.push({ group: "size", cls: `text-${step}` })
       else rest[prop] = raw
+    } else if (prop === "border-radius") {
+      const name = radiusClass(value, theme)
+      if (name) set.push({ group: "radius", cls: name })
+      else rest[prop] = raw
+    } else if (prop === "gap" || /^padding-(top|right|bottom|left)$/.test(prop)) {
+      // spacing on the 4px scale (p-4 is 16px); a pair of sides with one value is one class (px-4)
+      const n = spacingStep(value)
+      if (n === null) rest[prop] = raw
+      else if (prop === "gap") set.push({ group: "gap", cls: `gap-${n}` })
+      else pads[prop.slice(8)] = n
     } else if (prop === "opacity" && /^(0|1|0?\.\d+)$/.test(value) && Number.isInteger(Math.round(Number(value) * 1000) / 10 / 5)) set.push({ group: "opacity", cls: `opacity-${Math.round(Number(value) * 100)}` })
     else rest[prop] = raw
   }
+  const pairs = [["x", "left", "right"], ["y", "top", "bottom"]] as const
+  if (["top", "right", "bottom", "left"].every((k) => pads[k] !== undefined && pads[k] === pads.top)) set.push({ group: "p", cls: `p-${pads.top}` })
+  else
+    for (const [axis, a, b] of pairs) {
+      if (pads[a] !== undefined && pads[a] === pads[b]) set.push({ group: `p${axis}`, cls: `p${axis}-${pads[a]}` })
+      else for (const side of [a, b]) if (pads[side] !== undefined) set.push({ group: `p${side[0]}` as Group, cls: `p${side[0]}-${pads[side]}` })
+    }
   return { set, rest }
+}
+
+/** "16px" → 4 (p-4): a spacing on Tailwind's 4px scale, in half steps; null off it. */
+function spacingStep(value: string): number | null {
+  const px = /^(-?[\d.]+)px$/.exec(value)?.[1]
+  if (px === undefined) return value === "0" ? 0 : null
+  const n = Number(px) / 4
+  return n >= 0 && Number.isInteger(n * 2) ? n : null
+}
+
+/** A radius in px as the theme's class (rounded-lg), or none/full; null when the theme has no step that size. */
+function radiusClass(value: string, theme: EditTheme): string | null {
+  if (/^0(px)?$/.test(value)) return "rounded-none"
+  const px = Number(/^([\d.]+)px$/.exec(value)?.[1] ?? NaN)
+  if (px >= 999) return "rounded-full"
+  const step = Object.entries(theme.radiusSteps ?? {}).find(([, n]) => Math.abs(n - px) < 0.01)?.[0]
+  return step ? `rounded-${step}` : null
+}
+
+const TAILWIND_RADII: Record<string, number> = { xs: 2, sm: 4, md: 6, lg: 8, xl: 12, "2xl": 16, "3xl": 24, "4xl": 32 }
+/**
+ * The theme's radius steps in px, from its CSS (--radius-lg: var(--radius); --radius-sm: calc(var(--radius) - 4px);
+ * --radius-xl: 1.125rem), over Tailwind's own.
+ */
+export function radiusSteps(css: string): Record<string, number> {
+  const px = (v: string, base?: number): number | null => {
+    v = v.trim()
+    const lit = /^([\d.]+)(px|rem)$/.exec(v)
+    if (lit) return Number(lit[1]) * (lit[2] === "rem" ? 16 : 1)
+    if (/^var\(--radius\)$/.test(v)) return base ?? null
+    const calc = /^calc\(\s*var\(--radius\)\s*([+-])\s*([\d.]+)(px|rem)\s*\)$/.exec(v)
+    if (calc && base !== undefined) return base + (calc[1] === "-" ? -1 : 1) * Number(calc[2]) * (calc[3] === "rem" ? 16 : 1)
+    return null
+  }
+  const base = px(/--radius:\s*([^;]+);/.exec(css)?.[1] ?? "") ?? undefined
+  const out = { ...TAILWIND_RADII }
+  for (const m of css.matchAll(/--radius-([\w-]+):\s*([^;]+);/g)) {
+    const n = px(m[2], base)
+    if (n !== null) out[m[1]] = n
+  }
+  return out
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -50,6 +116,9 @@ function groupOf(cls: string, tokens: string[]): Group | null {
   if (new RegExp(`^border-${colour}$`).test(cls)) return "border-colour"
   if (/^font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/.test(cls)) return "weight"
   if (/^opacity-(?:\d+|\[[^\]]+\])$/.test(cls)) return "opacity"
+  if (/^rounded(?:-(?:none|xs|sm|md|lg|xl|[2-4]xl|full|\[[^\]]+\]))?$/.test(cls)) return "radius"
+  const space = /^(gap|p|px|py|pt|pr|pb|pl)-(?:[\d.]+|px|\[[^\]]+\])$/.exec(cls)?.[1]
+  if (space) return space as Group
   return null
 }
 
@@ -109,7 +178,7 @@ export function writeClasses(code: string, el: { tag: string; cls: string }, set
 
 /** What the canvas knows of an edited element: its tag, its classes as drawn, and the component whose code drew it. */
 export type EditedElement = { tag: string; cls: string; author?: string }
-type Edit = { selector: string; label: string; styles: Record<string, string>; text?: string }
+type Edit = { selector: string; label: string; styles: Record<string, string>; text?: string; add?: unknown; hidden?: string }
 
 /**
  * A component's visual edits against its code: those the rules can write are written (once per element of the code:
@@ -125,7 +194,8 @@ export function bakeEdits(code: string, component: string, edits: Edit[], elemen
   const done = new Map<string, string>()
   let baked = 0
   for (const e of edits) {
-    const el = elements[e.selector]
+    // an element added in the edit layer is not in the code (yet); a hidden one is deleted or moved, not restyled
+    const el = e.add || e.hidden ? undefined : elements[e.selector]
     const { set, rest } = el ? classesFor(e.styles, theme) : { set: [], rest: e.styles }
     if (!el || !set.length) {
       remaining.push(e)
