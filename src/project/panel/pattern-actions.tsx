@@ -23,6 +23,9 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
   // still waiting for a fix, and not already tried by the rules with nothing to change (AI fix is the way for those)
   const tried = new Set(outcomes.filter((o) => o.result === "nothing" || o.result === "other").map((o) => o.entry))
   const todo = issues.filter((x) => x.status === "open" && WAITING_STATUS.has(x.entryStatus as string | undefined) && (running || !tried.has(x.entry)))
+  // every hook before the first return: a row's route can change while the checks run (No automatic fix to the agent)
+  const [by, setBy] = useState<"autofix" | "ai">(route === "agent" ? "ai" : "autofix")
+  const aiList = useRef<AuditIssue[] | null>(null)
   if (route !== "autofix" && route !== "agent") return null
   // what is off the theme is aligned across the whole app at once, not component by component
   if (issues[0]?.fix.type === "theme-drift") return <ThemeAlignButton project={project} check={issues[0].check} />
@@ -63,8 +66,6 @@ export function PatternActions({ project, issues }: { project: Project; issues: 
     }
     await Promise.all(Array.from({ length: 2 }, async () => { for (let x = queue.shift(); x; x = queue.shift()) await one(x) }))
   }
-  const [by, setBy] = useState<"autofix" | "ai">(route === "agent" ? "ai" : "autofix")
-  const aiList = useRef<AuditIssue[] | null>(null)
   const start = async (how: "autofix" | "ai") => {
     setBy(how)
     setRunning(true)
