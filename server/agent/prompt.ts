@@ -75,6 +75,7 @@ export function editCheckLines(c: AgentContext): string[] {
   if (!e) return []
   return [
     `The Edit tab's live check of the version on the canvas${e.visualEdits ? `, its ${e.visualEdits} visual edit${e.visualEdits === 1 ? "" : "s"} included` : ""} (“Checked as it changes”: this is what is on the canvas): ${e.failing ? `${e.failing} failing` : "nothing failing"}${e.warnings ? `, ${e.warnings} to look at` : ""}${e.fixed ? `, ${e.fixed} fixed` : ""}.`,
+    ...(e.gone?.length ? [`No longer failing (fixed against the repo's version): ${e.gone.join("; ")}.`] : []),
     ...(e.worse.length ? [`Failing now and not on the repo's version (${e.worse.length}), made by the changes and edits:`, ...e.worse.map((f) => `- ${editLine(f)}`)] : ["No failure that the repo's version did not have."]),
   ]
 }

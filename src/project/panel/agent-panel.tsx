@@ -78,7 +78,7 @@ function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNo
       fixed,
       checkedAt,
       ...(editCheck
-        ? { editCheck: { failing: editCheck.failing, warnings: editCheck.warnings, fixed: editCheck.fixed, at: editCheck.at, visualEdits: visualEdits ?? 0, worse: editCheck.worse.map((f) => ({ check: f.check, what: f.what, value: f.value, ...(f.owner?.name ? { owner: f.owner.name } : {}) })) } }
+        ? { editCheck: { failing: editCheck.failing, warnings: editCheck.warnings, fixed: editCheck.fixed, gone: editCheck.gone, at: editCheck.at, visualEdits: visualEdits ?? 0, worse: editCheck.worse.map((f) => ({ check: f.check, what: f.what, value: f.value, ...(f.owner?.name ? { owner: f.owner.name } : {}) })) } }
         : {}),
       theme: project.manifest.themes?.map((t) => t.name).join(", ") || undefined,
       frames: framesOf(entry.id),

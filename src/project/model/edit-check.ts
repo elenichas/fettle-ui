@@ -7,7 +7,7 @@
 import type { A11yResult, FrameA11y } from "../frames/project-frame"
 
 type Finding = A11yResult["findings"][number]
-export type EditCheck = { failing: number; warnings: number; worse: Finding[]; fixed: number; at?: number }
+export type EditCheck = { failing: number; warnings: number; worse: Finding[]; fixed: number; /** what failed on the repo's version and no longer does */ gone: string[]; at?: number }
 
 /** A failing check, once: "<check> on <what>". */
 export const failKey = (f: { check: string; what: string }) => `${f.check} on ${f.what}`
@@ -20,5 +20,7 @@ export function editCheckOf(a11y: FrameA11y | undefined, edited: boolean): EditC
   const was = new Set((edited ? (before?.findings ?? []) : []).filter((f) => f.level === "fail").map(failKey))
   const worse = edited && before ? [...new Map(now.findings.filter((f) => f.level === "fail" && !was.has(failKey(f))).map((f) => [failKey(f), f])).values()] : []
   const fixed = edited && before ? new Set(before.findings.filter((f) => f.level === "fail").map(failKey)).size - new Set(now.findings.filter((f) => f.level === "fail" && was.has(failKey(f))).map(failKey)).size : 0
-  return { failing: now.issues, warnings: now.warnings, worse, fixed, at: now.at }
+  const failsNow = new Set(now.findings.filter((f) => f.level === "fail").map(failKey))
+  const gone = edited && before ? [...new Set(before.findings.filter((f) => f.level === "fail").map(failKey))].filter((k) => !failsNow.has(k)) : []
+  return { failing: now.issues, warnings: now.warnings, worse, fixed, gone, at: now.at }
 }
