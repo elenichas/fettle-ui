@@ -25,7 +25,7 @@ agent and editor branches read it. The top-level shape below is fixed; inside it
       "subtype": "text-contrast",
       "title": "Text that fails contrast",
       "rules": ["fettle/contrast", "axe/color-contrast"],   // which checks find it, and from which tool
-      "actions": [ { "action": "autofix", "when": "…", "policy": "text-contrast" } /* … */ ]
+      "actions": [ { "action": "autofix", "when": "…", "policies": ["text-contrast", "translucent-text", "glass-surface"] } /* … */ ]
       // … why, fix, recommended option, display, implementation: decided on the spec branch
     }
   ],
