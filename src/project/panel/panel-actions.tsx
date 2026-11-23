@@ -12,6 +12,7 @@ import type { AutofixPreview } from "./panel-checks"
 import { openSend } from "../model/outbox"
 import { repoApi } from "../model/draft-api"
 import { needsRedesign, type Applied } from "../model/review-model"
+import { editCheckOf } from "../model/edit-check"
 import { openNow, type AutofixReport, type FixProps } from "./fix-step"
 import { AgentTab, type AgentAsk } from "./agent-panel"
 import type { Note } from "../model/types"
@@ -35,6 +36,8 @@ type Props = FixProps & {
   /** when the canvas last checked the version shown */
   checkedAt?: number
   fixed: boolean
+  /** the components on the canvas, by name: what one draws inside this one is counted on it (model/edit-check.ts) */
+  owners?: Record<string, unknown>
   /** "Ask the agent" pressed in Checks, on one kind of problem */
   agentAsk: AgentAsk | null
   onAgentBusy: (busy: boolean) => void
@@ -57,7 +60,7 @@ export function ActionsTab(p: Props) {
   const plan = applyPlan(p)
   return (
     <div className="space-y-4">
-      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixedNotes={p.fixedNotes} checkedAt={p.checkedAt} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
+      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixedNotes={p.fixedNotes} checkedAt={p.checkedAt} editCheck={editCheckOf(p.a11y, p.manual.length > 0 || p.hasCode, { entry, owners: p.owners })} visualEdits={p.manual.length} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
       {/* what has no single file to draft (the theme, a refactor): written instructions, followed by Claude when sent */}
       {"blocked" in plan && !p.manual.length && !p.hasCode && !live && (
         <Instruct {...p} />

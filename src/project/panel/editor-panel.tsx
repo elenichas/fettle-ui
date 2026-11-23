@@ -40,6 +40,7 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry } from "../model/types"
 import type { FrameA11y } from "../frames/project-frame"
+import { editCheckOf, failKey } from "../model/edit-check"
 import { applyEdit, describeEdit, type ManualEdit, type Picked } from "../model/manual"
 import { applyEditOps, blueprintFor, editLibrary, findLayer, indexOf, isRoot, moveTarget, parentOf, shiftSelector, type EditLayers, type EditOp, type EditOpsResult, type InsertKind } from "../model/edit-ops"
 import { addedSelector, EditorToolbar, insertTarget, LayersList, neighbour, useEditorHistory, useEditorKeys } from "./editor-structure"
@@ -477,8 +478,6 @@ export function EditorTab(p: Props) {
   )
 }
 
-/** A failing check, once: "<check> on <what>". */
-const failKey = (f: { check: string; what: string }) => `${f.check} on ${f.what}`
 /** Mark an element of the edit layer (pointing at a finding), or none. */
 const mark = (entry: string, selector: string | null) => dispatchEvent(new CustomEvent("fettle:mark", { detail: { entry, selector } }))
 
@@ -488,32 +487,18 @@ const mark = (entry: string, selector: string | null) => dispatchEvent(new Custo
  * selects it.
  */
 function Checked({ a11y, openChecks, edited, entry, owners, pick }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean; entry: Entry; owners?: Record<string, unknown>; pick: (s: string) => void }) {
-  const now = edited ? a11y?.draft : a11y?.current
-  if (!now) return null
-  const before = a11y?.current
-  // counted as the header and Checks count: a failing check on an element is one, and what another component draws
-  // (an IconButton inside) is that component's, said apart
-  const self = entry.inPlace?.component ?? entry.title
-  const ownerOf = (f: { owner?: { name: string } }) => (!entry.pageFile && owners && f.owner?.name && f.owner.name !== self && owners[f.owner.name] ? f.owner.name : null)
-  const fails = (r?: typeof now) => [...new Map((r?.findings ?? []).filter((f) => f.level === "fail").map((f) => [failKey(f), f])).values()]
-  const nowFails = fails(now)
-  const mine = nowFails.filter((f) => !ownerOf(f))
-  const theirs = new Map<string, number>()
-  for (const f of nowFails) {
-    const o = ownerOf(f)
-    if (o) theirs.set(o, (theirs.get(o) ?? 0) + 1)
-  }
-  const was = new Set(edited ? fails(before).map(failKey) : [])
-  const worse = edited && before ? nowFails.filter((f) => !was.has(failKey(f))) : []
-  const nowKeys = new Set(nowFails.map(failKey))
-  const fixed = edited && before ? [...was].filter((k) => !nowKeys.has(k)).length : 0
+  // (model/edit-check.ts: the design agent is told the same)
+  const check = editCheckOf(a11y, edited, { entry, owners })
+  if (!check) return null
+  const { worse, fixed } = check
+  const theirs = Object.entries(check.elsewhere)
   return (
     <div className={cn("border-b", worse.length && "bg-danger/5")}>
       <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 px-3 py-1 text-left text-2xs" title="Open the Checks tab">
-        <span className={cn("size-1.5 shrink-0 rounded-full", mine.length ? "bg-danger" : "bg-success")} />
+        <span className={cn("size-1.5 shrink-0 rounded-full", check.failing ? "bg-danger" : "bg-success")} />
         <span className="min-w-0 flex-1 truncate">
-          Checked as it changes: <b className="font-semibold tabular-nums">{mine.length ? `${mine.length} failing` : "nothing failing"}</b>
-          {[...theirs].map(([o, n]) => (
+          Checked as it changes: <b className="font-semibold tabular-nums">{check.failing ? `${check.failing} failing` : "nothing failing"}</b>
+          {theirs.map(([o, n]) => (
             <span key={o} className="text-muted-foreground tabular-nums" title={`Drawn by ${o}: counted on ${o}, as in Checks`}>
               , and {n} in {o}
             </span>
@@ -539,7 +524,7 @@ function Checked({ a11y, openChecks, edited, entry, owners, pick }: { a11y?: Fra
                 <span className="text-danger mt-px font-semibold">✕</span>
                 <span className="min-w-0 flex-1">
                   <b className="font-semibold">{f.check}</b> on {f.what}
-                  {ownerOf(f) && <span className="text-muted-foreground"> (drawn by {ownerOf(f)})</span>}
+                  {f.drawnBy && <span className="text-muted-foreground"> (drawn by {f.drawnBy})</span>}
                   {f.value && <span className="text-muted-foreground"> · {f.value}</span>}
                 </span>
               </button>

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest"
 import { AGENT_TOOLS } from "../../src/project/model/agent.ts"
 import type { AgentContext, AgentItem } from "../../src/project/model/agent.ts"
 import { ALLOWED, checkTools, turnArgs } from "./runtime.ts"
-import { sinceBlock } from "./prompt.ts"
+import { editCheckLines, openKeys, sinceBlock } from "./prompt.ts"
 import { stateLine } from "./versions.ts"
-import { callTool, lineDiff, toolSchemas, type ToolCtx } from "./tools.ts"
+import { callTool, lineDiff, repoPreview, toolSchemas, type ToolCtx } from "./tools.ts"
 import type { Conversation } from "./store.ts"
 
 const flag = (args: string[], f: string) => args[args.indexOf(f) + 1]
@@ -95,5 +95,30 @@ describe("what a version changed", () => {
   it("lists the lines removed and added, without what both share", () => {
     expect(lineDiff("a\nb\nc\nd", "a\nB\nc\nd")).toEqual(["- b", "+ B"])
     expect(lineDiff("a\nb", "a\nb")).toEqual([])
+  })
+})
+
+describe("the Edit tab's live check, for the agent", () => {
+  const base = { id: "x", title: "X", fixed: true, findings: [{ text: "Accessibility: Text contrast 4.32:1 on text “See all”", level: "fail" }] }
+  const sea = { check: "Text contrast", what: "button “Plan your stay”", value: "1.00:1", owner: "Button" }
+  it("is part of what is on the canvas: a failure only it found, drawn by another component, is named", () => {
+    const c = { ...base, editCheck: { failing: 2, warnings: 0, fixed: 0, visualEdits: 2, worse: [sea] } }
+    const lines = editCheckLines(c).join("\n")
+    expect(lines).toMatch(/visual edits included/)
+    expect(lines).toMatch(/2 failing/)
+    expect(lines).toMatch(/- Text contrast 1.00:1 on button “Plan your stay” \(drawn by Button\)/)
+    expect(openKeys(c)).toContain("Edit tab's live check: Text contrast 1.00:1 on button “Plan your stay” (drawn by Button)")
+  })
+  it("tells the next message when the person's edit made a new failure", () => {
+    const before = { ...base, editCheck: { failing: 1, warnings: 0, fixed: 0, visualEdits: 1, worse: [] } }
+    const after = { ...base, editCheck: { failing: 2, warnings: 0, fixed: 0, visualEdits: 2, worse: [sea] } }
+    expect(sinceBlock(after, before)).toMatch(/New, from the person's edits, Autofix or your changes: Edit tab's live check: Text contrast 1.00:1/)
+  })
+})
+
+describe("the repo's version, from any frame of it", () => {
+  it("drops the draft, its key and what the canvas layers on from elsewhere", () => {
+    expect(repoPreview("/preview.html?p=a&id=sectiontitle&theme=app&draft=1&fixes=chip,button&merges=m1&key=sectiontitle")).toBe("/preview.html?p=a&id=sectiontitle&theme=app")
+    expect(repoPreview("/preview.html?p=a&id=place&drive=%5B%5D&focus=AskNefeli&draft=1&key=in-ask-nefeli")).toBe("/preview.html?p=a&id=place&drive=%5B%5D&focus=AskNefeli")
   })
 })

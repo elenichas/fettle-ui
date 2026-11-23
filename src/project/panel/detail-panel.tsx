@@ -460,7 +460,7 @@ export function DetailPanel(p: Props) {
           />
           </>
         ) : (
-          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixedNotes={fixedNotes} checkedAt={(fixed ? a11y?.draft : a11y?.current)?.at} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} owners={p.routing.entries} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixedNotes={fixedNotes} checkedAt={(fixed ? a11y?.draft : a11y?.current)?.at} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
       <footer className="text-muted-foreground border-t px-4 py-2 text-xs">

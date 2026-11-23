@@ -10,6 +10,7 @@ import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, L
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
+import type { EditCheck } from "../model/edit-check"
 import { AGENT_NEVER, type AgentContext, type AgentItem, type AgentToolName, type AgentView } from "../model/agent"
 import { ISSUES, issueOf } from "../fixes/issues"
 import { scopeOf } from "../fixes/scope"
@@ -31,6 +32,9 @@ type Props = {
   fixedNotes?: Note[]
   /** when the canvas last checked the version shown: every re-check is told to the agent */
   checkedAt?: number
+  /** the Edit tab's live check of the version on the canvas (model/edit-check.ts), and how many visual edits it has */
+  editCheck?: EditCheck | null
+  visualEdits?: number
   /** the canvas shows a fix */
   fixed: boolean
   ask?: AgentAsk | null
@@ -62,8 +66,8 @@ const asFinding = (n: Note) => {
   return { text: n.text, level: n.level, check: n.check, rule: n.rule, ...(t ? { issueType: t.id, issueTitle: t.title, route: t.route, policies: t.policies } : {}) }
 }
 
-function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNotes" | "fixed" | "checkedAt">): () => AgentContext {
-  const { project, entry, notes, fixed, fixedNotes, checkedAt } = p
+function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNotes" | "fixed" | "checkedAt" | "editCheck" | "visualEdits">): () => AgentContext {
+  const { project, entry, notes, fixed, fixedNotes, checkedAt, editCheck, visualEdits } = p
   return useCallback(() => {
     const scope = scopeOf(project, entry)
     return {
@@ -75,11 +79,14 @@ function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNo
       fixedFindings: (fixedNotes ?? []).map(asFinding),
       fixed,
       checkedAt,
+      ...(editCheck
+        ? { editCheck: { failing: editCheck.failing, elsewhere: editCheck.elsewhere, warnings: editCheck.warnings, fixed: editCheck.fixed, gone: editCheck.gone, at: editCheck.at, visualEdits: visualEdits ?? 0, worse: editCheck.worse.map((f) => ({ check: f.check, what: f.what, value: f.value, ...(f.drawnBy ? { owner: f.drawnBy } : {}) })) } }
+        : {}),
       theme: project.manifest.themes?.map((t) => t.name).join(", ") || undefined,
       frames: framesOf(entry.id),
       issueTypes: ISSUES.map((t) => ({ id: t.id, title: t.title, route: t.route, policies: t.policies, ...(t.spec.actions.some((o) => o.action === "edit") ? { byHand: true } : {}) })),
     }
-  }, [project, entry, notes, fixedNotes, fixed, checkedAt])
+  }, [project, entry, notes, fixedNotes, fixed, checkedAt, editCheck, visualEdits])
 }
 
 export function AgentTab(p: Props) {
@@ -146,7 +153,7 @@ export function AgentTab(p: Props) {
 
   // what the canvas knows (the findings, where it draws it), sent when the tab opens and again whenever the canvas
   // re-checks: "What the agent knows" shows it, and the agent's read_state sees it, even mid-turn
-  const notesKey = JSON.stringify([p.notes.map((n) => n.text), p.fixed, p.checkedAt])
+  const notesKey = JSON.stringify([p.notes.map((n) => n.text), p.fixed, p.checkedAt, p.editCheck?.at, p.editCheck?.worse.map((f) => `${f.check} on ${f.what}`), p.visualEdits])
   const has = !!view?.items.length
   useEffect(() => {
     const t = setTimeout(() => void post("/__canvas/agent/context", { project: id, entry: key, context: context() }).then((v: AgentView) => setView((was) => (was ? { ...was, knows: v.knows } : v)), () => {}), 1200)
