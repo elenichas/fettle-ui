@@ -55,6 +55,10 @@ export function turnArgs(o: { prompt: string; sessionId: string; resume: boolean
     "",
     "--system-prompt",
     AGENT_SYSTEM,
+    // the brief and the tools as they are now, every turn: a conversation outlives a change to either (a new edit
+    // action, a tool that takes more), and a recorded snapshot would keep the old ones
+    "--system-prompt-snapshot",
+    "off",
     "--output-format",
     "stream-json",
     "--verbose",

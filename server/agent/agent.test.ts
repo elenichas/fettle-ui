@@ -4,7 +4,7 @@ import type { AgentContext, AgentItem } from "../../src/project/model/agent.ts"
 import { ALLOWED, checkTools, turnArgs } from "./runtime.ts"
 import { sinceBlock } from "./prompt.ts"
 import { describeVersions, makerOf } from "./versions.ts"
-import { callTool, toolSchemas, type ToolCtx } from "./tools.ts"
+import { callTool, lineDiff, toolSchemas, type ToolCtx } from "./tools.ts"
 import type { Conversation } from "./store.ts"
 
 const flag = (args: string[], f: string) => args[args.indexOf(f) + 1]
@@ -98,5 +98,12 @@ describe("what the agent is told about the versions", () => {
     expect(t).toMatch(/2\. “Autofix”, by Autofix's rules  ← shown now/)
     expect(t).toMatch(/3\. “Agent: outline white\/50”, by you, the agent  \(undone/)
     expect(t).toMatch(/No visual edits/)
+  })
+})
+
+describe("what a version changed", () => {
+  it("lists the lines removed and added, without what both share", () => {
+    expect(lineDiff("a\nb\nc\nd", "a\nB\nc\nd")).toEqual(["- b", "+ B"])
+    expect(lineDiff("a\nb", "a\nb")).toEqual([])
   })
 })

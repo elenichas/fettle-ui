@@ -67,7 +67,7 @@ export function toolSchemas() {
   return [
     { name: "read_spec", description: `${what("read_spec")} Give issueType for one kind (its id), or nothing for the overview.`, inputSchema: obj({ issueType: { type: "string" } }) },
     { name: "read_findings", description: what("read_findings"), inputSchema: obj({}) },
-    { name: "read_history", description: `${what("read_history")} Call it before you say what is on the canvas, what a change did, or whether something was undone: the person may have run Autofix, edited, undone or redone since.`, inputSchema: obj({}) },
+    { name: "read_history", description: `${what("read_history")} Call it before you say what is on the canvas, what a change did, or whether something was undone: the person may have run Autofix, edited, undone or redone since.`, inputSchema: obj({ version: { type: "integer", minimum: 2, description: "a version's number: what it changed from the one before it, line by line" } }) },
     { name: "read_code", description: what("read_code"), inputSchema: obj({}) },
     { name: "read_layers", description: `${what("read_layers")} Call it before edit actions, and use its selectors exactly as given.`, inputSchema: obj({}) },
     { name: "read_library", description: `${what("read_library")} Nothing: the list of components and tokens. component: one component's code by name. component "theme": the theme's CSS.`, inputSchema: obj({ component: { type: "string" } }) },
@@ -280,7 +280,9 @@ async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: num
   const f = ctx.conv.context?.frames
   const fixed = !!ctx.conv.context?.fixed || readDraft(ctx.project.id, ctx.entry) !== null
   const version = a.version ?? (fixed ? "fix" : "original")
-  const url = version === "fix" ? (f?.fix ?? (f?.original ? f.original.replace(/(&draft=1)?$/, "&draft=1") : undefined)) : f?.original
+  // a fixed component's frame on the canvas may be the fix only: the original is the same page without the draft
+  const unfixed = f?.fix ? f.fix.replace(/&draft=1/, "").replace(/&key=[^&]*/, "") : undefined
+  const url = version === "fix" ? (f?.fix ?? (f?.original ? f.original.replace(/(&draft=1)?$/, "&draft=1") : undefined)) : (f?.original ?? unfixed)
   if (!url) return text("The canvas did not say where this component is drawn, so there is nothing to look at. Ask the person to reselect it.", true)
   if (version === "fix" && !fixed) return text("There is no fix yet: only the original can be looked at.", true)
   const width = a.width ?? f?.width ?? 390
@@ -295,6 +297,49 @@ async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: num
     ctx.push({ kind: "tool", tool: "look", summary: "Could not look at the frame", ok: false, at: now() })
     return text(`Could not take a picture: ${String((e as Error).message).slice(0, 300)}`, true)
   }
+}
+
+/** The versions, or what one version changed from the one before it. */
+function readHistory(ctx: ToolCtx, a: { version?: number }): ToolResult {
+  const v = versionsNow(ctx.project.id, ctx.entry)
+  if (!a.version) {
+    ctx.push({ kind: "tool", tool: "read_history", summary: `Read the versions (${v.versions.length}; version ${v.index + 1} shown)`, ok: true, at: now() })
+    return text(`${describeVersions(v)}\n\nFor what one version changed, call read_history with its number.`)
+  }
+  const h = historyOf(ctx.project.id, ctx.entry)
+  const n = a.version
+  if (!h || n < 2 || n > h.versions.length) return text(`There is no version ${n}: the history has ${h?.versions.length ?? 1}.`, true)
+  if (isPage(ctx.project)) return text("For a plain HTML/CSS app, a version's changes cannot be shown here yet.", true)
+  // the code of a version; the original's is the copy of the repo's that a fix starts from
+  const codeOf = (i: number) => {
+    const c = h.versions[i].code
+    if (c !== null) return c
+    const where = ctx.conv.context?.where && /:\d+$/.test(ctx.conv.context.where) ? ctx.conv.context.where : screenWhere(ctx.project, ctx.entry)
+    return where ? draftFromSource(ctx.project, where, ctx.conv.context?.title ?? ctx.entry) : ""
+  }
+  let before: string, after: string
+  try {
+    ;[before, after] = [codeOf(n - 2), codeOf(n - 1)]
+  } catch (e) {
+    return text(`The code of those versions cannot be read: ${String((e as Error).message)}`, true)
+  }
+  const d = lineDiff(before, after)
+  ctx.push({ kind: "tool", tool: "read_history", summary: `Read what version ${n} (“${h.versions[n - 1].label}”) changed`, ok: true, at: now() })
+  return text(d.length ? `Version ${n}, “${h.versions[n - 1].label}”, changed from version ${n - 1}:\n${d.slice(0, 80).join("\n")}${d.length > 80 ? `\n… and ${d.length - 80} more lines` : ""}` : `Version ${n} has the same code as version ${n - 1} (its change may be visual edits, outside the code).`)
+}
+
+/** Lines removed (-) and added (+), in order: the common start and end are left out, and lines both sides share. */
+export function lineDiff(a: string, b: string): string[] {
+  const x = a.split("\n")
+  const y = b.split("\n")
+  let s0 = 0
+  while (s0 < x.length && s0 < y.length && x[s0] === y[s0]) s0++
+  let e0 = 0
+  while (e0 < x.length - s0 && e0 < y.length - s0 && x[x.length - 1 - e0] === y[y.length - 1 - e0]) e0++
+  const gone = x.slice(s0, x.length - e0)
+  const came = y.slice(s0, y.length - e0)
+  const both = new Set(gone.filter((l) => came.includes(l)))
+  return [...gone.filter((l) => !both.has(l)).map((l) => `- ${l.trim()}`), ...came.filter((l) => !both.has(l)).map((l) => `+ ${l.trim()}`)]
 }
 
 /* ───────────────────────── changing ───────────────────────── */
@@ -519,11 +564,8 @@ export async function callTool(ctx: ToolCtx, name: string, args: unknown): Promi
       return readSpecTool(ctx, a as { issueType?: string })
     case "read_findings":
       return readFindings(ctx)
-    case "read_history": {
-      const v = versionsNow(ctx.project.id, ctx.entry)
-      ctx.push({ kind: "tool", tool: "read_history", summary: `Read the versions (${v.versions.length}; version ${v.index + 1} shown)`, ok: true, at: now() })
-      return text(describeVersions(v))
-    }
+    case "read_history":
+      return readHistory(ctx, a as { version?: number })
     case "read_code":
       return readCode(ctx)
     case "read_layers":
