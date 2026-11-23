@@ -9,7 +9,7 @@
  * Edits are visual only. They never change the repo's code from here: they are kept with the project and go out with
  * the decisions (the export and the agent brief), for a developer or an agent to make.
  */
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   AlignCenter,
   AlignCenterVertical,
@@ -33,15 +33,16 @@ import {
   StretchVertical,
   Trash2,
   Type,
-  Undo2,
   X,
   Square,
 } from "lucide-react"
-import type { Project } from "@/projects"
+import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry } from "../model/types"
 import type { FrameA11y } from "../frames/project-frame"
 import { applyEdit, describeEdit, type ManualEdit, type Picked } from "../model/manual"
+import { applyEditOps, blueprintFor, editLibrary, findLayer, indexOf, isRoot, moveTarget, parentOf, shiftSelector, type EditLayers, type EditOp, type EditOpsResult, type InsertKind } from "../model/edit-ops"
+import { addedSelector, EditorToolbar, insertTarget, LayersList, neighbour, useEditorHistory, useEditorKeys } from "./editor-structure"
 import { parseTranslate } from "@/preview/measure-geometry"
 import { colourState, plainHex, themeColours, type ThemeColour } from "../fixes/colour-tokens"
 import { Button } from "@/components/ui/button"
@@ -55,13 +56,16 @@ import { Slider } from "@/components/ui/slider"
 
 type Props = {
   project: Project
+  /** What the component's frame draws (edit-layers.ts): the Layers list, and where an added element goes. */
+  layers: EditLayers | null
+  onDraftsChanged?: () => void
   entry: Entry
   a11y?: FrameA11y
   manual: ManualEdit[]
   setManual: (edits: ManualEdit[]) => void
   picked: Picked | null
-  /** Select an element of the edit layer by selector. */
-  pick: (selector: string) => void
+  /** Select an element of the edit layer by selector (add: with what is selected, as Shift-click does). */
+  pick: (selector: string, add?: boolean) => void
   /** Show the Checks tab. */
   openChecks: () => void
   /** The component also has a drafted fix in code: what changed since the original is not only the edits. */
@@ -296,54 +300,134 @@ function Paint({ label, value, edited, tokens, onPick, onRemove }: { label: stri
 /* ── the tab ── */
 
 export function EditorTab(p: Props) {
-  const { project, manual, picked } = p
+  const { project, manual, picked, layers } = p
   const sw = useSwatches(project)
-  // undo: each change is a step back; a run of changes to the same thing (scrubbing, the colour picker) is one step
-  const past = useRef<ManualEdit[][]>([])
-  const last = useRef<{ key: string; at: number }>({ key: "", at: 0 })
-  const [, bump] = useState(0)
-  useEffect(() => void (past.current = []), [p.entry.id])
-  const commit = (next: ManualEdit[], key = "") => {
-    const now = Date.now()
-    const run = !!key && key === last.current.key && now - last.current.at < 800
-    last.current = { key, at: now }
-    if (!run) past.current = [...past.current.slice(-49), manual]
-    p.setManual(next)
-    bump((n) => n + 1)
-  }
-  const undo = () => {
-    const prev = past.current.pop()
-    if (prev) (p.setManual(prev), bump((n) => n + 1))
-  }
+  const lib = useMemo(() => editLibrary(project.manifest.id, project.scan as never), [project])
+  // undo and redo: each change is a step back, the code's version included (editor-structure.tsx)
+  const h = useEditorHistory(project, p.entry, manual, p.setManual, p.onDraftsChanged)
+  const commit = h.commit
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null)
+  useEffect(() => setNote(null), [p.entry.id])
+  // after a change the frame draws again: select what was made once it is there
+  const [want, setWant] = useState<string | null>(null)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z") (e.preventDefault(), undo())
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  })
+    if (!want) return
+    if (picked?.selector === want) return setWant(null)
+    let n = 0
+    p.pick(want)
+    const t = setInterval(() => (++n > 12 ? setWant(null) : p.pick(want)), 450)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, picked?.selector])
 
-  // several selected (Shift-click on the canvas): a change to its look goes to every one of them, as one step to undo
+  // several selected (Shift-click on the canvas or in the layers): a change goes to every one of them, as one step
   const targets = picked ? [{ selector: picked.selector, label: picked.label }, ...(picked.also ?? [])] : []
   const set = (styles: Record<string, string | null>) =>
     picked && commit(targets.reduce((m, t) => applyEdit(m, { selector: t.selector, label: t.label, styles }), manual), `${targets.map((t) => t.selector).join("+")}|${Object.keys(styles).join(",")}`)
   const setText = (text: string | null) => picked && commit(applyEdit(manual, { selector: picked.selector, label: picked.label, text }))
   const own = picked ? manual.find((m) => m.selector === picked.selector) : undefined
 
+  /** Structure: the edit actions the design agent has too, written into the code where a rule can (POST /__canvas/edit-ops). */
+  const run = async (ops: EditOp[], select?: (r: EditOpsResult) => string | null) => {
+    setBusy(true)
+    setNote(null)
+    h.record()
+    // a change still being saved lands first
+    await new Promise((r) => setTimeout(r, 300))
+    try {
+      const r = await applyEditOps({ project: project.manifest.id, entry: draftKey(p.entry.id), ops, by: "person" })
+      if (r.refused.length) setNote({ ok: false, text: r.refused.map((x) => x.why).join(" ") })
+      else setNote({ ok: true, text: r.inCode ? (r.visual ? "Written into the component's code, and the rest in the edit layer." : "Written into the component's code: every screen that shows it has it.") : "Made in the edit layer: written into the code when you send it." })
+      if (r.inCode) p.onDraftsChanged?.()
+      const next = r.applied ? select?.(r) : null
+      if (next) setWant(next)
+    } catch (e) {
+      setNote({ ok: false, text: String((e as Error).message) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const add = (kind: InsertKind, variant?: string) => {
+    const t = insertTarget(picked, layers)
+    if (!t) return
+    const op: EditOp = { op: "insert", parent: t.parent, index: t.index, kind, ...(variant ? { variant } : {}) }
+    const b = blueprintFor(op, lib)
+    if ("why" in b) return setNote({ ok: false, text: b.why })
+    void run([op], () => addedSelector(t.parent, b.tag, t.index))
+  }
+  const sorted = () => [...targets].sort((a, b) => indexOf(b.selector) - indexOf(a.selector))
+  const canChange = !!picked && !isRoot(layers, picked.selector)
+  const duplicate = () => canChange && void run(sorted().map((t) => ({ op: "duplicate" as const, selector: t.selector })), () => (picked ? addedSelector(parentOf(picked.selector)!, picked.tag, indexOf(picked.selector) + 1) : null))
+  const remove = () => canChange && void run([{ op: "remove", selector: sorted().map((t) => t.selector).join(", ") }], () => parentOf(picked!.selector))
+  const move = (selector: string, parent: string, index: number) => {
+    const tag = findLayer(layers, selector)?.node.tag ?? "div"
+    void run([{ op: "move", selector, parent, index }], (r) =>
+      // in the code it is taken out and put back; in the edit layer it is hidden and drawn again where it goes
+      r.inCode ? addedSelector(shiftSelector(parent, parentOf(selector)!, indexOf(selector) + 1, -1), tag, index) : addedSelector(parent, tag, moveTarget(selector, parent, index)),
+    )
+  }
+  const reorder = (by: number) => {
+    if (!picked || !canChange) return
+    const parent = parentOf(picked.selector)!
+    const count = findLayer(layers, parent)?.node.children.length
+    const to = indexOf(picked.selector) + by
+    if (to < 0 || (count !== undefined && to > count - 1)) return
+    move(picked.selector, parent, to)
+  }
+  const nudge = (dx: number, dy: number) => {
+    if (!picked) return
+    const t = parseTranslate(picked.computed.translate)
+    const x = t.x + dx
+    const y = t.y + dy
+    set({ translate: x || y ? `${x}px ${y}px` : null })
+  }
+  const go = (to: "next" | "prev" | "child" | "parent") => {
+    const s = picked && neighbour(layers, picked.selector, to)
+    if (s) p.pick(s)
+  }
+  useEditorKeys(p.entry.id, (k) => {
+    const key = k.key.toLowerCase()
+    if (k.meta && key === "z") return void (k.shift ? h.redo() : h.undo()), true
+    if (k.meta && key === "d") return duplicate(), true
+    if (k.meta && (k.key === "[" || k.key === "]")) return reorder(k.key === "]" ? 1 : -1), true
+    if (k.meta) return false
+    if (k.key === "Delete" || k.key === "Backspace") return remove(), true
+    if (k.alt && (k.key === "ArrowUp" || k.key === "ArrowDown")) return reorder(k.key === "ArrowDown" ? 1 : -1), true
+    const step = k.shift ? 10 : 1
+    if (k.key === "ArrowLeft") return nudge(-step, 0), true
+    if (k.key === "ArrowRight") return nudge(step, 0), true
+    if (k.key === "ArrowUp") return nudge(0, -step), true
+    if (k.key === "ArrowDown") return nudge(0, step), true
+    if (k.key === "Escape" || (k.key === "Enter" && k.shift)) return go("parent"), true
+    if (k.key === "Enter") return go("child"), true
+    if (k.key === "Tab") return go(k.shift ? "prev" : "next"), true
+    return false
+  })
+
   return (
     <div className="text-xs">
-      <div className="flex items-center justify-end gap-1 border-b px-3 py-1">
-        <Button variant="quiet" size="icon-xs" onClick={undo} disabled={!past.current.length} className="rounded-xs" tooltip="Undo (⌘Z)" aria-label="Undo">
-          <Undo2 className="size-3.5" />
-        </Button>
-      </div>
+      <EditorToolbar lib={lib} onAdd={add} onDuplicate={duplicate} onDelete={remove} undo={h.undo} redo={h.redo} canUndo={h.canUndo} canRedo={h.canRedo} canAdd={!!insertTarget(picked, layers)} canChange={canChange} busy={busy} />
+      <Checked a11y={p.a11y} openChecks={p.openChecks} edited={manual.length > 0 || p.hasCode} />
+      {(busy || note) && (
+        <p className={cn("flex items-start gap-1.5 border-b px-3 py-1.5 text-2xs leading-snug", note && !note.ok ? "bg-warning/10" : "bg-success/5")} role="status">
+          {busy ? <LoaderCircle className="mt-px size-3 shrink-0 animate-spin" /> : null}
+          <span className="min-w-0 flex-1">{busy ? "Changing it…" : note?.text}</span>
+          {note && !busy && (
+            <button onClick={() => setNote(null)} aria-label="Dismiss" className="text-muted-foreground shrink-0">
+              <X className="size-3" />
+            </button>
+          )}
+        </p>
+      )}
       {!!picked?.also?.length && (
         <p className="border-b bg-selection/10 px-3 py-1.5 text-xs leading-snug">
           <b className="font-semibold">{picked.also.length + 1} layers selected.</b> <span className="text-muted-foreground">Colour, size and other changes apply to all of them; the fields show the first. Shift-click one to take it out, click anywhere to start over.</span>
         </p>
       )}
+      <Section title="Layers">
+        <LayersList layers={layers} picked={picked} pick={p.pick} onMove={move} />
+      </Section>
       {!picked ? (
         <p className="text-muted-foreground flex items-center gap-2 p-4 text-xs">
           <LoaderCircle className="size-3.5 animate-spin" /> Selecting the component…
@@ -353,6 +437,25 @@ export function EditorTab(p: Props) {
       )}
       <Changes {...p} commit={commit} />
     </div>
+  )
+}
+
+/** The edit layer is checked like any version, as it changes: what fails now, against the original. */
+function Checked({ a11y, openChecks, edited }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean }) {
+  const now = edited ? a11y?.draft : a11y?.current
+  if (!now) return null
+  const before = a11y?.current
+  const delta = edited && before ? now.issues - before.issues : 0
+  return (
+    <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 border-b px-3 py-1 text-left text-2xs" title="Open the Checks tab">
+      <span className={cn("size-1.5 shrink-0 rounded-full", now.issues ? "bg-danger" : "bg-success")} />
+      <span className="min-w-0 flex-1 truncate">
+        Checked as it changes: <b className="font-semibold tabular-nums">{now.issues ? `${now.issues} failing` : "nothing failing"}</b>
+        {now.warnings ? <span className="text-muted-foreground tabular-nums">, {now.warnings} to look at</span> : null}
+        {delta !== 0 && <span className={cn("font-medium tabular-nums", delta < 0 ? "text-success" : "text-danger")}> ({delta < 0 ? `${-delta} fewer` : `${delta} more`} than the original)</span>}
+      </span>
+      <ChevronRight className="text-muted-foreground size-3 shrink-0" />
+    </button>
   )
 }
 

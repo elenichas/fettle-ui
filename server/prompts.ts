@@ -1,6 +1,7 @@
 /** The prompts the canvas gives Claude: an AI fix (component or page), and a review of the flows. */
 import fs from "node:fs"
 import path from "node:path"
+import { describeEdit } from "../src/project/model/manual.ts"
 import { policyBrief } from "../src/project/fixes/policies.ts"
 import type { ManualEdit } from "./drafts.ts"
 import { root } from "./paths.ts"
@@ -8,7 +9,8 @@ import { pageComponent, readPolicies, readScan } from "./project-files.ts"
 import type { LoadedProject } from "./projects.ts"
 
 /** What one edit changes, for a prompt: its styles, and its new words. */
-export const editLine = (m: ManualEdit) => `- ${m.label}: ${[...Object.entries(m.styles).map(([k, v]) => `${k} ${v}`), ...(m.text !== undefined ? [`text changed to “${m.text}”`] : [])].join("; ")}`
+// (structure included: an element added there, with the JSX it is in the app's code; one deleted or moved elsewhere)
+export const editLine = (m: ManualEdit) => `- ${m.label}: ${describeEdit(m)}`
 
 /** AI review of the flows: what code cannot judge (a step the goal needs, an expected action that is missing). */
 export function flowReviewPrompt(context: string) {

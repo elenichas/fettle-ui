@@ -503,8 +503,9 @@ export function createTools(host: ToolsHost) {
       redraw()
     },
     /** Select by the canvas (from the Editor panel): the same element, or its parent. */
-    select(el: Element | null) {
+    select(el: Element | null, add = false) {
       if (!el) return
+      if (add && selected) return select(el, true)
       selected = el
       also = []
       host.onSelect(el)

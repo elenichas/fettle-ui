@@ -12,7 +12,8 @@ import { alignButtonCorners } from "../../autofix/button-corners.ts"
 import { onlyLinesWith, restoreLinesWith } from "../../autofix/only.ts"
 import { nameControl } from "../../autofix/name-control.ts"
 import { axeAttrsFor } from "../../axe-results.ts"
-import { bakeEdits, type EditedElement } from "../../autofix/edit-classes.ts"
+import { bakeEdits, bakeByLayers, type EditedElement } from "../../autofix/edit-classes.ts"
+import { editTheme, freshLayers } from "./edit-ops.ts"
 import { buttonCornersFor, deviationsToAlign, lintFor, pageComponent, readPolicies, readScan, smallTargets } from "../../project-files.ts"
 import { autofixPrompt, flowReviewPrompt, pagePrompt } from "../../prompts.ts"
 import type { ApiContext, Routes } from "../context.ts"
@@ -237,8 +238,12 @@ export function fixesRoutes({ projects, jobs, saveJobs }: ApiContext): Routes {
       }
       // the component this code is: what its draft replaces on the canvas
       const component = /export const parts = \{\s*([A-Z]\w*)/.exec(before)?.[1] ?? ""
-      const tokens = (JSON.parse(fs.readFileSync(path.join(root, "src/projects", p.id, "scan.json"), "utf8")) as { tokens: Array<{ name: string }> }).tokens.map((t) => t.name)
-      const r = bakeEdits(before, component, body.edits, body.elements, { tokens, typeSteps: cfg.autofix.typeSteps ?? {} })
+      const theme = editTheme(p)
+      // first where the layers say which JSX drew it (an instance used here included: its classes are set there);
+      // then by its classes, as before
+      const layered = bakeByLayers(before, component, body.edits, (await freshLayers(p.id, body.entry!, 0))?.layers ?? null, theme)
+      const r = bakeEdits(layered.code, component, layered.edits, body.elements, theme)
+      r.baked += layered.baked
       if (!r.baked || r.code === before) return send(200, { baked: 0, edits: body.edits, foreign: r.foreign })
       if (await parseError(r.code, file)) return send(200, { baked: 0, edits: body.edits, foreign: r.foreign })
       beforeFix(p.id, body.entry!)

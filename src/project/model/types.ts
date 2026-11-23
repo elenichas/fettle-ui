@@ -92,7 +92,7 @@ export type ToPreview =
   | { type: "manual"; edits: import("./manual").ManualEdit[] }
   /** The Measure tool or the Editor, on or off, and the canvas zoom (labels keep a readable size). */
   | { type: "tool"; tool: import("../../preview/measure").Tool; zoom: number; /** The component, selected when Edit opens. */ root?: string }
-  | { type: "pick"; selector: string }
+  | { type: "pick"; selector: string; /** with what is selected (Shift) */ add?: boolean }
   | { type: "locate"; on: boolean }
   | { type: "consolidate"; plan: import("../fixes/consolidate").Plan }
   /** The Variants tab: what is selected, merged and being picked (src/preview/merges.tsx). */
@@ -100,6 +100,8 @@ export type ToPreview =
   /** Duplicates: read these computed values of every element, or apply values to elements by path. */
   | { type: "styles-request"; props: string[] }
   | { type: "style-overrides"; rules: Array<{ path: string; styles: Record<string, string> }> }
+  /** The component open in the panel: report its layers (model/edit-ops.ts) whenever they change. */
+  | { type: "layers-watch"; on: boolean }
 
 /** A component from the repo found around an element on screen, innermost first. */
 export type Located = { name: string; file: string; line: number; library: boolean }
@@ -150,6 +152,10 @@ export type FromPreview =
   | { type: "variant-click"; value: string }
   /** Every element's computed values, by path from the component's root (merging duplicates). */
   | { type: "styles"; elements: Array<{ path: string; styles: Record<string, string> }> }
+  /** What the frame draws of the component, as layers (when asked: layers-watch). */
+  | { type: "layers"; layers: import("./edit-ops").EditLayers; draft: boolean }
+  /** A key pressed in the edit layer that the Editor acts on (delete, duplicate, nudge, select parent…). */
+  | { type: "edit-key"; key: string; shift: boolean; meta: boolean; alt: boolean }
 
 /** A control on a flow screen, as the user meets it: on top, visible. */
 export type ScreenControl = {

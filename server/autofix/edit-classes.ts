@@ -6,7 +6,9 @@
  * Only what has a class to map to: a custom colour, a drag to move or resize, new words stay visual edits, written
  * in by Claude when they are sent.
  */
+import type { EditLayers } from "../../src/project/model/edit-ops.ts"
 import { tagEnd } from "./jsx.ts"
+import { classesAt, jsxElements } from "./edit-structure.ts"
 
 export type EditTheme = {
   /** the theme's colour tokens (primary, muted-foreground…) */
@@ -221,4 +223,35 @@ export function bakeEdits(code: string, component: string, edits: Edit[], elemen
     if (Object.keys(rest).length || e.text !== undefined) remaining.push({ ...e, styles: rest })
   }
   return { code, remaining, baked, foreign }
+}
+
+/**
+ * Edits written where the edit layer's layers say which JSX drew the element (edit-structure.ts): an element of the
+ * component's own code, or the outside of a component used here (an instance: its classes are set on it there, as a
+ * design tool overrides an instance). What it cannot place is left for bakeEdits.
+ */
+export function bakeByLayers(code: string, component: string, edits: Edit[], layers: EditLayers | null, theme: EditTheme): { code: string; edits: Edit[]; baked: number } {
+  if (!layers) return { code, edits, baked: 0 }
+  let baked = 0
+  const out: Edit[] = []
+  for (const e of edits) {
+    const { set, rest } = e.add || e.hidden ? { set: [], rest: e.styles } : classesFor(e.styles, theme)
+    const next = set.length ? classesAt(code, layers, e.selector, set, theme.tokens, component) : null
+    if (typeof next !== "string" || !parses(next)) {
+      out.push(e)
+      continue
+    }
+    code = next
+    baked++
+    if (Object.keys(rest).length || e.text !== undefined) out.push({ ...e, styles: rest })
+  }
+  return { code, edits: out, baked }
+}
+const parses = (code: string) => {
+  try {
+    jsxElements(code)
+    return true
+  } catch {
+    return false
+  }
 }
