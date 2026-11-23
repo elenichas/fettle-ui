@@ -462,6 +462,7 @@ async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promis
   // colours from the theme only (its token, var(--token), or a token's own value)
   const tokens = readScanJson(ctx.project.id).tokens ?? []
   const invented = a.ops.flatMap((op) => ("styles" in op && op.styles ? Object.entries(op.styles).map(([k, v]) => offThemeStyle(k, String(v), tokens)).filter((x): x is string => !!x) : []))
+  if (invented.length) ctx.push({ kind: "tool", tool: "edit", summary: `Not done: ${invented[0]}`, ok: false, at: now() })
   if (invented.length) return text(`Nothing was changed: ${invented.join("; ")}. Use a theme token as var(--<token>) (read_library lists them). If none fits, say so with cannot.`, true)
   const before = mark(ctx)
   let r: Response
@@ -519,8 +520,10 @@ async function writeCode(ctx: ToolCtx, a: { summary?: string; replace?: Array<{ 
   // the theme's tokens and scales only: nothing invented (a colour or size the code did not have and the theme does not name)
   const tokens = readScanJson(p.id).tokens ?? []
   const invented = newOffTheme(cur.code ?? "", next, tokens.map((t) => t.name))
-  if (invented.length)
+  if (invented.length) {
+    ctx.push({ kind: "tool", tool: "write_code", summary: `Not kept: values off the theme (${invented.slice(0, 3).join(", ")})`, ok: false, at: now() })
     return text(`Not kept: it adds values that are not the theme's: ${invented.slice(0, 8).join(", ")}. Use the theme's tokens (read_library lists them: bg-<token>, text-<token>, border-<token>) and its type, spacing and radius scales. If the theme has nothing that fits, say so with cannot rather than inventing a value.`, true)
+  }
   if (cur.code && /export const parts\s*=/.test(cur.code) && !/export const parts\s*=/.test(next)) return text('Keep "export const parts = { Name }": the canvas uses it to put this version in place of the original. Nothing was changed.', true)
   const before = mark(ctx)
   beforeFix(p.id, ctx.entry)

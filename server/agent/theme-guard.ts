@@ -38,7 +38,8 @@ const COLOUR_PROPS = /^(color|background|background-color|backgroundColor|border
 export function offThemeStyle(prop: string, value: string, tokens: Array<{ name: string; value: string }>): string | null {
   if (!COLOUR_PROPS.test(prop)) return null
   const v = value.trim().toLowerCase()
-  if (/^(transparent|currentcolor|inherit|initial|unset)$/.test(v)) return null
+  // (white and black are every theme's: the app's own code writes text-white and bg-black)
+  if (/^(transparent|currentcolor|inherit|initial|unset|white|black|#fff|#ffffff|#000|#000000)$/.test(v)) return null
   const names = new Set(tokens.map((t) => t.name))
   const vars = [...v.matchAll(/var\(--([\w-]+)/g)].map((m) => m[1])
   if (vars.length && vars.every((n) => names.has(n))) return null

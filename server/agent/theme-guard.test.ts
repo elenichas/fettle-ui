@@ -28,3 +28,7 @@ describe("the agent writes the theme's values only", () => {
     expect(offThemeStyle("color", "var(--neon)", t)).toMatch(/not one of the theme's colours/)
   })
 })
+
+describe("white and black", () => {
+  it("are every theme's", () => expect(offThemeStyle("color", "white", [])).toBeNull())
+})
