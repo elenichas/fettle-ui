@@ -11,7 +11,7 @@ describe("To fix follows the fix offered", () => {
     const ai = fixText(roving, "agent")
     expect(ai).not.toContain("Autofix does this")
     expect(ai).toContain("Try it:")
-    expect(ai).toMatch(/AI fix does it/)
+    expect(ai).toMatch(/ask the agent/)
     expect(fixText("Use the theme's sizes. Autofix moves each to the nearest one.", "edit")).toBe("Use the theme's sizes. Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go.")
   })
   it("leaves a text that promises nothing as it is", () => {

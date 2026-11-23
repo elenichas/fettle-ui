@@ -19,7 +19,7 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 | Action | Who | AI | Button | What it is |
 |---|---|---|---|---|
 | **Autofix** `autofix` | rules | no | Autofix | Rules carry out a written policy. Instant, predictable, every change listed. On one finding only the rules of its type's policies run; Autofix all runs every rule. Offered only when a dry run shows the rules would change something; otherwise the type's fallback action is offered instead. |
-| **AI fix** `agent` | agent | yes | AI fix… | The fix changes how code behaves, or needs a choice the rules cannot make. Claude (headless Claude Code on the person's own account) drafts it, guided by every policy; it may edit only this project's drafts and never runs commands. The design agent replaces the AI fix tab. |
+| **Ask the agent** `agent` | agent | yes | Ask the agent… | The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands. |
 | **Edit** `edit` | person | no | Edit | One visual property to change (a colour, a size, a corner): quicker by hand in the Edit tab than by asking Claude. Where a type goes when the rules have nothing to change for it. What a class can say is written into the code at once; the rest stays a visual edit until Send to repo. |
 | **Name it** `name` | person | no | Name it | A control with no accessible name. A person says what it does, and the rules write that as its label. No AI. |
 | **Check by eye** `check-by-eye` | person | no | Check by eye | Only a person can tell (text over a photo the scan can only estimate). Autofix may still help (scrims): when its rules act, the button runs them first. |
@@ -45,7 +45,7 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 - `addConfirm` in server/autofix/journeys.ts, run by server/api/routes/journeys.ts: A destructive action gets a confirmation step (the library's alert dialog when there is one).
 - `renameLabel` in server/autofix/journeys.ts, run by server/api/routes/journeys.ts: The same action named differently on different screens gets the name most screens use.
 
-**AI fix** is carried out by:
+**Ask the agent** is carried out by:
 
 - `POST /__canvas/autofix`, run by server/api/routes/fixes.ts: Headless Claude Code writes a draft of the component, given its findings and the policies (server/prompts.ts autofixPrompt).
 
@@ -69,33 +69,33 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 | [Inconsistent with its family](#consistency) `consistency` | Design | `family-consistency` | Autofix, else Edit | Align with the majority | 1 |
 | [Raw palette colours](#lint-colours) `lint-colours` | Design | `raw-palette-colour` | Autofix, else Edit | Nearest token for its role | 1 |
 | [Arbitrary values](#lint-arbitrary) `lint-arbitrary` | Design | `arbitrary-value` | Autofix, else Edit | Snap to the type scale | 1 |
-| [Inline styles](#lint-inline) `lint-inline` | Design | `inline-style` | Autofix, else AI fix | Restyle inline styles by role | 1 |
-| [Colours the theme doesn't have](#lint-unknown) `lint-unknown` | Design | `unknown-colour-class` | AI fix | Use one of the theme's colours for the job, or declare the new colour in the theme first. | 1 |
-| [Library components restyled](#lint-restyle) `lint-restyle` | Design | `library-restyled` | AI fix | Library first, then a variant, then a new component | 1 |
+| [Inline styles](#lint-inline) `lint-inline` | Design | `inline-style` | Autofix, else Ask the agent | Restyle inline styles by role | 1 |
+| [Colours the theme doesn't have](#lint-unknown) `lint-unknown` | Design | `unknown-colour-class` | Ask the agent | Use one of the theme's colours for the job, or declare the new colour in the theme first. | 1 |
+| [Library components restyled](#lint-restyle) `lint-restyle` | Design | `library-restyled` | Ask the agent | Library first, then a variant, then a new component | 1 |
 | [The theme's button styles](#button-style) `button-style` | Design | `button-style` | Autofix, else Edit | Restyle inline styles by role | 2 |
 | [Values typed by hand](#theme-value) `theme-value` | Design | `value-typed-by-hand` | Autofix, else Edit | Nearest token for its role | 1 |
-| [Values off the theme](#theme-value-near) `theme-value-near` | Design | `value-off-the-theme` | AI fix | Use the nearest theme value if that is what was meant; otherwise add it to the theme, or keep it and settle it. | 3 |
+| [Values off the theme](#theme-value-near) `theme-value-near` | Design | `value-off-the-theme` | Ask the agent | Use the nearest theme value if that is what was meant; otherwise add it to the theme, or keep it and settle it. | 3 |
 | [Text or icons over photos](#photo) `photo` | Accessibility | `text-over-photo` | Check by eye, else Edit | White text on a stronger scrim | 1 |
 | [Contrast](#contrast) `contrast` | Accessibility | `text-contrast` | Autofix, else Edit | Nearest passing text token | 4 |
 | [Touch targets](#target) `target` | Accessibility | `touch-target` | Autofix, else Edit | Grow the control to 44px | 2 |
 | [Type sizes](#type) `type` | Accessibility | `text-size` | Autofix, else Edit | Snap to the type scale | 3 |
-| [Theme scope](#theme) `theme` | Design | `theme-scope` | AI fix | Move it inside the element that sets its theme, or use this theme's tokens. | 3 |
+| [Theme scope](#theme) `theme` | Design | `theme-scope` | Ask the agent | Move it inside the element that sets its theme, or use this theme's tokens. | 3 |
 | [Colours, radii and spacing off the theme](#tokens) `tokens` | Design | `off-theme-values` | Autofix, else Edit | Nearest token for its role | 4 |
-| [Images without alt text](#media) `media` | Accessibility | `image-alt` | Autofix, else AI fix | Mark as decorative | 5 |
-| [Clickable divs](#clickable) `clickable` | Accessibility | `clickable-div` | Autofix, else AI fix | Grow the control to 44px | 1 |
-| [Wider than the screen](#fits) `fits` | Accessibility | `reflow` | AI fix | Let it wrap or shrink at narrow widths instead of keeping a fixed width. | 1 |
-| [Scrolling areas](#scroll) `scroll` | Accessibility | `scroll-region` | Autofix, else AI fix | Make it a focusable region | 2 |
-| [Tab order, ids and ARIA attributes](#axe-attrs) `axe-attrs` | Accessibility | `aria-attribute` | Autofix, else AI fix | Follow the ARIA patterns | 8 |
+| [Images without alt text](#media) `media` | Accessibility | `image-alt` | Autofix, else Ask the agent | Mark as decorative | 5 |
+| [Clickable divs](#clickable) `clickable` | Accessibility | `clickable-div` | Autofix, else Ask the agent | Grow the control to 44px | 1 |
+| [Wider than the screen](#fits) `fits` | Accessibility | `reflow` | Ask the agent | Let it wrap or shrink at narrow widths instead of keeping a fixed width. | 1 |
+| [Scrolling areas](#scroll) `scroll` | Accessibility | `scroll-region` | Autofix, else Ask the agent | Make it a focusable region | 2 |
+| [Tab order, ids and ARIA attributes](#axe-attrs) `axe-attrs` | Accessibility | `aria-attribute` | Autofix, else Ask the agent | Follow the ARIA patterns | 8 |
 | [Controls without a name](#names) `names` | Accessibility | `accessible-name` | Name it | Say what the control does; it is written as its label. | 7 |
-| [One Tab stop per group](#roving) `roving` | Accessibility | `roving-tab-stop` | Autofix, else AI fix | Follow the ARIA patterns | 1 |
-| [Keyboard and names](#keyboard) `keyboard` | Accessibility | `keyboard` | AI fix | Follow the ARIA patterns | 15 |
-| [Missing states](#states) `states` | Design | `missing-state` | AI fix | Muted tokens | 1 |
-| [Structure and labels](#axe) `axe` | Accessibility | `structure-and-labels` | AI fix | Follow the ARIA patterns | 55 |
+| [One Tab stop per group](#roving) `roving` | Accessibility | `roving-tab-stop` | Autofix, else Ask the agent | Follow the ARIA patterns | 1 |
+| [Keyboard and names](#keyboard) `keyboard` | Accessibility | `keyboard` | Ask the agent | Follow the ARIA patterns | 15 |
+| [Missing states](#states) `states` | Design | `missing-state` | Ask the agent | Muted tokens | 1 |
+| [Structure and labels](#axe) `axe` | Accessibility | `structure-and-labels` | Ask the agent | Follow the ARIA patterns | 55 |
 | [Duplicates](#duplicates) `duplicates` | Design | `duplicate-component` | Consolidate | Library first, then a variant, then a new component | 2 |
-| [No way back](#journey-way-back) `journey-way-back` | Logic | `no-way-back` | Autofix, else AI fix | Add a Close or Back control. | 2 |
-| [No confirmation](#journey-confirm) `journey-confirm` | Logic | `no-confirmation` | Autofix, else AI fix | Ask before the destructive action happens. | 1 |
-| [Inconsistent labels](#journey-labels) `journey-labels` | Logic | `inconsistent-label` | Autofix, else AI fix | Use the name most screens use. | 2 |
-| [Journey problems that need judgment](#journey-judgment) `journey-judgment` | Logic | `journey-judgment` | AI fix | Change how the screens behave, given the whole flow in order. | 11 |
+| [No way back](#journey-way-back) `journey-way-back` | Logic | `no-way-back` | Autofix, else Ask the agent | Add a Close or Back control. | 2 |
+| [No confirmation](#journey-confirm) `journey-confirm` | Logic | `no-confirmation` | Autofix, else Ask the agent | Ask before the destructive action happens. | 1 |
+| [Inconsistent labels](#journey-labels) `journey-labels` | Logic | `inconsistent-label` | Autofix, else Ask the agent | Use the name most screens use. | 2 |
+| [Journey problems that need judgment](#journey-judgment) `journey-judgment` | Logic | `journey-judgment` | Ask the agent | Change how the screens behave, given the whole flow in order. | 11 |
 | [Flows that need a person](#journey-by-hand) `journey-by-hand` | Logic | `journey-structure` | By hand | Fix the flow | 2 |
 | [Where agents got stuck](#study) `study` | Logic | `agents-stuck` | By hand | Watch the run, then make the way forward, the result or the label clearer. | 4 |
 | [Other notes](#other) `other` | any | `other` | Settle | If it is real, describe the change in writing; if not, settle it. | 5 |
@@ -240,7 +240,7 @@ shadcn's design-system linter (src/project/model/lint.ts), typed by its rule, no
 **Actions:**
 
 - **Autofix**: The dry run shows the rules would change something under one of these policies. Policies: `theme-alignment`. Carried out by `restyleByRole` (server/autofix/restyle.ts).
-- **AI fix** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
+- **Ask the agent** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
 
 **What Autofix does, in plain words** (the Audit's rows):
 
@@ -267,11 +267,11 @@ shadcn's design-system linter (src/project/model/lint.ts), typed by its rule, no
 
 A class naming a colour the theme does not declare (often on a state you cannot click: focus, hover): the code has to change, to one of the theme's colours, or the theme gains the colour; Claude picks the right one for the job.
 
-**Recommended:** AI fix: Use one of the theme's colours for the job, or declare the new colour in the theme first.
+**Recommended:** Ask the agent: Use one of the theme's colours for the job, or declare the new colour in the theme first.
 
 **Actions:**
 
-- **AI fix**: Always: the right colour depends on what the class is for. Policies: `colour-tokens`.
+- **Ask the agent**: Always: the right colour depends on what the class is for. Policies: `colour-tokens`.
 
 **Found by:**
 
@@ -291,11 +291,11 @@ A class naming a colour the theme does not declare (often on a state you cannot 
 
 `lint-restyle` · Design · subtype `library-restyled` · usually a warning · shown in a component's or screen's Checks
 
-**Recommended:** AI fix: Library first, then a variant, then a new component (policy `consolidation`, its default; the project may choose another option)
+**Recommended:** Ask the agent: Library first, then a variant, then a new component (policy `consolidation`, its default; the project may choose another option)
 
 **Actions:**
 
-- **AI fix**: Always: a variant or a change of component is a choice. Policies: `consolidation`.
+- **Ask the agent**: Always: a variant or a change of component is a choice. Policies: `consolidation`.
 
 **Found by:**
 
@@ -373,11 +373,11 @@ The render check against the theme (src/preview/theme-check.ts): a value a hair 
 
 The render check against the theme: a value further off a token, or none close, needs a choice.
 
-**Recommended:** AI fix: Use the nearest theme value if that is what was meant; otherwise add it to the theme, or keep it and settle it.
+**Recommended:** Ask the agent: Use the nearest theme value if that is what was meant; otherwise add it to the theme, or keep it and settle it.
 
 **Actions:**
 
-- **AI fix**: Always: which theme value was meant is a choice. Policies: `theme-alignment`, `colour-tokens`.
+- **Ask the agent**: Always: which theme value was meant is a choice. Policies: `theme-alignment`, `colour-tokens`.
 
 **Found by:**
 
@@ -531,11 +531,11 @@ Only a person can tell: the scan can only estimate contrast over a photo.
 
 An app with several themes: a component that sits outside its theme's scope, or borrows another theme's colours.
 
-**Recommended:** AI fix: Move it inside the element that sets its theme, or use this theme's tokens.
+**Recommended:** Ask the agent: Move it inside the element that sets its theme, or use this theme's tokens.
 
 **Actions:**
 
-- **AI fix**: Always: where it belongs is a choice. Policies: `colour-tokens`, `theme-alignment`.
+- **Ask the agent**: Always: where it belongs is a choice. Policies: `colour-tokens`, `theme-alignment`.
 
 **Found by:**
 
@@ -543,7 +543,7 @@ An app with several themes: a component that sits outside its theme's scope, or 
 |---|---|---|---|---|
 | `fettle/theme-scope` Outside its theme's scope | Fettle | theme | This component sits outside its theme's scope, so the theme's colours and fonts don't reach it. | Move it inside the element that sets the theme, or apply the theme's class to it. |
 | `fettle/other-theme-colours` Another theme's colours | Fettle | theme | This component uses another theme's colours, so it looks out of place here. | Use this theme's tokens. |
-| `fettle/no-tokens` Uses none of the theme's tokens | Fettle | theme | A component that uses none of the theme looks like it comes from another app, and won't change with it. | Rebuild its styles on the theme's tokens. AI fix can redo it. |
+| `fettle/no-tokens` Uses none of the theme's tokens | Fettle | theme | A component that uses none of the theme looks like it comes from another app, and won't change with it. | Rebuild its styles on the theme's tokens. The agent can redo it. |
 
 **Recognised by:** text `/^Accessibility: Theme |another theme's colours|outside [^ ]+ ?(scope|so the)|theme's variables do not reach|none of the [\w ]+ theme's variables/i`
 
@@ -601,11 +601,11 @@ Two kinds, so Autofix on one never does the other: alt text on images (this one)
 **Actions:**
 
 - **Autofix**: The dry run shows the rules would change something under one of these policies. Policies: `images`. Carried out by `autofixCode` (server/autofix/code/index.ts).
-- **AI fix** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
+- **Ask the agent** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
 
 **What Autofix does, in plain words** (the Audit's rows):
 
-- When `images` is `describe`: Leaves image descriptions to AI fix: each image gets alt text that says what it shows.
+- When `images` is `describe`: Leaves image descriptions to the agent: each image gets alt text that says what it shows.
 - Otherwise: Gives images without a description alt="" (decorative, skipped by screen readers).
 
 **Found by:**
@@ -635,7 +635,7 @@ Two kinds, so Autofix on one never does the other: alt text on images (this one)
 **Actions:**
 
 - **Autofix**: The dry run shows the rules would change something under one of these policies. Policies: `touch-target`. Carried out by `autofixCode` (server/autofix/code/index.ts).
-- **AI fix** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
+- **Ask the agent** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
 
 **What Autofix does, in plain words** (the Audit's rows):
 
@@ -659,11 +659,11 @@ Two kinds, so Autofix on one never does the other: alt text on images (this one)
 
 `fits` · Accessibility · subtype `reflow` · usually an issue · shown in a component's or screen's Checks
 
-**Recommended:** AI fix: Let it wrap or shrink at narrow widths instead of keeping a fixed width.
+**Recommended:** Ask the agent: Let it wrap or shrink at narrow widths instead of keeping a fixed width.
 
 **Actions:**
 
-- **AI fix**: Always: how the layout should give way is a choice.
+- **Ask the agent**: Always: how the layout should give way is a choice.
 
 **Found by:**
 
@@ -688,7 +688,7 @@ Two kinds, so Autofix on one never does the other: alt text on images (this one)
 **Actions:**
 
 - **Autofix**: The dry run shows the rules would change something under one of these policies. Policies: `scroll-region`. Carried out by `autofixCode` (server/autofix/code/index.ts), `autofixCss` (server/autofix/css.ts), `autofixMarkup` (server/autofix/css.ts).
-- **AI fix** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
+- **Ask the agent** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
 
 **What Autofix does, in plain words** (the Audit's rows):
 
@@ -720,7 +720,7 @@ axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts).
 **Actions:**
 
 - **Autofix**: The dry run shows the rules would change something under one of these policies. Policies: `keyboard`. Carried out by `fixAxeAttrs` (server/autofix/axe-attrs.ts).
-- **AI fix** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
+- **Ask the agent** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
 
 **Found by:**
 
@@ -773,14 +773,14 @@ axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts).
 
 `roving` · Accessibility · subtype `roving-tab-stop` · usually an issue · shown in a component's or screen's Checks
 
-A radio group or tab list with a Tab stop per option: the rules make it one stop when it has the usual shape (server/autofix/roving.ts); when they cannot, the panel offers AI fix instead.
+A radio group or tab list with a Tab stop per option: the rules make it one stop when it has the usual shape (server/autofix/roving.ts); when they cannot, the panel offers the agent instead.
 
 **Recommended:** Autofix: Follow the ARIA patterns (policy `keyboard`, its default; the project may choose another option)
 
 **Actions:**
 
 - **Autofix**: The group is written the usual way (a list of options mapped to buttons, with a picked state). Policies: `keyboard`. Carried out by `autofixCode` (server/autofix/code/index.ts).
-- **AI fix** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
+- **Ask the agent** instead, when the rules cannot act: The dry run shows the rules have nothing to change for it (or Autofix is blocked).
 
 **Found by:**
 
@@ -800,11 +800,11 @@ A radio group or tab list with a Tab stop per option: the rules make it one stop
 
 `keyboard` · Accessibility · subtype `keyboard` · usually an issue · shown in a component's or screen's Checks
 
-**Recommended:** AI fix: Follow the ARIA patterns (policy `keyboard`, its default; the project may choose another option)
+**Recommended:** Ask the agent: Follow the ARIA patterns (policy `keyboard`, its default; the project may choose another option)
 
 **Actions:**
 
-- **AI fix**: Always: it changes how the component behaves. Policies: `keyboard`.
+- **Ask the agent**: Always: it changes how the component behaves. Policies: `keyboard`.
 
 **Found by:**
 
@@ -840,17 +840,17 @@ A radio group or tab list with a Tab stop per option: the rules make it one stop
 
 `states` · Design · subtype `missing-state` · usually a warning · shown in a component's or screen's Checks
 
-**Recommended:** AI fix: Muted tokens (policy `disabled-state`, its default; the project may choose another option)
+**Recommended:** Ask the agent: Muted tokens (policy `disabled-state`, its default; the project may choose another option)
 
 **Actions:**
 
-- **AI fix**: Always: the state has to be written into how the component behaves. Policies: `disabled-state`.
+- **Ask the agent**: Always: the state has to be written into how the component behaves. Policies: `disabled-state`.
 
 **Found by:**
 
 | Rule | Tool | Measured against | Why it matters | To fix |
 |---|---|---|---|---|
-| `fettle/missing-states` Missing states | Fettle | best practice | Without a loading, disabled or error state, people can't tell what is happening or why nothing works. | Add the missing state. AI fix writes it following the library's patterns. |
+| `fettle/missing-states` Missing states | Fettle | best practice | Without a loading, disabled or error state, people can't tell what is happening or why nothing works. | Add the missing state. The agent writes it following the library's patterns. |
 
 **Recognised by:** text `/disabled|loading|pending|state\b|states\b/i`
 
@@ -866,11 +866,11 @@ A radio group or tab list with a Tab stop per option: the rules make it one stop
 
 The rest of what axe-core finds (labels, heading order, lists, controls inside controls) needs judgment.
 
-**Recommended:** AI fix: Follow the ARIA patterns (policy `keyboard`, its default; the project may choose another option)
+**Recommended:** Ask the agent: Follow the ARIA patterns (policy `keyboard`, its default; the project may choose another option)
 
 **Actions:**
 
-- **AI fix**: Always: the right structure depends on what the content is. Policies: `keyboard`.
+- **Ask the agent**: Always: the right structure depends on what the content is. Policies: `keyboard`.
 
 **Found by:**
 
@@ -971,7 +971,7 @@ The rest of what axe-core finds (labels, heading order, lists, controls inside c
 **Actions:**
 
 - **Autofix**: A sheet, modal or drawer, or a page reached by pressing that is not a flow start. Carried out by `addWayBack` (server/autofix/journeys.ts).
-- **AI fix** instead, when the rules cannot act: The rule cannot add it safely; the AI fix is given the whole flow in order.
+- **Ask the agent** instead, when the rules cannot act: The rule cannot add it safely; the AI fix is given the whole flow in order.
 
 **Found by:**
 
@@ -998,7 +998,7 @@ The rest of what axe-core finds (labels, heading order, lists, controls inside c
 **Actions:**
 
 - **Autofix**: The action's button can be found in the screen's code. Carried out by `addConfirm` (server/autofix/journeys.ts).
-- **AI fix** instead, when the rules cannot act: The rule cannot add it safely.
+- **Ask the agent** instead, when the rules cannot act: The rule cannot add it safely.
 
 **Found by:**
 
@@ -1023,7 +1023,7 @@ The rest of what axe-core finds (labels, heading order, lists, controls inside c
 **Actions:**
 
 - **Autofix**: The labels are known (each as written, and the screens that have it). Carried out by `renameLabel` (server/autofix/journeys.ts).
-- **AI fix** instead, when the rules cannot act: The rule cannot rename them safely.
+- **Ask the agent** instead, when the rules cannot act: The rule cannot rename them safely.
 
 **Found by:**
 
@@ -1045,11 +1045,11 @@ The rest of what axe-core finds (labels, heading order, lists, controls inside c
 
 `journey-judgment` · Logic · subtype `journey-judgment` · usually a warning · shown in the Journeys canvas
 
-**Recommended:** AI fix: Change how the screens behave, given the whole flow in order.
+**Recommended:** Ask the agent: Change how the screens behave, given the whole flow in order.
 
 **Actions:**
 
-- **AI fix**: Always: the AI fix is given every flow through the screen, in order.
+- **Ask the agent**: Always: the AI fix is given every flow through the screen, in order.
 
 **Found by:**
 
@@ -1152,9 +1152,9 @@ What no issue type covers: outside version 1's scope. Settle it, or describe the
 **Actions:**
 
 - **Settle**: It is not a real problem, kept on purpose, or filed elsewhere.
-- **AI fix**: It is real: describe the change in writing (the AI fix tab's instructions).
+- **Ask the agent**: It is real: describe the change to the agent (the Agent tab).
 
-**In Checks:** its button reads “No automatic fix”: Neither Autofix nor AI fix covers this kind. If it is real, describe the change in the AI fix tab (written instructions); if not, Settle it.
+**In Checks:** its button reads “No automatic fix”: Neither Autofix nor the agent's findings cover this kind. If it is real, describe the change to the agent in the Agent tab; if not, Settle it.
 
 **Found by:**
 
@@ -1279,13 +1279,13 @@ Buttons with no disabled style, or disabled shown by opacity alone.
 <img> with no alt attribute.
 
 - **Mark as decorative** `decorative` (default): Add alt="" so screen readers skip it; describe it instead when the image carries meaning.
-- **Describe every image (AI)** `describe`: Every image gets alt text that says what it shows; Autofix leaves these to AI fix.
+- **Describe every image (AI)** `describe`: Every image gets alt text that says what it shows; Autofix leaves these to the agent.
 
 ### Keyboard behaviour
 
 `keyboard` · Behaviour · Autofix carries it out, the agent and Send to repo follow it
 
-Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); AI fix does the rest, following this pattern.
+Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); the agent does the rest, following this pattern.
 
 - **Follow the ARIA patterns** `aria-patterns` (default): Radio groups and tab lists are one Tab stop with arrow keys moving inside (roving tabindex); use the library's OptionGroup where it fits. Dialogs move focus in on open, keep it inside, close on Escape and return focus to the trigger. Every control has an accessible name. Use native elements where they exist.
 

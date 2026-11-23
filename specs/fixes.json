@@ -184,8 +184,8 @@
     },
     {
       "id": "agent",
-      "label": "AI fix",
-      "button": "AI fix…",
+      "label": "Ask the agent",
+      "button": "Ask the agent…",
       "by": "agent",
       "ai": true,
       "fixBy": "ai",
@@ -193,11 +193,12 @@
       "icon": "sparkles",
       "fixGuide": true,
       "mentionedAs": [
-        "AI fix"
+        "AI fix",
+        "the agent"
       ],
-      "hint": "Opens the AI fix tab, with these findings ready to send: it changes how the code behaves, so Claude does it, guided by the policies.",
-      "insteadOfAutofix": "Autofix's rules can't change this one as it is written, so AI fix does it, or change it yourself in the code.",
-      "about": "The fix changes how code behaves, or needs a choice the rules cannot make. Claude (headless Claude Code on the person's own account) drafts it, guided by every policy; it may edit only this project's drafts and never runs commands. The design agent replaces the AI fix tab.",
+      "hint": "Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.",
+      "insteadOfAutofix": "Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.",
+      "about": "The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands.",
       "implementation": [
         {
           "id": "ai-fix",
@@ -1249,7 +1250,7 @@
         },
         "fettle/no-tokens": {
           "why": "A component that uses none of the theme looks like it comes from another app, and won't change with it.",
-          "fix": "Rebuild its styles on the theme's tokens. AI fix can redo it."
+          "fix": "Rebuild its styles on the theme's tokens. The agent can redo it."
         }
       },
       "examples": [
@@ -1404,7 +1405,7 @@
           "if": {
             "images": "describe"
           },
-          "text": "Leaves image descriptions to AI fix: each image gets alt text that says what it shows."
+          "text": "Leaves image descriptions to the agent: each image gets alt text that says what it shows."
         },
         {
           "text": "Gives images without a description alt=\"\" (decorative, skipped by screen readers)."
@@ -1752,7 +1753,7 @@
       "group": "a11y",
       "subtype": "roving-tab-stop",
       "title": "One Tab stop per group",
-      "about": "A radio group or tab list with a Tab stop per option: the rules make it one stop when it has the usual shape (server/autofix/roving.ts); when they cannot, the panel offers AI fix instead.",
+      "about": "A radio group or tab list with a Tab stop per option: the rules make it one stop when it has the usual shape (server/autofix/roving.ts); when they cannot, the panel offers the agent instead.",
       "severity": "issue",
       "rules": [
         "fettle/roving"
@@ -1948,7 +1949,7 @@
       "explanations": {
         "fettle/missing-states": {
           "why": "Without a loading, disabled or error state, people can't tell what is happening or why nothing works.",
-          "fix": "Add the missing state. AI fix writes it following the library's patterns."
+          "fix": "Add the missing state. The agent writes it following the library's patterns."
         }
       },
       "examples": [
@@ -2726,13 +2727,13 @@
         },
         {
           "action": "agent",
-          "when": "It is real: describe the change in writing (the AI fix tab's instructions)."
+          "when": "It is real: describe the change to the agent (the Agent tab)."
         }
       ],
       "display": {
         "button": "No automatic fix",
         "tone": "neutral",
-        "hint": "Neither Autofix nor AI fix covers this kind. If it is real, describe the change in the AI fix tab (written instructions); if not, Settle it."
+        "hint": "Neither Autofix nor the agent's findings cover this kind. If it is real, describe the change to the agent in the Agent tab; if not, Settle it."
       },
       "explanations": {
         "fettle/renders": {
@@ -3029,7 +3030,7 @@
         {
           "id": "describe",
           "label": "Describe every image (AI)",
-          "rule": "Every image gets alt text that says what it shows; Autofix leaves these to AI fix."
+          "rule": "Every image gets alt text that says what it shows; Autofix leaves these to the agent."
         }
       ]
     },
@@ -3037,7 +3038,7 @@
       "id": "keyboard",
       "area": "Behaviour",
       "title": "Keyboard behaviour",
-      "problem": "Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); AI fix does the rest, following this pattern.",
+      "problem": "Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); the agent does the rest, following this pattern.",
       "autofix": true,
       "default": "aria-patterns",
       "options": [
