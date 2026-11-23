@@ -11,8 +11,10 @@ One path for every component, whichever canvas you start from.
 | 5. Merge | Your git host | The canvas sees the merge on main by itself, rescans, and the component returns to **No issues**. |
 
 Every kind of problem, the actions offered for it and their words, each finding's explanation and the fix policies
-are written once, in the fix spec (`specs/fixes.json`); [docs/specs/fixes.md](../specs/fixes.md) is the same spec as a
-page, and `npm run specs:check` checks it against the code.
+are written once, in the fix spec (`specs/fixes.json`). The **Specs** canvas shows it in the app (every kind of problem
+the app handles, what it does about each, and the project's fix policies, which used to be the Fix guide); a
+finding's *In the spec* link opens its kind there. [docs/specs/fixes.md](../specs/fixes.md) is a written copy, and
+`npm run specs:check` checks the spec against the code. Where no rule can fix a problem, the app asks the agent.
 
 A component is in one of four places: as the repo has it, **Changed** on the canvas, **Sent** in a pull request, or
 in main once that is merged. There is no separate approval: making a change is the choice, and Send to repo is where
