@@ -3,6 +3,7 @@
  * findings are), written instructions for what has no file to draft, and promoting a component to the library. Undo and redo sit in the
  * panel's header (UndoRedo). Every change waits in Send to repo; nothing here writes to the repo.
  */
+import { usePanelUndoKeys } from "./editor-structure"
 import { useEffect, useState } from "react"
 import { ChevronDown, LibraryBig, LoaderCircle, Redo2, Send, Undo2 } from "lucide-react"
 import { draftKey } from "@/projects"
@@ -96,6 +97,8 @@ export function UndoRedo({ project, entry, onDraftsChanged, setShowOriginal, onV
     onVersion()
     onDraftsChanged()
   }
+  // the same with ⌘Z / ⇧⌘Z, outside the Edit tab (whose own undo covers its visual edits too)
+  usePanelUndoKeys(entry.id, (dir) => void ((dir === "undo" ? h.index > 0 : h.index < h.versions.length - 1) && go(dir)))
   if (h.versions.length < 2) return null
   const at = h.versions[h.index]
   const back = h.versions[h.index - 1]
