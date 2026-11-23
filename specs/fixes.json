@@ -332,7 +332,7 @@
       "subtype": "off-the-theme",
       "title": "Off the theme",
       "about": "Where the code departs from the theme (scripts/theme.mjs), on the Theme entry: aligned across the whole app by rules, as the policies say; what the rules cannot decide is left for a person.",
-      "severity": "warning",
+      "severity": "issue",
       "rules": [
         "fettle/theme-type-sizes",
         "fettle/theme-radii",
@@ -423,7 +423,7 @@
       "subtype": "family-consistency",
       "title": "Inconsistent with its family",
       "about": "The consistency check (scripts/consistency.mjs): a family member that differs from the rest.",
-      "severity": "warning",
+      "severity": "issue",
       "rules": [
         "fettle/consistency"
       ],
@@ -534,7 +534,7 @@
       "group": "design",
       "subtype": "arbitrary-value",
       "title": "Arbitrary values",
-      "severity": "warning",
+      "severity": "issue",
       "rules": [
         "shadcn-lint/no-arbitrary-values"
       ],
@@ -597,7 +597,7 @@
       "group": "design",
       "subtype": "inline-style",
       "title": "Inline styles",
-      "severity": "warning",
+      "severity": "issue",
       "rules": [
         "shadcn-lint/no-inline-styles"
       ],
@@ -804,7 +804,7 @@
       "subtype": "value-typed-by-hand",
       "title": "Values typed by hand",
       "about": "The render check against the theme (src/preview/theme-check.ts): a value a hair off a token is the token typed by hand (the rules write the token).",
-      "severity": "warning",
+      "severity": "eye",
       "rules": [
         "fettle/render-token"
       ],
@@ -857,7 +857,7 @@
       "subtype": "value-off-the-theme",
       "title": "Values off the theme",
       "about": "The render check against the theme: a value further off a token, or none close, needs a choice.",
-      "severity": "warning",
+      "severity": "eye",
       "rules": [
         "fettle/render-near",
         "fettle/render-off",
