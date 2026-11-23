@@ -102,6 +102,8 @@ export type ToPreview =
   | { type: "style-overrides"; rules: Array<{ path: string; styles: Record<string, string> }> }
   /** The component open in the panel: report its layers (model/edit-ops.ts) whenever they change. */
   | { type: "layers-watch"; on: boolean }
+  /** A finding pointed at in the Editor: mark its element (null: none). */
+  | { type: "mark"; selector: string | null }
 
 /** A component from the repo found around an element on screen, innermost first. */
 export type Located = { name: string; file: string; line: number; library: boolean }
@@ -154,6 +156,8 @@ export type FromPreview =
   | { type: "styles"; elements: Array<{ path: string; styles: Record<string, string> }> }
   /** What the frame draws of the component, as layers (when asked: layers-watch). */
   | { type: "layers"; layers: import("./edit-ops").EditLayers; draft: boolean }
+  /** An element dragged within an auto layout: to be moved to `index` among its parent's other children. */
+  | { type: "reorder"; selector: string; parent: string; index: number }
   /** A key pressed in the edit layer that the Editor acts on (delete, duplicate, nudge, select parent…). */
   | { type: "edit-key"; key: string; shift: boolean; meta: boolean; alt: boolean }
 

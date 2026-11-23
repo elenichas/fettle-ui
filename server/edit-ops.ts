@@ -7,6 +7,10 @@ import { applyEdit, type ManualEdit } from "../src/project/model/manual.ts"
 import {
   allLayers,
   applyVisual,
+  isPositional,
+  outline,
+  resolveSelector,
+  setNode,
   blueprintFor,
   childSelector,
   findLayer,
@@ -34,7 +38,7 @@ import {
   type Visual,
 } from "../src/project/model/edit-ops.ts"
 import { classesFor, type EditTheme } from "./autofix/edit-classes.ts"
-import { classesAt, duplicateAt, ensureImport, insertAt, jsxElements, locate, moveTo, removeAt, textAt } from "./autofix/edit-structure.ts"
+import { classesAt, duplicateAt, ensureImport, insertAt, instanceAt, jsxElements, locate, moveTo, propsAt, removeAt, textAt } from "./autofix/edit-structure.ts"
 
 export type EditOpsInput = {
   /** the component's code (its draft, or the source it would be drafted from); null when the rules cannot reach it */
@@ -82,13 +86,31 @@ function inCode(code: string, v: Visual, op: EditOp, input: EditOpsInput): Step 
       if (v.edits.find((e) => e.selector === sel)?.add) return { why: "That element is only in the edit layer, not in the code yet." }
       const { set, rest } = classesFor(op.styles, theme)
       if (!set.length) return { why: "None of these values is on the theme, so there is no class to write." }
+      const label = v.edits.find((e) => e.selector === sel)?.label ?? findLayer(layers, sel)?.node.name ?? sel
+      // (on a library component used here too: the person's choice is written as they made it, and the checks say
+      // what they think of it, as for any change)
       const r = classesAt(code, layers, sel, set, theme.tokens, component)
       if (!ok(r)) return why(r)
       // what is now a class is no longer a visual edit (which would still win over it); the rest stays one
       const cleared = Object.fromEntries(Object.keys(op.styles).filter((k) => !(k in rest)).map((k) => [k, null]))
-      const label = v.edits.find((e) => e.selector === sel)?.label ?? findLayer(layers, sel)?.node.name ?? sel
       const edits = applyEdit(v.edits, { selector: sel, label, styles: { ...cleared, ...rest } })
       return { code: r, v: { ...v, edits } }
+    }
+    case "props": {
+      if (v.edits.find((e) => e.selector === op.selector)?.add) return { why: "That element is only in the edit layer." }
+      const inst = instanceAt(code, layers, op.selector, component)
+      const lv = inst ? lib.library[inst]?.variants : undefined
+      if (inst && lv && typeof op.props.variant === "string" && Object.keys(lv).length && !(op.props.variant in lv)) return { why: `${inst} has no "${op.props.variant}" variant (it has ${Object.keys(lv).join(", ")}).` }
+      const r = propsAt(code, layers, op.selector, op.props, component)
+      if (!ok(r)) return why(r)
+      const variant = typeof op.props.variant === "string" ? op.props.variant : undefined
+      const size = typeof op.props.size === "string" ? op.props.size : undefined
+      const next = inst && (variant || size) ? setNode(layers, op.selector, (n) => {
+        const inst2 = { ...(n.instance ?? { name: inst }), ...(variant ? { variant } : {}), ...(size ? { size } : {}) }
+        const cls = libraryClasses(lib, inst, inst2.variant, inst2.size)
+        return { ...n, ...(cls ? { cls } : {}), instance: inst2 }
+      }) : layers
+      return { code: r, v: { ...v, layers: next } }
     }
     case "text": {
       if (v.edits.find((e) => e.selector === op.selector)?.add) return { why: "That element is only in the edit layer." }
@@ -186,6 +208,15 @@ function inCode(code: string, v: Visual, op: EditOp, input: EditOpsInput): Step 
   }
 }
 
+/** The classes a library component draws in a variant and size (what its layer shows), when the scan knows them. */
+function libraryClasses(lib: EditLibrary, name: string, variant?: string, size?: string): string | null {
+  const l = lib.library[name]
+  if (!l?.base) return null
+  // (no size given: the one it draws without, as the Add menu makes it)
+  if (!size && lib.button?.name === name) size = lib.button.size
+  return [l.base, variant ? l.variants[variant] : "", size ? l.sizes[size] : ""].filter(Boolean).join(" ")
+}
+
 /* ── a change to the code happens in every sample the same JSX draws ── */
 
 /** The layers the same JSX element draws: this one, and its twins in the component's other samples on the frame. */
@@ -253,18 +284,53 @@ function takeOut(v: Visual, parents: string[], b: number): { v: Visual; removed:
  * The ops in turn: each written into the code when a rule can, else made in the edit layer, else refused with why.
  * A list of selectors ("a, b") is one op per element.
  */
+/** The op with each selector it names made the layer's own; or why one names nothing (with what there is). */
+function resolveOp(op: EditOp, layers: EditLayers | null): { op: EditOp } | { why: string } {
+  // no layers (the frame has not said what it draws): only selectors by position can be trusted; anything else
+  // would be a CSS rule on the whole frame
+  const fix = (sel: string) => (layers ? resolveSelector(layers, sel) : isPositional(sel) ? sel.trim() : null)
+  const miss = (sel: string) =>
+    layers
+      ? { why: `Nothing in the component matches "${sel}". Its elements (selector, then what it is):\n${outline(layers)}` }
+      : { why: `The component's layers are not known yet (its frame has not reported what it draws), so "${sel}" cannot be found. Name elements by position from the preview's root (#root > div:nth-child(1) > …), or try again once the component is open on the canvas.` }
+  if (op.op === "insert") {
+    const p = fix(op.parent)
+    return p ? { op: { ...op, parent: p } } : miss(op.parent)
+  }
+  const sels = selectorsOf(op.selector).map((s) => ({ s, r: fix(s) }))
+  const bad = sels.find((x) => !x.r)
+  if (bad) return miss(bad.s)
+  const selector = sels.map((x) => x.r).join(", ")
+  if (op.op === "move") {
+    const p = fix(op.parent)
+    return p ? { op: { ...op, selector, parent: p } } : miss(op.parent)
+  }
+  return { op: { ...op, selector } }
+}
+
 export function runEditOps(input: EditOpsInput): EditOpsOutput {
   const result: EditOpsResult = { applied: 0, inCode: 0, visual: 0, refused: [] }
   let code = input.code
   let v: Visual = { edits: input.edits, layers: input.layers }
-  const one = (op: EditOp) => {
-    const bad = invalidOp(op)
-    if (bad) return void result.refused.push({ op, why: bad })
+  const one = (asked: EditOp) => {
+    const bad = invalidOp(asked)
+    if (bad) return void result.refused.push({ op: asked, why: bad })
+    // selectors as the agent may write them (CSS, words): the layer each one names
+    const named = resolveOp(asked, v.layers)
+    if ("why" in named) return void result.refused.push({ op: asked, why: named.why })
+    const op = named.op
+    try {
+      apply(op, asked)
+    } catch (e) {
+      result.refused.push({ op: asked, why: `It could not be applied: the editor met an error (${String((e as Error).message ?? e).slice(0, 160)}). Nothing was changed for it.` })
+    }
+  }
+  const apply = (op: EditOp, asked: EditOp) => {
     // one op per element when several are named (each may or may not reach the code)
     if ((op.op === "style" || op.op === "remove") && selectorsOf(op.selector).length > 1) {
       const sels = selectorsOf(op.selector)
       // the last first: a removal does not move the ones before it
-      for (const s of op.op === "remove" ? [...sels].sort((a, b) => indexOf(b) - indexOf(a)) : sels) one({ ...op, selector: s })
+      for (const s of op.op === "remove" ? [...sels].sort((a, b) => indexOf(b) - indexOf(a)) : sels) apply({ ...op, selector: s }, asked)
       return
     }
     let codeWhy: string | null = null
@@ -280,7 +346,7 @@ export function runEditOps(input: EditOpsInput): EditOpsOutput {
       codeWhy = step.why
     }
     const visual = op.op === "insert" && op.index === undefined && !findLayer(v.layers, op.parent) ? { why: "Say where it goes (an index among the parent's children): the layers of this component are not known yet." } : applyVisual(v, op, input.lib)
-    if ("why" in visual) return void result.refused.push({ op, why: codeWhy && codeWhy !== visual.why ? `${visual.why} (In the code: ${codeWhy})` : visual.why })
+    if ("why" in visual) return void result.refused.push({ op: asked, why: codeWhy && codeWhy !== visual.why ? `${visual.why} (In the code: ${codeWhy})` : visual.why })
     v = visual
     result.applied++
     result.visual++

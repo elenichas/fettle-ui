@@ -271,7 +271,7 @@ function audit(delay: number, waited = 0) {
     const screen = !focusName && new URLSearchParams(location.search).get("fixed") === "1"
     const checked = roots.length ? roots : [document.body]
     // Fettle's checks in every appearance, then axe-core's once (src/preview/axe.ts)
-    const ours = await withAxe(checked, screen, (skip) => inEveryAppearance(() => checked.flatMap((el) => scan(el, ownership, skip).findings)), (el) => ownership(el, { label: "" }))
+    const ours = await withAxe(checked, screen, (skip) => inEveryAppearance(() => checked.flatMap((el) => scan(el, (x, c) => ({ ...ownership(x, c), target: selectorOf(x) }), skip).findings)), (el) => ownership(el, { label: "" }))
     // a newer check started while this one waited on axe: it reports instead
     if (run !== auditRun) return
     const findings = [...ours, ...themeButtons(checked), ...themeValues(checked), ...(focusName ? themeScope(focusName, roots) : [])]
@@ -379,6 +379,7 @@ const manualStyle = document.createElement("style")
 const inspectStyle = document.createElement("style")
 inspectStyle.textContent =
   "[data-canvas-focus]{outline:3px solid #0d99ff !important;outline-offset:3px;border-radius:4px}" +
+  "[data-canvas-mark]{outline:3px solid #e11d48 !important;outline-offset:2px;box-shadow:0 0 0 6px rgba(225,29,72,.18) !important}" +
   "[data-canvas-locate]{outline:2px solid #0d99ff !important;outline-offset:2px;cursor:pointer !important}" +
   "#canvas-locate-tag{position:fixed;z-index:2147483647;pointer-events:none;background:#0d99ff;color:#fff;font:600 11px/1 ui-sans-serif,system-ui,sans-serif;padding:4px 6px;border-radius:4px;white-space:nowrap}"
 document.head.append(manualStyle, inspectStyle)
@@ -559,6 +560,7 @@ const tools = createTools({
   selectorOf,
   onSelect: () => reportPicked(),
   onEdit: (el, styles) => post({ type: "edit", selector: selectorOf(el), label: labelOf(el), styles }),
+  onReorder: (el, index) => el.parentElement && post({ type: "reorder", selector: selectorOf(el), parent: selectorOf(el.parentElement), index }),
   onText: (el, text, before) => post({ type: "edit", selector: selectorOf(el), label: `<${el.tagName.toLowerCase()}> “${before.trim().slice(0, 36)}”`, text }),
 })
 
@@ -608,6 +610,17 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
     editRoot = e.data.root
     tools.set(e.data.tool, e.data.zoom)
     if (e.data.tool === "edit" && !tools.selected) void selectRoot(e.data.root)
+  }
+  else if (e.data?.type === "mark") {
+    // a finding pointed at in the Editor: its element, marked
+    for (const n of document.querySelectorAll("[data-canvas-mark]")) n.removeAttribute("data-canvas-mark")
+    let el: Element | null = null
+    try {
+      el = e.data.selector ? document.querySelector(e.data.selector) : null
+    } catch {
+      el = null
+    }
+    el?.setAttribute("data-canvas-mark", "")
   }
   else if (e.data?.type === "layers-watch") {
     watchingLayers = e.data.on
@@ -845,9 +858,10 @@ main().catch((e) => renderFailed(String((e as Error)?.message ?? e))).then(() =>
   // Debounced, and ignoring the canvas's own markers, so a scan never triggers another.
   let quiet = true
   setTimeout(() => (quiet = false), 6500)
-  const ours = (n: Node) => n instanceof Element && (n.id === "canvas-locate-tag" || n === manualStyle || n === inspectStyle)
+  const ours = (n: Node) => n instanceof Element && (n.id === "canvas-locate-tag" || n === manualStyle || n === inspectStyle || n.id === "canvas-drop-line")
   new MutationObserver((records) => {
-    if (quiet || records.every((r) => ours(r.target) || (r.type === "attributes" && /^data-canvas/.test(r.attributeName ?? "")))) return
+    const oursOnly = (r: MutationRecord) => r.type === "childList" && [...r.addedNodes, ...r.removedNodes].length > 0 && [...r.addedNodes, ...r.removedNodes].every(ours)
+    if (quiet || records.every((r) => ours(r.target) || oursOnly(r) || (r.type === "attributes" && /^data-canvas/.test(r.attributeName ?? "")))) return
     // a looping animation changes styles every frame: wait for calm, but never more than 2.5s
     const now = Date.now()
     if (!pendingSince) pendingSince = now
