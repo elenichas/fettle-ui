@@ -48,8 +48,15 @@ function toJsx(n: Node): Jsx {
   }
 }
 
-/** Every JSX element in the code, outermost first. */
+/** Every JSX element in the code, outermost first (the last code's are kept: a change looks at one code many times). */
+let parsed: { code: string; els: Jsx[] } | null = null
 export function jsxElements(code: string): Jsx[] {
+  if (parsed?.code === code) return parsed.els
+  const els = parseJsx(code)
+  parsed = { code, els }
+  return els
+}
+function parseJsx(code: string): Jsx[] {
   const ast = parseAst(code, { lang: "tsx" } as never) as unknown as Node
   const out: Jsx[] = []
   const walk = (n: unknown, parent?: Jsx) => {

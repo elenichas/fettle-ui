@@ -94,6 +94,28 @@ describe("adding from the library and theme, written into the code", () => {
   })
 })
 
+describe("a component drawn several times on its frame (its samples)", () => {
+  // the same code draws two samples: a change to the code is a change to both
+  const second = JSON.parse(JSON.stringify(layers.roots[0]).replaceAll("#root > section:nth-child(1)", "#root > section:nth-child(2)")) as LayerNode
+  const two: EditLayers = { roots: [layers.roots[0], second] }
+  const S2 = "#root > section:nth-child(2)"
+  it("keeps the edits in the other sample on their elements, and its layers in step", () => {
+    const edits: ManualEdit[] = [{ selector: `${S2} > div:nth-child(3)`, label: "row", styles: { translate: "4px 0px" } }]
+    const r = run([{ op: "insert", parent: R, index: 0, kind: "heading", text: "New" }, { op: "remove", selector: `${R} > p:nth-child(3)` }], { layers: two, edits })
+    expect(r.result.inCode).toBe(2)
+    // +1 for the heading, -1 for the paragraph: in both samples
+    expect(r.edits).toEqual([{ ...edits[0], selector: `${S2} > div:nth-child(3)` }])
+    expect(findLayer(r.layers, `${S2} > h2:nth-child(1)`)!.node.text).toBe("New")
+    expect(findLayer(r.layers, `${S2} > p:nth-child(3)`)).toBeNull()
+  })
+  it("moves an element in both samples, with what was changed on it", () => {
+    const edits: ManualEdit[] = [{ selector: `${S2} > p:nth-child(2)`, label: "p", styles: { translate: "0px 2px" } }]
+    const r = run([{ op: "move", selector: `${R} > p:nth-child(2)`, parent: R, index: 0 }], { layers: two, edits })
+    expect(r.edits.map((e) => e.selector)).toEqual([`${S2} > p:nth-child(1)`])
+    expect(findLayer(r.layers, `${S2} > h2:nth-child(2)`)).not.toBeNull()
+  })
+})
+
 describe("elements whose classes are computed", () => {
   const title = `export function SectionTitle({ children, action, className }) {
   return (

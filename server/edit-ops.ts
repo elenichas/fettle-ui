@@ -5,6 +5,7 @@
  */
 import { applyEdit, type ManualEdit } from "../src/project/model/manual.ts"
 import {
+  allLayers,
   applyVisual,
   blueprintFor,
   childSelector,
@@ -33,7 +34,7 @@ import {
   type Visual,
 } from "../src/project/model/edit-ops.ts"
 import { classesFor, type EditTheme } from "./autofix/edit-classes.ts"
-import { classesAt, duplicateAt, ensureImport, insertAt, jsxElements, moveTo, removeAt, textAt } from "./autofix/edit-structure.ts"
+import { classesAt, duplicateAt, ensureImport, insertAt, jsxElements, locate, moveTo, removeAt, textAt } from "./autofix/edit-structure.ts"
 
 export type EditOpsInput = {
   /** the component's code (its draft, or the source it would be drafted from); null when the rules cannot reach it */
@@ -103,14 +104,11 @@ function inCode(code: string, v: Visual, op: EditOp, input: EditOpsInput): Step 
       const parent = findLayer(layers, op.parent)?.node
       if (!parent) return { why: "That parent is not among the component's layers." }
       const index = Math.min(op.index ?? parent.children.length, parent.children.length)
+      const sib = twins(code, layers, op.parent, component)
       let r = insertAt(code, layers, op.parent, index, (indent) => toJsx(b, indent), component)
       if (typeof r === "string") for (const i of importsOf(b)) r = ensureImport(r, i.name, i.from)
       if (!ok(r)) return why(r)
-      const baseParent = toBase(op.parent, v.edits)
-      const baseIndex = parent.children.slice(0, index).filter((c) => !c.added).length
-      let next: Visual = shiftAll(v, op.parent, index, 1)
-      if (baseParent) next = shiftBase(next, baseParent, baseIndex, 1)
-      next = { ...next, layers: insertLayer(layers, op.parent, index, layerOf(b, "", false)) }
+      const next = putIn(v, sib, baseCount(parent, index), (sel) => placed(layerOf(b, "", false), sel), [])
       let out: Step = { code: r, v: next }
       // its own look, given with it: written like any style
       if (op.styles && Object.keys(op.styles).length) {
@@ -124,32 +122,35 @@ function inCode(code: string, v: Visual, op: EditOp, input: EditOpsInput): Step 
       const sels = selectorsOf(op.selector)
       if (sels.length !== 1) return { why: "one at a time" }
       const sel = sels[0]
+      const parentSel = parentOf(sel)!
+      const parent = findLayer(layers, parentSel)?.node
+      if (!parent) return { why: "That element is not among the component's layers." }
+      const sib = twins(code, layers, parentSel, component)
       const r = removeAt(code, layers, sel, component)
       if (!ok(r)) return why(r)
-      const parent = parentOf(sel)!
-      const base = toBase(sel, v.edits)
-      let next: Visual = { edits: v.edits.filter((e) => !within(e.selector, sel)), layers: removeLayer(layers, sel) }
-      next = shiftAll(next, parent, indexOf(sel) + 1, -1)
-      if (base) {
-        next = { ...next, edits: next.edits.filter((e) => !(e.add?.from && within(e.add.from, base))) }
-        next = shiftBase(next, parentOf(base)!, indexOf(base) + 1, -1)
-      }
-      return { code: r, v: next }
+      return { code: r, v: takeOut(v, sib, baseCount(parent, indexOf(sel))).v }
     }
     case "duplicate": {
       const sel = op.selector
       const node = findLayer(layers, sel)?.node
-      if (!node || node.added) return { why: "That element is only in the edit layer." }
+      const parentSel = parentOf(sel)!
+      const parent = findLayer(layers, parentSel)?.node
+      if (!node || node.added || !parent) return { why: "That element is only in the edit layer." }
+      const sib = twins(code, layers, parentSel, component)
       const r = duplicateAt(code, layers, sel, component)
       if (!ok(r)) return why(r)
-      const parent = parentOf(sel)!
-      const at = indexOf(sel) + 1
-      const copySel = childSelector(parent, node.tag, at)
-      const base = toBase(sel, v.edits)
-      let next: Visual = shiftAll(v, parent, at, 1)
-      if (base) next = shiftBase(next, parentOf(base)!, indexOf(base) + 1, 1)
-      // what was changed on it by hand is changed on the copy too
-      next = { edits: [...next.edits, ...carry(v.edits, sel, copySel).filter((e) => !e.add)], layers: insertLayer(layers, parent, at, placed(node, copySel)) }
+      const b = baseCount(parent, indexOf(sel))
+      // what was changed on it by hand is changed on the copy too, in every sample
+      const copies = sib.map((t) => {
+        const tn = findLayer(layers, t)?.node
+        const c = tn && baseOf(tn)[b]
+        return c ? { node: c, edits: relative(v.edits, c.selector).filter((e) => !e.add) } : null
+      })
+      let next = v
+      sib.forEach((t, k) => {
+        const c = copies[k]
+        if (c) next = putIn(next, [t], b + 1, (s) => placed(c.node, s), c.edits)
+      })
       return { code: r, v: next }
     }
     case "move": {
@@ -157,23 +158,95 @@ function inCode(code: string, v: Visual, op: EditOp, input: EditOpsInput): Step 
       const node = findLayer(layers, sel)?.node
       if (!node || node.added) return { why: "That element is only in the edit layer." }
       if (within(op.parent, sel)) return { why: "An element cannot be moved into itself." }
+      const fromSel = parentOf(sel)!
+      const from = findLayer(layers, fromSel)?.node
+      const to = findLayer(layers, op.parent)?.node
+      if (!from || !to) return { why: "That element is not among the component's layers." }
+      const fromTwins = twins(code, layers, fromSel, component)
+      const toTwins = twins(code, layers, op.parent, component)
       const r = moveTo(code, layers, sel, op.parent, moveTarget(sel, op.parent, op.index), component)
       if (!ok(r)) return why(r)
-      const from = parentOf(sel)!
-      const moved = carry(v.edits, sel, sel)
-      // out of its place…
-      let next: Visual = { edits: v.edits.filter((e) => !within(e.selector, sel)), layers: removeLayer(layers, sel) }
-      next = shiftAll(next, from, indexOf(sel) + 1, -1)
-      const target = shiftSelector(op.parent, from, indexOf(sel) + 1, -1)
-      // …into the new one
-      const count = findLayer(next.layers, target)?.node.children.length ?? op.index
-      const index = Math.min(op.index, count)
-      next = shiftAll(next, target, index, 1)
-      const to = childSelector(target, node.tag, index)
-      next = { edits: [...next.edits, ...moved.map((e) => ({ ...e, selector: to + e.selector.slice(sel.length) }))], layers: insertLayer(next.layers!, target, index, placed(node, to)) }
+      const b = baseCount(from, indexOf(sel))
+      // where it lands, among the code's children of the new parent once it has left
+      const others = to.children.filter((c) => c.selector !== sel)
+      const tb = others.slice(0, op.index).filter((c) => !c.added).length
+      // out of its place in every sample, then into the new one in the same sample (its selector may have moved up)
+      const rootOf = (x: string) => layers.roots.find((root) => within(x, root.selector))?.selector
+      const out = takeOut(v, fromTwins, b)
+      let next = out.v
+      for (const t of toTwins) {
+        const k = fromTwins.findIndex((f) => rootOf(f) === rootOf(t))
+        const m = out.removed[k]
+        if (!m) continue
+        const target = shiftSelector(t, fromTwins[k], m.index + 1, -1)
+        next = putIn(next, [target], tb, (s) => placed(m.node, s), m.edits)
+      }
       return { code: r, v: next }
     }
   }
+}
+
+/* ── a change to the code happens in every sample the same JSX draws ── */
+
+/** The layers the same JSX element draws: this one, and its twins in the component's other samples on the frame. */
+function twins(code: string, layers: EditLayers, sel: string, component: string): string[] {
+  const me = locate(code, layers, sel, component)
+  const node = findLayer(layers, sel)?.node
+  if ("why" in me || !node) return [sel]
+  const out = [sel]
+  for (const n of allLayers(layers)) {
+    if (n.selector === sel || n.added || n.tag !== node.tag) continue
+    const r = locate(code, layers, n.selector, component)
+    if (!("why" in r) && r.el.start === me.el.start) out.push(n.selector)
+  }
+  return out
+}
+const baseOf = (n: LayerNode) => n.children.filter((c) => !c.added)
+/** How many of the code's own children come before position `index`. */
+const baseCount = (n: LayerNode, index: number) => n.children.slice(0, index).filter((c) => !c.added).length
+/** Where the code's `b`-th child is among all the children drawn (the end when there are fewer). */
+function finalIndex(n: LayerNode, b: number): number {
+  const c = baseOf(n)[b]
+  return c ? n.children.indexOf(c) : n.children.length
+}
+/** The edits on an element and inside it, with their selectors from it ("" for itself). */
+const relative = (edits: ManualEdit[], sel: string) => carry(edits, sel, "")
+
+/** A child put in at the code's position `b` of each parent: room is made, its layer and its edits go in. */
+function putIn(v: Visual, parents: string[], b: number, nodeAt: (sel: string) => LayerNode, edits: ManualEdit[]): Visual {
+  let next = v
+  for (const p of parents) {
+    const pn = findLayer(next.layers, p)?.node
+    if (!pn) continue
+    const i = finalIndex(pn, b)
+    next = shiftAll(next, p, i, 1)
+    const base = toBase(p, next.edits)
+    if (base) next = shiftBase(next, base, b, 1)
+    const node = nodeAt(childSelector(p, nodeAt("").tag, i))
+    next = { edits: [...next.edits, ...edits.map((e) => ({ ...e, selector: node.selector + e.selector }))], layers: insertLayer(next.layers!, p, i, node) }
+  }
+  return next
+}
+
+/** The code's `b`-th child of each parent taken out, with its edits; what it was is given back (to put in elsewhere). */
+function takeOut(v: Visual, parents: string[], b: number): { v: Visual; removed: Array<{ node: LayerNode; edits: ManualEdit[]; index: number } | null> } {
+  let next = v
+  const removed = parents.map((p) => {
+    const pn = findLayer(next.layers, p)?.node
+    const c = pn && baseOf(pn)[b]
+    if (!pn || !c) return null
+    const i = pn.children.indexOf(c)
+    const edits = relative(next.edits, c.selector)
+    const base = toBase(c.selector, next.edits)
+    next = { edits: next.edits.filter((e) => !within(e.selector, c.selector)), layers: removeLayer(next.layers!, c.selector) }
+    next = shiftAll(next, p, i + 1, -1)
+    if (base) {
+      next = { ...next, edits: next.edits.filter((e) => !(e.add?.from && within(e.add.from, base))) }
+      next = shiftBase(next, parentOf(base)!, indexOf(base) + 1, -1)
+    }
+    return { node: c, edits, index: i }
+  })
+  return { v: next, removed }
 }
 
 /**

@@ -8,7 +8,7 @@
  */
 import type { EditLayers } from "../../src/project/model/edit-ops.ts"
 import { tagEnd } from "./jsx.ts"
-import { classesAt, jsxElements } from "./edit-structure.ts"
+import { classesAt, jsxElements, textAt } from "./edit-structure.ts"
 
 export type EditTheme = {
   /** the theme's colour tokens (primary, muted-foreground…) */
@@ -234,11 +234,25 @@ export function bakeByLayers(code: string, component: string, edits: Edit[], lay
   if (!layers) return { code, edits, baked: 0 }
   let baked = 0
   const out: Edit[] = []
-  for (const e of edits) {
-    const { set, rest } = e.add || e.hidden ? { set: [], rest: e.styles } : classesFor(e.styles, theme)
+  for (let e of edits) {
+    if (e.add || e.hidden) {
+      out.push(e)
+      continue
+    }
+    // new words, where the code writes them as plain words
+    if (e.text !== undefined) {
+      const next = textAt(code, layers, e.selector, e.text, component)
+      if (typeof next === "string" && parses(next)) {
+        code = next
+        baked++
+        const { text: _t, ...rest } = e
+        e = rest
+      }
+    }
+    const { set, rest } = classesFor(e.styles, theme)
     const next = set.length ? classesAt(code, layers, e.selector, set, theme.tokens, component) : null
     if (typeof next !== "string" || !parses(next)) {
-      out.push(e)
+      if (Object.keys(e.styles).length || e.text !== undefined) out.push(e)
       continue
     }
     code = next

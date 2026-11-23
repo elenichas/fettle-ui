@@ -336,7 +336,7 @@ export function blueprintFor(op: Extract<EditOp, { op: "insert" }>, lib: EditLib
       return { tag: "*", cls: "", jsx: { name: c.name, from: c.from, props }, text: op.text, label: c.name }
     }
     case "icon":
-      return { why: "Icons cannot be added yet: pick one in the code, or ask the agent to write it." }
+      return { why: "An icon cannot be added as an edit yet: there is no icon set to pick from. It can be written in a new version of the component's code." }
   }
 }
 

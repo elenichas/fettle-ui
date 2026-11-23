@@ -690,7 +690,7 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
   )
 }
 
-/** Every changed layer (select one to change it again). Edits are visual: they leave with the decisions, never into the code from here. */
+/** Every changed layer the code does not have yet (select one to change it again): written in at Send. */
 function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
   const { manual, commit, picked } = p
   if (!manual.length) return null
@@ -716,7 +716,7 @@ function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground text-2xs leading-snug">These changes are visual. They are kept with the project and go out with the decisions (Decisions › export or agent brief); nothing here changes the code.</p>
+      <p className="text-muted-foreground text-2xs leading-snug">What the rules could not write into the component&apos;s code: shown here on the canvas, kept with the project, and written in when you send it (or with the decisions: export or agent brief).</p>
     </Section>
   )
 }
