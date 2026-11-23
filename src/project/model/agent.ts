@@ -7,7 +7,7 @@
  * fix. Claude Code is started with no built-in tools at all (server/agent/runtime.ts), only these.
  */
 
-export type AgentToolName = "read_spec" | "read_findings" | "read_history" | "read_code" | "read_layers" | "read_library" | "autofix" | "edit" | "write_code" | "look" | "undo" | "propose" | "cannot"
+export type AgentToolName = "read_spec" | "read_state" | "read_code" | "read_layers" | "read_library" | "autofix" | "edit" | "write_code" | "look" | "undo" | "propose" | "cannot"
 
 export type AgentTool = {
   name: AgentToolName
@@ -21,8 +21,7 @@ export type AgentTool = {
 
 export const AGENT_TOOLS: AgentTool[] = [
   { name: "read_spec", label: "Read the fix spec", what: "Every kind of problem Fettle knows, and what can be done about each: by Autofix's rules, by the agent, by hand, or by eye.", changes: false },
-  { name: "read_findings", label: "Read the findings", what: "The open findings on the version shown, each with its issue type, and what Autofix's rules would change now.", changes: false },
-  { name: "read_history", label: "Read the versions", what: "Every version of the component in its history, who made it (Autofix, you, the agent), which one the canvas shows and what was undone.", changes: false },
+  { name: "read_state", label: "Read what the canvas shows", what: "What the panel shows now: which version is on the canvas, whether it differs from the repo, the open findings, what is fixed, and what is new since its last change. It waits for the canvas to re-check a change.", changes: false },
   { name: "read_code", label: "Read the code", what: "The component's code as the canvas shows it: its fix when there is one, else a copy of the repo's.", changes: false },
   { name: "read_layers", label: "Read the layers", what: "The elements the frame draws, as the Editor's Layers list has them: what each is and the selector the edit actions use for it.", changes: false },
   { name: "read_library", label: "Read the library and theme", what: "The app's own components (their props and code) and the theme's tokens, so what it writes looks like the app.", changes: false },
@@ -78,8 +77,12 @@ export type AgentContext = {
   /** "component" or "screen", and what changing it reaches */
   scope?: { kind: string; text: string }
   findings: AgentFinding[]
+  /** what the Checks tab lists as fixed: open on the repo's version, gone on the fix */
+  fixedFindings?: AgentFinding[]
   /** whether the canvas shows a fix (a draft) */
   fixed: boolean
+  /** when the canvas last checked the version shown (ms): findings are as of then */
+  checkedAt?: number
   theme?: string
   /** the preview pages the canvas draws it in (same origin), for the agent to look at, and the frame's width */
   frames?: { original?: string; fix?: string; width?: number }

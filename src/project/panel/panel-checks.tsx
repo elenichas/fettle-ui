@@ -358,7 +358,7 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
                       onSuggest?.("manual", undefined, entryId ? list.map((n) => selectorFor(entryId, n)).find(Boolean) : null)
                     : go
                       ? // this kind's findings only: their classes where each has some, and only the rules of its policies
-                        onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, go === "autofix" ? type?.policies : undefined, type?.id)
+                        onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, go === "autofix" ? type?.policies : undefined, type?.id ?? "other")
                       : can && onSuggest?.("autofix", undefined, undefined, type?.policies)
                 }
                 className={cn("disabled:cursor-default", R.className)}

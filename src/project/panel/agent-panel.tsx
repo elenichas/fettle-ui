@@ -6,7 +6,7 @@
  * The agent runs on the server (server/agent), on the person's own Claude; this only talks to /__canvas/agent.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, History, Layers, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
+import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, Layers, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
@@ -24,8 +24,11 @@ export type AgentAsk = { kind?: string; n: number }
 type Props = {
   project: Project
   entry: Entry
-  /** the open findings, as the Checks tab counts them */
+  /** the open findings, as the Checks tab counts them, and what it lists as Fixed */
   notes: Note[]
+  fixedNotes?: Note[]
+  /** when the canvas last checked the version shown: every re-check is told to the agent */
+  checkedAt?: number
   /** the canvas shows a fix */
   fixed: boolean
   ask?: AgentAsk | null
@@ -52,8 +55,13 @@ function framesOf(entryId: string): AgentContext["frames"] {
   return { original: src(original), fix: src(fix), width: width ? Math.round(width) : undefined }
 }
 
-function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixed">): () => AgentContext {
-  const { project, entry, notes, fixed } = p
+const asFinding = (n: Note) => {
+  const t = issueOf(n)
+  return { text: n.text, level: n.level, check: n.check, rule: n.rule, ...(t ? { issueType: t.id, issueTitle: t.title, route: t.route, policies: t.policies } : {}) }
+}
+
+function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixedNotes" | "fixed" | "checkedAt">): () => AgentContext {
+  const { project, entry, notes, fixed, fixedNotes, checkedAt } = p
   return useCallback(() => {
     const scope = scopeOf(project, entry)
     return {
@@ -61,16 +69,15 @@ function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixed">
       title: entry.title,
       where: entry.where ?? entry.pageFile,
       scope: scope ? { kind: scope.kind, text: `${scope.short}. ${scope.text}` } : undefined,
-      findings: notes.map((n) => {
-        const t = issueOf(n)
-        return { text: n.text, level: n.level, check: n.check, rule: n.rule, ...(t ? { issueType: t.id, issueTitle: t.title, route: t.route, policies: t.policies } : {}) }
-      }),
+      findings: notes.map(asFinding),
+      fixedFindings: (fixedNotes ?? []).map(asFinding),
       fixed,
+      checkedAt,
       theme: project.manifest.themes?.map((t) => t.name).join(", ") || undefined,
       frames: framesOf(entry.id),
       issueTypes: ISSUES.map((t) => ({ id: t.id, title: t.title, route: t.route, policies: t.policies, ...(t.byHand ? { byHand: true } : {}) })),
     }
-  }, [project, entry, notes, fixed])
+  }, [project, entry, notes, fixedNotes, fixed, checkedAt])
 }
 
 export function AgentTab(p: Props) {
@@ -121,14 +128,13 @@ export function AgentTab(p: Props) {
   // asked from Checks: the message is ready, the person adds their guidance and sends it
   useEffect(() => {
     if (!p.ask) return
-    const t = ISSUES.find((x) => x.id === p.ask?.kind)
-    setText(t ? `What would you do about the “${t.title}” findings?` : "What would you do about these findings?")
+    setText(askFor(p.ask.kind, p.notes, entry.title))
     setTimeout(() => box.current?.focus({ preventScroll: true }), 50)
   }, [p.ask])
 
   // what the canvas knows (the findings, where it draws it), sent when the tab opens and again whenever the canvas
-  // re-checks: "What the agent knows" shows it, and the agent's read_findings sees it, even mid-turn
-  const notesKey = JSON.stringify([p.notes.map((n) => n.text), p.fixed])
+  // re-checks: "What the agent knows" shows it, and the agent's read_state sees it, even mid-turn
+  const notesKey = JSON.stringify([p.notes.map((n) => n.text), p.fixed, p.checkedAt])
   const has = !!view?.items.length
   useEffect(() => {
     const t = setTimeout(() => void post("/__canvas/agent/context", { project: id, entry: key, context: context() }).then((v: AgentView) => setView((was) => (was ? { ...was, knows: v.knows } : v)), () => {}), 1200)
@@ -281,6 +287,21 @@ export function AgentTab(p: Props) {
 /** The agent is asked for plain text; what it still marks as bold is shown bold, not as asterisks. */
 const plain = (t: string) => t.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i} className="font-semibold">{part}</b> : part))
 
+/**
+ * The request "Ask the agent" in Checks puts in the box, for the person to send or add to: the findings themselves, of
+ * that kind, so it reads well for any kind (the spec gives the agent every kind without an automatic fix).
+ */
+export function askFor(kind: string | undefined, notes: Note[], title: string): string {
+  const type = ISSUES.find((x) => x.id === kind)
+  const list = notes.filter((n) => (kind === "other" ? (issueOf(n)?.id ?? "other") === "other" : !kind || issueOf(n)?.id === kind))
+  const shown = list.slice(0, 4).map((n) => `- ${n.text.replace(/^Accessibility: /, "")}`)
+  const more = list.length > 4 ? [`- and ${list.length - 4} more of this kind`] : []
+  if (kind === "other")
+    return [`${list.length === 1 ? "This note on" : "These notes on"} ${title} have no automatic fix:`, ...shown, ...more, "Is it a real problem? If it is, how would you fix it?"].join("\n")
+  const head = `Fix ${list.length === 1 ? "this finding" : "these findings"} on ${title}${type ? ` (${type.title}${list.length > 1 ? `, ${list.length}` : ""})` : ""}:`
+  return [head, ...shown, ...more, "Use the theme's tokens and the library's components. If there is a real choice, show me the options first."].join("\n")
+}
+
 const lastChange = (items: AgentItem[]) => [...items].reverse().find((i) => i.kind === "change" && !i.undone)
 
 function Section({ title, count, defaultOpen, children }: { title: string; count: number; defaultOpen?: boolean; children: React.ReactNode }) {
@@ -325,7 +346,7 @@ function KnowsBefore({ notes, fixed, title }: { notes: number; fixed: boolean; t
 }
 
 function ToolIcon({ tool, className }: { tool: AgentToolName; className?: string }) {
-  const I = { read_spec: BookOpen, read_findings: ListChecks, read_history: History, read_code: FileCode2, read_layers: Layers, read_library: BookOpen, look: Eye, autofix: Wand2, edit: PenTool, write_code: FileCode2, undo: Undo2, propose: Lightbulb, cannot: Ban }[tool] ?? Bot
+  const I = { read_spec: BookOpen, read_state: ListChecks, read_code: FileCode2, read_layers: Layers, read_library: BookOpen, look: Eye, autofix: Wand2, edit: PenTool, write_code: FileCode2, undo: Undo2, propose: Lightbulb, cannot: Ban }[tool] ?? Bot
   return <I className={className} />
 }
 

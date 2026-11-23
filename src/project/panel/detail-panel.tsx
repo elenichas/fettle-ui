@@ -296,6 +296,9 @@ export function DetailPanel(p: Props) {
   // one list for the header's badges, the Checks tab's number and its groups, and the card on the canvas (fix-remaining.ts)
   // (what another component draws inside this one is counted on it: drawnElsewhere)
   const openNotes = drawnElsewhere(openNow({ entry, fixed, result: fixed ? a11y?.draft : a11y?.current, reviewClosed, check: fixCheck, disposition }), { entry, findings: (fixed ? a11y?.draft : a11y?.current)?.findings, owners: p.routing.entries }).mine
+  // for the design agent: what the fix took care of (open on the repo's version, not on the fix), as Checks' Fixed says
+  const openTexts = new Set(openNotes.map((n) => n.text))
+  const fixedNotes = fixed ? drawnElsewhere(openNow({ entry, fixed: false, result: a11y?.current, reviewClosed, check: fixCheck, disposition }), { entry, findings: a11y?.current?.findings, owners: p.routing.entries }).mine.filter((n) => !openTexts.has(n.text)) : []
   // what breaks the theme counts its places in the code, as its badge does (one finding is a kind of value)
   const open = countGroups(openNotes).reduce((n, c) => n + c.n, 0)
   const settle = { get: disposition, set: (t: string, d: Parameters<Dispositions["set"]>[2]) => p.dispositions.set(entry.id, t, d, ownerOf(t)) }
@@ -448,7 +451,7 @@ export function DetailPanel(p: Props) {
           />
           </>
         ) : (
-          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixedNotes={fixedNotes} checkedAt={(fixed ? a11y?.draft : a11y?.current)?.at} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
       <footer className="text-muted-foreground border-t px-4 py-2 text-xs">

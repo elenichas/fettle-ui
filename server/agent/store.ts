@@ -21,6 +21,9 @@ export type Conversation = {
   context?: AgentContext
   /** when the panel last sent it */
   contextAt?: string
+  /** the open findings when the agent last changed it, and when: what its change made new */
+  beforeChange?: string[]
+  lastChangeAt?: number
   costUsd?: number
   startedAt?: string
 }

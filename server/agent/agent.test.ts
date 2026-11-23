@@ -3,7 +3,7 @@ import { AGENT_TOOLS } from "../../src/project/model/agent.ts"
 import type { AgentContext, AgentItem } from "../../src/project/model/agent.ts"
 import { ALLOWED, checkTools, turnArgs } from "./runtime.ts"
 import { sinceBlock } from "./prompt.ts"
-import { describeVersions, makerOf } from "./versions.ts"
+import { stateLine } from "./versions.ts"
 import { callTool, lineDiff, toolSchemas, type ToolCtx } from "./tools.ts"
 import type { Conversation } from "./store.ts"
 
@@ -70,34 +70,24 @@ describe("what the agent is told changed", () => {
     const s = sinceBlock(c(["b", "c"]), c(["a", "b"], false))
     expect(s).toMatch(/2 open findings on the fix now/)
     expect(s).toMatch(/No longer found: a\./)
-    expect(s).toMatch(/New: c\./)
+    expect(s).toMatch(/New, from the person.s edits, Autofix or your changes: c\./)
   })
   it("says nothing when nothing changed", () => expect(sinceBlock(c(["a"]), c(["a"]))).toBe(""))
 })
 
-describe("what the agent is told about the versions", () => {
-  it("knows who made each version from its label", () => {
-    expect(makerOf("Original")).toBe("repo")
-    expect(makerOf("Autofix")).toBe("rules")
-    expect(makerOf("Edited by the agent")).toBe("agent")
-    expect(makerOf("Agent: darker outline")).toBe("agent")
-    expect(makerOf("Edited")).toBe("person")
-    expect(makerOf("Named a control")).toBe("person")
+describe("what the agent is told is on the canvas", () => {
+  const versions = [
+    { n: 1, label: "Original", at: "" },
+    { n: 2, label: "Autofix", at: "" },
+    { n: 3, label: "Agent: outline white/50", at: "" },
+  ]
+  it("says which version is shown, as the panel's header does, and to read it again", () => {
+    const t = stateLine({ index: 1, versions, visual: [] }, true)
+    expect(t).toMatch(/a fix, version 2 of 3 \(“Autofix”\)/)
+    expect(t).toMatch(/read it before you say what is on the canvas/)
   })
-  it("says which version is shown, what was undone, and the visual edits", () => {
-    const t = describeVersions({
-      index: 1,
-      versions: [
-        { n: 1, label: "Original", by: "repo", at: "" },
-        { n: 2, label: "Autofix", by: "rules", at: "" },
-        { n: 3, label: "Agent: outline white/50", by: "agent", at: "" },
-      ],
-      visual: [],
-    })
-    expect(t).toMatch(/shows version 2 of 3: “Autofix”/)
-    expect(t).toMatch(/2\. “Autofix”, by Autofix's rules  ← shown now/)
-    expect(t).toMatch(/3\. “Agent: outline white\/50”, by you, the agent  \(undone/)
-    expect(t).toMatch(/No visual edits/)
+  it("says the repo's code is shown when there is no fix, and counts visual edits", () => {
+    expect(stateLine({ index: 0, versions: versions.slice(0, 1), visual: ["Heading colour"] }, true)).toMatch(/the repo's code, no fix, plus 1 visual edit/)
   })
 })
 

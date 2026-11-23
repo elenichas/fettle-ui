@@ -30,6 +30,9 @@ type Props = FixProps & {
   preview: AutofixPreview
   /** the open findings, as Checks counts them, and whether the canvas shows the fix: what the agent is told */
   notes: Note[]
+  fixedNotes: Note[]
+  /** when the canvas last checked the version shown */
+  checkedAt?: number
   fixed: boolean
   /** "Ask the agent" pressed in Checks, on one kind of problem */
   agentAsk: AgentAsk | null
@@ -53,7 +56,7 @@ export function ActionsTab(p: Props) {
   const plan = applyPlan(p)
   return (
     <div className="space-y-4">
-      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
+      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixedNotes={p.fixedNotes} checkedAt={p.checkedAt} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
       {/* what has no single file to draft (the theme, a refactor): written instructions, followed by Claude when sent */}
       {"blocked" in plan && !p.manual.length && !p.hasCode && !live && (
         <Instruct {...p} />

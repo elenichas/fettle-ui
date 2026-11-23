@@ -10,7 +10,7 @@ import path from "node:path"
 import { AGENT_TOOLS, type AgentItem, type AgentToolName } from "../../src/project/model/agent.ts"
 import type { EditOp, EditOpsResult } from "../../src/project/model/edit-ops.ts"
 import { POLICIES, policyBrief } from "../../src/project/fixes/policies.ts"
-import { draftFromSource, parseError, readDraft, readManual, screenWhere, writeDraft } from "../drafts.ts"
+import { draftFromSource, draftPath, manualPath, parseError, readDraft, readManual, screenWhere, writeDraft } from "../drafts.ts"
 import { afterFix, beforeFix, historyOf, moveHistory } from "../history.ts"
 import { isPage, pageDraftDiff } from "../page-draft.ts"
 import { root } from "../paths.ts"
@@ -18,7 +18,8 @@ import { readPolicies } from "../project-files.ts"
 import type { LoadedProject } from "../projects.ts"
 import { type Conversation, keptCode, shotFile } from "./store.ts"
 import { lookAt } from "./look.ts"
-import { describeVersions, versionsNow } from "./versions.ts"
+import { versionsNow } from "./versions.ts"
+import { newOffTheme, offThemeStyle } from "./theme-guard.ts"
 import { freshLayers } from "../api/routes/edit-ops.ts"
 import { allLayers, findLayer, type EditLayers, type LayerNode } from "../../src/project/model/edit-ops.ts"
 
@@ -66,8 +67,11 @@ export function toolSchemas() {
   const what = (n: AgentToolName) => AGENT_TOOLS.find((t) => t.name === n)!.what
   return [
     { name: "read_spec", description: `${what("read_spec")} Give issueType for one kind (its id), or nothing for the overview.`, inputSchema: obj({ issueType: { type: "string" } }) },
-    { name: "read_findings", description: what("read_findings"), inputSchema: obj({}) },
-    { name: "read_history", description: `${what("read_history")} Call it before you say what is on the canvas, what a change did, or whether something was undone: the person may have run Autofix, edited, undone or redone since.`, inputSchema: obj({ version: { type: "integer", minimum: 2, description: "a version's number: what it changed from the one before it, line by line" } }) },
+    {
+      name: "read_state",
+      description: `${what("read_state")} Call it before you say what is on the canvas or what a change did (the person changes things between messages), and after every change you make. changes: true adds what the version shown changes from the repo's code, line by line.`,
+      inputSchema: obj({ changes: { type: "boolean" } }),
+    },
     { name: "read_code", description: what("read_code"), inputSchema: obj({}) },
     { name: "read_layers", description: `${what("read_layers")} Call it before edit actions, and use its selectors exactly as given.`, inputSchema: obj({}) },
     { name: "read_library", description: `${what("read_library")} Nothing: the list of components and tokens. component: one component's code by name. component "theme": the theme's CSS.`, inputSchema: obj({ component: { type: "string" } }) },
@@ -78,7 +82,7 @@ export function toolSchemas() {
     },
     {
       name: "autofix",
-      description: `${what("autofix")} issueType: run only the rules for that kind of problem (an issue type id from read_spec or read_findings). all: true runs every rule, like "Autofix all". Each change the rules make names the policy it follows.`,
+      description: `${what("autofix")} issueType: run only the rules for that kind of problem (an issue type id from read_spec or read_state). all: true runs every rule, like "Autofix all". Each change the rules make names the policy it follows.`,
       inputSchema: obj({ issueType: { type: "string" }, all: { type: "boolean" } }),
     },
     { name: "edit", description: `${what("edit")} Give a short summary of the change, for the history.`, inputSchema: obj({ summary: { type: "string" }, ops: { type: "array", items: editOpSchema, minItems: 1, maxItems: 30 } }, ["summary", "ops"]) },
@@ -186,34 +190,78 @@ async function dryRun(ctx: ToolCtx): Promise<Array<{ rule: string; detail: strin
   }
 }
 
-async function readFindings(ctx: ToolCtx): Promise<ToolResult> {
-  const c = ctx.conv.context
-  if (!c) return text("The canvas has not sent the findings yet.", true)
-  const groups = new Map<string, typeof c.findings>()
-  for (const f of c.findings) {
-    const k = f.issueType ? `${f.issueTitle ?? f.issueType} [issueType ${f.issueType}; route ${f.route}${f.policies?.length ? `; policies ${f.policies.join(", ")}` : ""}]` : "Not covered by any issue type (settle it, or change it with written instructions)"
-    groups.set(k, [...(groups.get(k) ?? []), f])
+/** Until the canvas has re-checked the version shown after the newest change (the panel sends it), up to a limit. */
+async function recheckAfter(ctx: ToolCtx, waitMs = 20_000): Promise<boolean> {
+  const changedAt = () => Math.max(ctx.conv.lastChangeAt ?? 0, mtimeOf(draftPath(ctx.project.id, ctx.entry)), mtimeOf(manualPath(ctx.project.id, ctx.entry)))
+  for (const until = Date.now() + waitMs; ; ) {
+    const at = ctx.conv.context?.checkedAt ?? 0
+    // (the frame redraws, then checks: a result a second or more after the change is of the new version)
+    if (at > changedAt() + 500) return true
+    if (Date.now() > until) return false
+    await new Promise((r) => setTimeout(r, 500))
   }
-  const lastChange = [...ctx.conv.items].reverse().find((i) => i.kind === "change")
+}
+const mtimeOf = (f: string) => {
+  try {
+    return fs.statSync(f).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+/** What the panel shows now: the version, whether it differs from the repo, open and fixed findings, what is new. */
+async function readState(ctx: ToolCtx, a: { changes?: boolean }): Promise<ToolResult> {
+  const fresh = await recheckAfter(ctx)
+  const c = ctx.conv.context
+  if (!c) return text("The canvas has not sent what it shows yet.", true)
+  const v = versionsNow(ctx.project.id, ctx.entry)
+  const shown = v.versions[v.index]
+  const byKind = (list: NonNullable<typeof c.fixedFindings>) => {
+    const groups = new Map<string, string[]>()
+    for (const f of list) {
+      const k = f.issueType ? `${f.issueTitle ?? f.issueType} [issue type ${f.issueType}; ${f.route === "autofix" ? "Autofix's rules fix it" : `fixed by: ${f.route}`}]` : "Not covered by an issue type"
+      groups.set(k, [...(groups.get(k) ?? []), `  - [${f.level}] ${f.text}`])
+    }
+    return [...groups].flatMap(([k, l]) => [`- ${k}`, ...l])
+  }
+  const open = new Set(c.findings.map((f) => f.text))
+  const before = ctx.conv.beforeChange
+  const added = before ? c.findings.filter((f) => !before.includes(f.text)) : []
+  const gone = before ? before.filter((t) => !open.has(t)) : []
   const dry = await dryRun(ctx)
+  let diff: string[] = []
+  if (a.changes && !isPage(ctx.project)) {
+    const now = readDraft(ctx.project.id, ctx.entry)
+    const repo = await currentCode(ctx.project, ctx.entry, { ...c, where: c.where }, true)
+    diff = now !== null && repo.code ? lineDiff(repo.code, now) : []
+  }
   const lines = [
-    `Open findings on the ${c.fixed ? "fix (the version with changes)" : "original (no fix yet)"}: ${c.findings.length}.`,
-    ...(lastChange && lastChange.at > (ctx.conv.contextAt ?? "") ? ["(These were checked before your last change: the canvas re-checks the new version within a few seconds. Look at the frame, or read the findings again in a moment.)"] : []),
-    ...[...groups].flatMap(([k, fs]) => ["", k, ...fs.map((f) => `- [${f.level}] ${f.text}`)]),
+    fresh ? `The canvas checked the version shown${c.checkedAt ? ` at ${new Date(c.checkedAt).toLocaleTimeString("en-GB")}` : ""}, after the latest change.` : "The canvas has not re-checked the latest change yet (its frame may still be drawing): these findings may be from before it. Read again in a moment before you rely on them.",
+    `Shown: ${c.fixed ? `a fix, version ${v.index + 1} of ${v.versions.length} in its history (“${shown?.label ?? "?"}”)` : "the repo's code, no fix"}${v.index < v.versions.length - 1 ? `; ${v.versions.length - 1 - v.index} later version${v.versions.length - 1 - v.index === 1 ? " was" : "s were"} undone (Redo in the panel's header)` : ""}.`,
+    `Changed from the repo: ${readDraft(ctx.project.id, ctx.entry) !== null ? "yes, its code" : "not its code"}${v.visual.length ? `; ${v.visual.length} visual edit${v.visual.length === 1 ? "" : "s"} from the Edit tab (${v.visual.join("; ")}), written in at Send to repo` : ""}.`,
+    `It is a ${c.scope?.kind ?? "component"}: ${c.scope?.text ?? "a change to it reaches every screen that shows it."}`,
     "",
-    typeof dry === "string" ? `Autofix's rules cannot run here: ${dry}` : dry.length ? `Autofix's rules would change now (${dry.length}):\n${dry.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}` : "Autofix's rules have nothing left to change on the version shown (what they already changed is in the history: read_history).",
+    `Open findings (${c.findings.length}):`,
+    ...(c.findings.length ? byKind(c.findings) : ["- none"]),
+    ...(c.fixedFindings?.length ? ["", `Fixed (${c.fixedFindings.length}): open on the repo's version, gone on this one:`, ...byKind(c.fixedFindings)] : []),
+    ...(before
+      ? ["", added.length ? `NEW since your last change (${added.length}), so your change or an edit since made them: tell the person, then fix them or undo:\n${added.map((f) => `- ${f.text}`).join("\n")}` : "Nothing new since your last change.", ...(gone.length ? [`Gone since your last change: ${gone.join("; ")}.`] : [])]
+      : []),
+    "",
+    typeof dry === "string" ? `Autofix's rules cannot run here: ${dry}` : dry.length ? `Autofix's rules would change now (${dry.length}):\n${dry.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}` : "Autofix's rules have nothing left to change on the version shown.",
+    ...(a.changes ? ["", diff.length ? `What the version shown changes from the repo's code:\n${diff.slice(0, 80).join("\n")}` : "Its code is the repo's (no changes in the code)."] : []),
   ]
-  ctx.push({ kind: "tool", tool: "read_findings", summary: `Read the ${c.findings.length} open finding${c.findings.length === 1 ? "" : "s"}`, ok: true, at: now() })
+  ctx.push({ kind: "tool", tool: "read_state", summary: `Read what the canvas shows: ${c.findings.length} open${c.fixedFindings?.length ? `, ${c.fixedFindings.length} fixed` : ""}${added.length ? `, ${added.length} new since its change` : ""}${fresh ? "" : " (not re-checked yet)"}`, ok: fresh, at: now() })
   return text(lines.join("\n"))
 }
 
 /** The code the canvas shows: the fix, or a copy of the repo's that a fix would start from. */
-export async function currentCode(p: LoadedProject, entry: string, c: Conversation["context"]): Promise<{ code: string | null; fixed: boolean; why?: string }> {
+export async function currentCode(p: LoadedProject, entry: string, c: Conversation["context"], repoOnly = false): Promise<{ code: string | null; fixed: boolean; why?: string }> {
   if (isPage(p)) {
     const diff = fs.existsSync(path.join(root, "src/projects", p.id, "drafts", entry)) ? await pageDraftDiff(p, entry) : null
     return { code: diff, fixed: !!diff, why: diff ? undefined : "This is a plain HTML/CSS app: its fix is copies of the app's files, and there is none yet." }
   }
-  const draft = readDraft(p.id, entry)
+  const draft = repoOnly ? null : readDraft(p.id, entry)
   if (draft !== null) return { code: draft, fixed: true }
   try {
     const where = c?.where && /:\d+$/.test(c.where) ? c.where : screenWhere(p, entry)
@@ -301,35 +349,6 @@ async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: num
   }
 }
 
-/** The versions, or what one version changed from the one before it. */
-function readHistory(ctx: ToolCtx, a: { version?: number }): ToolResult {
-  const v = versionsNow(ctx.project.id, ctx.entry)
-  if (!a.version) {
-    ctx.push({ kind: "tool", tool: "read_history", summary: `Read the versions (${v.versions.length}; version ${v.index + 1} shown)`, ok: true, at: now() })
-    return text(`${describeVersions(v)}\n\nFor what one version changed, call read_history with its number.`)
-  }
-  const h = historyOf(ctx.project.id, ctx.entry)
-  const n = a.version
-  if (!h || n < 2 || n > h.versions.length) return text(`There is no version ${n}: the history has ${h?.versions.length ?? 1}.`, true)
-  if (isPage(ctx.project)) return text("For a plain HTML/CSS app, a version's changes cannot be shown here yet.", true)
-  // the code of a version; the original's is the copy of the repo's that a fix starts from
-  const codeOf = (i: number) => {
-    const c = h.versions[i].code
-    if (c !== null) return c
-    const where = ctx.conv.context?.where && /:\d+$/.test(ctx.conv.context.where) ? ctx.conv.context.where : screenWhere(ctx.project, ctx.entry)
-    return where ? draftFromSource(ctx.project, where, ctx.conv.context?.title ?? ctx.entry) : ""
-  }
-  let before: string, after: string
-  try {
-    ;[before, after] = [codeOf(n - 2), codeOf(n - 1)]
-  } catch (e) {
-    return text(`The code of those versions cannot be read: ${String((e as Error).message)}`, true)
-  }
-  const d = lineDiff(before, after)
-  ctx.push({ kind: "tool", tool: "read_history", summary: `Read what version ${n} (“${h.versions[n - 1].label}”) changed`, ok: true, at: now() })
-  return text(d.length ? `Version ${n}, “${h.versions[n - 1].label}”, changed from version ${n - 1}:\n${d.slice(0, 80).join("\n")}${d.length > 80 ? `\n… and ${d.length - 80} more lines` : ""}` : `Version ${n} has the same code as version ${n - 1} (its change may be visual edits, outside the code).`)
-}
-
 /** Lines removed (-) and added (+), in order: the common start and end are left out, and lines both sides share. */
 export function lineDiff(a: string, b: string): string[] {
   const x = a.split("\n")
@@ -353,6 +372,9 @@ const mark = (ctx: ToolCtx) => {
   return { index: h?.index ?? 0, at: h?.versions[h.index]?.at ?? "", n: h?.versions.length ?? 0 }
 }
 function recordChange(ctx: ToolCtx, tool: AgentToolName, label: string, detail: string[], before: ReturnType<typeof mark>) {
+  // what was open before it: read_state says what the change made new, once the canvas has re-checked
+  ctx.conv.beforeChange = (ctx.conv.context?.findings ?? []).map((f) => f.text)
+  ctx.conv.lastChangeAt = Date.now()
   const h = historyOf(ctx.project.id, ctx.entry)
   const now_ = h?.versions[h.index]
   // no new version: what changed is only visual edits (kept outside the code, undone in the Edit tab)
@@ -437,6 +459,10 @@ async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promis
     ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions named elements the frame does not draw", ok: false, at: now() })
     return text(`Nothing was changed: ${unknown.join("; ")}. Call read_layers and use its selectors exactly.`, true)
   }
+  // colours from the theme only (its token, var(--token), or a token's own value)
+  const tokens = readScanJson(ctx.project.id).tokens ?? []
+  const invented = a.ops.flatMap((op) => ("styles" in op && op.styles ? Object.entries(op.styles).map(([k, v]) => offThemeStyle(k, String(v), tokens)).filter((x): x is string => !!x) : []))
+  if (invented.length) return text(`Nothing was changed: ${invented.join("; ")}. Use a theme token as var(--<token>) (read_library lists them). If none fits, say so with cannot.`, true)
   const before = mark(ctx)
   let r: Response
   try {
@@ -490,6 +516,11 @@ async function writeCode(ctx: ToolCtx, a: { summary?: string; replace?: Array<{ 
   const file = path.join(root, "src/projects", p.id, "drafts", `${ctx.entry}.tsx`)
   const broken = await parseError(next, file)
   if (broken) return text(`That code does not parse, so it was not kept:\n${broken}`, true)
+  // the theme's tokens and scales only: nothing invented (a colour or size the code did not have and the theme does not name)
+  const tokens = readScanJson(p.id).tokens ?? []
+  const invented = newOffTheme(cur.code ?? "", next, tokens.map((t) => t.name))
+  if (invented.length)
+    return text(`Not kept: it adds values that are not the theme's: ${invented.slice(0, 8).join(", ")}. Use the theme's tokens (read_library lists them: bg-<token>, text-<token>, border-<token>) and its type, spacing and radius scales. If the theme has nothing that fits, say so with cannot rather than inventing a value.`, true)
   if (cur.code && /export const parts\s*=/.test(cur.code) && !/export const parts\s*=/.test(next)) return text('Keep "export const parts = { Name }": the canvas uses it to put this version in place of the original. Nothing was changed.', true)
   const before = mark(ctx)
   beforeFix(p.id, ctx.entry)
@@ -564,10 +595,8 @@ export async function callTool(ctx: ToolCtx, name: string, args: unknown): Promi
   switch (name as AgentToolName) {
     case "read_spec":
       return readSpecTool(ctx, a as { issueType?: string })
-    case "read_findings":
-      return readFindings(ctx)
-    case "read_history":
-      return readHistory(ctx, a as { version?: number })
+    case "read_state":
+      return readState(ctx, a as { changes?: boolean })
     case "read_code":
       return readCode(ctx)
     case "read_layers":

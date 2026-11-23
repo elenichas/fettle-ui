@@ -58,10 +58,9 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
       { label: "Its code", detail: code.code ? `${code.fixed ? "The fix on the canvas" : "A copy of the repo's"}, ${code.code.split("\n").length} lines` : (code.why ?? "None it can change"), ok: !!code.code },
       (() => {
         const v = versionsNow(c.project, c.entry)
-        const shown = v.versions[v.index]
-        return { label: "Its versions", detail: v.versions.length > 1 ? `${v.versions.length} in its history, who made each; version ${v.index + 1} (“${shown?.label}”) shown, read again before it says what is on the canvas` : "No fix yet: the repo's code; read again before it says what is on the canvas", ok: true }
+        return { label: "What is on the canvas", detail: `${ctx.fixed && v.index > 0 ? `A fix: version ${v.index + 1} of ${v.versions.length} (“${v.versions[v.index]?.label}”)` : "The repo's code, no fix"}${v.visual.length ? `, ${v.visual.length} visual edit${v.visual.length === 1 ? "" : "s"}` : ""}; read again before it says what is on the canvas`, ok: true }
       })(),
-      { label: "Its open findings", detail: `${ctx.findings.length} on the ${ctx.fixed ? "fix" : "original"}${types.size ? `, of ${types.size} issue type${types.size === 1 ? "" : "s"}` : ""}; re-sent as the canvas re-checks`, ok: true },
+      { label: "Its findings", detail: `${ctx.findings.length} open on the ${ctx.fixed ? "fix" : "original"}${types.size ? `, of ${types.size} issue type${types.size === 1 ? "" : "s"}` : ""}${ctx.fixedFindings?.length ? `, ${ctx.fixedFindings.length} fixed` : ""}; re-sent each time the canvas re-checks, so it sees what its changes and yours create`, ok: true },
       { label: "The theme and library", detail: `${ctx.theme ? `${ctx.theme}: ` : ""}${tokens} tokens, ${library} library components`, ok: tokens + library > 0 },
       { label: "The fix policies", detail: policies ? `This project's ${policies} choice${policies === 1 ? "" : "s"}, the defaults for the rest` : "The defaults (none chosen in Fix policies yet)", ok: true },
       { label: "The fix spec", detail: from === "built-in" ? "Not in this build yet: the app's built-in list of issue types instead" : "Every kind of problem and what can be done about it", ok: from !== "built-in" },
@@ -121,7 +120,7 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
       return send(202, await view(server, t.p.id, t.entry))
     },
     "/agent/context": async ({ req, server, send }) => {
-      // the canvas re-checked: the agent's read_findings sees it, even during a turn
+      // the canvas re-checked: the agent's read_state sees it, even during a turn
       if (req.method !== "POST") return
       const body = (await readBody(req)) as unknown as Record<string, unknown>
       const t = target(body)
