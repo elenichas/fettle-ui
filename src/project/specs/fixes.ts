@@ -111,3 +111,6 @@ export const fallbackOf = (t: SpecIssueType): Offer | undefined => t.actions.fin
 
 /** Every rule's explanation, by rule id. */
 export const EXPLANATIONS: Record<string, Explanation> = Object.assign({}, ...SPEC.issueTypes.map((t) => t.explanations))
+
+/** The readable spec page the app serves (docs/specs/fixes.md as HTML), at an issue type's or policy's anchor. */
+export const specPageUrl = (anchor?: { type?: string; policy?: string }) => `/__canvas/specs/page${anchor?.type ? `#${anchor.type}` : anchor?.policy ? `#policy-${anchor.policy}` : ""}`

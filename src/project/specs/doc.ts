@@ -138,7 +138,7 @@ export function fixesDoc(spec: FixSpec, rules: FindingRule[], report: Report): s
 
   w("## Fix policies", "", "Where several fixes would be valid, the project's policy says which it uses. Chosen in the Fix guide; saved per project.", "")
   for (const p of spec.policies) {
-    w(`### ${p.title}`, "", `${code(p.id)} · ${p.area}${p.only ? ` · ${p.only} projects only` : ""} · ${p.autofix ? "Autofix carries it out, the agent and Send to repo follow it" : "guides the agent and Send to repo only"}`, "", p.problem, "")
+    w(`<a id="policy-${p.id}"></a>`, "", `### ${p.title}`, "", `${code(p.id)} · ${p.area}${p.only ? ` · ${p.only} projects only` : ""} · ${p.autofix ? "Autofix carries it out, the agent and Send to repo follow it" : "guides the agent and Send to repo only"}`, "", p.problem, "")
     for (const o of p.options) w(`- **${o.label}** ${code(o.id)}${o.id === p.default ? " (default)" : ""}: ${o.rule}${o.css ? ` Plain CSS: ${o.css}` : ""}`)
     w("")
   }

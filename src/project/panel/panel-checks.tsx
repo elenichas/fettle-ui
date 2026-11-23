@@ -18,8 +18,8 @@ import { autofixBlocked, openFindings, type FixType } from "../model/review-mode
 import { familyText } from "./family-text"
 import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
 import type { FindingGroup, SettleReason } from "../model/finding"
-import { ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
-import { actionById } from "../specs/fixes"
+import { OTHER, ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
+import { actionById, specPageUrl } from "../specs/fixes"
 import { SETTLE_LABEL, dispositionFor, settledOf, type Disposition } from "../model/decisions"
 import type { ResponsiveResult } from "../model/responsive"
 import type { Reach } from "../canvases/flows/flows"
@@ -97,6 +97,11 @@ function RuleLine({ note }: { note: Note }) {
           </a>
         </>
       )}
+      {/* the issue type it is, in the readable spec: what it is, what can be done, how it shows (the page agents read as JSON) */}
+      {" · "}
+      <a href={specPageUrl({ type: issueOf(note)?.id ?? OTHER.id })} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground" title="This kind of problem in the fix spec: what it is, the fixes offered and when, and how it shows">
+        In the spec
+      </a>
     </span>
   )
 }

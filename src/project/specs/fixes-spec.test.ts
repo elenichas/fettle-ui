@@ -60,3 +60,17 @@ describe("the check", () => {
     expect(findings.find((f) => f.title.startsWith("Rules no issue type lists"))?.items).toContain("fettle/reflow (Fits the screen)")
   })
 })
+
+describe("the spec page the app serves (/__canvas/specs/page)", async () => {
+  const { specPageHtml, inline } = await import("./page")
+  const html = specPageHtml(fs.readFileSync(DOC, "utf8"))
+  it("has an anchor for every issue type and policy the app links to", () => {
+    for (const t of SPEC.issueTypes) expect(html, t.id).toContain(`<a id="${t.id}"></a>`)
+    for (const p of SPEC.policies) expect(html, p.id).toContain(`<a id="policy-${p.id}"></a>`)
+  })
+  it("turns the generator's Markdown into HTML, escaping what it quotes", () => {
+    expect(inline("**Button:** “Autofix” on `<div>` [WCAG](https://w3.org/x) and *instead*")).toBe('<strong>Button:</strong> “Autofix” on <code>&lt;div&gt;</code> <a href="https://w3.org/x" target="_blank" rel="noreferrer">WCAG</a> and <em>instead</em>')
+    expect(specPageHtml("| A | B |\n|---|---|\n| x \\| y | `z` |\n\n- one\n- two")).toContain("<td>x | y</td><td><code>z</code></td>")
+    expect(html).not.toMatch(/\n\|/)
+  })
+})

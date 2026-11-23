@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { chosen, forTheme, policiesFor, type PolicyChoices, type Styling } from "../fixes/policies"
 import { useStored } from "../model/store"
 import { ISSUES, ROUTE, type Route } from "../fixes/issues"
-import { SPEC } from "../specs/fixes"
+import { SPEC, specPageUrl } from "../specs/fixes"
 import { Button } from "@/components/ui/button"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
@@ -70,7 +70,10 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
         <SheetDescription className="sr-only">What the canvas fixes, and the policies this project fixes it by.</SheetDescription>
           <div className="border-b p-3">
             <h2 className="text-sm font-semibold">What the canvas fixes</h2>
-            <p className="text-muted-foreground mt-1 text-xs leading-snug">The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.</p>
+            <p className="text-muted-foreground mt-1 text-xs leading-snug">
+              The kinds of problem the canvas handles, each with one route. Anything else is a note to settle, or a change you describe in writing.{" "}
+              <a href={specPageUrl()} target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-2">Read the fix spec</a>: every kind, its fixes and how it shows, the same document the agent reads.
+            </p>
             {/* by how each is fixed: what the rules do, what AI does, what a person decides */}
             <div className="mt-2 space-y-2.5">
               {/* the spec's actions the Fix guide lists (specs/fixes.json, fixGuide), in its order */}
@@ -86,7 +89,7 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                     <ul className="text-xs leading-relaxed" title={ROUTE[route].hint}>
                       {list.map((i, n) => (
                         <li key={i.id} className="inline">
-                          {i.title}
+                          <a href={specPageUrl({ type: i.id })} target="_blank" rel="noreferrer" className="underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-foreground">{i.title}</a>
                           {n < list.length - 1 && <span className="text-muted-foreground"> · </span>}
                         </li>
                       ))}
@@ -129,7 +132,10 @@ export function PoliciesMenu({ project, styling, themes = [] }: { project: strin
                               {p.title}
                               {own && <Badge variant="warning" className="ml-1.5">this theme&apos;s own</Badge>}
                             </p>
-                            <p className="text-muted-foreground text-xs leading-snug">{p.problem}</p>
+                            <p className="text-muted-foreground text-xs leading-snug">
+                              {p.problem}{" "}
+                              <a href={specPageUrl({ policy: p.id })} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">In the spec</a>
+                            </p>
                           </div>
                           <Badge variant={p.autofix ? "info" : "brand"} className="px-1.5">
                             {p.autofix ? <Wand2 className="size-3" /> : <Sparkles className="size-3" />} {p.autofix ? "Autofix + AI" : "AI only"}

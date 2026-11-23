@@ -1525,6 +1525,8 @@ What no issue type covers: outside version 1's scope. Settle it, or describe the
 
 Where several fixes would be valid, the project's policy says which it uses. Chosen in the Fix guide; saved per project.
 
+<a id="policy-text-contrast"></a>
+
 ### Text that fails contrast
 
 `text-contrast` · Accessibility · Autofix carries it out, the agent and Send to repo follow it
@@ -1534,6 +1536,8 @@ Text under 4.5:1 (3:1 when large) against what is behind it.
 - **Nearest passing text token** `nearest-token` (default): Change the text colour to the brand text token closest to the original that reaches AA on every surface it sits on. Never invent a colour; keep the surface.
 - **Strongest text token** `strongest-token`: Change the text colour to the brand text token with the highest contrast on its surface (usually ink on light, white on dark). Keep the surface.
 - **Change the surface, keep the text** `darken-surface`: Keep the text colour (it is part of the look) and darken or lighten the surface or scrim behind it until it reaches AA. Use a surface token.
+
+<a id="policy-translucent-text"></a>
 
 ### Faded text (token with opacity)
 
@@ -1545,6 +1549,8 @@ Text in a token class with opacity, like text-on-status/70 or text-ink/60, that 
 - **Raise it to 90%** `raise`: Raise the opacity of faded text classes to /90 (text-on-status/70 → text-on-status/90): keeps a hint of hierarchy and nearly always passes.
 - **Leave it (fix by hand)** `keep`: Do not change text opacity automatically; fix each case by hand.
 
+<a id="policy-glass-surface"></a>
+
 ### Light text on a see-through light surface
 
 `glass-surface` · Accessibility · tailwind projects only · Autofix carries it out, the agent and Send to repo follow it
@@ -1554,6 +1560,8 @@ White text on bg-card/10–40 glass (chips, pills over a gradient or photo): the
 - **Use dark glass** `dark-glass` (default): Under light text, a see-through white surface becomes see-through ink (bg-card/15 → bg-ink/40): it still reads as glass and the text passes AA.
 - **Use a solid surface** `solid`: Under light text, a see-through surface becomes the solid dark surface token (bg-ink).
 - **Leave it (fix by hand)** `keep`: Do not change see-through surfaces automatically.
+
+<a id="policy-photo-text"></a>
 
 ### Text over photos
 
@@ -1565,6 +1573,8 @@ Text set over a photograph: its contrast depends on the picture, so it needs a s
 - **White text, keep the scrim** `white-only`: Text over a photo is white; scrims are left as designed.
 - **Leave it (check by eye)** `keep`: Do not change text over photos automatically; check each by eye.
 
+<a id="policy-scroll-region"></a>
+
 ### Scrolling areas the keyboard cannot reach
 
 `scroll-region` · Accessibility · Autofix carries it out, the agent and Send to repo follow it
@@ -1573,6 +1583,8 @@ A horizontal scroller (overflow-x-auto) with nothing focusable in it: keyboard u
 
 - **Make it a focusable region** `region` (default): A scroller becomes tabIndex=0, role=region, named after the heading above it, with a visible focus ring.
 - **Leave it (fix by hand)** `keep`: Do not change scrollers automatically.
+
+<a id="policy-touch-target"></a>
 
 ### Small touch targets
 
@@ -1584,6 +1596,8 @@ Buttons under the product's 44px target (WCAG AA itself asks for 24px).
 - **WCAG minimum (24px)** `wcag`: Controls are at least 24px in each direction (WCAG 2.2 AA 2.5.8), or spaced so a 24px circle on each touches no other target. Suits dense tools used with a mouse; grow them to 44px where the pointer is coarse (touch).
 - **Keep the look, enlarge the hit area** `hit-area`: Keep the visible size and extend the clickable area to 44px with an invisible overlay (relative + after:absolute after:-inset-*), as long as targets do not overlap. Plain CSS: Keep the visible size and extend the clickable area to 44px with an invisible ::after overlay (position: relative on the control, absolute inset on the overlay), as long as targets do not overlap.
 
+<a id="policy-type-size"></a>
+
 ### Text sizes off the scale
 
 `type-size` · Theme · Autofix carries it out, the agent and Send to repo follow it
@@ -1593,6 +1607,8 @@ Hard-coded pixel sizes, sizes not in the type scale, and text under 12px.
 - **Snap to the type scale** `snap` (default): Snap every text size to the nearest step of the project's type scale (exactly halfway between two: the larger), never below 12px.
 - **Keep sizes, only fix under 12px** `keep`: Leave sizes as they are except text under 12px, which goes up to 12px.
 
+<a id="policy-colour-tokens"></a>
+
 ### Hard-coded colours
 
 `colour-tokens` · Theme · Autofix carries it out, the agent and Send to repo follow it
@@ -1600,6 +1616,8 @@ Hard-coded pixel sizes, sizes not in the type scale, and text under 12px.
 Hex colours, gradients and inline colours instead of the theme's tokens.
 
 - **Nearest token for its role** `nearest` (default): Replace each hard-coded colour with the nearest token of its role (text, surface, border); gradients become one surface token.
+
+<a id="policy-shape"></a>
 
 ### Radii and spacing off the system
 
@@ -1610,6 +1628,8 @@ Corner radii and padding that are not the theme's steps.
 - **Snap to the theme's steps** `snap` (default): Snap corner radii to the theme's nearest radius step (exactly halfway between two: the larger) and spacing to the 4px grid.
 - **Leave them** `keep`: Do not change radii or spacing automatically.
 
+<a id="policy-disabled-state"></a>
+
 ### Missing disabled state
 
 `disabled-state` · Behaviour · Autofix carries it out, the agent and Send to repo follow it
@@ -1618,6 +1638,8 @@ Buttons with no disabled style, or disabled shown by opacity alone.
 
 - **Muted tokens** `muted` (default): Disabled controls use the native disabled attribute and a muted token look (muted surface, ink-3 text), not just opacity, and leave the tab order. Plain CSS: Disabled controls use the native disabled attribute and a muted look from the theme's variables (secondary surface, secondary text), not just opacity, and leave the tab order.
 - **Opacity** `opacity`: Disabled controls use the native disabled attribute and 45% opacity with a not-allowed cursor.
+
+<a id="policy-images"></a>
 
 ### Images without alt text
 
@@ -1628,6 +1650,8 @@ Buttons with no disabled style, or disabled shown by opacity alone.
 - **Mark as decorative** `decorative` (default): Add alt="" so screen readers skip it; describe it instead when the image carries meaning.
 - **Describe every image (AI)** `describe`: Every image gets alt text that says what it shows; Autofix leaves these to the agent.
 
+<a id="policy-keyboard"></a>
+
 ### Keyboard behaviour
 
 `keyboard` · Behaviour · Autofix carries it out, the agent and Send to repo follow it
@@ -1635,6 +1659,8 @@ Buttons with no disabled style, or disabled shown by opacity alone.
 Radio groups and tab lists with a Tab stop per option, dialogs that do not take focus, buttons with no name. Autofix makes a radio group or tab list one Tab stop when it is written the usual way (a list of options mapped to buttons, with a picked state); the agent does the rest, following this pattern.
 
 - **Follow the ARIA patterns** `aria-patterns` (default): Radio groups and tab lists are one Tab stop with arrow keys moving inside (roving tabindex); use the library's OptionGroup where it fits. Dialogs move focus in on open, keep it inside, close on Escape and return focus to the trigger. Every control has an accessible name. Use native elements where they exist.
+
+<a id="policy-consolidation"></a>
 
 ### The same component written several ways
 
@@ -1645,6 +1671,8 @@ Hand-written buttons and copies that repeat a library component with their own s
 - **Library first, then a variant, then a new component** `library-first` (default): Replace a copy with the library component when one matches. If it differs only in look, add a named variant to the closest library component. Only when three or more copies share a shape the library does not have, add a new library component. Remove copies that are not used.
 - **Prefer variants** `variants`: Fold every look into variants of existing library components; add a new component only when no library component has the same role.
 
+<a id="policy-consistency"></a>
+
 ### Things that should look the same
 
 `consistency` · Theme · Autofix carries it out, the agent and Send to repo follow it
@@ -1653,6 +1681,8 @@ Surfaces and uses of a component that differ from the rest of their family: a bo
 
 - **Align with the majority** `majority` (default): Give the ones that differ the look most of their family has: add or remove the border, shadow or ring, and change nothing else.
 - **Report only** `keep`: Do not change them automatically. Decide each: align it, or keep the difference and make it a named variant.
+
+<a id="policy-theme-alignment"></a>
 
 ### Components that ignore the theme
 
