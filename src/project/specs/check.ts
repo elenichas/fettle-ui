@@ -162,7 +162,7 @@ export async function checkSpec(spec: FixSpec = SPEC, rules: FindingRule[] = RUL
 
   /* ── findings: gaps ── */
   const producing = rules.filter((r) => !(r.source === "axe" && r.ownedBy))
-  finding("gap", "Rules no issue type lists (their findings show as Other notes, No automatic fix)", rules.filter((r) => !listedIn.has(r.id)).map((r) => `${r.id} (${r.label})`))
+  finding("gap", "Rules no issue type lists (their findings show as Other notes, which asks the agent)", rules.filter((r) => !listedIn.has(r.id)).map((r) => `${r.id} (${r.label})`))
   finding("gap", "Rules with no example: where their findings land is not checked", producing.filter((r) => r.source !== "axe" && !spec.issueTypes.some((t) => t.examples.some((e) => e.rule === r.id))).map((r) => r.id))
   finding("gap", "Rules with no explanation (their findings show the rule's label and source only)", rules.filter((r) => !explainedIn.has(r.id)).map((r) => r.id))
   finding("gap", "Issue types no check produces (every rule they list is dropped for another, or they list none)", spec.issueTypes.filter((t) => !t.fallback && !t.rules.some((r) => producing.some((p) => p.id === r))).map((t) => t.id))

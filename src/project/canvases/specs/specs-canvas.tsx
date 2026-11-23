@@ -156,7 +156,8 @@ export function SpecsCanvas({ project, setCanvas }: { project: Project; setCanva
               {SPEC.actions.map((a) => (
                 <li key={a.id} id={`action-${a.id}`} className="rounded-lg border p-2.5 text-xs">
                   <p className="flex items-center gap-1.5">
-                    <Badge variant="plain" className={cn("px-1.5", SOFT[a.tone])}>{a.button ?? a.label}</Badge>
+                    {/* the action by its name: the words a button may take are said where it is offered */}
+                    <Badge variant="plain" className={cn("px-1.5", SOFT[a.tone])}>{a.label}</Badge>
                     <span className="text-muted-foreground">{a.by === "rules" ? "rules" : a.by === "agent" ? "the design agent" : "a person"} · {a.ai ? "uses AI" : "no AI"}</span>
                   </p>
                   <p className="mt-1 leading-snug">{a.about}</p>

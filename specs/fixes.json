@@ -308,14 +308,14 @@
     {
       "id": "settle",
       "label": "Settle",
-      "button": "No automatic fix",
+      "button": "Settle: nothing can fix it automatically",
       "by": "person",
       "ai": false,
       "fixBy": "none",
       "tone": "neutral",
       "icon": "check",
-      "hint": "Nothing the app has can change this kind, the agent included: set it aside for one of three reasons (kept on purpose, not a real problem, or filed elsewhere). Saved with the project; everyone sees the reason.",
-      "about": "Offered on every finding. Shown as the group's button (“No automatic fix”) only for a kind nothing can fix; any kind the agent can attempt offers Ask the agent instead.",
+      "hint": "Nothing the app has can change this kind, the agent included, so it is set aside for one of three reasons: kept on purpose, not a real problem, or filed elsewhere. Saved with the project; everyone sees the reason.",
+      "about": "Set a finding aside: kept on purpose, not a real problem, or filed elsewhere. Offered on every finding, beside whatever fixes it. A kind nothing can fix would have Settle as its only button; every kind in this spec has a fix, at least the agent.",
       "mentionedAs": [
         "settle it",
         "Settle it"

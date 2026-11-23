@@ -25,7 +25,7 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 | **Check by eye** `check-by-eye` | person | no | Check by eye | Only a person can tell (text over a photo the scan can only estimate). Autofix may still help (scrims): when its rules act, the button runs them first. |
 | **Consolidate** `consolidate` | person | yes | Consolidate | Copies of library components and duplicates: decided as a plan (use the library's, make a variant, a new shared component, keep, remove), applied as one change. Using the shared component is done by rule; a new component or a variant is written by Claude when sent. |
 | **By hand** `by-hand` | person | no | By hand | Fixed by a person outside the canvas's tools: the flows file, the repo. Shown on the Journeys canvas as “Fixed by hand”. |
-| **Settle** `settle` | person | no | No automatic fix | Offered on every finding. Shown as the group's button (“No automatic fix”) only for a kind nothing can fix; any kind the agent can attempt offers Ask the agent instead. |
+| **Settle** `settle` | person | no | Settle: nothing can fix it automatically | Set a finding aside: kept on purpose, not a real problem, or filed elsewhere. Offered on every finding, beside whatever fixes it. A kind nothing can fix would have Settle as its only button; every kind in this spec has a fix, at least the agent. |
 
 **Autofix** is carried out by:
 
