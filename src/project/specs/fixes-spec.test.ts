@@ -5,7 +5,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { ROOT, checkSpec } from "./check"
+import { ROOT, checkSpec, formatSpec } from "./check"
 import { fixesDoc } from "./doc"
 import { SPEC } from "./fixes"
 import { RULES } from "../model/rules"
@@ -13,6 +13,8 @@ import { RULES } from "../model/rules"
 const DOC = path.join(ROOT, "docs/specs/fixes.md")
 
 describe("the fix spec (specs/fixes.json)", async () => {
+  // npm run specs:docs also writes the JSON formatted, its keys in the schema's order
+  if (process.env.SPECS_WRITE) fs.writeFileSync(path.join(ROOT, "specs/fixes.json"), formatSpec(SPEC, JSON.parse(fs.readFileSync(path.join(ROOT, "specs/fixes.schema.json"), "utf8"))))
   const report = await checkSpec()
 
   it("is valid and names only what exists", () => {
@@ -58,19 +60,5 @@ describe("the check", () => {
     delete t.explanations["fettle/reflow"]
     const { findings } = await checkSpec(less)
     expect(findings.find((f) => f.title.startsWith("Rules no issue type lists"))?.items).toContain("fettle/reflow (Fits the screen)")
-  })
-})
-
-describe("the spec page the app serves (/__canvas/specs/page)", async () => {
-  const { specPageHtml, inline } = await import("./page")
-  const html = specPageHtml(fs.readFileSync(DOC, "utf8"))
-  it("has an anchor for every issue type and policy the app links to", () => {
-    for (const t of SPEC.issueTypes) expect(html, t.id).toContain(`<a id="${t.id}"></a>`)
-    for (const p of SPEC.policies) expect(html, p.id).toContain(`<a id="policy-${p.id}"></a>`)
-  })
-  it("turns the generator's Markdown into HTML, escaping what it quotes", () => {
-    expect(inline("**Button:** “Autofix” on `<div>` [WCAG](https://w3.org/x) and *instead*")).toBe('<strong>Button:</strong> “Autofix” on <code>&lt;div&gt;</code> <a href="https://w3.org/x" target="_blank" rel="noreferrer">WCAG</a> and <em>instead</em>')
-    expect(specPageHtml("| A | B |\n|---|---|\n| x \\| y | `z` |\n\n- one\n- two")).toContain("<td>x | y</td><td><code>z</code></td>")
-    expect(html).not.toMatch(/\n\|/)
   })
 })

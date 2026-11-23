@@ -10,12 +10,11 @@
       "fixBy": "autofix",
       "tone": "info",
       "icon": "wand",
-      "fixGuide": true,
+      "hint": "Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.",
+      "about": "Rules carry out a written policy. Instant, predictable, every change listed. On one finding only the rules of its type's policies run; Autofix all runs every rule. Offered only when a dry run shows the rules would change something; otherwise the type's fallback action is offered instead.",
       "mentionedAs": [
         "Autofix"
       ],
-      "hint": "Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.",
-      "about": "Rules carry out a written policy. Instant, predictable, every change listed. On one finding only the rules of its type's policies run; Autofix all runs every rule. Offered only when a dry run shows the rules would change something; otherwise the type's fallback action is offered instead.",
       "implementation": [
         {
           "id": "autofixCode",
@@ -191,14 +190,13 @@
       "fixBy": "ai",
       "tone": "brand",
       "icon": "sparkles",
-      "fixGuide": true,
+      "hint": "Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.",
+      "about": "The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands. Wherever the rules cannot act, or a kind has no Autofix, the agent is offered.",
+      "insteadOfAutofix": "Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.",
       "mentionedAs": [
         "AI fix",
         "the agent"
       ],
-      "hint": "Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.",
-      "insteadOfAutofix": "Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.",
-      "about": "The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands.",
       "implementation": [
         {
           "id": "ai-fix",
@@ -216,12 +214,12 @@
       "fixBy": "hand",
       "tone": "neutral",
       "icon": "pen",
+      "hint": "A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.",
+      "about": "One visual property to change (a colour, a size, a corner): quicker by hand in the Edit tab than by asking Claude. Where a type goes when the rules have nothing to change for it. What a class can say is written into the code at once; the rest stays a visual edit until Send to repo.",
+      "insteadOfAutofix": "Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go.",
       "mentionedAs": [
         "Edit tab"
       ],
-      "hint": "A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.",
-      "insteadOfAutofix": "Autofix's rules can't change this one as it is written, so make the change in Edit: the checks run again as you go.",
-      "about": "One visual property to change (a colour, a size, a corner): quicker by hand in the Edit tab than by asking Claude. Where a type goes when the rules have nothing to change for it. What a class can say is written into the code at once; the rest stays a visual edit until Send to repo.",
       "implementation": [
         {
           "id": "bakeEdits",
@@ -240,13 +238,12 @@
       "fixBy": "autofix",
       "tone": "info",
       "icon": "tag",
-      "fixGuide": true,
+      "hint": "A screen reader announces this as just “button”. Say what it does, and that is written as its label. No AI; it can be undone.",
+      "about": "A control with no accessible name. A person says what it does, and the rules write that as its label. No AI.",
+      "insteadOfAutofix": "Name it writes the name you give.",
       "mentionedAs": [
         "Name it"
       ],
-      "hint": "A screen reader announces this as just “button”. Say what it does, and that is written as its label. No AI; it can be undone.",
-      "insteadOfAutofix": "Name it writes the name you give.",
-      "about": "A control with no accessible name. A person says what it does, and the rules write that as its label. No AI.",
       "implementation": [
         {
           "id": "nameControl",
@@ -265,12 +262,11 @@
       "fixBy": "hand",
       "tone": "warning",
       "icon": "eye",
-      "fixGuide": true,
-      "mentionedAs": [],
       "hint": "Over a photo the scan can only estimate. Autofix strengthens scrims; then look and settle it.",
-      "rulesActHint": "Autofix strengthens the scrim first.",
-      "rulesCannotActHint": "Only you can judge this one: the colour behind the text changes across it. Open Edit on it and make the text darker, what is behind it lighter, or add a scrim. Contrast is checked again as you edit; Settle it once it reads well.",
       "about": "Only a person can tell (text over a photo the scan can only estimate). Autofix may still help (scrims): when its rules act, the button runs them first.",
+      "rulesActHint": "Autofix strengthens the scrim first.",
+      "rulesCannotActHint": "Only you can judge this one: the colour behind the text changes across it. Ask the agent to make the text darker, what is behind it lighter, or add a scrim, or do it yourself in Edit. Contrast is checked again as it changes; Settle it once it reads well.",
+      "mentionedAs": [],
       "implementation": []
     },
     {
@@ -281,12 +277,11 @@
       "fixBy": "ai",
       "tone": "brand",
       "icon": "boxes",
-      "fixGuide": true,
+      "hint": "Copies of a library component: decide a plan, then apply it.",
+      "about": "Copies of library components and duplicates: decided as a plan (use the library's, make a variant, a new shared component, keep, remove), applied as one change. Using the shared component is done by rule; a new component or a variant is written by Claude when sent.",
       "mentionedAs": [
         "Consolidate"
       ],
-      "hint": "Copies of a library component: decide a plan, then apply it.",
-      "about": "Copies of library components and duplicates: decided as a plan (use the library's, make a variant, a new shared component, keep, remove), applied as one change. Using the shared component is done by rule; a new component or a variant is written by Claude when sent.",
       "implementation": [
         {
           "id": "consolidationBrief",
@@ -305,25 +300,26 @@
       "fixBy": "hand",
       "tone": "neutral",
       "icon": "hand",
-      "mentionedAs": [],
       "hint": "No tool on the canvas changes this: a person changes it in the repo (or the flows), then the check runs again.",
       "about": "Fixed by a person outside the canvas's tools: the flows file, the repo. Shown on the Journeys canvas as “Fixed by hand”.",
+      "mentionedAs": [],
       "implementation": []
     },
     {
       "id": "settle",
       "label": "Settle",
+      "button": "No automatic fix",
       "by": "person",
       "ai": false,
       "fixBy": "none",
       "tone": "neutral",
       "icon": "check",
+      "hint": "Nothing the app has can change this kind, the agent included: set it aside for one of three reasons (kept on purpose, not a real problem, or filed elsewhere). Saved with the project; everyone sees the reason.",
+      "about": "Offered on every finding. Shown as the group's button (“No automatic fix”) only for a kind nothing can fix; any kind the agent can attempt offers Ask the agent instead.",
       "mentionedAs": [
         "settle it",
         "Settle it"
       ],
-      "hint": "Set it aside for one of three reasons: kept on purpose, not a real problem, or filed elsewhere. Saved with the project; everyone sees the reason.",
-      "about": "Offered on every finding. A finding no issue type covers shows “No automatic fix”: settle it, or describe the change in writing.",
       "implementation": []
     }
   ],
@@ -340,6 +336,9 @@
         "fettle/theme-radii",
         "fettle/theme-colours",
         "fettle/theme-button-corners"
+      ],
+      "measuredAgainst": [
+        "theme"
       ],
       "match": [
         {
@@ -364,9 +363,14 @@
           "when": "On the Theme entry: Align runs across the whole app."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -429,6 +433,9 @@
       "rules": [
         "fettle/consistency"
       ],
+      "measuredAgainst": [
+        "best practice"
+      ],
       "match": [
         {
           "check": "/^consistency-/"
@@ -450,9 +457,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -485,6 +497,9 @@
       "rules": [
         "shadcn-lint/no-raw-colors"
       ],
+      "measuredAgainst": [
+        "theme"
+      ],
       "match": [
         {
           "check": "/^lint-no-raw-colors$/"
@@ -506,9 +521,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -541,6 +561,9 @@
       "rules": [
         "shadcn-lint/no-arbitrary-values"
       ],
+      "measuredAgainst": [
+        "theme"
+      ],
       "match": [
         {
           "check": "/^lint-no-arbitrary-values$/"
@@ -563,9 +586,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -605,6 +633,9 @@
       "rules": [
         "shadcn-lint/no-inline-styles"
       ],
+      "measuredAgainst": [
+        "theme"
+      ],
       "match": [
         {
           "check": "/^lint-no-inline-styles$/"
@@ -628,7 +659,7 @@
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -666,6 +697,9 @@
       "severity": "issue",
       "rules": [
         "shadcn-lint/no-unknown-classes"
+      ],
+      "measuredAgainst": [
+        "theme"
       ],
       "match": [
         {
@@ -709,6 +743,9 @@
       "severity": "warning",
       "rules": [
         "shadcn-lint/no-restyle"
+      ],
+      "measuredAgainst": [
+        "theme"
       ],
       "match": [
         {
@@ -754,6 +791,9 @@
         "fettle/button-restyled",
         "fettle/button-style"
       ],
+      "measuredAgainst": [
+        "theme"
+      ],
       "match": [
         {
           "text": "/^Accessibility: Button style /"
@@ -776,9 +816,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "explanations": {
@@ -814,6 +859,9 @@
       "rules": [
         "fettle/render-token"
       ],
+      "measuredAgainst": [
+        "theme"
+      ],
       "match": [
         {
           "text": "/^Accessibility: Theme value .* is almost /"
@@ -838,9 +886,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "explanations": {
@@ -868,6 +921,9 @@
         "fettle/render-near",
         "fettle/render-off",
         "fettle/render-dark"
+      ],
+      "measuredAgainst": [
+        "theme"
       ],
       "match": [
         {
@@ -930,6 +986,9 @@
       "rules": [
         "fettle/contrast"
       ],
+      "measuredAgainst": [
+        "WCAG 1.4.3 AA"
+      ],
       "match": [
         {
           "level": "warn",
@@ -955,9 +1014,14 @@
           "when": "Always; when the dry run shows the rules would strengthen a scrim, the button runs Autofix first."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "No scrim the rules can strengthen: the agent is asked to make the text darker, what is behind it lighter, or add a scrim."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "No scrim the rules can strengthen: a person changes the colours in Edit, where contrast is checked as they go."
+          "when": "A second option: change the colours yourself in Edit, where contrast is checked as you go."
         }
       ],
       "explanations": {},
@@ -981,6 +1045,11 @@
         "fettle/nontext",
         "axe/color-contrast",
         "axe/color-contrast-enhanced"
+      ],
+      "measuredAgainst": [
+        "WCAG 1.4.3 AA",
+        "WCAG 1.4.11 AA",
+        "WCAG 1.4.6 AAA"
       ],
       "match": [
         {
@@ -1006,9 +1075,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -1070,6 +1144,9 @@
         "fettle/target",
         "axe/target-size"
       ],
+      "measuredAgainst": [
+        "WCAG 2.5.8 AA"
+      ],
       "match": [
         {
           "text": "/target size|touch target|44px|are \\d+px, under|\\d+px tall/i"
@@ -1093,9 +1170,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -1145,6 +1227,10 @@
         "fettle/small-text",
         "fettle/off-scale-type"
       ],
+      "measuredAgainst": [
+        "best practice",
+        "theme"
+      ],
       "match": [
         {
           "text": "/^Accessibility: Font |12px minimum|type scale|pixel sizes|text at \\d/i"
@@ -1168,9 +1254,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -1227,6 +1318,9 @@
         "fettle/theme-scope",
         "fettle/other-theme-colours",
         "fettle/no-tokens"
+      ],
+      "measuredAgainst": [
+        "theme"
       ],
       "match": [
         {
@@ -1292,6 +1386,9 @@
         "fettle/inline-styles",
         "fettle/own-font"
       ],
+      "measuredAgainst": [
+        "theme"
+      ],
       "match": [
         {
           "text": "/hard-coded|inline style|tokens?\\b|radi(us|i)|own font|rgb values|rounded-|colours? not in the/i"
@@ -1318,9 +1415,14 @@
           "when": "The dry run shows the rules would change something under one of these policies."
         },
         {
+          "action": "agent",
+          "if": "rules-cannot-act",
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+        },
+        {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): a small visual change, quicker by hand in Edit."
+          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
         }
       ],
       "says": [
@@ -1383,6 +1485,11 @@
         "axe/image-redundant-alt",
         "axe/area-alt"
       ],
+      "measuredAgainst": [
+        "WCAG 1.1.1 A",
+        "best practice",
+        "WCAG 2.4.4 A"
+      ],
       "match": [
         {
           "text": "/alt text/i"
@@ -1406,7 +1513,7 @@
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -1460,6 +1567,9 @@
       "rules": [
         "fettle/clickable-div"
       ],
+      "measuredAgainst": [
+        "WCAG 2.1.1 A"
+      ],
       "match": [
         {
           "text": "/clickable div/i"
@@ -1484,7 +1594,7 @@
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -1515,6 +1625,9 @@
       "severity": "issue",
       "rules": [
         "fettle/reflow"
+      ],
+      "measuredAgainst": [
+        "WCAG 1.4.10 AA"
       ],
       "match": [
         {
@@ -1557,6 +1670,9 @@
         "fettle/scroll-focus",
         "axe/scrollable-region-focusable"
       ],
+      "measuredAgainst": [
+        "WCAG 2.1.1 A"
+      ],
       "match": [
         {
           "text": "/scrolls but can't be reached|scrollable/i"
@@ -1582,7 +1698,7 @@
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -1625,6 +1741,10 @@
         "axe/duplicate-id-active",
         "axe/tabindex"
       ],
+      "measuredAgainst": [
+        "WCAG 4.1.2 A",
+        "best practice"
+      ],
       "match": [
         {
           "rule": "/^axe\\/(tabindex|duplicate-id|aria-(valid-attr|valid-attr-value|allowed-attr|prohibited-attr)$)/"
@@ -1651,7 +1771,7 @@
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
         }
       ],
       "explanations": {
@@ -1706,6 +1826,10 @@
         "axe/aria-toggle-field-name",
         "axe/aria-input-field-name"
       ],
+      "measuredAgainst": [
+        "WCAG 4.1.2 A",
+        "WCAG 2.4.4 A"
+      ],
       "match": [
         {
           "text": "/Accessible name missing/i"
@@ -1722,6 +1846,10 @@
             "keyboard"
           ],
           "when": "Always: only a person knows what the control does."
+        },
+        {
+          "action": "agent",
+          "when": "A second option: the agent names it from what the control does in the code."
         }
       ],
       "explanations": {
@@ -1772,6 +1900,9 @@
       "rules": [
         "fettle/roving"
       ],
+      "measuredAgainst": [
+        "WCAG 2.1.1 A"
+      ],
       "match": [
         {
           "text": "/^Accessibility: Keyboard \\d+ Tab stops on (radio group|tab list)/"
@@ -1795,7 +1926,7 @@
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked)."
+          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
         }
       ],
       "explanations": {
@@ -1835,6 +1966,13 @@
         "axe/aria-conditional-attr",
         "axe/presentation-role-conflict",
         "axe/focus-order-semantics"
+      ],
+      "measuredAgainst": [
+        "WCAG 2.1.1 A",
+        "WCAG 2.4.3 A",
+        "WCAG 1.3.1 A",
+        "WCAG 4.1.2 A",
+        "best practice"
       ],
       "match": [
         {
@@ -1944,6 +2082,9 @@
       "rules": [
         "fettle/missing-states"
       ],
+      "measuredAgainst": [
+        "best practice"
+      ],
       "match": [
         {
           "text": "/disabled|loading|pending|state\\b|states\\b/i"
@@ -2039,6 +2180,26 @@
         "axe/meta-viewport-large",
         "axe/meta-refresh",
         "axe/skip-link"
+      ],
+      "measuredAgainst": [
+        "WCAG 4.1.2 A",
+        "WCAG 1.1.1 A",
+        "best practice",
+        "WCAG 1.3.1 A",
+        "WCAG 1.3.5 AA",
+        "WCAG 1.4.12 AA",
+        "WCAG 2.2.2 A",
+        "WCAG 1.4.2 A",
+        "WCAG 1.2.2 A",
+        "WCAG 2.1.1 A",
+        "WCAG 1.4.1 A",
+        "WCAG 2.4.9 AAA",
+        "WCAG 2.4.2 A",
+        "WCAG 3.1.1 A",
+        "WCAG 3.1.2 AA",
+        "WCAG 2.4.1 A",
+        "WCAG 1.4.4 AA",
+        "WCAG 2.2.1 A"
       ],
       "match": [
         {
@@ -2293,6 +2454,9 @@
         "fettle/hand-written-buttons",
         "fettle/duplicates"
       ],
+      "measuredAgainst": [
+        "best practice"
+      ],
       "match": [
         {
           "text": "/duplicate|cop(y|ies)|hand-written|written by hand|same props|merge into|surface styles/i"
@@ -2309,6 +2473,10 @@
             "consolidation"
           ],
           "when": "Always: decided as a plan, applied as one change."
+        },
+        {
+          "action": "agent",
+          "when": "A second option: the agent merges the copies into the library component, following the consolidation policy."
         }
       ],
       "explanations": {
@@ -2345,6 +2513,9 @@
       "rules": [
         "fettle/journey-no-way-back",
         "fettle/journey-dead-end"
+      ],
+      "measuredAgainst": [
+        "journey"
       ],
       "match": [
         {
@@ -2398,6 +2569,9 @@
       "rules": [
         "fettle/journey-no-confirm"
       ],
+      "measuredAgainst": [
+        "journey"
+      ],
       "match": [
         {
           "rule": "/^fettle\\/journey-no-confirm$/"
@@ -2442,6 +2616,9 @@
       "rules": [
         "fettle/journey-inconsistent-label",
         "fettle/journey-inconsistent-steps"
+      ],
+      "measuredAgainst": [
+        "journey"
       ],
       "match": [
         {
@@ -2504,6 +2681,9 @@
         "fettle/journey-no-feedback",
         "fettle/journey-no-progress",
         "fettle/journey-friction"
+      ],
+      "measuredAgainst": [
+        "journey"
       ],
       "match": [
         {
@@ -2622,6 +2802,9 @@
         "fettle/journey-broken-exit",
         "fettle/journey-unreached"
       ],
+      "measuredAgainst": [
+        "journey"
+      ],
       "match": [
         {
           "rule": "/^fettle\\/journey-broken-exit$/"
@@ -2667,6 +2850,9 @@
         "study/wrong-outcome",
         "study/hesitation",
         "study/misread"
+      ],
+      "measuredAgainst": [
+        "journey"
       ],
       "match": [
         {
@@ -2728,7 +2914,7 @@
       "id": "other",
       "subtype": "other",
       "title": "Other notes",
-      "about": "What no issue type covers: outside version 1's scope. Settle it, or describe the change in writing.",
+      "about": "What no other issue type covers: onboarding's review notes, a component that does not render, CSS nothing uses, classes built at runtime. No rule fixes these, so the agent is asked.",
       "fallback": true,
       "severity": "warning",
       "rules": [
@@ -2738,26 +2924,25 @@
         "fettle/unused-css",
         "fettle/review"
       ],
+      "measuredAgainst": [
+        "best practice",
+        "theme"
+      ],
       "match": [],
       "recommended": {
-        "action": "settle",
-        "text": "If it is real, describe the change in writing; if not, settle it."
+        "action": "agent",
+        "text": "Ask the agent: it reads the finding and the component's code, and proposes a change before making it."
       },
       "actions": [
         {
-          "action": "settle",
-          "when": "It is not a real problem, kept on purpose, or filed elsewhere."
+          "action": "agent",
+          "when": "Always: no issue type covers it, so the agent is asked, with the finding."
         },
         {
-          "action": "agent",
-          "when": "It is real: describe the change to the agent (the Agent tab)."
+          "action": "settle",
+          "when": "It is not a real problem, kept on purpose, or filed elsewhere."
         }
       ],
-      "display": {
-        "button": "No automatic fix",
-        "tone": "neutral",
-        "hint": "Neither Autofix nor the agent's findings cover this kind. If it is real, describe the change to the agent in the Agent tab; if not, Settle it."
-      },
       "explanations": {
         "fettle/renders": {
           "why": "The component throws an error, or its sample content is missing what it needs, so nothing else about it can be checked, and people may see a blank or broken screen.",

@@ -322,7 +322,7 @@ function checkGroups(issues: AuditIssue[], patterns: Pattern[], sort: "places" |
   return out.sort((a, b) => (sort === "places" ? byPlaces(a, b) || a.priority.localeCompare(b.priority) : a.priority.localeCompare(b.priority) || byPlaces(a, b)))
 }
 
-/** For an Autofix kind: in one line, what the rules will do, as the project's policies say (changed in the Fix guide). */
+/** For an Autofix kind: in one line, what the rules will do, as the project's policies say (chosen on the Specs canvas). */
 function HowFixed({ project, policies, type }: { project: Project; policies: string[]; type?: string }) {
   const { choices } = usePolicies(project.manifest.id)
   const how = plainFix(type, (id) => chosen(choices, id))
@@ -336,7 +336,7 @@ function HowFixed({ project, policies, type }: { project: Project; policies: str
         {how}
       </span>
       {!!policies.length && (
-        <Button variant="link" size="inline" onClick={() => openFixGuide(policies)} className="text-xs" title={`Choose how it is fixed: ${titles.join(", ")} (Fix guide)`}>
+        <Button variant="link" size="inline" onClick={() => openFixGuide(policies)} className="text-xs" title={`Choose how it is fixed: ${titles.join(", ")} (Specs)`}>
           Change
         </Button>
       )}

@@ -8,6 +8,7 @@ import type { Note } from "../model/types"
 import { GROUPS, SEVERITY, SOURCE_LABEL, refLabel, severityOf } from "../model/finding-groups"
 import { markedWords } from "../fixes/mark-finding"
 import { fixText } from "../panel/panel-checks"
+import { whatTheAppDoes } from "./shows"
 import { fallbackOf, routeOf, type Example, type FixSpec, type Matcher, type Offer, type SpecIssueType } from "./fixes"
 import type { Report } from "./check"
 
@@ -52,12 +53,9 @@ export function fixesDoc(spec: FixSpec, rules: FindingRule[], report: Report): s
     }
     const groups = [...new Set(t.rules.map((r) => rule.get(r)?.group).filter(Boolean))] as string[]
     const sev = [...new Set(example(t).map((n) => severityOf(n)))]
-    const heading = t.fallback ? "“Other notes”" : `“${t.title}”`
+    const heading = `“${t.title}”`
     out.push(`**Checks:** a group headed ${heading} in ${groups.length ? groups.map((g) => `the ${GROUPS[g as keyof typeof GROUPS].heading} section (counted in the card's ${BADGE[g]})`).join(", or ") : "the section of each finding's rule"}${sev.length ? `; each finding counts as ${sev.map((x) => `${x === "issue" ? "an " : x === "warning" ? "a " : ""}${SEVERITY[x].one}`).join(" or ")}${sev.includes("issue") ? " (the badge turns red or blue)" : " (amber unless the card has an issue; the badge's hover splits it)"}` : ""}.`)
-    if (t.fallback) out.push(`**Button:** “${t.display!.button}”, disabled: ${t.display!.hint}`)
-    else if (route.action === "autofix") out.push(`**Button:** ${button(route)} (“Autofix these N” for several, with an Autofix on each finding) when a dry run shows the rules would change something under ${(route.policies ?? []).map(code).join(", ") || "its rules"}: ${R.hint}${fb ? ` Otherwise ${button(fb)}: ${action.get(fb.action)!.hint}` : ""}`)
-    else if (route.action === "check-by-eye") out.push(`**Button:** ${button(route)}: ${R.hint} When the rules would strengthen a scrim, it runs Autofix first. Otherwise it is ${fb ? button(fb) : "Edit"}, with: “${R.rulesCannotActHint}”`)
-    else out.push(`**Button:** ${button(route)}: ${R.hint}`)
+    for (const x of whatTheAppDoes(t, spec)) out.push(`**Button “${x.button}”** (${x.action.ai ? "AI: the design agent" : x.action.by === "rules" ? "rules, no AI" : "a person, no AI"}): ${x.when} ${x.action.hint}`)
     out.push("**Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).")
     const swapped = Object.entries(t.explanations).filter(([, e]) => fb && fixText(e.fix, fb.action as never) !== e.fix)
     out.push(
@@ -67,8 +65,7 @@ export function fixesDoc(spec: FixSpec, rules: FindingRule[], report: Report): s
     )
     const marks = [...new Set(example(t).map(markedWords))]
     if (marks.length) out.push(`**Pointing at a finding** marks, in red on the canvas: ${marks.join("; or ")}.`)
-    if (!t.fallback) out.push(`**Audit:** a row per component with the button “${t.display?.button ?? R.label}”${t.says?.length ? `, and “Autofix:” the plain sentence below` : ""}.`)
-    out.push(R.fixGuide && !t.fallback ? `**Fix guide:** listed under ${R.label}.` : `**Fix guide:** not listed (it lists ${spec.actions.filter((a) => a.fixGuide).map((a) => a.label).join(", ")}).`)
+    out.push(`**Audit:** a row per component with the button “${R.button ?? R.label}”${t.says?.length ? `, and “Autofix:” the plain sentence below` : ""}.`)
     return out
   }
   const offer = (o: Offer) => {
@@ -136,7 +133,7 @@ export function fixesDoc(spec: FixSpec, rules: FindingRule[], report: Report): s
     if (t.examples.length) w("**Looks like:**", "", ...t.examples.map((e) => `- ${code(e.text)} (${e.rule}, ${e.level})`), "")
   }
 
-  w("## Fix policies", "", "Where several fixes would be valid, the project's policy says which it uses. Chosen in the Fix guide; saved per project.", "")
+  w("## Fix policies", "", "Where several fixes would be valid, the project's policy says which it uses. Chosen on the Specs canvas; saved per project.", "")
   for (const p of spec.policies) {
     w(`<a id="policy-${p.id}"></a>`, "", `### ${p.title}`, "", `${code(p.id)} · ${p.area}${p.only ? ` · ${p.only} projects only` : ""} · ${p.autofix ? "Autofix carries it out, the agent and Send to repo follow it" : "guides the agent and Send to repo only"}`, "", p.problem, "")
     for (const o of p.options) w(`- **${o.label}** ${code(o.id)}${o.id === p.default ? " (default)" : ""}: ${o.rule}${o.css ? ` Plain CSS: ${o.css}` : ""}`)

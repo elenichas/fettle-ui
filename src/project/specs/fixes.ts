@@ -2,7 +2,7 @@
  * The fix spec (specs/fixes.json), typed: every kind of problem the canvas knows, the actions it offers for each, the
  * explanations shown under findings and the fix policies. The app reads these from here and nowhere else:
  * fixes/issues.ts (issue types and routes), model/rules/explain.ts (why and how to fix), fixes/policies.ts (policies),
- * the Audit's plain words and the Fix guide. Its schema is specs/fixes.schema.json; npm run specs:check checks it.
+ * the Audit's plain words and the Specs canvas. Its schema is specs/fixes.schema.json; npm run specs:check checks it.
  */
 import raw from "../../../specs/fixes.json" with { type: "json" }
 import type { FindingFixBy, FindingGroup, FindingSeverity } from "../model/finding.ts"
@@ -22,8 +22,6 @@ export type SpecAction = {
   fixBy: FindingFixBy
   tone: Tone
   icon: string
-  /** The Fix guide lists the issue types this action is the route of. */
-  fixGuide?: boolean
   hint: string
   about: string
   /** Said in place of an explanation's Autofix sentences when this action is offered instead. */
@@ -50,11 +48,12 @@ export type SpecIssueType = {
   shownIn?: "checks" | "journeys" | "studies"
   severity: FindingSeverity
   rules: string[]
+  /** What its rules are measured against: "WCAG 1.4.3 AA", "best practice", "theme", "journey". */
+  measuredAgainst: string[]
   match: Matcher[]
   recommended: { action: ActionId; policy?: string; text?: string }
   actions: Offer[]
   says?: Array<{ if?: Record<string, string>; text: string }>
-  display?: { button: string; tone: Tone; hint: string }
   explanations: Record<string, Explanation>
   examples: Example[]
 }
@@ -109,8 +108,16 @@ export const routeOf = (t: SpecIssueType): Offer => t.actions.find((a) => !a.if)
 /** What is offered instead when the rules have nothing to change for it. */
 export const fallbackOf = (t: SpecIssueType): Offer | undefined => t.actions.find((a) => a.if === "rules-cannot-act")
 
+/** Whether a type's first action runs the rules, so what it offers depends on whether they can act. */
+export const runsRules = (t: SpecIssueType) => routeOf(t).action === "autofix" || routeOf(t).action === "check-by-eye"
+
+/**
+ * The buttons a type's findings get, in order (the first is the group's button), as the spec says: its offers without
+ * a condition; when its rules cannot act, those for that case instead. Settle is on every finding and not listed.
+ */
+export const offersFor = (t: SpecIssueType, rulesCanAct: boolean): Offer[] =>
+  t.actions.filter((o) => o.action !== "settle" && (runsRules(t) && !rulesCanAct ? o.if === "rules-cannot-act" : !o.if))
+
 /** Every rule's explanation, by rule id. */
 export const EXPLANATIONS: Record<string, Explanation> = Object.assign({}, ...SPEC.issueTypes.map((t) => t.explanations))
 
-/** The readable spec page the app serves (docs/specs/fixes.md as HTML), at an issue type's or policy's anchor. */
-export const specPageUrl = (anchor?: { type?: string; policy?: string }) => `/__canvas/specs/page${anchor?.type ? `#${anchor.type}` : anchor?.policy ? `#policy-${anchor.policy}` : ""}`

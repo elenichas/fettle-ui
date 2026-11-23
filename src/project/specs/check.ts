@@ -10,10 +10,10 @@
  */
 import fs from "node:fs"
 import path from "node:path"
-import { SPEC, compileMatcher, routeOf, type Example, type FixSpec, type SpecIssueType } from "./fixes"
+import { SPEC, compileMatcher, offersFor, routeOf, runsRules, type Example, type FixSpec, type SpecIssueType } from "./fixes"
 import { schemaErrors } from "./schema"
 import { RULES } from "../model/rules"
-import { ruleIdOf, severityOf } from "../model/finding-groups"
+import { refLabel, ruleIdOf, severityOf } from "../model/finding-groups"
 import { issueOf } from "../fixes/issues"
 import type { FindingRule } from "../model/finding"
 import type { Note } from "../model/types"
@@ -54,6 +54,8 @@ export async function checkSpec(spec: FixSpec = SPEC, rules: FindingRule[] = RUL
   const schema = JSON.parse(fs.readFileSync(path.join(ROOT, "specs/fixes.schema.json"), "utf8"))
   errors.push(...schemaErrors(schema, spec).map((e) => `schema ${e}`))
   if (errors.length) return { errors, findings }
+  // readable as a file: formatted, every object's keys in the schema's order (npm run specs:docs writes it so)
+  if (spec === SPEC && fs.readFileSync(path.join(ROOT, "specs/fixes.json"), "utf8") !== formatSpec(spec, schema)) errors.push("specs/fixes.json is not formatted with its keys in the schema's order: run npm run specs:docs")
 
   const rule = new Map(rules.map((r) => [r.id, r]))
   const action = new Map(spec.actions.map((a) => [a.id, a]))
@@ -123,7 +125,16 @@ export async function checkSpec(spec: FixSpec = SPEC, rules: FindingRule[] = RUL
       for (const s of o.steps ?? []) if (!steps.has(s)) errors.push(`${where}: step "${s}" is not one of the autofix action's implementations`)
       if (o.steps?.length && o.action !== "autofix" && o.action !== "check-by-eye") errors.push(`${where}: only Autofix (and Check by eye, which runs it first) has steps, not ${o.action}`)
     }
-    if (t.actions.filter((o) => o.if === "rules-cannot-act").length > 1) errors.push(`${where}: more than one action for when the rules cannot act`)
+    // the owner's rule: where no rule fixes it, the agent is asked (Edit may be a second option); only a kind nothing can
+    // fix offers settle alone
+    if (t.fallback || inChecks(t)) {
+      const first = (canAct: boolean) => offersFor(t, canAct)[0]?.action
+      if (runsRules(t) && first(false) !== "agent") errors.push(`${where}: when its rules cannot act it must offer the agent first, not ${first(false) ?? "nothing"}`)
+      if (!runsRules(t) && first(true) && !offersFor(t, true).some((o) => o.action === "agent")) errors.push(`${where}: has no Autofix, so it must offer the agent`)
+    }
+    if (t.actions.some((o) => o.if) && !runsRules(t)) errors.push(`${where}: offers something for when the rules cannot act, but its first action runs no rules`)
+    const measured = [...new Set(t.rules.map((r) => (rule.get(r) ? refLabel(rule.get(r)) : null)).filter((x): x is string => !!x))]
+    if (JSON.stringify(measured) !== JSON.stringify(t.measuredAgainst)) errors.push(`${where}: measuredAgainst should be ${JSON.stringify(measured)} (from its rules in the registry), not ${JSON.stringify(t.measuredAgainst)}`)
     if (!offered.has(t.recommended.action)) errors.push(`${where}: recommends ${t.recommended.action}, which it does not offer`)
     if (t.recommended.policy) policyRef(where, t.recommended.policy)
     if (!t.recommended.policy && !t.recommended.text) errors.push(`${where}: its recommended fix names neither a policy nor words`)
@@ -170,7 +181,7 @@ export async function checkSpec(spec: FixSpec = SPEC, rules: FindingRule[] = RUL
   finding("contradiction", "An explanation that promises an action its issue type does not offer", spec.issueTypes.flatMap((t) => Object.entries(t.explanations).flatMap(([r, e]) => spec.actions.filter((a) => a.mentionedAs.some((w) => e.fix.includes(w)) && a.id !== "settle" && !t.actions.some((o) => o.action === a.id || (a.id === "autofix" && o.steps?.length))).map((a) => `${r} (${t.id}) says “${a.mentionedAs.find((w) => e.fix.includes(w))}”; ${t.id} offers ${t.actions.map((o) => o.action).join(", ")}`))))
   finding("contradiction", "An Autofix offer under a policy none of its steps carry out", spec.issueTypes.flatMap((t) => t.actions.filter((o) => o.steps).flatMap((o) => (o.policies ?? []).filter((p) => !o.steps!.some((s) => steps.get(s)?.policies?.includes(p))).map((p) => `${t.id}: ${p} (steps: ${o.steps!.join(", ")})`))))
   finding("contradiction", "A policy Autofix carries out that no issue type's Autofix offers (its findings go to another action)", spec.policies.filter((p) => p.autofix && !spec.issueTypes.some((t) => t.actions.some((o) => o.steps && o.policies?.includes(p.id)))).map((p) => `${p.id}: named by ${spec.issueTypes.filter((t) => t.actions.some((o) => o.policies?.includes(p.id))).map((t) => `${t.id} (${routeOf(t).action})`).join(", ") || "no issue type"}`))
-  finding("contradiction", "Issue types the Fix guide does not list (their action is not one it shows)", spec.issueTypes.filter((t) => inChecks(t) && !action.get(routeOf(t).action)?.fixGuide).map((t) => `${t.id} (${routeOf(t).action})`))
+  finding("gap", "Kinds nothing can fix (settle only: the Specs page says why)", spec.issueTypes.filter((t) => (t.fallback || inChecks(t)) && !offersFor(t, true).length).map((t) => t.id))
   // (journeys and studies grade their own findings; this is the severity a component's badges and Checks show)
   finding("contradiction", "An issue type's severity that none of its examples has", spec.issueTypes.filter((t) => (t.fallback || inChecks(t)) && t.examples.length && !t.examples.some((e) => severityOf(noteOf(e)) === t.severity)).map((t) => `${t.id} says ${t.severity}; its examples are ${[...new Set(t.examples.map((e) => severityOf(noteOf(e))))].join(", ")}`))
 
@@ -179,6 +190,22 @@ export async function checkSpec(spec: FixSpec = SPEC, rules: FindingRule[] = RUL
   finding("gap", "Implementations no test calls (nothing checks that they still fix what the spec says)", spec.actions.flatMap((a) => a.implementation.filter((im) => im.fn && !tests.some((t) => new RegExp(`\\b${im.fn}\\(`).test(t))).map((im) => `${a.id}: ${im.fn} (${im.file})`)))
 
   return { errors, findings }
+}
+
+/** The spec as its file should read: two-space JSON, each object's keys in the order its schema lists them. */
+export function formatSpec(spec: FixSpec, schema: Record<string, unknown>): string {
+  const defs = schema.$defs as Record<string, Record<string, unknown>>
+  const resolve = (s: Record<string, unknown> | undefined): Record<string, unknown> | undefined => (s?.$ref ? defs[(s.$ref as string).split("/").pop()!] : s)
+  const order = (v: unknown, s: Record<string, unknown> | undefined): unknown => {
+    s = resolve(s)
+    if (Array.isArray(v)) return v.map((x) => order(x, resolve(s?.items as Record<string, unknown>)))
+    if (!v || typeof v !== "object") return v
+    const props = (s?.properties ?? {}) as Record<string, Record<string, unknown>>
+    const keys = [...Object.keys(props).filter((k) => k in (v as object)), ...Object.keys(v as object).filter((k) => !(k in props))]
+    const extra = typeof s?.additionalProperties === "object" ? (s.additionalProperties as Record<string, unknown>) : undefined
+    return Object.fromEntries(keys.map((k) => [k, order((v as Record<string, unknown>)[k], props[k] ?? extra)]))
+  }
+  return JSON.stringify(order(spec, schema), null, 2) + "\n"
 }
 
 /** Every test file's code (src, server, scripts). */

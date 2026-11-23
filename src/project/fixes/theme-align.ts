@@ -59,7 +59,7 @@ export function planThemeAlign(drift: DriftNote[], choice: (policy: string) => s
       }
       // the same value under its theme name changes nothing anyone sees: always. Anything else follows the policy.
       if (it.how !== "same" && !moves(choice(policy))) {
-        left.push({ check, value: it.value, count: it.count, why: `the Fix guide keeps these as they are (${policy})`, files: it.files })
+        left.push({ check, value: it.value, count: it.count, why: `the project's policy (Specs) keeps these as they are (${policy})`, files: it.files })
         continue
       }
       swaps.push({ check, from: it.value, to: it.to, how: it.how, count: it.count, files: it.files, label: it.label, line: it.line, add: it.add })

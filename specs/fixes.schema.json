@@ -50,7 +50,6 @@
         "fixBy": { "$ref": "#/$defs/fixBy" },
         "tone": { "$ref": "#/$defs/tone" },
         "icon": { "type": "string" },
-        "fixGuide": { "description": "The Fix guide lists the issue types this action is the first of.", "type": "boolean" },
         "hint": { "description": "The button's tooltip.", "$ref": "#/$defs/text" },
         "about": { "$ref": "#/$defs/text" },
         "insteadOfAutofix": { "description": "Said in place of an explanation's Autofix sentences when this action is offered instead of Autofix.", "$ref": "#/$defs/text" },
@@ -73,7 +72,7 @@
       }
     },
     "offer": {
-      "description": "An action offered for an issue type. The first without `if` is the type's route; `if: rules-cannot-act` is offered instead when a dry run shows the rules would change nothing for it.",
+      "description": "An action offered for an issue type. Its buttons: those without `if` (the first is the group's button, the next a second option); when a dry run shows the rules would change nothing (Autofix, Check by eye), those with `if: rules-cannot-act` instead, in order. Settle is on every finding whatever is listed.",
       "type": "object",
       "required": ["action", "when"],
       "additionalProperties": false,
@@ -99,7 +98,7 @@
     },
     "issueType": {
       "type": "object",
-      "required": ["id", "subtype", "title", "about", "severity", "rules", "match", "recommended", "actions", "explanations", "examples"],
+      "required": ["id", "subtype", "title", "about", "severity", "rules", "measuredAgainst", "match", "recommended", "actions", "explanations", "examples"],
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/id" },
@@ -111,6 +110,7 @@
         "shownIn": { "description": "Where its findings show (default: a component's or screen's Checks).", "enum": ["checks", "journeys", "studies"] },
         "severity": { "$ref": "#/$defs/severity" },
         "rules": { "description": "The rules (src/project/model/rules) whose findings this type takes: \"<tool>/<rule>\".", "type": "array", "items": { "type": "string", "pattern": "^(fettle|axe|shadcn-lint|study)/[\\w-]+$" } },
+        "measuredAgainst": { "description": "What its rules are measured against (WCAG criteria, best practice, the theme, the journey), as the registry says: the check keeps it equal.", "type": "array", "items": { "type": "string" } },
         "match": { "description": "First issue type (in order) with a matcher that holds takes the finding.", "type": "array", "items": { "$ref": "#/$defs/matcher" } },
         "recommended": {
           "description": "The recommended fix: an action, and the policy whose chosen option it follows (or the words, when no policy says it).",
@@ -129,13 +129,6 @@
             "additionalProperties": false,
             "properties": { "if": { "type": "object", "additionalProperties": { "type": "string" } }, "text": { "$ref": "#/$defs/text" } }
           }
-        },
-        "display": {
-          "description": "How the fallback's button shows, when it is not one action's.",
-          "type": "object",
-          "required": ["button", "tone", "hint"],
-          "additionalProperties": false,
-          "properties": { "button": { "$ref": "#/$defs/text" }, "tone": { "$ref": "#/$defs/tone" }, "hint": { "$ref": "#/$defs/text" } }
         },
         "explanations": {
           "description": "Per rule: why it matters to the people using the app, and how to fix it. Each rule's explanation is written once in the spec.",

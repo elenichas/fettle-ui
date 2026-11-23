@@ -68,7 +68,7 @@ function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixed">
       fixed,
       theme: project.manifest.themes?.map((t) => t.name).join(", ") || undefined,
       frames: framesOf(entry.id),
-      issueTypes: ISSUES.map((t) => ({ id: t.id, title: t.title, route: t.route, policies: t.policies, ...(t.byHand ? { byHand: true } : {}) })),
+      issueTypes: ISSUES.map((t) => ({ id: t.id, title: t.title, route: t.route, policies: t.policies, ...(t.spec.actions.some((o) => o.action === "edit") ? { byHand: true } : {}) })),
     }
   }, [project, entry, notes, fixed])
 }

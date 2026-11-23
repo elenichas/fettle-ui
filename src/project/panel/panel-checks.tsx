@@ -18,8 +18,10 @@ import { autofixBlocked, openFindings, type FixType } from "../model/review-mode
 import { familyText } from "./family-text"
 import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
 import type { FindingGroup, SettleReason } from "../model/finding"
-import { OTHER, ROUTE, issueOf, type IssueType, type Route } from "../fixes/issues"
-import { actionById, specPageUrl } from "../specs/fixes"
+import { OTHER, ROUTE, buttonsFor, issueOf, type IssueType, type Route } from "../fixes/issues"
+import { actionById } from "../specs/fixes"
+import { specsPath } from "./policies-panel"
+import { Link as RouterLink, useParams } from "react-router"
 import { SETTLE_LABEL, dispositionFor, settledOf, type Disposition } from "../model/decisions"
 import type { ResponsiveResult } from "../model/responsive"
 import type { Reach } from "../canvases/flows/flows"
@@ -80,6 +82,7 @@ function Explained({ note, route }: { note: Note; route?: Route | "other" }) {
 
 /** Who found a finding and what it is measured against ("axe-core · WCAG 4.1.2 A"), with where to read more. */
 function RuleLine({ note }: { note: Note }) {
+  const { project } = useParams()
   const rule = ruleOf(note)
   if (!rule) return null
   const sev = severityOf(note)
@@ -97,11 +100,11 @@ function RuleLine({ note }: { note: Note }) {
           </a>
         </>
       )}
-      {/* the issue type it is, in the readable spec: what it is, what can be done, how it shows (the page agents read as JSON) */}
+      {/* the issue type it is, on the Specs page: what it is, what can be done, how it shows (read from the spec agents read) */}
       {" · "}
-      <a href={specPageUrl({ type: issueOf(note)?.id ?? OTHER.id })} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground" title="This kind of problem in the fix spec: what it is, the fixes offered and when, and how it shows">
+      <RouterLink to={specsPath(project ?? "", { type: issueOf(note)?.id ?? OTHER.id })} className="underline underline-offset-2 hover:text-foreground" title="This kind of problem on the Specs page: what it is, which tool finds it, what it is measured against and what the app does about it">
         In the spec
-      </a>
+      </RouterLink>
     </span>
   )
 }
@@ -318,8 +321,9 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
 export type AutofixPreview = { changes: Array<{ rule: string; detail: string; policy?: string }> } | null
 
 /**
- * Findings grouped by issue type, each with the one route it takes. An Autofix route is only offered when the dry run
- * shows the rules would change something for it; otherwise the honest route is AI fix.
+ * Findings grouped by issue type, each with the buttons its type offers (specs/fixes.json). Autofix (and Check by eye's
+ * scrims) only when the dry run shows the rules would change something for it; otherwise what the spec offers for
+ * that case: the agent, with Edit as a second option where the fix is one small visual change.
  */
 function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[], /** the kind it was asked on (the agent) */ kind?: string) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
   const acting = new Set((preview?.changes ?? []).map((c) => c.policy).filter(Boolean))
@@ -334,42 +338,44 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
   return (
     <div className="divide-y">
       {[...groups.values()].map(({ type, notes: list }) => {
-        let route: Route | "other" = type?.route ?? "other"
         const rulesAct = !!type && type.policies.some((p) => acting.has(p))
-        // the rules have nothing to change for it: a small visual change is quicker by hand (Edit) than by AI
-        if (route === "autofix" && (blocked || (preview && !rulesAct))) route = type?.byHand ? "edit" : "agent"
-        // text over a photo or a see-through surface, and no scrim the rules can strengthen: a person looks and changes the
-        // colours (darker text, a lighter surface, or a scrim) in the Edit tab, where contrast is checked as they go
-        const byEye = route === "check-by-eye" && !rulesAct
-        if (byEye) route = "edit"
+        // Autofix can act unless the dry run shows nothing for it, or it is blocked; Check by eye's rules only when they act
+        const canAct = type?.route === "check-by-eye" ? rulesAct : !(blocked || (preview && !rulesAct))
+        const [route, second] = buttonsFor(type, canAct)
+        // text over a photo, and no scrim the rules can strengthen: only a person can judge it, with the agent's help
+        const byEye = type?.route === "check-by-eye" && !rulesAct
+        const press = (r: Route | "other") => {
+          if (r === "name") return nameIt?.(list[0])
+          // Edit starts on what the finding is about (the first of them, when there are several)
+          if (r === "edit") return onSuggest?.("manual", undefined, entryId ? list.map((n) => selectorFor(entryId, n)).find(Boolean) : null)
+          // this kind's findings only: their classes where each has some, and only the rules of its policies
+          if (r === "autofix") return onSuggest?.("autofix", list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, type?.policies)
+          if (r === "check-by-eye") return onSuggest?.("autofix", undefined, undefined, type?.policies)
+          if (r === "agent") return onSuggest?.("ai", undefined, undefined, undefined, type?.id ?? OTHER.id)
+        }
+        const can = (r: Route | "other") => r !== "other" && r !== "consolidate" && (r !== "name" || !!nameIt) && !!onSuggest
+        const icon = (r: Route | "other") => (r === "autofix" ? <Wand2 className="size-3" /> : r === "agent" ? <Sparkles className="size-3" /> : r === "edit" ? <PenTool className="size-3" /> : r === "name" ? <Tag className="size-3" /> : null)
+        const label = (r: Route | "other") => (r === "agent" ? actionById("agent").button : r === "autofix" && list.length > 1 ? `${ROUTE.autofix.label} these ${list.length}` : ROUTE[r].label)
         const R = ROUTE[route]
-        const go = route === "autofix" ? "autofix" : route === "agent" ? "ai" : route === "edit" ? "manual" : null
-        const can = !!go || (route === "check-by-eye" && rulesAct) || (route === "name" && !!nameIt)
         return (
           <section key={type?.id ?? "other"} className="space-y-2 px-3 py-2.5">
             <header className="flex items-center gap-2">
-              <h4 className="text-ui font-semibold">{type?.title ?? "Other notes"}</h4>
+              <h4 className="text-ui font-semibold">{type?.title ?? OTHER.title}</h4>
               <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
               <span className="ml-auto" />
               {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" />}
+              {second && second !== "other" && (
+                <Button variant="ghost" size="xs" disabled={!can(second)} onClick={() => press(second)} className={cn("disabled:cursor-default", ROUTE[second].className)} title={ROUTE[second].hint}>
+                  {icon(second)} {ROUTE[second].label}
+                </Button>
+              )}
               <Button variant="ghost" size="xs"
-                disabled={!can}
-                // this group's findings only, when each is about classes the rules can tell apart; else all the rules can fix
-                onClick={() =>
-                  route === "name"
-                    ? nameIt?.(list[0])
-                    : go === "manual"
-                    ? // Edit starts on what the finding is about (the first of them, when there are several)
-                      onSuggest?.("manual", undefined, entryId ? list.map((n) => selectorFor(entryId, n)).find(Boolean) : null)
-                    : go
-                      ? // this kind's findings only: their classes where each has some, and only the rules of its policies
-                        onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, go === "autofix" ? type?.policies : undefined, type?.id)
-                      : can && onSuggest?.("autofix", undefined, undefined, type?.policies)
-                }
+                disabled={!can(route)}
+                onClick={() => can(route) && press(route)}
                 className={cn("disabled:cursor-default", R.className)}
-                title={byEye ? BY_EYE : route === "check-by-eye" && rulesAct ? `${R.hint} ${actionById("check-by-eye").rulesActHint}` : R.hint}
+                title={byEye ? BY_EYE : route === "check-by-eye" ? `${R.hint} ${actionById("check-by-eye").rulesActHint}` : R.hint}
               >
-                {route === "autofix" ? <Wand2 className="size-3" /> : route === "agent" ? <Sparkles className="size-3" /> : route === "edit" ? <PenTool className="size-3" /> : route === "name" ? <Tag className="size-3" /> : null} {route === "agent" ? actionById("agent").button : route === "autofix" && list.length > 1 ? `${R.label} these ${list.length}` : R.label}
+                {icon(route)} {label(route)}
               </Button>
             </header>
             {byEye && <p className="text-muted-foreground text-xs">{BY_EYE}</p>}

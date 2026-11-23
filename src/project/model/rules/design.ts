@@ -28,7 +28,7 @@ export const DESIGN_RULES: FindingRule[] = [
   lint("no-inline-styles", "Inline styles", "autofix"),
   lint("no-restyle", "Library component restyled", "ai"),
   lint("no-unknown-classes", "Unknown classes", "ai"),
-  lint("require-static-classes", "Classes built at runtime", "hand"),
+  lint("require-static-classes", "Classes built at runtime", "ai"),
   // the scan's notes on the code (scripts/scan-project.mjs, scan-page.mjs)
   fettle("hard-coded-colours", "Hard-coded colours", "autofix", THEME, "shadcn-lint/no-raw-colors"),
   fettle("other-theme-colours", "Another theme's colours", "ai"),
@@ -38,7 +38,7 @@ export const DESIGN_RULES: FindingRule[] = [
   fettle("own-font", "Own font", "autofix"),
   fettle("off-scale-type", "Sizes off the type scale", "autofix", THEME, "shadcn-lint/no-arbitrary-values"),
   fettle("no-library", "Not built from the library", "ai", BEST),
-  fettle("unused-css", "Leftover CSS", "hand", BEST),
+  fettle("unused-css", "Leftover CSS", "ai", BEST),
   fettle("hand-written-buttons", "Hand-written buttons", "ai", BEST),
   fettle("duplicates", "Duplicates", "ai", BEST),
   // a missing state of a component (disabled, loading…). Journeys add their own rule in logic.
