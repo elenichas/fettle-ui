@@ -316,7 +316,7 @@ export type AutofixPreview = { changes: Array<{ rule: string; detail: string; po
  * Findings grouped by issue type, each with the one route it takes. An Autofix route is only offered when the dry run
  * shows the rules would change something for it; otherwise the honest route is AI fix.
  */
-function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[]) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
+function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]; onSuggest?: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[], /** the kind it was asked on (the agent) */ kind?: string) => void; blocked?: boolean; settle?: Settler; preview?: AutofixPreview }) {
   const acting = new Set((preview?.changes ?? []).map((c) => c.policy).filter(Boolean))
   const entryId = useContext(EntryCtx)
   const nameIt = useContext(NameCtx)
@@ -358,7 +358,7 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
                       onSuggest?.("manual", undefined, entryId ? list.map((n) => selectorFor(entryId, n)).find(Boolean) : null)
                     : go
                       ? // this kind's findings only: their classes where each has some, and only the rules of its policies
-                        onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, go === "autofix" ? type?.policies : undefined)
+                        onSuggest?.(go, go === "autofix" && list.every((n) => classesOf(n)) ? list.map((n) => classesOf(n)!) : undefined, undefined, go === "autofix" ? type?.policies : undefined, type?.id)
                       : can && onSuggest?.("autofix", undefined, undefined, type?.policies)
                 }
                 className={cn("disabled:cursor-default", R.className)}
@@ -473,7 +473,7 @@ export function ChecksTab(props: Parameters<typeof ChecksBody>[0] & { newSince: 
   )
 }
 
-function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, settled, reviewClosed, preview, routing }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[]) => void; /** take one fix back */ onRevert?: (classes: string[]) => Promise<void>; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
+function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, settled, reviewClosed, preview, routing }: { project: Project; entry: Entry; a11y?: FrameA11y; fixed: boolean; onSuggest: (t: FixType, only?: string[][], /** the element to start on, for Edit */ select?: string | null, /** one finding: only its policies' rules run */ policies?: string[], /** the kind it was asked on (the agent) */ kind?: string) => void; /** take one fix back */ onRevert?: (classes: string[]) => Promise<void>; responsive: ResponsiveResult | null; allWidths: boolean; showAllWidths: () => void; routing: RoutingInfo; settle: Settler; settled: Record<string, Disposition>; reviewClosed: boolean; preview?: AutofixPreview }) {
   // (the Theme's list follows the fixes made on components and screens)
   useDraftCodes(project.manifest.id)
   const check = useFixCheck(project, entry, fixed, a11y?.draft?.at)

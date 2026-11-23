@@ -1,0 +1,470 @@
+/**
+ * The design agent's tools: what each is called and takes (MCP), and what it does. Every change goes through the same
+ * routes the panel uses (Autofix, edit actions) or the same draft and history files, so a change by the agent is a
+ * version like any other: on the canvas at once, in the history, undoable.
+ *
+ * None of them sends to the repo, runs a command, or touches anything but this component's fix.
+ */
+import fs from "node:fs"
+import path from "node:path"
+import { AGENT_TOOLS, type AgentItem, type AgentToolName } from "../../src/project/model/agent.ts"
+import type { EditOp, EditOpsResult } from "../../src/project/model/edit-ops.ts"
+import { POLICIES, policyBrief } from "../../src/project/fixes/policies.ts"
+import { draftFromSource, parseError, readDraft, screenWhere, writeDraft } from "../drafts.ts"
+import { afterFix, beforeFix, historyOf, moveHistory } from "../history.ts"
+import { isPage, pageDraftDiff } from "../page-draft.ts"
+import { root } from "../paths.ts"
+import { readPolicies } from "../project-files.ts"
+import type { LoadedProject } from "../projects.ts"
+import { type Conversation, keptCode, shotFile } from "./store.ts"
+import { lookAt } from "./look.ts"
+
+type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
+export type ToolResult = { content: Content[]; isError?: boolean }
+
+export type ToolCtx = {
+  project: LoadedProject
+  /** the draft key */
+  entry: string
+  conv: Conversation
+  /** this dev server, for the routes a person's actions go through */
+  base: string
+  /** add to the conversation (saved and shown at once) */
+  push: (item: AgentItem) => void
+  /** the canvas re-reads the component's versions */
+  changed: () => void
+}
+
+const text = (t: string, isError = false): ToolResult => ({ content: [{ type: "text", text: t }], ...(isError ? { isError } : {}) })
+const now = () => new Date().toISOString()
+const obj = (props: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties: props, required, additionalProperties: false })
+
+const STYLE_HINT = "CSS property names (camelCase or kebab-case) and values; prefer the theme's tokens, e.g. var(--sea)."
+const editOpSchema = {
+  type: "object",
+  description: "One edit action, as the Editor makes it. op is one of: style {selector, styles}, text {selector, text}, insert {parent, index?, kind, variant?, text?, component?, props?, styles?}, move {selector, parent, index}, remove {selector}, duplicate {selector}. Selectors are CSS selectors from the preview's root.",
+  properties: {
+    op: { type: "string", enum: ["style", "text", "insert", "move", "remove", "duplicate"] },
+    selector: { type: "string" },
+    styles: { type: "object", additionalProperties: { type: "string" }, description: STYLE_HINT },
+    text: { type: "string" },
+    parent: { type: "string" },
+    index: { type: "integer", minimum: 0 },
+    kind: { type: "string", enum: ["button", "card", "text", "heading", "rectangle", "image", "icon", "stack", "component"] },
+    variant: { type: "string" },
+    component: { type: "string" },
+    props: { type: "object" },
+  },
+  required: ["op"],
+}
+
+/** Each tool's input, as Claude Code is told it. Descriptions start with the words the panel shows. */
+export function toolSchemas() {
+  const what = (n: AgentToolName) => AGENT_TOOLS.find((t) => t.name === n)!.what
+  return [
+    { name: "read_spec", description: `${what("read_spec")} Give issueType for one kind (its id), or nothing for the overview.`, inputSchema: obj({ issueType: { type: "string" } }) },
+    { name: "read_findings", description: what("read_findings"), inputSchema: obj({}) },
+    { name: "read_code", description: what("read_code"), inputSchema: obj({}) },
+    { name: "read_library", description: `${what("read_library")} Nothing: the list of components and tokens. component: one component's code by name. component "theme": the theme's CSS.`, inputSchema: obj({ component: { type: "string" } }) },
+    {
+      name: "look",
+      description: `${what("look")} Returns a picture. After a change, the canvas takes a moment to redraw: look again if the picture is not of the new version.`,
+      inputSchema: obj({ version: { type: "string", enum: ["fix", "original"], description: "fix: the version with the changes (the default when there is one); original: the repo's" }, width: { type: "integer", minimum: 280, maximum: 1600, description: "the window width in pixels (default: the frame's)" } }),
+    },
+    {
+      name: "autofix",
+      description: `${what("autofix")} issueType: run only the rules for that kind of problem (an issue type id from read_spec or read_findings). all: true runs every rule, like "Autofix all". Each change the rules make names the policy it follows.`,
+      inputSchema: obj({ issueType: { type: "string" }, all: { type: "boolean" } }),
+    },
+    { name: "edit", description: `${what("edit")} Give a short summary of the change, for the history.`, inputSchema: obj({ summary: { type: "string" }, ops: { type: "array", items: editOpSchema, minItems: 1, maxItems: 30 } }, ["summary", "ops"]) },
+    {
+      name: "write_code",
+      description: `${what("write_code")} Either replace (each find must occur exactly once in the current code from read_code) for a small change, or code (the whole file) for a larger one or a regeneration. Keep the file's shape: the component exported under its own name with the same props, and "export const parts = { Name }". summary: what changed and why, in one line, for the history.`,
+      inputSchema: obj(
+        {
+          summary: { type: "string" },
+          replace: { type: "array", items: obj({ find: { type: "string" }, replace: { type: "string" } }, ["find", "replace"]), minItems: 1, maxItems: 40 },
+          code: { type: "string" },
+        },
+        ["summary"],
+      ),
+    },
+    { name: "undo", description: what("undo"), inputSchema: obj({}) },
+    {
+      name: "propose",
+      description: `${what("propose")} Each option: a short title and what it would change (which tool, which elements, what it looks like). After proposing, end your turn: the person chooses.`,
+      inputSchema: obj({ intro: { type: "string" }, options: { type: "array", minItems: 1, maxItems: 4, items: obj({ title: { type: "string" }, what: { type: "string" } }, ["title", "what"]) } }, ["options"]),
+    },
+    {
+      name: "cannot",
+      description: `${what("cannot")} asked: what the person asked for; why: the reason (from the spec or your tools); instead: what they can do (a tab, a button, a person's decision).`,
+      inputSchema: obj({ asked: { type: "string" }, why: { type: "string" }, instead: { type: "string" } }, ["asked", "why"]),
+    },
+  ]
+}
+
+/* ───────────────────────── reading ───────────────────────── */
+
+type Spec = { version?: number; actions?: Array<Record<string, unknown>>; issueTypes?: Array<Record<string, unknown> & { id: string }>; policies?: unknown[] }
+
+/** The fix spec: served by the spec branch at /__canvas/specs, or its file, or (until it lands) the app's own list. */
+export async function readSpec(ctx: Pick<ToolCtx, "base" | "conv">): Promise<{ spec: Spec; from: "served" | "file" | "built-in" }> {
+  try {
+    const r = await fetch(`${ctx.base}/__canvas/specs`)
+    if (r.ok) return { spec: (await r.json()) as Spec, from: "served" }
+  } catch {
+    /* not served */
+  }
+  const file = path.join(root, "specs/fixes.json")
+  if (fs.existsSync(file)) {
+    try {
+      return { spec: JSON.parse(fs.readFileSync(file, "utf8")) as Spec, from: "file" }
+    } catch {
+      /* unreadable: the built-in list */
+    }
+  }
+  return {
+    from: "built-in",
+    spec: {
+      actions: [
+        { id: "autofix", label: "Autofix", by: "rules", ai: false },
+        { id: "ai", label: "The agent", by: "agent", ai: true },
+        { id: "edit", label: "Edit", by: "person", ai: false },
+        { id: "name", label: "Name it", by: "person", ai: false },
+        { id: "consolidate", label: "Consolidate", by: "person", ai: false },
+        { id: "eye", label: "Check by eye", by: "person", ai: false },
+      ],
+      issueTypes: (ctx.conv.context?.issueTypes ?? []).map((t) => ({ ...t, actions: [{ action: t.route, policies: t.policies }, ...(t.byHand ? [{ action: "edit", when: "when the rules have nothing to change" }] : [])] })),
+      policies: POLICIES.map((p) => ({ id: p.id, title: p.title, problem: p.problem, autofix: p.autofix, options: p.options.map((o) => o.id), default: p.default })),
+    },
+  }
+}
+
+/** The policies an issue type's Autofix runs under, whatever shape the spec gives them. */
+function policiesOf(spec: Spec, id: string): string[] | null {
+  const t = spec.issueTypes?.find((x) => x.id === id)
+  if (!t) return null
+  const out = new Set<string>()
+  for (const p of (t.policies as string[] | undefined) ?? []) out.add(p)
+  for (const a of (t.actions as Array<Record<string, unknown>> | undefined) ?? []) {
+    if (typeof a.policy === "string") out.add(a.policy)
+    for (const p of (a.policies as string[] | undefined) ?? []) out.add(p)
+  }
+  return [...out]
+}
+
+async function readSpecTool(ctx: ToolCtx, a: { issueType?: string }): Promise<ToolResult> {
+  const { spec, from } = await readSpec(ctx)
+  const note = from === "built-in" ? "The fix spec (specs/fixes.json) is not in this build yet: this is the app's built-in list of issue types, their route (what fixes them) and policies.\n" : ""
+  if (a.issueType) {
+    const t = spec.issueTypes?.find((x) => x.id === a.issueType)
+    if (!t) return text(`${note}There is no issue type "${a.issueType}". Known: ${(spec.issueTypes ?? []).map((x) => x.id).join(", ")}.`, true)
+    const names = policiesOf(spec, t.id) ?? []
+    const pol = POLICIES.filter((p) => names.includes(p.id)).map((p) => ({ id: p.id, title: p.title, options: p.options.map((o) => `${o.id}: ${o.rule}`), autofix: p.autofix }))
+    ctx.push({ kind: "tool", tool: "read_spec", summary: `Read the spec for “${String(t.title ?? t.id)}”`, ok: true, at: now() })
+    return text(`${note}${JSON.stringify({ issueType: t, policies: pol }, null, 1).slice(0, 30_000)}`)
+  }
+  ctx.push({ kind: "tool", tool: "read_spec", summary: from === "built-in" ? "Read the issue types (the spec is not in this build yet)" : "Read the fix spec", ok: true, at: now() })
+  const overview = { version: spec.version, actions: spec.actions, issueTypes: (spec.issueTypes ?? []).map((t) => ({ id: t.id, group: t.group, title: t.title, actions: t.actions })), policies: from === "built-in" ? spec.policies : undefined }
+  return text(`${note}${JSON.stringify(overview, null, 1).slice(0, 40_000)}\n\nFor one kind in full (why, its policies and their options), call read_spec with its issueType.`)
+}
+
+/** What Autofix's rules would change on the version shown, writing nothing. */
+async function dryRun(ctx: ToolCtx): Promise<Array<{ rule: string; detail: string; policy?: string }> | string> {
+  const c = ctx.conv.context
+  try {
+    const r = await fetch(`${ctx.base}/__canvas/autofix-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: ctx.project.id, entry: ctx.entry, id: c?.id, where: c?.where, title: c?.title, dry: true }) })
+    const d = (await r.json()) as { changes?: Array<{ rule: string; detail: string; policy?: string }>; blocked?: string; error?: string }
+    return d.blocked ?? d.error ?? d.changes ?? []
+  } catch (e) {
+    return String((e as Error).message)
+  }
+}
+
+async function readFindings(ctx: ToolCtx): Promise<ToolResult> {
+  const c = ctx.conv.context
+  if (!c) return text("The canvas has not sent the findings yet.", true)
+  const groups = new Map<string, typeof c.findings>()
+  for (const f of c.findings) {
+    const k = f.issueType ? `${f.issueTitle ?? f.issueType} [issueType ${f.issueType}; route ${f.route}${f.policies?.length ? `; policies ${f.policies.join(", ")}` : ""}]` : "Not covered by any issue type (settle it, or change it with written instructions)"
+    groups.set(k, [...(groups.get(k) ?? []), f])
+  }
+  const lastChange = [...ctx.conv.items].reverse().find((i) => i.kind === "change")
+  const dry = await dryRun(ctx)
+  const lines = [
+    `Open findings on the ${c.fixed ? "fix (the version with changes)" : "original (no fix yet)"}: ${c.findings.length}.`,
+    ...(lastChange && lastChange.at > (ctx.conv.contextAt ?? "") ? ["(These were checked before your last change: the canvas re-checks the new version within a few seconds. Look at the frame, or read the findings again in a moment.)"] : []),
+    ...[...groups].flatMap(([k, fs]) => ["", k, ...fs.map((f) => `- [${f.level}] ${f.text}`)]),
+    "",
+    typeof dry === "string" ? `Autofix's rules cannot run here: ${dry}` : dry.length ? `Autofix's rules would change now (${dry.length}):\n${dry.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}` : "Autofix's rules have nothing to change on this version.",
+  ]
+  ctx.push({ kind: "tool", tool: "read_findings", summary: `Read the ${c.findings.length} open finding${c.findings.length === 1 ? "" : "s"}`, ok: true, at: now() })
+  return text(lines.join("\n"))
+}
+
+/** The code the canvas shows: the fix, or a copy of the repo's that a fix would start from. */
+export async function currentCode(p: LoadedProject, entry: string, c: Conversation["context"]): Promise<{ code: string | null; fixed: boolean; why?: string }> {
+  if (isPage(p)) {
+    const diff = fs.existsSync(path.join(root, "src/projects", p.id, "drafts", entry)) ? await pageDraftDiff(p, entry) : null
+    return { code: diff, fixed: !!diff, why: diff ? undefined : "This is a plain HTML/CSS app: its fix is copies of the app's files, and there is none yet." }
+  }
+  const draft = readDraft(p.id, entry)
+  if (draft !== null) return { code: draft, fixed: true }
+  try {
+    const where = c?.where && /:\d+$/.test(c.where) ? c.where : screenWhere(p, entry)
+    if (!where) return { code: null, fixed: false, why: "It has no single component file to copy (a server-rendered page, or the whole app)." }
+    return { code: draftFromSource(p, where, c?.title ?? entry), fixed: false }
+  } catch (e) {
+    return { code: null, fixed: false, why: String((e as Error).message) }
+  }
+}
+
+async function readCode(ctx: ToolCtx): Promise<ToolResult> {
+  const r = await currentCode(ctx.project, ctx.entry, ctx.conv.context)
+  ctx.push({ kind: "tool", tool: "read_code", summary: r.code ? `Read the code (${r.fixed ? "the fix" : "the repo's"}, ${r.code.split("\n").length} lines)` : "Could not read the code", ok: !!r.code, at: now() })
+  if (!r.code) return text(r.why ?? "There is no code to read.", true)
+  return text(`${r.fixed ? "The fix (draft) the canvas shows now:" : "A copy of the repo's code (no fix yet; a change starts from this):"}\n\n${r.code}`)
+}
+
+type ScanComponent = { name: string; file: string; line: number; library?: boolean; props?: string }
+function readScanJson(id: string): { components?: ScanComponent[]; tokens?: Array<{ name: string; value: string }>; libraryButtons?: Array<{ name: string; props?: Record<string, Record<string, { cls: string }>> }> } {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, "src/projects", id, "scan.json"), "utf8"))
+  } catch {
+    return {}
+  }
+}
+const projectConfig = (id: string) => JSON.parse(fs.readFileSync(path.join(root, "src/projects", id, "config.json"), "utf8")) as { css?: string; library?: string[]; rules?: string; tokensFrom?: string; autofix?: { styling?: string } }
+
+async function readLibrary(ctx: ToolCtx, a: { component?: string }): Promise<ToolResult> {
+  const p = ctx.project
+  const cfg = projectConfig(p.id)
+  const scan = readScanJson(p.id)
+  const lib = new Set(cfg.library ?? [])
+  const comps = (scan.components ?? []).filter((c) => c.library || lib.has(c.file))
+  if (a.component === "theme") {
+    const f = cfg.css ?? cfg.tokensFrom
+    if (!f || !fs.existsSync(path.join(p.abs, f))) return text("This app has no theme file Fettle knows.", true)
+    ctx.push({ kind: "tool", tool: "read_library", summary: `Read the theme (${f})`, ok: true, at: now() })
+    return text(`${f}:\n\n${fs.readFileSync(path.join(p.abs, f), "utf8").slice(0, 30_000)}`)
+  }
+  if (a.component) {
+    const c = comps.find((x) => x.name === a.component)
+    if (!c) return text(`${a.component} is not one of the library's components. They are: ${comps.map((x) => x.name).join(", ")}.`, true)
+    const lines = fs.readFileSync(path.join(p.abs, c.file), "utf8").split("\n")
+    const next = comps.concat(scan.components ?? []).filter((x) => x.file === c.file && x.line > c.line).map((x) => x.line).sort((m, n) => m - n)[0] ?? lines.length + 1
+    ctx.push({ kind: "tool", tool: "read_library", summary: `Read ${c.name} from the library`, ok: true, at: now() })
+    return text(`${c.name}, ${c.file}:${c.line} (import it as "@repo/${p.id}/${c.file.replace(/\.(t|j)sx?$/, "")}"):\n\n${lines.slice(c.line - 1, Math.min(next - 1, c.line + 300)).join("\n")}`)
+  }
+  ctx.push({ kind: "tool", tool: "read_library", summary: `Read the library (${comps.length} components) and the theme's tokens`, ok: true, at: now() })
+  const buttons = (scan.libraryButtons ?? []).map((b) => `${b.name}: ${Object.entries(b.props ?? {}).map(([k, v]) => `${k} ${Object.keys(v).join("|")}`).join("; ")}`)
+  return text(
+    [
+      `The library (${[...lib].join(", ") || "none named"}): import from "@repo/${p.id}/<file without extension>".`,
+      ...comps.map((c) => `- ${c.name} (${c.file}:${c.line})${c.props ? `: ${c.props.slice(0, 200)}` : ""}`),
+      ...(buttons.length ? ["", "Buttons and their variants:", ...buttons.map((b) => `- ${b}`)] : []),
+      "",
+      `The theme's tokens${cfg.css ? ` (${cfg.css}; as classes: bg-<name>, text-<name>, border-<name>)` : ""}:`,
+      (scan.tokens ?? []).map((t) => `${t.name} ${t.value}`).join(", "),
+      ...(cfg.rules ? ["", `The product's own design rules are in ${cfg.rules}.`] : []),
+    ].join("\n"),
+  )
+}
+
+async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: number }): Promise<ToolResult> {
+  const f = ctx.conv.context?.frames
+  const fixed = !!ctx.conv.context?.fixed || readDraft(ctx.project.id, ctx.entry) !== null
+  const version = a.version ?? (fixed ? "fix" : "original")
+  const url = version === "fix" ? (f?.fix ?? (f?.original ? f.original.replace(/(&draft=1)?$/, "&draft=1") : undefined)) : f?.original
+  if (!url) return text("The canvas did not say where this component is drawn, so there is nothing to look at. Ask the person to reselect it.", true)
+  if (version === "fix" && !fixed) return text("There is no fix yet: only the original can be looked at.", true)
+  const width = a.width ?? f?.width ?? 390
+  try {
+    const buf = await lookAt(`${ctx.base}${url}`, width)
+    const name = `${Date.now()}.jpg`
+    fs.mkdirSync(path.dirname(shotFile(ctx.project.id, ctx.entry, name)), { recursive: true })
+    fs.writeFileSync(shotFile(ctx.project.id, ctx.entry, name), buf)
+    ctx.push({ kind: "tool", tool: "look", summary: `Looked at the ${version === "fix" ? "fix" : "original"} at ${width}px`, ok: true, at: now(), shot: name })
+    return { content: [{ type: "image", data: buf.toString("base64"), mimeType: "image/jpeg" }, { type: "text", text: `The ${version === "fix" ? "fix" : "original"}, ${width}px wide.` }] }
+  } catch (e) {
+    ctx.push({ kind: "tool", tool: "look", summary: "Could not look at the frame", ok: false, at: now() })
+    return text(`Could not take a picture: ${String((e as Error).message).slice(0, 300)}`, true)
+  }
+}
+
+/* ───────────────────────── changing ───────────────────────── */
+
+/** After a change: it is one version in the history, its code kept, and on the canvas at once. */
+function recordChange(ctx: ToolCtx, tool: AgentToolName, label: string, detail: string[]) {
+  const h = historyOf(ctx.project.id, ctx.entry)
+  const id = `c${Date.now().toString(36)}`
+  const code = readDraft(ctx.project.id, ctx.entry)
+  let kept = false
+  if (code !== null && !isPage(ctx.project)) {
+    fs.mkdirSync(path.dirname(keptCode(ctx.project.id, ctx.entry, id)), { recursive: true })
+    fs.writeFileSync(keptCode(ctx.project.id, ctx.entry, id), code)
+    kept = true
+  }
+  ctx.push({ kind: "change", id, tool, label, detail, version: h?.index ?? 0, at: now(), kept })
+  ctx.changed()
+}
+
+async function autofix(ctx: ToolCtx, a: { issueType?: string; all?: boolean }): Promise<ToolResult> {
+  const c = ctx.conv.context
+  let policies: string[] | undefined
+  let what = "everything the rules can fix"
+  if (!a.all) {
+    if (!a.issueType) return text("Say which kind (issueType), or all: true.", true)
+    const { spec } = await readSpec(ctx)
+    const names = policiesOf(spec, a.issueType)
+    if (!names) return text(`There is no issue type "${a.issueType}".`, true)
+    if (!names.length) return text(`No Autofix rule covers "${a.issueType}": its fix is not the rules' to make.`, true)
+    policies = names
+    what = String(spec.issueTypes?.find((x) => x.id === a.issueType)?.title ?? a.issueType)
+  }
+  const r = await fetch(`${ctx.base}/__canvas/autofix-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: ctx.project.id, entry: ctx.entry, id: c?.id, where: c?.where, title: c?.title, ...(policies ? { policies } : {}) }) })
+  const d = (await r.json().catch(() => ({}))) as { changes?: Array<{ detail: string; policy?: string }>; error?: string }
+  if (!r.ok) {
+    ctx.push({ kind: "tool", tool: "autofix", summary: `Autofix could not run for ${what}`, ok: false, at: now() })
+    return text(`Autofix did not run: ${d.error ?? r.status}`, true)
+  }
+  const changes = d.changes ?? []
+  if (!changes.length) {
+    ctx.push({ kind: "tool", tool: "autofix", summary: `Autofix had nothing to change for ${what}`, ok: true, at: now() })
+    return text(`Autofix's rules had nothing to change for ${what}.`)
+  }
+  recordChange(ctx, "autofix", `Autofix: ${what}`, changes.map((x) => x.detail))
+  return text(`Autofix changed ${changes.length}:\n${changes.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}\nIt is a new version on the canvas.`)
+}
+
+async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promise<ToolResult> {
+  let r: Response
+  try {
+    r = await fetch(`${ctx.base}/__canvas/edit-ops`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: ctx.project.id, entry: ctx.entry, ops: a.ops, by: "agent" }) })
+  } catch (e) {
+    return text(`Edit actions could not be reached: ${String((e as Error).message)}`, true)
+  }
+  if (r.status === 404) {
+    ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions are not available in this build", ok: false, at: now() })
+    return text("Edit actions are not available in this build yet (the Editor's actions come with the editor work). Use write_code for this change instead, or tell the person to use the Edit tab.", true)
+  }
+  const d = (await r.json().catch(() => ({}))) as Partial<EditOpsResult> & { error?: string }
+  if (!r.ok) return text(`The edit actions were refused: ${d.error ?? r.status}`, true)
+  const refused = (d.refused ?? []).map((x) => `- ${x.op.op}${"selector" in x.op ? ` ${x.op.selector}` : ""}: ${x.why}`)
+  if (d.applied) recordChange(ctx, "edit", `Edit: ${a.summary}`, [`${d.applied} applied (${d.inCode ?? 0} in the code, ${d.visual ?? 0} as visual edits)`, ...refused])
+  else ctx.push({ kind: "tool", tool: "edit", summary: `Edit actions changed nothing (${a.summary})`, ok: false, at: now() })
+  return text([`Applied ${d.applied ?? 0}: ${d.inCode ?? 0} written into the code, ${d.visual ?? 0} kept as visual edits.`, ...(refused.length ? ["Refused:", ...refused] : [])].join("\n"), !d.applied)
+}
+
+async function writeCode(ctx: ToolCtx, a: { summary?: string; replace?: Array<{ find: string; replace: string }>; code?: string }): Promise<ToolResult> {
+  const p = ctx.project
+  if (isPage(p)) return text("Writing code is not available for a plain HTML/CSS app yet: its fix is copies of the app's files. Use autofix or edit, or say you cannot.", true)
+  if (!a.summary?.trim()) return text("Give a summary: what changed and why, in one line.", true)
+  if (!!a.replace === !!a.code) return text("Give either replace (a small change) or code (the whole file), not both.", true)
+  const cur = await currentCode(p, ctx.entry, ctx.conv.context)
+  let next: string
+  if (a.replace) {
+    if (cur.code === null) return text(`There is no code to change: ${cur.why ?? ""} Give the whole file as code.`, true)
+    next = cur.code
+    for (const [i, r] of a.replace.entries()) {
+      const n = next.split(r.find).length - 1
+      if (n !== 1) return text(`Replacement ${i + 1} ${n ? `matches ${n} places` : "matches nothing"} in the current code: nothing was changed. Read the code again and make each find unique.`, true)
+      next = next.replace(r.find, () => r.replace)
+    }
+  } else next = a.code!
+  if (next === cur.code) return text("That is the code as it is now: nothing changed.", true)
+  const file = path.join(root, "src/projects", p.id, "drafts", `${ctx.entry}.tsx`)
+  const broken = await parseError(next, file)
+  if (broken) return text(`That code does not parse, so it was not kept:\n${broken}`, true)
+  if (cur.code && /export const parts\s*=/.test(cur.code) && !/export const parts\s*=/.test(next)) return text('Keep "export const parts = { Name }": the canvas uses it to put this version in place of the original. Nothing was changed.', true)
+  beforeFix(p.id, ctx.entry)
+  writeDraft(p.id, ctx.entry, next)
+  afterFix(p.id, ctx.entry, `Agent: ${a.summary.slice(0, 60)}`)
+  const changed = a.code ? `${next.split("\n").length} lines written` : `${a.replace!.length} change${a.replace!.length === 1 ? "" : "s"} to the code`
+  recordChange(ctx, "write_code", a.summary.trim(), [changed])
+  return text(`Kept: a new version on the canvas (${changed}). The canvas re-checks it in a few seconds; look at it, or read the findings again.`)
+}
+
+async function undo(ctx: ToolCtx): Promise<ToolResult> {
+  const last = [...ctx.conv.items].reverse().find((i): i is Extract<AgentItem, { kind: "change" }> => i.kind === "change" && !i.undone)
+  if (!last) return text("You have made no change to undo.", true)
+  const r = undoChange(ctx, last.id)
+  return text(r.ok ? `Undone: back to the version before “${last.label}”.` : r.why, !r.ok)
+}
+
+/** Undo one of the agent's changes: only while it is the version on the canvas (otherwise the history in the panel). */
+export function undoChange(ctx: Pick<ToolCtx, "project" | "entry" | "conv" | "changed">, id: string): { ok: true } | { ok: false; why: string } {
+  const item = ctx.conv.items.find((i): i is Extract<AgentItem, { kind: "change" }> => i.kind === "change" && i.id === id)
+  if (!item || item.undone) return { ok: false, why: "That change is already undone." }
+  const h = historyOf(ctx.project.id, ctx.entry)
+  if (!h || h.index !== item.version) return { ok: false, why: "The component has changed since (another change, or another version chosen in its history): use the history in the panel's header to go back." }
+  moveHistory(ctx.project.id, ctx.entry, h.index - 1)
+  item.undone = true
+  ctx.changed()
+  return { ok: true }
+}
+
+/** Use a version the agent made again (after it was undone, or after other changes): a new version with its code. */
+export function restoreChange(ctx: Pick<ToolCtx, "project" | "entry" | "conv" | "changed">, id: string): { ok: true } | { ok: false; why: string } {
+  const item = ctx.conv.items.find((i): i is Extract<AgentItem, { kind: "change" }> => i.kind === "change" && i.id === id)
+  const f = keptCode(ctx.project.id, ctx.entry, id)
+  if (!item || !fs.existsSync(f)) return { ok: false, why: "That version's code was not kept." }
+  beforeFix(ctx.project.id, ctx.entry)
+  writeDraft(ctx.project.id, ctx.entry, fs.readFileSync(f, "utf8"))
+  afterFix(ctx.project.id, ctx.entry, `Agent: ${item.label.slice(0, 50)} (again)`)
+  const h = historyOf(ctx.project.id, ctx.entry)
+  item.undone = false
+  item.version = h?.index ?? item.version
+  ctx.changed()
+  return { ok: true }
+}
+
+/* ───────────────────────── talking ───────────────────────── */
+
+function propose(ctx: ToolCtx, a: { intro?: string; options: Array<{ title: string; what: string }> }): ToolResult {
+  if (!Array.isArray(a.options) || !a.options.length) return text("Give at least one option.", true)
+  // (lettered here: a title that letters itself, "A. Solid fill", loses its own)
+  const options = a.options.slice(0, 4).map((o, i) => ({ id: String.fromCharCode(65 + i), title: String(o.title).replace(/^(option\s+)?[A-D][.:)]\s+/i, "").slice(0, 120), what: String(o.what).slice(0, 600) }))
+  ctx.push({ kind: "options", id: `o${Date.now().toString(36)}`, intro: String(a.intro ?? "").slice(0, 400), options, at: now() })
+  return text(`Shown to the person as options ${options.map((o) => o.id).join(", ")}. End your turn now: they choose, or say what they want instead.`)
+}
+
+function cannot(ctx: ToolCtx, a: { asked: string; why: string; instead?: string }): ToolResult {
+  ctx.push({ kind: "cannot", asked: String(a.asked).slice(0, 300), why: String(a.why).slice(0, 600), instead: a.instead ? String(a.instead).slice(0, 400) : undefined, at: now() })
+  return text("Said. Do not try it another way; continue with anything else they asked, or end your turn.")
+}
+
+/* ───────────────────────── dispatch ───────────────────────── */
+
+export async function callTool(ctx: ToolCtx, name: string, args: unknown): Promise<ToolResult> {
+  const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>
+  switch (name as AgentToolName) {
+    case "read_spec":
+      return readSpecTool(ctx, a as { issueType?: string })
+    case "read_findings":
+      return readFindings(ctx)
+    case "read_code":
+      return readCode(ctx)
+    case "read_library":
+      return readLibrary(ctx, a as { component?: string })
+    case "look":
+      return look(ctx, a as { version?: "fix" | "original"; width?: number })
+    case "autofix":
+      return autofix(ctx, a as { issueType?: string; all?: boolean })
+    case "edit":
+      return edit(ctx, a as { summary: string; ops: EditOp[] })
+    case "write_code":
+      return writeCode(ctx, a as { summary?: string; replace?: Array<{ find: string; replace: string }>; code?: string })
+    case "undo":
+      return undo(ctx)
+    case "propose":
+      return propose(ctx, a as { intro?: string; options: Array<{ title: string; what: string }> })
+    case "cannot":
+      return cannot(ctx, a as { asked: string; why: string; instead?: string })
+    default:
+      return text(`There is no tool called ${name}.`, true)
+  }
+}
+
+/** The policies chosen for this project, as the agent's brief has them. */
+export const policyLines = (p: LoadedProject) => policyBrief(readPolicies(p.id), isPage(p) ? "css" : "tailwind")

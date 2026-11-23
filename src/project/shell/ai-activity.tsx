@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
-type Call = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine" | "review" | "study"; what: string; ok: boolean; ms: number; error?: string }
-const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI fix", apply: "Send to repo", repair: "Repair after checks", combine: "Combine branches", review: "Flow logic review", study: "Study agent" }
+type Call = { at: string; kind: "onboarding" | "fix" | "apply" | "repair" | "combine" | "review" | "study" | "agent"; what: string; ok: boolean; ms: number; error?: string }
+const KIND: Record<Call["kind"], string> = { onboarding: "Onboarding", fix: "AI fix", apply: "Send to repo", repair: "Repair after checks", combine: "Combine branches", review: "Flow logic review", study: "Study agent", agent: "Design agent" }
 
 export function AiActivity({ project }: { project: string }) {
   const [data, setData] = useState<{ available: boolean; calls: Call[] } | null>(null)
