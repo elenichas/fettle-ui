@@ -26,6 +26,8 @@ export type Jsx = {
   openEnd: number
   closeStart: number | null
   children: Node[]
+  /** the JSX element it is a direct child of, if any */
+  parent?: Jsx
 }
 
 function toJsx(n: Node): Jsx {
@@ -50,15 +52,48 @@ function toJsx(n: Node): Jsx {
 export function jsxElements(code: string): Jsx[] {
   const ast = parseAst(code, { lang: "tsx" } as never) as unknown as Node
   const out: Jsx[] = []
-  const walk = (n: unknown) => {
+  const walk = (n: unknown, parent?: Jsx) => {
     if (!n || typeof n !== "object") return
-    if (Array.isArray(n)) return n.forEach(walk)
+    if (Array.isArray(n)) return n.forEach((x) => walk(x, parent))
     const node = n as Node
-    if (node.type === "JSXElement") out.push(toJsx(node))
+    if (node.type === "JSXElement") {
+      const el = toJsx(node)
+      if (parent) el.parent = parent
+      out.push(el)
+      // its direct children know it; anything deeper (inside an expression) does not
+      for (const c of el.children) walk(c, c.type === "JSXElement" ? el : undefined)
+      walk((node.openingElement as Node).attributes)
+      return
+    }
     for (const k in node) if (k !== "parent" && typeof node[k] === "object") walk(node[k])
   }
   walk(ast)
   return out
+}
+
+/**
+ * The classes a computed class list always has: the string literals given to a class-merging call
+ * (className={cn("flex gap-2", open && "…", className)} always has flex and gap-2), with where the first one is.
+ */
+function mergedClass(el: Jsx): { always: string; first: Node } | null {
+  const a = el.attrs.find((x) => x.name === "className")
+  const e = a?.value?.type === "JSXExpressionContainer" ? (a.value.expression as Node) : null
+  if (!e || e.type !== "CallExpression") return null
+  const callee = e.callee as Node & { name?: string }
+  if (callee.type !== "Identifier" || !/^(cn|clsx|cx|twMerge|classNames)$/.test(callee.name ?? "")) return null
+  const lits = (e.arguments as Node[]).filter((x) => x.type === "Literal" && typeof (x as Node & { value: unknown }).value === "string")
+  if (!lits.length) return null
+  return { always: lits.map((x) => String((x as Node & { value: string }).value)).join(" "), first: lits[0] }
+}
+
+/** Whether this JSX element can be the one that drew an element with these classes. */
+function fits(j: Jsx, code: string, tag: string, cls: string): boolean {
+  if (!j.intrinsic || j.name !== tag) return false
+  const want = tokens(cls)
+  const c = staticClass(j, code)
+  if (c !== null) return sameSet(tokens(c), want)
+  const m = mergedClass(j)
+  return !!m && [...tokens(m.always)].every((t) => want.has(t))
 }
 
 /** Its static class list: "a b" from className="a b", {"a b"} or {`a b`} (no ${…}); "" when it has none; null when it is computed. */
@@ -129,18 +164,28 @@ export function locate(code: string, layers: EditLayers, sel: string, component:
   const chain = chainTo(layers, sel)
   if (!chain) return { why: "That element is not among the component's layers (it may have changed since: select it again)." }
   if (chain.some((n) => n.added)) return { why: "That element is only in the edit layer, not in the code yet." }
-  // the anchor: the nearest element (from the target up) that exactly one element of the code draws
+  // the anchor: the nearest element (from the target up) that exactly one element of the code draws, found by its
+  // own classes, or as the parent of one of its children that is found so
+  const own = (n: LayerNode) => !n.author || !component || n.author === component
+  const unique = (n: LayerNode) => {
+    if (!own(n)) return null
+    const found = all.filter((j) => fits(j, code, n.tag, n.cls))
+    return found.length === 1 ? found[0] : null
+  }
   let at = -1
   let el: Jsx | null = null
   for (let i = chain.length - 1; i >= 0 && !el; i--) {
     const n = chain[i]
-    if (n.author && component && n.author !== component) continue
-    const want = tokens(n.cls)
-    const found = all.filter((j) => j.intrinsic && j.name === n.tag && (() => {
-      const c = staticClass(j, code)
-      return c !== null && sameSet(tokens(c), want)
-    })())
-    if (found.length === 1) (el = found[0]), (at = i)
+    el = unique(n)
+    if (!el && own(n))
+      for (const c of base(n)) {
+        const k = unique(c)
+        if (k?.parent && k.parent.intrinsic && k.parent.name === n.tag) {
+          el = k.parent
+          break
+        }
+      }
+    if (el) at = i
   }
   if (!el) return { why: "No element of the component's code can be told apart as the one drawn here." }
   // down to the target, child by child
@@ -278,8 +323,12 @@ export function classesAt(code: string, layers: EditLayers, sel: string, set: Cl
   const a = el.attrs.find((x) => x.name === "className")
   if (!a) return code.slice(0, el.attrsEnd) + ` className="${set.map((s) => s.cls).join(" ")}"` + code.slice(el.attrsEnd)
   const now = staticClass(el, code)
-  if (now === null || !a.value) return { why: "Its classes are computed in the code (a condition or a function), so the rules leave them." }
-  return code.slice(0, a.start) + `className="${withClasses(now, set, themeTokens)}"` + code.slice(a.end)
+  if (now !== null && a.value) return code.slice(0, a.start) + `className="${withClasses(now, set, themeTokens)}"` + code.slice(a.end)
+  // a class-merging call: its first list of classes takes them (what the call is given later still wins, as before)
+  const m = mergedClass(el)
+  if (!m) return { why: "Its classes are computed in the code (a condition or a function), so the rules leave them." }
+  const lit = code.slice(m.first.start, m.first.end)
+  return code.slice(0, m.first.start) + lit[0] + withClasses(String((m.first as Node & { value: string }).value), set, themeTokens) + lit[0] + code.slice(m.first.end)
 }
 
 const quoteText = (s: string) => s.replace(/[<>{}]/g, (c) => `{"${c}"}`)

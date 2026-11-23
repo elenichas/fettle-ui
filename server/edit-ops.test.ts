@@ -94,6 +94,33 @@ describe("adding from the library and theme, written into the code", () => {
   })
 })
 
+describe("elements whose classes are computed", () => {
+  const title = `export function SectionTitle({ children, action, className }) {
+  return (
+    <div className={cn("mb-3 flex items-end justify-between gap-4", className)}>
+      <h2 className="font-display text-[26px] text-ink">{children}</h2>
+      {action}
+    </div>
+  )
+}
+
+export const parts = { SectionTitle }
+`
+  const T = "#root > div:nth-child(1)"
+  const tree: EditLayers = { roots: [{ selector: T, tag: "div", cls: "mb-3 flex items-end justify-between gap-4 mt-6", name: "SectionTitle", author: "SectionTitle", children: [{ selector: `${T} > h2:nth-child(1)`, tag: "h2", cls: "font-display text-[26px] text-ink", name: "h2", author: "SectionTitle", children: [] }] }] }
+  const go = (ops: EditOp[]) => runEditOps({ code: title, component: "SectionTitle", layers: tree, edits: [], ops, lib, theme })
+  it("are found by what a class-merging call always gives them, and take a class there", () => {
+    const r = go([{ op: "style", selector: T, styles: { "background-color": "var(--sea)" } }])
+    expect(r.result.inCode).toBe(1)
+    expect(r.code).toContain(`className={cn("mb-3 flex items-end justify-between gap-4 bg-sea", className)}`)
+  })
+  it("take a new child after the ones the code draws", () => {
+    const r = go([{ op: "insert", parent: T, kind: "button", text: "See all" }])
+    expect(r.result.inCode).toBe(1)
+    expect(r.code).toContain(`{children}</h2>\n      <Button variant="primary">See all</Button>\n      {action}`)
+  })
+})
+
 describe("what the rules cannot reach stays in the edit layer", () => {
   it("adding among a list the code draws with map: an element added in the edit layer, drawn at once", () => {
     const r = run([{ op: "insert", parent: `${R} > ul:nth-child(4)`, kind: "text", text: "Late checkout" }])
