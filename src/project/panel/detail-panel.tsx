@@ -3,7 +3,7 @@ import { ownerIn } from "../model/decisions"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { motion } from "motion/react"
-import { Component, FileCode2, Layers, LoaderCircle, Monitor, ListChecks, PenTool, Sparkles, X } from "lucide-react"
+import { Bot, Component, FileCode2, Layers, LoaderCircle, Monitor, ListChecks, PenTool, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Decision, Entry, Note } from "../model/types"
@@ -13,7 +13,8 @@ import type { DecisionRecord, Dispositions } from "../model/decisions"
 import { autofixCodeApi, bakeEditsApi, revertFixApi } from "../model/draft-api"
 import { describeElements } from "../fixes/edit-elements"
 import { confirmDialog, promptDialog } from "@/components/confirm"
-import { useAiFixer, type AutofixReport } from "./fix-step"
+import type { AutofixReport } from "./fix-step"
+import type { AgentAsk } from "./agent-panel"
 import { autofixBlocked, type Applied, type FixType, type Status } from "../model/review-model"
 import type { ManualEdit, Picked } from "../model/manual"
 import { EditorTab } from "./editor-panel"
@@ -90,7 +91,7 @@ type Props = {
 
 /**
  * The panel for the selected component: a header with its status, then two tabs.
- * Checks: only what the canvas found. AI fix: Claude, for what the rules cannot fix. Autofix runs from Checks; undo and redo are in the header.
+ * Checks: only what the canvas found. Agent: the design agent, for what the rules cannot fix. Autofix runs from Checks; undo and redo are in the header.
  * Removing and choosing between components happen on the canvas itself.
  */
 /** The checks a result fails, each once: "<check> on <element>", whatever its value or how many copies show it. */
@@ -98,7 +99,10 @@ const failingIn = (r: { findings: Array<{ level: string; check: string; what: st
 
 export function DetailPanel(p: Props) {
   const { project, entry, status, a11y, hasDraft, panelTab, setPanelTab } = p
-  const fixer = useAiFixer(p)
+  // the design agent: opened from Checks on one kind of problem, and working (the cloud on the frame)
+  const [agentAsk, setAgentAsk] = useState<AgentAsk | null>(null)
+  useEffect(() => setAgentAsk(null), [entry.id])
+  const [agentBusy, setAgentBusy] = useState(false)
   const variantOf = variantComponentOf(project, entry)
   // this component and another take the same props: they can be merged
   const pair = duplicatePairs(project).find((x) => [x.a, x.b].some((s) => entry.where === `${s.file}:${s.line}` || (entry.inPlace?.component === s.name && !!entry.where?.startsWith(`${s.file}:`))))
@@ -124,7 +128,7 @@ export function DetailPanel(p: Props) {
       p.onDraftsChanged()
       setAutofixReport(null)
       // name what fails now that did not before, so the person knows what the rules broke
-      setAutofixError(`Autofix was undone: its result fails ${worse.length === 1 ? "a check" : `${worse.length} checks`} that passed before (${worse.slice(0, 3).join("; ")}${worse.length > 3 ? `, and ${worse.length - 3} more` : ""}). Use AI fix, or change it yourself in the Edit tab.`)
+      setAutofixError(`Autofix was undone: its result fails ${worse.length === 1 ? "a check" : `${worse.length} checks`} that passed before (${worse.slice(0, 3).join("; ")}${worse.length > 3 ? `, and ${worse.length - 3} more` : ""}). Ask the design agent (Agent tab), or change it yourself in the Edit tab.`)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a11y?.draft?.at])
@@ -269,12 +273,12 @@ export function DetailPanel(p: Props) {
     // keyed on the entry's identity, not the object: it is rebuilt on every render of the canvas
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.manifest.id, entry.id, entry.where, p.hasCode, previewTick, autofixReport])
-  // AI fix: the cloud stays while Claude writes and while the canvas re-checks (and retries).
+  // the design agent: the cloud stays on the frame while it works, and its changes show as they are made
   useEffect(() => {
-    if (fixer.busy) p.setShowOriginal(false)
-    p.setFixing(fixer.busy ? "ai" : null)
+    if (agentBusy) p.setShowOriginal(false)
+    p.setFixing(agentBusy ? "ai" : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fixer.busy])
+  }, [agentBusy])
 
   const fixed = hasDraft && !p.showOriginal
   const reviewClosed = !!p.applied?.merged && !!p.applied.retired
@@ -340,7 +344,7 @@ export function DetailPanel(p: Props) {
             {(
               [
                 { id: "checks", label: "Checks", icon: ListChecks, badge: open },
-                { id: "actions", label: "AI fix", icon: Sparkles, badge: 0 },
+                { id: "actions", label: "Agent", icon: Bot, badge: 0 },
                 { id: "edit", label: "Edit", icon: PenTool, badge: p.manual.length },
                 // a library component with values to merge (Button's variants) gets its own tab
                 ...(variantOf ? [{ id: "variants", label: "Variants", icon: Layers, badge: 0 }] : []),
@@ -387,7 +391,7 @@ export function DetailPanel(p: Props) {
           ) : autofixError ? (
             <p className="mb-3 rounded-lg border border-danger/30 bg-danger/5 p-2.5 text-xs text-danger">{autofixError}</p>
           ) : autofixReport && !autofixReport.changes.length ? (
-            <p className="text-muted-foreground mb-3 rounded-lg border p-2.5 text-xs">Autofix&apos;s rules had nothing to change for this. Use AI fix, change it yourself in the Edit tab, or settle it.</p>
+            <p className="text-muted-foreground mb-3 rounded-lg border p-2.5 text-xs">Autofix&apos;s rules had nothing to change for this. Ask the design agent (Agent tab), change it yourself in the Edit tab, or settle it.</p>
           ) : null}
           {pair && (
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5 text-xs">
@@ -421,19 +425,20 @@ export function DetailPanel(p: Props) {
               const e = name && name !== (p.routing.self ?? entry.inPlace?.component ?? entry.title) ? p.routing.entries[name] : undefined
               return e ? { name: name!, reach: scopeOf(project, e)?.short ?? "a shared component", open: () => p.routing.openEntry(e.id) } : null
             }}
-            onSuggest={(t, only, select, policies) => {
+            onSuggest={(t, only, select, policies, kind) => {
               // Autofix is instant, rule-based and can be undone: it runs here, and what it fixed moves to Fixed in
-              // this list. AI fix opens its own tab, to say what Claude should do.
+              // this list. The agent opens its own tab, with a message about this kind ready for the person's guidance.
               if (t === "autofix") return void runAutofix(only, policies)
               // a small visual change: the Edit tab, to make it by hand
               if (t === "manual") return setWantPick(select ?? null), setPanelTab("edit")
+              if (t === "ai") setAgentAsk((a) => ({ kind, n: (a?.n ?? 0) + 1 }))
               p.setTab(t)
               setPanelTab("actions")
             }}
           />
           </>
         ) : (
-          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} fixer={fixer} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
+          <ActionsTab {...p} openEditor={() => setPanelTab("edit")} preview={preview} onVersion={() => (setAutofixReport(null), setAutofixError(null))} notes={openNotes} fixed={fixed} agentAsk={agentAsk} onAgentBusy={setAgentBusy} runAutofix={() => void runAutofix()} autofixBusy={autofixBusy} autofixReport={autofixReport} autofixError={autofixError} />
         )}
       </div>
       <footer className="text-muted-foreground border-t px-4 py-2 text-xs">

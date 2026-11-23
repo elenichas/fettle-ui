@@ -36,7 +36,7 @@ export const AGENT_TOOLS: AgentTool[] = [
 /** What it is never given, said in the panel. */
 export const AGENT_NEVER = ["Send to repo: only you send, from Send to repo.", "Run commands or scripts.", "Read or change other components, the theme or the repo's files."]
 
-export type AgentOption = { id: string; title: string; what: string }
+type AgentOption = { id: string; title: string; what: string }
 
 export type AgentItem =
   | { kind: "you"; text: string; at: string }
@@ -67,7 +67,7 @@ export type AgentView = {
 }
 
 /** What the panel tells the agent about the component on screen: what only the canvas knows (its live checks). */
-export type AgentFinding = { text: string; level: string; check?: string; rule?: string; /** the spec's issue type, when one covers it */ issueType?: string; issueTitle?: string; route?: string; policies?: string[] }
+type AgentFinding = { text: string; level: string; check?: string; rule?: string; /** the spec's issue type, when one covers it */ issueType?: string; issueTitle?: string; route?: string; policies?: string[] }
 export type AgentContext = {
   /** the entry's id on the canvas (its draft key is what the server files it under) */
   id: string
@@ -84,5 +84,3 @@ export type AgentContext = {
   /** the issue types the app knows, for when the spec is not there yet (from src/project/fixes/issues.ts) */
   issueTypes?: Array<{ id: string; title: string; route: string; policies: string[]; byHand?: boolean }>
 }
-
-export type AgentMessage = { project: string; entry: string; text: string; context: AgentContext }

@@ -25,7 +25,7 @@ export type Conversation = {
   startedAt?: string
 }
 
-export const agentDir = (project: string, entry: string) => path.join(stateDir, "agent", project, entry)
+const agentDir = (project: string, entry: string) => path.join(stateDir, "agent", project, entry)
 const file = (project: string, entry: string) => path.join(agentDir(project, entry), "conversation.json")
 
 const fresh = (project: string, entry: string): Conversation => ({ project, entry, sessionId: crypto.randomUUID(), begun: false, state: "idle", items: [] })

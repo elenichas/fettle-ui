@@ -1,0 +1,395 @@
+/**
+ * The design agent, in the component's or screen's panel (it replaces AI fix). The person sees what the agent is given
+ * and what it can do before they say anything; then the conversation: its words, what it looked at and read, the
+ * options it proposes, what it says it cannot do, and each change as a version on the canvas that can be undone.
+ *
+ * The agent runs on the server (server/agent), on the person's own Claude; this only talks to /__canvas/agent.
+ */
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
+import { draftKey, type Project } from "@/projects"
+import { cn } from "@/lib/utils"
+import type { Entry, Note } from "../model/types"
+import { AGENT_NEVER, type AgentContext, type AgentItem, type AgentToolName, type AgentView } from "../model/agent"
+import { ISSUES, issueOf } from "../fixes/issues"
+import { scopeOf } from "../fixes/scope"
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+
+/** Asked from the Checks tab: the kind of problem its "Ask the agent" button was on. */
+export type AgentAsk = { kind?: string; n: number }
+
+type Props = {
+  project: Project
+  entry: Entry
+  /** the open findings, as the Checks tab counts them */
+  notes: Note[]
+  /** the canvas shows a fix */
+  fixed: boolean
+  ask?: AgentAsk | null
+  /** the agent is working (the cloud on the frame) */
+  onBusy?: (busy: boolean) => void
+  /** it ignores the system almost everywhere: regenerating it beats patching it (review-model.ts needsRedesign) */
+  redesign?: boolean
+}
+
+const post = (url: string, body: unknown) =>
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => {
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error((d as { error?: string }).error ?? `${r.status}`)
+    return d
+  })
+
+/** Where the canvas draws it: the preview pages of its frames (the original's, and the fix's), and how wide. */
+function framesOf(entryId: string): AgentContext["frames"] {
+  const frames = [...document.querySelectorAll<HTMLIFrameElement>(`[data-frame="${CSS.escape(entryId)}"] iframe`)]
+  const src = (f?: HTMLIFrameElement) => (f ? new URL(f.src, location.href).pathname + new URL(f.src, location.href).search : undefined)
+  const fix = frames.find((f) => /[?&]draft=1/.test(f.src))
+  const original = frames.find((f) => !/[?&]draft=1/.test(f.src))
+  const width = (original ?? fix)?.getBoundingClientRect().width
+  return { original: src(original), fix: src(fix), width: width ? Math.round(width) : undefined }
+}
+
+function useAgentContext(p: Pick<Props, "project" | "entry" | "notes" | "fixed">): () => AgentContext {
+  const { project, entry, notes, fixed } = p
+  return useCallback(() => {
+    const scope = scopeOf(project, entry)
+    return {
+      id: entry.id,
+      title: entry.title,
+      where: entry.where ?? entry.pageFile,
+      scope: scope ? { kind: scope.kind, text: `${scope.short}. ${scope.text}` } : undefined,
+      findings: notes.map((n) => {
+        const t = issueOf(n)
+        return { text: n.text, level: n.level, check: n.check, rule: n.rule, ...(t ? { issueType: t.id, issueTitle: t.title, route: t.route, policies: t.policies } : {}) }
+      }),
+      fixed,
+      theme: project.manifest.themes?.map((t) => t.name).join(", ") || undefined,
+      frames: framesOf(entry.id),
+      issueTypes: ISSUES.map((t) => ({ id: t.id, title: t.title, route: t.route, policies: t.policies, ...(t.byHand ? { byHand: true } : {}) })),
+    }
+  }, [project, entry, notes, fixed])
+}
+
+export function AgentTab(p: Props) {
+  const { project, entry } = p
+  const id = project.manifest.id
+  const key = draftKey(entry.id)
+  const [view, setView] = useState<AgentView | null>(null)
+  const [text, setText] = useState("")
+  const [err, setErr] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const context = useAgentContext(p)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+
+  const load = useCallback(
+    () =>
+      fetch(`/__canvas/agent?project=${encodeURIComponent(id)}&entry=${encodeURIComponent(key)}`)
+        .then((r) => r.json())
+        .then((v: AgentView) => setView(v), () => {}),
+    [id, key],
+  )
+  useEffect(() => {
+    setView(null)
+    setErr(null)
+    void load()
+    const hot = import.meta.hot
+    const on = (d: { project: string; entry: string }) => d.project === id && d.entry === key && void load()
+    hot?.on("canvas:agent", on)
+    return () => hot?.off("canvas:agent", on)
+  }, [id, key, load])
+
+  const working = view?.state === "working" || sending
+  const onBusy = p.onBusy
+  useEffect(() => onBusy?.(!!working), [working, onBusy])
+  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [view?.items.length, working])
+
+  // asked from Checks: the message is ready, the person adds their guidance and sends it
+  useEffect(() => {
+    if (!p.ask) return
+    const t = ISSUES.find((x) => x.id === p.ask?.kind)
+    setText(t ? `What would you do about the “${t.title}” findings?` : "What would you do about these findings?")
+    setTimeout(() => box.current?.focus(), 50)
+  }, [p.ask])
+
+  // the canvas re-checks after every change: the agent's read_findings sees what it found, even mid-turn
+  const notesKey = JSON.stringify([p.notes.map((n) => n.text), p.fixed])
+  const has = !!view?.items.length
+  useEffect(() => {
+    if (!has) return
+    const t = setTimeout(() => void post("/__canvas/agent/context", { project: id, entry: key, context: context() }).catch(() => {}), 1200)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesKey, has])
+
+  const send = async (message: string) => {
+    const m = message.trim()
+    if (!m || working) return
+    setErr(null)
+    setSending(true)
+    try {
+      setView(await post("/__canvas/agent", { project: id, entry: key, text: m, context: context() }))
+      setText("")
+    } catch (e) {
+      const msg = String((e as Error).message)
+      setErr(msg === "claude-cli-missing" ? "Claude Code is not on this Mac." : msg)
+    } finally {
+      setSending(false)
+    }
+  }
+  const act = (url: string, body: Record<string, unknown> = {}) => post(url, { project: id, entry: key, ...body }).then((v) => v && "items" in v && setView(v as AgentView), (e) => setErr(String((e as Error).message)))
+
+  if (!view) return <p className="text-muted-foreground flex items-center gap-2 text-xs"><LoaderCircle className="size-3.5 animate-spin" /> Opening the design agent…</p>
+  if (!view.available)
+    return (
+      <div className="bg-muted/60 rounded-lg p-3 text-xs leading-relaxed">
+        <p className="font-medium">The design agent needs Claude Code on this Mac</p>
+        <p className="text-muted-foreground mt-1">
+          It runs on your own Claude. Run <code className="font-mono">claude</code> in a terminal once and sign in, then open this tab again.
+        </p>
+      </div>
+    )
+
+  const regenerate = "Regenerate it with the library's components"
+  const suggestions = [
+    ...(p.redesign ? [regenerate] : []),
+    ...(p.notes.length ? ["What would you do about these findings?"] : []),
+    "Explore two or three options",
+    ...(p.notes.length ? ["Fix what Autofix can, then tell me what's left"] : []),
+    ...(p.redesign ? [] : [regenerate]),
+  ]
+  return (
+    <div className="flex flex-col gap-3" data-agent>
+      <header className="flex items-start gap-2">
+        <span className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center rounded-full"><Bot className="size-4" /></span>
+        <p className="text-muted-foreground text-xs leading-snug">
+          <b className="text-foreground font-semibold">Design agent</b> <Badge variant="brand" className="ml-0.5 align-middle text-2xs">Uses AI</Badge>
+          <br />
+          It proposes before it changes, and each change is a version on the canvas you can undo. It runs on your Claude (Claude Code on this Mac) and never sends anything to the repo.
+        </p>
+      </header>
+
+      <Section title="What it knows" count={view.knows.length} defaultOpen={!has}>
+        {view.knows.length ? (
+          <ul className="space-y-1.5">
+            {view.knows.map((k) => (
+              <li key={k.label} className="flex gap-2 text-xs leading-snug">
+                {k.ok ? <Check className="text-success mt-0.5 size-3 shrink-0" /> : <CircleAlert className="text-warning mt-0.5 size-3 shrink-0" />}
+                <span><b className="font-medium">{k.label}</b> <span className="text-muted-foreground">{k.detail}</span></span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <KnowsBefore notes={p.notes.length} fixed={p.fixed} title={entry.title} />
+        )}
+      </Section>
+
+      <Section title="What it can do" count={view.tools.filter((t) => t.available).length}>
+        <ul className="space-y-1.5">
+          {view.tools.map((t) => (
+            <li key={t.name} className={cn("flex gap-2 text-xs leading-snug", !t.available && "opacity-60")}>
+              <ToolIcon tool={t.name} className="mt-0.5 size-3 shrink-0" />
+              <span>
+                <b className="font-medium">{t.label}</b>
+                {t.changes && <span className="text-primary"> · makes a version</span>} <span className="text-muted-foreground">{t.what}</span>
+                {!t.available && <span className="text-warning block">{t.why}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs font-medium">It never</p>
+        <ul className="text-muted-foreground mt-1 space-y-1 text-xs">
+          {AGENT_NEVER.map((n) => (
+            <li key={n} className="flex gap-2"><Ban className="mt-0.5 size-3 shrink-0" />{n}</li>
+          ))}
+        </ul>
+      </Section>
+
+      {has && (
+        <ol className="space-y-2.5" aria-label="Conversation with the design agent" aria-live="polite">
+          {view.items.map((it, i) => (
+            <Item key={i} item={it} project={id} entry={key} last={lastChange(view.items) === it} working={working} onTry={(o) => void send(`Try option ${o.id}: ${o.title}`)} act={act} />
+          ))}
+        </ol>
+      )}
+      {working && (
+        <p className="text-primary flex items-center gap-2 text-xs">
+          <LoaderCircle className="size-3.5 animate-spin" /> Working…
+          <Button variant="quiet" size="xs" className="ml-auto" onClick={() => void act("/__canvas/agent/stop")}>
+            <Square className="size-3" /> Stop
+          </Button>
+        </p>
+      )}
+      <div ref={end} />
+
+      <div className="space-y-2">
+        {!working && !text && (
+          <div className="flex flex-wrap gap-1.5">
+            {suggestions.map((s) => (
+              <button key={s} onClick={() => (setText(s), box.current?.focus())} className="hover:bg-accent rounded-full border px-2.5 py-1 text-xs">
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="block">
+          <span className="sr-only">Message to the design agent</span>
+          <Textarea
+            ref={box}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), void send(text))
+            }}
+            rows={2}
+            placeholder={has ? "Reply, or guide it: “use the sea colour”, “try B”, “undo that”…" : "Ask, or guide it: “fix this by changing the background”, “explore a couple of fixes”…"}
+            className="w-full resize-y px-2.5 py-2 text-ui"
+          />
+        </label>
+        <div className="flex items-center gap-2">
+          <Button size="sm" disabled={working || !text.trim()} onClick={() => void send(text)}>
+            {sending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />} Send
+          </Button>
+          <span className="text-muted-foreground text-xs">Enter sends</span>
+          {has && !working && (
+            <Button variant="link-quiet" size="inline" className="ml-auto text-xs" onClick={() => void act("/__canvas/agent/reset")} title="Start again: the agent forgets this conversation. Its versions stay in the component's history.">
+              <RotateCcw className="size-3" /> New conversation
+            </Button>
+          )}
+        </div>
+        {err && <p className="text-xs text-danger">{err}</p>}
+        {view.costUsd !== undefined && <p className="text-muted-foreground text-2xs">This conversation has cost about ${view.costUsd.toFixed(2)} of your Claude usage.</p>}
+      </div>
+    </div>
+  )
+}
+
+const lastChange = (items: AgentItem[]) => [...items].reverse().find((i) => i.kind === "change" && !i.undone)
+
+function Section({ title, count, defaultOpen, children }: { title: string; count: number; defaultOpen?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(!!defaultOpen)
+  useEffect(() => setOpen(!!defaultOpen), [defaultOpen])
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border">
+      <CollapsibleTrigger className="hover:bg-accent/50 flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium">
+        <ChevronRight className={cn("text-muted-foreground size-3.5 transition-transform", open && "rotate-90")} />
+        {title}
+        <span className="text-muted-foreground tabular-nums">{count}</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="border-t px-2.5 py-2">{children}</CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** Before the first message the server has no context yet: what it will be given, from what the panel knows. */
+function KnowsBefore({ notes, fixed, title }: { notes: number; fixed: boolean; title: string }) {
+  const lines = [
+    ["The component", `${title}, selected on the canvas`],
+    ["Its code", fixed ? "The fix on the canvas" : "A copy of the repo's"],
+    ["Its open findings", `${notes}, each with its issue type`],
+    ["The theme and library", "Its tokens and components"],
+    ["The fix policies", "This project's choices"],
+    ["The fix spec", "What can be done about each kind of problem"],
+    ["A picture of the frame", "When it looks"],
+  ]
+  return (
+    <ul className="space-y-1.5">
+      {lines.map(([l, d]) => (
+        <li key={l} className="flex gap-2 text-xs leading-snug">
+          <Check className="text-success mt-0.5 size-3 shrink-0" />
+          <span><b className="font-medium">{l}</b> <span className="text-muted-foreground">{d}</span></span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ToolIcon({ tool, className }: { tool: AgentToolName; className?: string }) {
+  const I = { read_spec: BookOpen, read_findings: ListChecks, read_code: FileCode2, read_library: BookOpen, look: Eye, autofix: Wand2, edit: PenTool, write_code: FileCode2, undo: Undo2, propose: Lightbulb, cannot: Ban }[tool] ?? Bot
+  return <I className={className} />
+}
+
+function Item({ item, project, entry, last, working, onTry, act }: { item: AgentItem; project: string; entry: string; last: boolean; working: boolean; onTry: (o: { id: string; title: string }) => void; act: (url: string, body?: Record<string, unknown>) => Promise<unknown> }) {
+  const [big, setBig] = useState(false)
+  switch (item.kind) {
+    case "you":
+      return <li className="bg-muted ml-6 rounded-lg px-2.5 py-1.5 text-ui whitespace-pre-wrap">{item.text}</li>
+    case "agent":
+      return (
+        <li className="flex gap-2 text-ui leading-snug">
+          <Bot className="text-primary mt-0.5 size-3.5 shrink-0" />
+          <span className="min-w-0 whitespace-pre-wrap">{item.text}</span>
+        </li>
+      )
+    case "tool":
+      return (
+        <li className={cn("text-muted-foreground ml-5 text-xs", !item.ok && "text-warning")}>
+          <span className="flex items-center gap-1.5"><ToolIcon tool={item.tool} className="size-3 shrink-0" /> {item.summary}</span>
+          {item.shot && (
+            <button onClick={() => setBig((b) => !b)} className="mt-1 block" title={big ? "Smaller" : "Larger"}>
+              <img src={`/__canvas/agent/shot?project=${encodeURIComponent(project)}&entry=${encodeURIComponent(entry)}&name=${item.shot}`} alt="What the agent looked at" className={cn("rounded border object-cover object-top", big ? "w-full" : "h-24 w-auto")} />
+            </button>
+          )}
+        </li>
+      )
+    case "change":
+      return (
+        <li className={cn("rounded-lg border p-2.5 text-xs", item.undone ? "border-dashed opacity-75" : "border-primary/40 bg-primary/5")}>
+          <p className="flex items-center gap-1.5 font-medium">
+            <ToolIcon tool={item.tool} className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">{item.label}</span>
+            {item.undone ? <Badge variant="outline" className="text-2xs">Undone</Badge> : <Badge variant="brand" className="text-2xs">On the canvas</Badge>}
+          </p>
+          {!!item.detail.length && (
+            <ul className="text-muted-foreground mt-1 space-y-0.5">
+              {item.detail.slice(0, 6).map((d, i) => <li key={i}>{d}</li>)}
+              {item.detail.length > 6 && <li>and {item.detail.length - 6} more</li>}
+            </ul>
+          )}
+          <div className="mt-1.5 flex gap-2">
+            {!item.undone && last && (
+              <Button variant="outline" size="xs" disabled={working} onClick={() => void act("/__canvas/agent/version", { id: item.id, action: "undo" })}>
+                <Undo2 className="size-3" /> Undo
+              </Button>
+            )}
+            {item.undone && item.kept && (
+              <Button variant="outline" size="xs" disabled={working} onClick={() => void act("/__canvas/agent/version", { id: item.id, action: "restore" })} title="Make this version the one on the canvas again">
+                <RotateCcw className="size-3" /> Use this again
+              </Button>
+            )}
+          </div>
+        </li>
+      )
+    case "options":
+      return (
+        <li className="rounded-lg border p-2.5 text-xs">
+          <p className="flex items-center gap-1.5 font-medium"><Lightbulb className="text-primary size-3.5" /> {item.intro || "Options"}</p>
+          <ul className="mt-1.5 space-y-2">
+            {item.options.map((o) => (
+              <li key={o.id} className="flex gap-2">
+                <span className="bg-muted flex size-5 shrink-0 items-center justify-center rounded-full font-semibold">{o.id}</span>
+                <span className="min-w-0 flex-1">
+                  <b className="font-medium">{o.title}</b>
+                  <span className="text-muted-foreground block">{o.what}</span>
+                </span>
+                <Button variant="outline" size="xs" disabled={working} onClick={() => onTry(o)}>Try {o.id}</Button>
+              </li>
+            ))}
+          </ul>
+        </li>
+      )
+    case "cannot":
+      return (
+        <li className="rounded-lg border border-warning/40 bg-warning/5 p-2.5 text-xs">
+          <p className="flex items-center gap-1.5 font-medium"><X className="text-warning size-3.5" /> It cannot: {item.asked}</p>
+          <p className="mt-1">{item.why}</p>
+          {item.instead && <p className="text-muted-foreground mt-1">Instead: {item.instead}</p>}
+        </li>
+      )
+    case "error":
+      return <li className="rounded-lg border border-danger/30 bg-danger/5 p-2.5 text-xs text-danger whitespace-pre-wrap">{item.text}</li>
+  }
+}

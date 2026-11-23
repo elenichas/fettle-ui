@@ -27,7 +27,7 @@ import { AGENT_SYSTEM, contextBlock, sinceBlock } from "./prompt.ts"
 import { type Conversation, readConversation, saveConversation } from "./store.ts"
 import { callTool, currentCode, policyLines, readSpec, toolSchemas, type ToolCtx } from "./tools.ts"
 
-export const SERVER_NAME = "fettle"
+const SERVER_NAME = "fettle"
 export const ALLOWED = AGENT_TOOLS.map((t) => `mcp__${SERVER_NAME}__${t.name}`)
 const TURN_TIMEOUT_MS = Number(process.env.CANVAS_AGENT_TIMEOUT_MS ?? 10 * 60_000)
 

@@ -19,7 +19,7 @@ import type { LoadedProject } from "../projects.ts"
 import { type Conversation, keptCode, shotFile } from "./store.ts"
 import { lookAt } from "./look.ts"
 
-export type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
+type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
 export type ToolResult = { content: Content[]; isError?: boolean }
 
 export type ToolCtx = {

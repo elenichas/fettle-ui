@@ -1,6 +1,6 @@
 /**
- * The AI fix tab: Claude, for what the rules cannot fix (Autofix runs from Checks, where the findings are), written
- * instructions for what has no file to draft, and promoting a component to the library. Undo and redo sit in the
+ * The Agent tab: the design agent (agent-panel.tsx), for what the rules cannot fix (Autofix runs from Checks, where the
+ * findings are), written instructions for what has no file to draft, and promoting a component to the library. Undo and redo sit in the
  * panel's header (UndoRedo). Every change waits in Send to repo; nothing here writes to the repo.
  */
 import { useEffect, useState } from "react"
@@ -10,8 +10,10 @@ import { cn } from "@/lib/utils"
 import type { AutofixPreview } from "./panel-checks"
 import { openSend } from "../model/outbox"
 import { repoApi } from "../model/draft-api"
-import type { Applied } from "../model/review-model"
-import { AiTab, openNow, type AiFixer, type AutofixReport, type FixProps } from "./fix-step"
+import { needsRedesign, type Applied } from "../model/review-model"
+import { openNow, type AutofixReport, type FixProps } from "./fix-step"
+import { AgentTab, type AgentAsk } from "./agent-panel"
+import type { Note } from "../model/types"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -26,7 +28,12 @@ type Props = FixProps & {
   onVersion: () => void
   /** What Autofix's rules would change on this version (dry run). */
   preview: AutofixPreview
-  fixer: AiFixer
+  /** the open findings, as Checks counts them, and whether the canvas shows the fix: what the agent is told */
+  notes: Note[]
+  fixed: boolean
+  /** "Ask the agent" pressed in Checks, on one kind of problem */
+  agentAsk: AgentAsk | null
+  onAgentBusy: (busy: boolean) => void
   runAutofix: () => void
   autofixBusy: boolean
   autofixReport: AutofixReport | null
@@ -46,7 +53,7 @@ export function ActionsTab(p: Props) {
   const plan = applyPlan(p)
   return (
     <div className="space-y-4">
-      {fixable ? <AiTab {...p} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
+      {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
       {/* what has no single file to draft (the theme, a refactor): written instructions, followed by Claude when sent */}
       {"blocked" in plan && !p.manual.length && !p.hasCode && !live && (
         <Instruct {...p} />
@@ -127,8 +134,8 @@ export function applyPlan(p: Pick<Props, "entry" | "decision" | "hasCode" | "man
     }
   // the fix on the canvas is what goes, as it is shown
   if (hasDraft) return entry.proposal || noSource ? { kind: "new", label: "Add it to the library" } : { kind: "fix", label: "Send the fix" }
-  if (entry.proposal) return { blocked: "There is no code yet. Draft it with AI fix above." }
-  return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it first (Autofix in Checks, AI fix or the Edit tab); the change then waits in Send to repo." : "Nothing to send: it is as the repo has it." }
+  if (entry.proposal) return { blocked: "There is no code yet. Ask the design agent above to draft it." }
+  return { blocked: status === "needs-fix" || status === "regressed" ? "Fix it first (Autofix in Checks, the design agent or the Edit tab); the change then waits in Send to repo." : "Nothing to send: it is as the repo has it." }
 }
 
 /**
