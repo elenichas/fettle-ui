@@ -18,6 +18,9 @@ import { readPolicies } from "../project-files.ts"
 import type { LoadedProject } from "../projects.ts"
 import { type Conversation, keptCode, shotFile } from "./store.ts"
 import { lookAt } from "./look.ts"
+import { describeVersions, versionsNow } from "./versions.ts"
+import { freshLayers } from "../api/routes/edit-ops.ts"
+import { allLayers, findLayer, type EditLayers, type LayerNode } from "../../src/project/model/edit-ops.ts"
 
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string }
 export type ToolResult = { content: Content[]; isError?: boolean }
@@ -64,7 +67,9 @@ export function toolSchemas() {
   return [
     { name: "read_spec", description: `${what("read_spec")} Give issueType for one kind (its id), or nothing for the overview.`, inputSchema: obj({ issueType: { type: "string" } }) },
     { name: "read_findings", description: what("read_findings"), inputSchema: obj({}) },
+    { name: "read_history", description: `${what("read_history")} Call it before you say what is on the canvas, what a change did, or whether something was undone: the person may have run Autofix, edited, undone or redone since.`, inputSchema: obj({}) },
     { name: "read_code", description: what("read_code"), inputSchema: obj({}) },
+    { name: "read_layers", description: `${what("read_layers")} Call it before edit actions, and use its selectors exactly as given.`, inputSchema: obj({}) },
     { name: "read_library", description: `${what("read_library")} Nothing: the list of components and tokens. component: one component's code by name. component "theme": the theme's CSS.`, inputSchema: obj({ component: { type: "string" } }) },
     {
       name: "look",
@@ -196,7 +201,7 @@ async function readFindings(ctx: ToolCtx): Promise<ToolResult> {
     ...(lastChange && lastChange.at > (ctx.conv.contextAt ?? "") ? ["(These were checked before your last change: the canvas re-checks the new version within a few seconds. Look at the frame, or read the findings again in a moment.)"] : []),
     ...[...groups].flatMap(([k, fs]) => ["", k, ...fs.map((f) => `- [${f.level}] ${f.text}`)]),
     "",
-    typeof dry === "string" ? `Autofix's rules cannot run here: ${dry}` : dry.length ? `Autofix's rules would change now (${dry.length}):\n${dry.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}` : "Autofix's rules have nothing to change on this version.",
+    typeof dry === "string" ? `Autofix's rules cannot run here: ${dry}` : dry.length ? `Autofix's rules would change now (${dry.length}):\n${dry.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}` : "Autofix's rules have nothing left to change on the version shown (what they already changed is in the history: read_history).",
   ]
   ctx.push({ kind: "tool", tool: "read_findings", summary: `Read the ${c.findings.length} open finding${c.findings.length === 1 ? "" : "s"}`, ok: true, at: now() })
   return text(lines.join("\n"))
@@ -295,17 +300,25 @@ async function look(ctx: ToolCtx, a: { version?: "fix" | "original"; width?: num
 /* ───────────────────────── changing ───────────────────────── */
 
 /** After a change: it is one version in the history, its code kept, and on the canvas at once. */
-function recordChange(ctx: ToolCtx, tool: AgentToolName, label: string, detail: string[]) {
+/** Where the history is now: taken before a change, to tell whether the change made a version. */
+const mark = (ctx: ToolCtx) => {
   const h = historyOf(ctx.project.id, ctx.entry)
+  return { index: h?.index ?? 0, at: h?.versions[h.index]?.at ?? "", n: h?.versions.length ?? 0 }
+}
+function recordChange(ctx: ToolCtx, tool: AgentToolName, label: string, detail: string[], before: ReturnType<typeof mark>) {
+  const h = historyOf(ctx.project.id, ctx.entry)
+  const now_ = h?.versions[h.index]
+  // no new version: what changed is only visual edits (kept outside the code, undone in the Edit tab)
+  const made = !!h && (h.index !== before.index || now_?.at !== before.at || h.versions.length !== before.n)
   const id = `c${Date.now().toString(36)}`
   const code = readDraft(ctx.project.id, ctx.entry)
   let kept = false
-  if (code !== null && !isPage(ctx.project)) {
+  if (made && code !== null && !isPage(ctx.project)) {
     fs.mkdirSync(path.dirname(keptCode(ctx.project.id, ctx.entry, id)), { recursive: true })
     fs.writeFileSync(keptCode(ctx.project.id, ctx.entry, id), code)
     kept = true
   }
-  ctx.push({ kind: "change", id, tool, label, detail, version: h?.index ?? 0, at: now(), kept })
+  ctx.push({ kind: "change", id, tool, label, detail, version: made ? h!.index : -1, versionAt: made ? now_?.at : undefined, at: now(), kept })
   ctx.changed()
 }
 
@@ -322,6 +335,7 @@ async function autofix(ctx: ToolCtx, a: { issueType?: string; all?: boolean }): 
     policies = names
     what = String(spec.issueTypes?.find((x) => x.id === a.issueType)?.title ?? a.issueType)
   }
+  const before = mark(ctx)
   const r = await fetch(`${ctx.base}/__canvas/autofix-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: ctx.project.id, entry: ctx.entry, id: c?.id, where: c?.where, title: c?.title, ...(policies ? { policies } : {}) }) })
   const d = (await r.json().catch(() => ({}))) as { changes?: Array<{ detail: string; policy?: string }>; error?: string }
   if (!r.ok) {
@@ -333,11 +347,50 @@ async function autofix(ctx: ToolCtx, a: { issueType?: string; all?: boolean }): 
     ctx.push({ kind: "tool", tool: "autofix", summary: `Autofix had nothing to change for ${what}`, ok: true, at: now() })
     return text(`Autofix's rules had nothing to change for ${what}.`)
   }
-  recordChange(ctx, "autofix", `Autofix: ${what}`, changes.map((x) => x.detail))
+  recordChange(ctx, "autofix", `Autofix: ${what}`, changes.map((x) => x.detail), before)
   return text(`Autofix changed ${changes.length}:\n${changes.map((x) => `- ${x.detail}${x.policy ? ` (policy ${x.policy})` : ""}`).join("\n")}\nIt is a new version on the canvas.`)
 }
 
+/** The selectors an edit action names. */
+const selectorsIn = (op: EditOp): string[] => ["selector" in op ? op.selector : undefined, "parent" in op ? op.parent : undefined].filter((x): x is string => typeof x === "string")
+
+/** One layer as a line: what it is, and the selector to use. */
+const layerLine = (n: LayerNode, depth: number) =>
+  `${"  ".repeat(depth)}- ${n.instance ? `<${n.instance.name}${n.instance.variant ? ` variant="${n.instance.variant}"` : ""}${n.instance.size ? ` size="${n.instance.size}"` : ""}>` : `<${n.tag}>`}${n.name ? ` ${n.name}` : ""}${n.text && n.text !== n.name ? ` “${n.text.slice(0, 50)}”` : ""}${n.added ? " (added in the edit layer, not in the code yet)" : ""}${n.author ? ` (drawn by ${n.author})` : ""}${n.hidden ? " (hidden)" : ""}  selector: ${n.selector}`
+
+async function readLayers(ctx: ToolCtx): Promise<ToolResult> {
+  const s = await freshLayers(ctx.project.id, ctx.entry)
+  if (!s) {
+    ctx.push({ kind: "tool", tool: "read_layers", summary: "The canvas has not reported the layers yet", ok: false, at: now() })
+    return text("The canvas has not reported this component's elements for the version shown (its frame reports them once it has drawn, while its panel is open). Edit actions need them: wait a moment and read again, or use write_code.", true)
+  }
+  const lines: string[] = []
+  const walk = (n: LayerNode, d: number) => {
+    if (lines.length < 250) lines.push(layerLine(n, d))
+    n.children.forEach((c) => walk(c, d + 1))
+  }
+  s.layers.roots.forEach((r) => walk(r, 0))
+  const n = allLayers(s.layers).length
+  ctx.push({ kind: "tool", tool: "read_layers", summary: `Read the layers (${n} element${n === 1 ? "" : "s"})`, ok: true, at: now() })
+  return text(`The elements the frame draws now, outermost first (${n}${n > 250 ? ", the first 250 shown" : ""}). Use these selectors exactly in edit actions; they change when elements are added, moved or removed, so read again after a change.
+${lines.join("\n")}`)
+}
+
 async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promise<ToolResult> {
+  if (!Array.isArray(a.ops) || !a.ops.length) return text("Give at least one edit action.", true)
+  // the elements must be ones the frame draws now: checked here, so a stale or guessed selector is said in words
+  const s = await freshLayers(ctx.project.id, ctx.entry)
+  const layers: EditLayers | null = s?.layers ?? null
+  if (!layers) {
+    ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions need the layers, which the canvas has not reported yet", ok: false, at: now() })
+    return text("Nothing was changed: the canvas has not reported this component's elements yet, and edit actions address elements by them. Call read_layers in a moment, or use write_code.", true)
+  }
+  const unknown = a.ops.flatMap((op, i) => selectorsIn(op).filter((sel) => !findLayer(layers, sel)).map((sel) => `action ${i + 1} (${op.op}): no element at ${sel}`))
+  if (unknown.length) {
+    ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions named elements the frame does not draw", ok: false, at: now() })
+    return text(`Nothing was changed: ${unknown.join("; ")}. Call read_layers and use its selectors exactly.`, true)
+  }
+  const before = mark(ctx)
   let r: Response
   try {
     r = await fetch(`${ctx.base}/__canvas/edit-ops`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: ctx.project.id, entry: ctx.entry, ops: a.ops, by: "agent" }) })
@@ -346,14 +399,28 @@ async function edit(ctx: ToolCtx, a: { summary: string; ops: EditOp[] }): Promis
   }
   if (r.status === 404) {
     ctx.push({ kind: "tool", tool: "edit", summary: "Edit actions are not available in this build", ok: false, at: now() })
-    return text("Edit actions are not available in this build yet (the Editor's actions come with the editor work). Use write_code for this change instead, or tell the person to use the Edit tab.", true)
+    return text("Edit actions are not available in this build. Use write_code for this change instead, or tell the person to use the Edit tab.", true)
   }
   const d = (await r.json().catch(() => ({}))) as Partial<EditOpsResult> & { error?: string }
-  if (!r.ok) return text(`The edit actions were refused: ${d.error ?? r.status}`, true)
-  const refused = (d.refused ?? []).map((x) => `- ${x.op.op}${"selector" in x.op ? ` ${x.op.selector}` : ""}: ${x.why}`)
-  if (d.applied) recordChange(ctx, "edit", `Edit: ${a.summary}`, [`${d.applied} applied (${d.inCode ?? 0} in the code, ${d.visual ?? 0} as visual edits)`, ...refused])
+  if (!r.ok) {
+    ctx.push({ kind: "tool", tool: "edit", summary: "The Editor could not apply these actions", ok: false, at: now() })
+    return text(`Nothing was changed: the Editor could not apply these actions (it failed with: ${d.error ?? `status ${r.status}`}). This is a fault in the Editor, not in what you asked. Tell the person plainly, and offer write_code for the same change.`, true)
+  }
+  const said = (op: EditOp) => {
+    const sel = selectorsIn(op)[0]
+    const node = sel ? findLayer(layers, sel)?.node : undefined
+    return `${op.op}${node ? ` on ${node.instance?.name ?? `<${node.tag}>`}${node.name ? ` “${node.name}”` : ""}` : sel ? ` ${sel}` : ""}`
+  }
+  const refused = (d.refused ?? []).map((x) => `- ${said(x.op)}: ${x.why}`)
+  if (d.applied) recordChange(ctx, "edit", `Edit: ${a.summary}`, [`${d.applied} applied (${d.inCode ?? 0} in the code, ${d.visual ?? 0} as visual edits)`, ...refused.map((x) => `Not done: ${x.slice(2)}`)], before)
   else ctx.push({ kind: "tool", tool: "edit", summary: `Edit actions changed nothing (${a.summary})`, ok: false, at: now() })
-  return text([`Applied ${d.applied ?? 0}: ${d.inCode ?? 0} written into the code, ${d.visual ?? 0} kept as visual edits.`, ...(refused.length ? ["Refused:", ...refused] : [])].join("\n"), !d.applied)
+  return text(
+    [
+      `Applied ${d.applied ?? 0} of ${a.ops.length}: ${d.inCode ?? 0} written into the code, ${d.visual ?? 0} kept as visual edits (shown on the canvas, written in at Send to repo).`,
+      ...(refused.length ? ["Not done, and why (tell the person in plain words):", ...refused] : []),
+    ].join("\n"),
+    !d.applied,
+  )
 }
 
 async function writeCode(ctx: ToolCtx, a: { summary?: string; replace?: Array<{ find: string; replace: string }>; code?: string }): Promise<ToolResult> {
@@ -377,11 +444,12 @@ async function writeCode(ctx: ToolCtx, a: { summary?: string; replace?: Array<{ 
   const broken = await parseError(next, file)
   if (broken) return text(`That code does not parse, so it was not kept:\n${broken}`, true)
   if (cur.code && /export const parts\s*=/.test(cur.code) && !/export const parts\s*=/.test(next)) return text('Keep "export const parts = { Name }": the canvas uses it to put this version in place of the original. Nothing was changed.', true)
+  const before = mark(ctx)
   beforeFix(p.id, ctx.entry)
   writeDraft(p.id, ctx.entry, next)
-  afterFix(p.id, ctx.entry, `Agent: ${a.summary.slice(0, 60)}`)
+  afterFix(p.id, ctx.entry, `Agent: ${short(a.summary)}`)
   const changed = a.code ? `${next.split("\n").length} lines written` : `${a.replace!.length} change${a.replace!.length === 1 ? "" : "s"} to the code`
-  recordChange(ctx, "write_code", a.summary.trim(), [changed])
+  recordChange(ctx, "write_code", a.summary.trim(), [changed], before)
   return text(`Kept: a new version on the canvas (${changed}). The canvas re-checks it in a few seconds; look at it, or read the findings again.`)
 }
 
@@ -396,8 +464,9 @@ async function undo(ctx: ToolCtx): Promise<ToolResult> {
 export function undoChange(ctx: Pick<ToolCtx, "project" | "entry" | "conv" | "changed">, id: string): { ok: true } | { ok: false; why: string } {
   const item = ctx.conv.items.find((i): i is Extract<AgentItem, { kind: "change" }> => i.kind === "change" && i.id === id)
   if (!item || item.undone) return { ok: false, why: "That change is already undone." }
+  if (item.version < 0) return { ok: false, why: "That change was visual edits only (not in the code): take them back in the Edit tab." }
   const h = historyOf(ctx.project.id, ctx.entry)
-  if (!h || h.index !== item.version) return { ok: false, why: "The component has changed since (another change, or another version chosen in its history): use the history in the panel's header to go back." }
+  if (!h || h.index !== item.version || (item.versionAt && h.versions[h.index]?.at !== item.versionAt)) return { ok: false, why: "The component has changed since (another change, or another version chosen in its history): use the history in the panel's header to go back." }
   moveHistory(ctx.project.id, ctx.entry, h.index - 1)
   item.undone = true
   ctx.changed()
@@ -411,12 +480,19 @@ export function restoreChange(ctx: Pick<ToolCtx, "project" | "entry" | "conv" | 
   if (!item || !fs.existsSync(f)) return { ok: false, why: "That version's code was not kept." }
   beforeFix(ctx.project.id, ctx.entry)
   writeDraft(ctx.project.id, ctx.entry, fs.readFileSync(f, "utf8"))
-  afterFix(ctx.project.id, ctx.entry, `Agent: ${item.label.slice(0, 50)} (again)`)
+  afterFix(ctx.project.id, ctx.entry, `Agent: ${short(item.label)} (again)`)
   const h = historyOf(ctx.project.id, ctx.entry)
   item.undone = false
   item.version = h?.index ?? item.version
+  item.versionAt = h?.versions[h.index]?.at
   ctx.changed()
   return { ok: true }
+}
+
+/** A version's label in the history: short, so the panel's header keeps its Undo and Redo in reach. */
+const short = (t: string) => {
+  const one = t.trim().split("\n")[0]
+  return one.length > 40 ? `${one.slice(0, 39).trimEnd()}…` : one
 }
 
 /* ───────────────────────── talking ───────────────────────── */
@@ -443,8 +519,15 @@ export async function callTool(ctx: ToolCtx, name: string, args: unknown): Promi
       return readSpecTool(ctx, a as { issueType?: string })
     case "read_findings":
       return readFindings(ctx)
+    case "read_history": {
+      const v = versionsNow(ctx.project.id, ctx.entry)
+      ctx.push({ kind: "tool", tool: "read_history", summary: `Read the versions (${v.versions.length}; version ${v.index + 1} shown)`, ok: true, at: now() })
+      return text(describeVersions(v))
+    }
     case "read_code":
       return readCode(ctx)
+    case "read_layers":
+      return readLayers(ctx)
     case "read_library":
       return readLibrary(ctx, a as { component?: string })
     case "look":

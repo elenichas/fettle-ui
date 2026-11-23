@@ -10,6 +10,7 @@ import { root } from "../../paths.ts"
 import { isWorking, startTurn, stopTurn } from "../../agent/runtime.ts"
 import { readConversation, resetConversation, saveConversation, shotFile, type Conversation } from "../../agent/store.ts"
 import { currentCode, readSpec, restoreChange, undoChange } from "../../agent/tools.ts"
+import { syncChanges, versionsNow } from "../../agent/versions.ts"
 import type { ApiContext, Routes } from "../context.ts"
 import { live, readBody } from "../http.ts"
 
@@ -55,6 +56,11 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
     return [
       { label: `The ${ctx.scope?.kind ?? "component"}`, detail: `${ctx.title}${ctx.where ? `, ${ctx.where}` : ""}${ctx.scope ? `. ${ctx.scope.text}` : ""}`, ok: true },
       { label: "Its code", detail: code.code ? `${code.fixed ? "The fix on the canvas" : "A copy of the repo's"}, ${code.code.split("\n").length} lines` : (code.why ?? "None it can change"), ok: !!code.code },
+      (() => {
+        const v = versionsNow(c.project, c.entry)
+        const shown = v.versions[v.index]
+        return { label: "Its versions", detail: v.versions.length > 1 ? `${v.versions.length} in its history, who made each; version ${v.index + 1} (“${shown?.label}”) shown, read again before it says what is on the canvas` : "No fix yet: the repo's code; read again before it says what is on the canvas", ok: true }
+      })(),
       { label: "Its open findings", detail: `${ctx.findings.length} on the ${ctx.fixed ? "fix" : "original"}${types.size ? `, of ${types.size} issue type${types.size === 1 ? "" : "s"}` : ""}; re-sent as the canvas re-checks`, ok: true },
       { label: "The theme and library", detail: `${ctx.theme ? `${ctx.theme}: ` : ""}${tokens} tokens, ${library} library components`, ok: tokens + library > 0 },
       { label: "The fix policies", detail: policies ? `This project's ${policies} choice${policies === 1 ? "" : "s"}, the defaults for the rest` : "The defaults (none chosen in Fix policies yet)", ok: true },
@@ -65,6 +71,8 @@ export function agentRoutes({ projects }: ApiContext, routes: () => Routes): Rou
 
   async function view(server: ViteDevServer, project: string, entry: string): Promise<AgentView> {
     const c = readConversation(project, entry)
+    // its change cards follow the history, whoever moved it (the header's Undo and Redo, Autofix, the Edit tab)
+    if (!isWorking(project, entry) && syncChanges(c)) saveConversation(c)
     const p = projects.find((x) => x.id === project)!
     const has = (r: string) => r in routes()
     return {

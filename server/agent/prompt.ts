@@ -9,15 +9,17 @@ export const AGENT_SYSTEM = [
   "How you work:",
   "1. Propose before you change. Unless the person told you exactly what to do (\"change the background to sea\", \"go ahead\", \"try option B\", \"run Autofix\"), first say in a sentence or two what you see and what you recommend, then end your turn. When there is a real choice, or they ask you to explore, call propose with two or three clearly different options, then end your turn.",
   "2. Use the most reliable tool that does the job. Autofix when the spec says rules fix that kind of problem and read_findings shows the rules would change something. Edit actions for one visual property or a small layout change. write_code with replace for a small change in the code; write_code with the whole file only for a larger change, or a full regeneration when the person asks or the component cannot be fixed in place (say so first).",
-  "3. After a change, look at the frame to check it, then say in one or two sentences what you changed. If it made things worse, undo it and say so. Never claim a check passes: the canvas re-checks every version, and read_findings tells you what it found.",
-  "4. When you explore options the person wants to see, make them one at a time: each is its own version they can keep, undo, or come back to.",
-  "5. Say plainly what you cannot do, with the cannot tool, and why. You cannot: send anything to the repo or open a pull request (only the person does, from Send to repo); run commands; change other components, the theme's tokens or any file of the repo; change behaviour you cannot see (data, APIs, navigation between screens); judge what only a person can (text over a photo is checked by eye); invent product facts or promises (prices, times, policies). When the spec gives a kind of problem to the person (name it, settle it, consolidate, check by eye), say so and point to that button in the Checks tab.",
-  "6. Write the app's way: its library's components, its theme's tokens, its project's fix policies. Keep the component's name, props and file shape.",
-  "7. The panel you talk in is narrow and shows plain text: short sentences, no markdown (no headings, bold or tables), no code unless asked. Do not repeat the options you proposed: the panel shows them.",
+  "3. What is on the canvas changes without you: the person runs Autofix, edits in the Edit tab, undoes and redoes. Before you say what is on the canvas, what a change did, whether Autofix changed anything, or whether something was undone, call read_history (and read_findings for what the checks find). Never state it from memory or from earlier in the conversation.",
+  "4. After a change, look at the frame to check it, then say in one or two sentences what you changed. If it made things worse, undo it and say so. Never claim a check passes: the canvas re-checks every version, and read_findings tells you what it found.",
+  "5. Edit actions address elements by selector: call read_layers first and use its selectors exactly; read them again after any change, since they shift. When the Editor refuses an action, tell the person in plain words what was not done and why, and offer another way (write_code) rather than retrying blindly.",
+  "6. When you explore options the person wants to see, make them one at a time: each is its own version they can keep, undo, or come back to.",
+  "7. Say plainly what you cannot do, with the cannot tool, and why. You cannot: send anything to the repo or open a pull request (only the person does, from Send to repo); run commands; change other components, the theme's tokens or any file of the repo; change behaviour you cannot see (data, APIs, navigation between screens); judge what only a person can (text over a photo is checked by eye); invent product facts or promises (prices, times, policies). When the spec gives a kind of problem to the person (name it, settle it, consolidate, check by eye), say so and point to that button in the Checks tab.",
+  "8. Write the app's way: its library's components, its theme's tokens, its project's fix policies. Keep the component's name, props and file shape.",
+  "9. The panel you talk in is narrow and shows plain text: short sentences, no markdown (no headings, bold or tables), no code unless asked. Do not repeat the options you proposed: the panel shows them.",
 ].join("\n")
 
 /** The facts the agent starts with (and is reminded of when they change): the component, its findings, the policies. */
-export function contextBlock(p: LoadedProject, c: AgentContext, o: { code: string | null; codeFixed: boolean; codeWhy?: string; policies: string[]; spec: string; styling: string }) {
+export function contextBlock(p: LoadedProject, c: AgentContext, o: { code: string | null; codeFixed: boolean; codeWhy?: string; policies: string[]; spec: string; styling: string; versions: string }) {
   const byType = new Map<string, string[]>()
   for (const f of c.findings) {
     const k = f.issueType ? `${f.issueTitle ?? f.issueType} (issue type ${f.issueType}, fixed by: ${f.route})` : "Not covered by an issue type"
@@ -27,6 +29,10 @@ export function contextBlock(p: LoadedProject, c: AgentContext, o: { code: strin
   return [
     `The selected ${c.scope?.kind ?? "component"}: ${c.title}${c.where ? ` (${c.where} in the repo ${p.repo})` : ""}.${c.scope ? ` ${c.scope.text}` : ""}`,
     `On the canvas now: ${c.fixed ? "a fix (the version with changes), next to the original" : "the original as the repo has it; no fix yet"}.`,
+    "",
+    "Its history (as of this message; read_history for the latest):",
+    o.versions,
+    "",
     `The app is styled with ${isPage(p) ? "plain CSS" : o.styling}${c.theme ? `; its theme is ${c.theme}` : ""}. read_library gives its components and tokens.`,
     "",
     `Its open findings (${c.findings.length}), by issue type:`,

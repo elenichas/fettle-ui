@@ -26,6 +26,7 @@ import { DENIED_BUILTINS, agentEnv } from "../studies/lockdown.ts"
 import { AGENT_SYSTEM, contextBlock, sinceBlock } from "./prompt.ts"
 import { type Conversation, readConversation, saveConversation } from "./store.ts"
 import { callTool, currentCode, policyLines, readSpec, toolSchemas, type ToolCtx } from "./tools.ts"
+import { describeVersions, syncChanges, versionLine, versionsNow } from "./versions.ts"
 
 const SERVER_NAME = "fettle"
 export const ALLOWED = AGENT_TOOLS.map((t) => `mcp__${SERVER_NAME}__${t.name}`)
@@ -106,6 +107,8 @@ export async function startTurn(o: TurnOptions): Promise<Conversation> {
   const conv = readConversation(p.id, entry)
   if (isWorking(p.id, entry)) throw Object.assign(new Error("The agent is still working on your last message."), { status: 409 })
   const before = conv.context
+  // the person may have undone, redone or changed it since: the agent's own cards say what is true now
+  syncChanges(conv)
   conv.context = o.context
   conv.contextAt = new Date().toISOString()
   const push = (item: AgentItem) => {
@@ -124,8 +127,8 @@ export async function startTurn(o: TurnOptions): Promise<Conversation> {
     const { from } = await readSpec({ base: o.base, conv })
     const styling = isPage(p) ? "css" : (readStyling(p) ?? "tailwind")
     const spec = from === "built-in" ? "not in this build yet; read_spec gives the app's built-in list of issue types and what fixes each." : "read_spec gives every kind of problem and what can be done about it (by the rules, by you, by the person)."
-    prompt = `${contextBlock(p, o.context, { code: code.code, codeFixed: code.fixed, codeWhy: code.why, policies: policyLines(p), spec, styling })}\n\n---\nThe person says:\n${o.text}`
-  } else prompt = `${sinceBlock(o.context, before)}${o.text}`
+    prompt = `${contextBlock(p, o.context, { code: code.code, codeFixed: code.fixed, codeWhy: code.why, policies: policyLines(p), spec, styling, versions: describeVersions(versionsNow(p.id, entry)) })}\n\n---\nThe person says:\n${o.text}`
+  } else prompt = `${sinceBlock(o.context, before)}${versionLine(versionsNow(p.id, entry))}\n\n${o.text}`
 
   const ctx: ToolCtx = { project: p, entry, conv, base: o.base, push, changed: o.changed }
   const server = await mcp()

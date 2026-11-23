@@ -98,9 +98,11 @@ export function UndoRedo({ project, entry, onDraftsChanged, setShowOriginal, onV
   const back = h.versions[h.index - 1]
   const forward = h.versions[h.index + 1]
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1" role="group" aria-label="Undo and redo">
-      <span className="text-muted-foreground mr-0.5 text-xs tabular-nums" title={h.versions.map((v, i) => `${i === h.index ? "● " : "○ "}${v.label}`).join("\n")}>
-        {at?.label ?? "Original"} · {h.index + 1}/{h.versions.length}
+    // the label gives way (truncated, in full on hover) so Undo and Redo always stay inside the panel
+    <span className="ml-auto flex min-w-0 max-w-full items-center gap-1" role="group" aria-label="Undo and redo">
+      <span className="text-muted-foreground mr-0.5 flex min-w-0 text-xs tabular-nums" title={h.versions.map((v, i) => `${i === h.index ? "● " : "○ "}${v.label}`).join("\n")}>
+        <span className="truncate">{at?.label ?? "Original"}</span>
+        <span className="shrink-0">&nbsp;· {h.index + 1}/{h.versions.length}</span>
       </span>
       <Button variant="outline" size="icon-compact" disabled={!back} onClick={() => void go("undo")} tooltip={back ? `Undo: back to ${back.label}` : "Nothing to undo"} aria-label="Undo">
         <Undo2 className="size-3.5" />

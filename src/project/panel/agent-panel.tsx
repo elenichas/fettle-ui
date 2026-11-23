@@ -6,7 +6,7 @@
  * The agent runs on the server (server/agent), on the person's own Claude; this only talks to /__canvas/agent.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
+import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, History, Layers, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
@@ -99,7 +99,12 @@ export function AgentTab(p: Props) {
     const hot = import.meta.hot
     const on = (d: { project: string; entry: string }) => d.project === id && d.entry === key && void load()
     hot?.on("canvas:agent", on)
-    return () => hot?.off("canvas:agent", on)
+    // undo, redo, Autofix or an edit moved its history: the change cards say what is on the canvas now
+    hot?.on("canvas:history", on)
+    return () => {
+      hot?.off("canvas:agent", on)
+      hot?.off("canvas:history", on)
+    }
   }, [id, key, load])
 
   const working = view?.state === "working" || sending
@@ -118,7 +123,7 @@ export function AgentTab(p: Props) {
     if (!p.ask) return
     const t = ISSUES.find((x) => x.id === p.ask?.kind)
     setText(t ? `What would you do about the “${t.title}” findings?` : "What would you do about these findings?")
-    setTimeout(() => box.current?.focus(), 50)
+    setTimeout(() => box.current?.focus({ preventScroll: true }), 50)
   }, [p.ask])
 
   // what the canvas knows (the findings, where it draws it), sent when the tab opens and again whenever the canvas
@@ -178,7 +183,7 @@ export function AgentTab(p: Props) {
         </p>
       </header>
 
-      <Section title="What it knows" count={view.knows.length || 7} defaultOpen={!has}>
+      <Section title="What it knows" count={view.knows.length || 8} defaultOpen={!has}>
         {view.knows.length ? (
           <ul className="space-y-1.5">
             {view.knows.map((k) => (
@@ -235,7 +240,7 @@ export function AgentTab(p: Props) {
         {!working && !text && (
           <div className="flex flex-wrap gap-1.5">
             {suggestions.map((s) => (
-              <button key={s} onClick={() => (setText(s), box.current?.focus())} className="hover:bg-accent rounded-full border px-2.5 py-1 text-xs">
+              <button key={s} onClick={() => (setText(s), box.current?.focus({ preventScroll: true }))} className="hover:bg-accent rounded-full border px-2.5 py-1 text-xs">
                 {s}
               </button>
             ))}
@@ -300,6 +305,7 @@ function KnowsBefore({ notes, fixed, title }: { notes: number; fixed: boolean; t
   const lines = [
     ["The component", `${title}, selected on the canvas`],
     ["Its code", fixed ? "The fix on the canvas" : "A copy of the repo's"],
+    ["Its versions", "Who made each, and which one is shown"],
     ["Its open findings", `${notes}, each with its issue type`],
     ["The theme and library", "Its tokens and components"],
     ["The fix policies", "This project's choices"],
@@ -319,7 +325,7 @@ function KnowsBefore({ notes, fixed, title }: { notes: number; fixed: boolean; t
 }
 
 function ToolIcon({ tool, className }: { tool: AgentToolName; className?: string }) {
-  const I = { read_spec: BookOpen, read_findings: ListChecks, read_code: FileCode2, read_library: BookOpen, look: Eye, autofix: Wand2, edit: PenTool, write_code: FileCode2, undo: Undo2, propose: Lightbulb, cannot: Ban }[tool] ?? Bot
+  const I = { read_spec: BookOpen, read_findings: ListChecks, read_history: History, read_code: FileCode2, read_layers: Layers, read_library: BookOpen, look: Eye, autofix: Wand2, edit: PenTool, write_code: FileCode2, undo: Undo2, propose: Lightbulb, cannot: Ban }[tool] ?? Bot
   return <I className={className} />
 }
 
@@ -352,7 +358,7 @@ function Item({ item, project, entry, last, working, onTry, act }: { item: Agent
           <p className="flex items-center gap-1.5 font-medium">
             <ToolIcon tool={item.tool} className="size-3.5 shrink-0" />
             <span className="min-w-0 flex-1">{item.label}</span>
-            {item.undone ? <Badge variant="outline" className="text-2xs">Undone</Badge> : <Badge variant="brand" className="text-2xs">On the canvas</Badge>}
+            {item.version < 0 ? <Badge variant="outline" className="text-2xs" title="Shown on the canvas as visual edits, not in the code: written in at Send to repo, taken back in the Edit tab">Visual edits</Badge> : item.undone ? <Badge variant="outline" className="text-2xs" title="Not in the version the canvas shows (undone, or replaced by a later version)">Undone</Badge> : <Badge variant="brand" className="text-2xs">On the canvas</Badge>}
           </p>
           {!!item.detail.length && (
             <ul className="text-muted-foreground mt-1 space-y-0.5">
@@ -361,7 +367,7 @@ function Item({ item, project, entry, last, working, onTry, act }: { item: Agent
             </ul>
           )}
           <div className="mt-1.5 flex gap-2">
-            {!item.undone && last && (
+            {!item.undone && last && item.version >= 0 && (
               <Button variant="outline" size="xs" disabled={working} onClick={() => void act("/__canvas/agent/version", { id: item.id, action: "undo" })}>
                 <Undo2 className="size-3" /> Undo
               </Button>
