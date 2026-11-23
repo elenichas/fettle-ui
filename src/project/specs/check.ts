@@ -132,6 +132,11 @@ export async function checkSpec(spec: FixSpec = SPEC, rules: FindingRule[] = RUL
       if (runsRules(t) && first(false) !== "agent") errors.push(`${where}: when its rules cannot act it must offer the agent first, not ${first(false) ?? "nothing"}`)
       if (!runsRules(t) && first(true) && !offersFor(t, true).some((o) => o.action === "agent")) errors.push(`${where}: has no Autofix, so it must offer the agent`)
     }
+    // each offer's words are one sentence that says its own condition, so the page and the doc can show them as they are
+    for (const o of t.actions) {
+      if (!/^[A-Z].*[.]$/.test(o.when)) errors.push(`${where}: ${o.action}'s \`when\` should be one sentence, starting with a capital and ending with a full stop`)
+      if (o.if === "rules-cannot-act" && !/^(When|Beside) /.test(o.when)) errors.push(`${where}: ${o.action} is offered when the rules cannot act; its \`when\` should say so (start with "When …" or "Beside …")`)
+    }
     if (t.actions.some((o) => o.if) && !runsRules(t)) errors.push(`${where}: offers something for when the rules cannot act, but its first action runs no rules`)
     const measured = [...new Set(t.rules.map((r) => (rule.get(r) ? refLabel(rule.get(r)) : null)).filter((x): x is string => !!x))]
     if (JSON.stringify(measured) !== JSON.stringify(t.measuredAgainst)) errors.push(`${where}: measuredAgainst should be ${JSON.stringify(measured)} (from its rules in the registry), not ${JSON.stringify(t.measuredAgainst)}`)

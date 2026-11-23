@@ -360,17 +360,17 @@
           "steps": [
             "planThemeAlign"
           ],
-          "when": "On the Theme entry: Align runs across the whole app."
+          "when": "On the Theme entry, where Align changes every place in the app at once."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -454,17 +454,17 @@
           "steps": [
             "alignToFamilies"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -518,17 +518,17 @@
           "steps": [
             "lintSwaps"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -583,17 +583,17 @@
           "steps": [
             "lintSwaps"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -654,12 +654,12 @@
           "steps": [
             "restyleByRole"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -813,17 +813,17 @@
           "steps": [
             "restoreButtonVariants"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "explanations": {
@@ -883,17 +883,17 @@
             "autofixCode",
             "lintSwaps"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "explanations": {
@@ -1011,17 +1011,17 @@
           "steps": [
             "autofixCode"
           ],
-          "when": "Always; when the dry run shows the rules would strengthen a scrim, the button runs Autofix first."
+          "when": "Always; when a dry run shows the rules would strengthen a scrim, it runs Autofix first."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "No scrim the rules can strengthen: the agent is asked to make the text darker, what is behind it lighter, or add a scrim."
+          "when": "When there is no scrim the rules can strengthen, the agent is asked to make the text darker, what is behind it lighter, or add a scrim."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option: change the colours yourself in Edit, where contrast is checked as you go."
+          "when": "Beside the agent, you can change the colours yourself in Edit, where contrast is checked as you go."
         }
       ],
       "explanations": {},
@@ -1072,17 +1072,17 @@
             "autofixCode",
             "autofixCss"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -1167,17 +1167,17 @@
             "growTargets",
             "autofixCss"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -1251,17 +1251,17 @@
             "lintSwaps",
             "autofixCss"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -1412,17 +1412,17 @@
             "autofixCss",
             "restyleByRole"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         },
         {
           "action": "edit",
           "if": "rules-cannot-act",
-          "when": "A second option when the rules cannot act: the fix is one small visual change, quicker by hand in Edit."
+          "when": "Beside the agent, when the fix is one small visual change, you can make it by hand in Edit."
         }
       ],
       "says": [
@@ -1508,12 +1508,12 @@
           "steps": [
             "autofixCode"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -1589,12 +1589,12 @@
           "steps": [
             "autofixCode"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -1693,12 +1693,12 @@
             "autofixCss",
             "autofixMarkup"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         }
       ],
       "says": [
@@ -1766,12 +1766,12 @@
           "steps": [
             "fixAxeAttrs"
           ],
-          "when": "The dry run shows the rules would change something under one of these policies."
+          "when": "When a dry run shows its rules would change something."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         }
       ],
       "explanations": {
@@ -1849,7 +1849,7 @@
         },
         {
           "action": "agent",
-          "when": "A second option: the agent names it from what the control does in the code."
+          "when": "Beside Name it, the agent can name it from what the control does in the code."
         }
       ],
       "explanations": {
@@ -1921,12 +1921,12 @@
           "steps": [
             "autofixCode"
           ],
-          "when": "The group is written the usual way (a list of options mapped to buttons, with a picked state)."
+          "when": "When the group is written the usual way: a list of options mapped to buttons, with a picked state."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The dry run shows the rules have nothing to change for it (or Autofix is blocked): the agent is asked, with these findings."
+          "when": "When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings."
         }
       ],
       "explanations": {
@@ -2476,7 +2476,7 @@
         },
         {
           "action": "agent",
-          "when": "A second option: the agent merges the copies into the library component, following the consolidation policy."
+          "when": "Beside Consolidate, the agent can merge the copies into the library component, following the consolidation policy."
         }
       ],
       "explanations": {
@@ -2536,12 +2536,12 @@
           "steps": [
             "addWayBack"
           ],
-          "when": "A sheet, modal or drawer, or a page reached by pressing that is not a flow start."
+          "when": "When it is a sheet, modal or drawer, or a page reached by pressing that is not a flow start."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The rule cannot add it safely; the AI fix is given the whole flow in order."
+          "when": "When the rule cannot add it safely, the AI fix does it instead, given the whole flow in order."
         }
       ],
       "explanations": {},
@@ -2588,12 +2588,12 @@
           "steps": [
             "addConfirm"
           ],
-          "when": "The action's button can be found in the screen's code."
+          "when": "When the action's button can be found in the screen's code."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The rule cannot add it safely."
+          "when": "When the rule cannot add it safely, the AI fix does it instead."
         }
       ],
       "explanations": {},
@@ -2639,12 +2639,12 @@
           "steps": [
             "renameLabel"
           ],
-          "when": "The labels are known (each as written, and the screens that have it)."
+          "when": "When the labels are known: each as written, and the screens that have it."
         },
         {
           "action": "agent",
           "if": "rules-cannot-act",
-          "when": "The rule cannot rename them safely."
+          "when": "When the rule cannot rename them safely, the AI fix does it instead."
         }
       ],
       "explanations": {},
@@ -2820,7 +2820,7 @@
       "actions": [
         {
           "action": "by-hand",
-          "when": "Always."
+          "when": "Always: no tool on the canvas changes the flows."
         }
       ],
       "explanations": {},
