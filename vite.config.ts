@@ -9,9 +9,12 @@ import { canvasSwap, externalRepos, repoJsx } from "./server/repo-code.ts"
 import { canvasWorkspace } from "./server/workspace.ts"
 import { canvasPresence } from "./server/presence.ts"
 import { canvasShare } from "./server/share.ts"
+import { repoPlugins } from "./server/repo-plugins.ts"
 
 /** Repos shown on project canvases (src/projects/<id>/config.json), when they are checked out next to this one. */
 const projects = loadProjects()
+/** Compilers a repo brings for its own files (a Vue app's @vitejs/plugin-vue), from its own node_modules. */
+const fromRepos = await repoPlugins(projects, console.log)
 
 export default defineConfig({
   // the canvas has routes (/p/<project>/<canvas>/<page>): assets come from the root, whatever the path
@@ -26,6 +29,7 @@ export default defineConfig({
     canvasApi(projects),
     canvasPresence(),
     react(),
+    ...fromRepos,
     tailwindcss(),
     {
       // A project's JSON (scan.json is megabytes) as one JSON.parse("…"), without a source map: Vite made it named
@@ -54,7 +58,8 @@ export default defineConfig({
   },
   optimizeDeps: {
     // what the canvas itself runs on, bundled up front: finding one of these later reloads every open canvas and frame
-    include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "motion/react", "lucide-react"],
+    // (axe-core: every frame's accessibility check, found late it reloaded every frame mid-check during onboarding)
+    include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "motion/react", "lucide-react", "axe-core"],
   },
   server: {
     // One broken draft (a fix with a bad import) must not cover the whole canvas: Vite's error overlay is sent to

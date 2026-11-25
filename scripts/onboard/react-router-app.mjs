@@ -21,6 +21,11 @@ import path from "node:path"
 import { parseAst } from "vite"
 
 const ROUTERS = ["BrowserRouter", "HashRouter", "createBrowserRouter", "createHashRouter"]
+/** Where "@/" points, from the repo root: a monorepo app's alias root already starts with its folder (detectApp). */
+const aliasDir = (config) => {
+  const a = config.aliasRoot ?? ""
+  return config.appDir && !(a + "/").startsWith(config.appDir + "/") ? path.posix.join(config.appDir, a) : a
+}
 const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "")
 
 function walk(dir, out = []) {
@@ -60,32 +65,67 @@ function firstArg(args) {
 }
 
 /**
+ * Where a file mounts the app, and what it mounts: `createRoot(el).render(<App />)`, `ReactDOM.render(…)`, or
+ * `const root = createRoot(el)` then `root.render(<App />)` (the root's declaration goes too: its element is the page's).
+ */
+function mountOf(text, body) {
+  const rootDecl = body.find((n) => n.type === "VariableDeclaration" && n.declarations.length === 1 && /\b(createRoot|hydrateRoot)\s*\(/.test(text.slice(n.start, n.end)))
+  const rootVar = rootDecl?.declarations[0]?.id?.name
+  const mount = body.find(
+    (n) =>
+      n.type === "ExpressionStatement" &&
+      (/\b(createRoot|hydrateRoot)\s*\(|ReactDOM\.render\s*\(/.test(text.slice(n.start, n.end)) || (rootVar && new RegExp(`^\\s*${rootVar}\\.render\\s*\\(`).test(text.slice(n.start, n.end)))),
+  )
+  let rendered = null
+  if (mount) {
+    const m = text.slice(mount.start, mount.end)
+    const at = m.search(/\.render\s*\(|hydrateRoot\s*\(/)
+    const args = at >= 0 ? balanced(m, m.indexOf("(", at)) : null
+    if (args) rendered = /hydrateRoot/.test(m.slice(at, at + 12)) ? args.split(",").slice(1).join(",").trim() : firstArg(args).trim().replace(/,\s*$/, "")
+  }
+  return { rootDecl, mount, rendered }
+}
+const langOf = (f) => (/\.tsx$/.test(f) ? "tsx" : /\.ts$/.test(f) ? "ts" : "jsx")
+
+/** The module index.html loads (Vite), else the usual entry files (Create React App and others). */
+export function appEntry(base) {
+  const script = read(path.join(base, "index.html")).match(/<script[^>]*type=["']module["'][^>]*src=["']\/?([^"'?#]+\.(?:t|j)sx?)["']/)?.[1]
+  return [script, "src/main.tsx", "src/main.jsx", "src/index.tsx", "src/index.jsx", "src/main.ts", "src/main.js", "src/index.js", "src/index.ts"]
+    .filter(Boolean)
+    .map((f) => path.join(base, f))
+    .find((f) => fs.existsSync(f) && /\b(createRoot|hydrateRoot|ReactDOM\.render)\b/.test(read(f)))
+}
+
+/**
  * @returns {null | { entry: string, source: string, routes: Array<{ path: string, page: string, layouts: string[] }>, redirects: string[], dynamic: string[] }}
  */
 export function routerApp(repo, config) {
   const base = path.join(repo, config.appDir ?? "")
   const files = [...new Set([...(config.sourceDirs ?? []).flatMap((d) => walk(path.join(base, d))), ...walk(path.join(base, "src"))])]
-  const entryAbs = files
-    .filter((f) => new RegExp(`\\b(${ROUTERS.join("|")})\\b`).test(read(f)))
-    .sort((a, b) => a.split(path.sep).length - b.split(path.sep).length || a.localeCompare(b))[0]
+  // the file with the router; without one, the app's entry (index.html's module script, or main/index.tsx): the
+  // app is then one screen, its entry copied the same way, so it shows on the canvas without AI
+  const entryAbs =
+    files.filter((f) => new RegExp(`\\b(${ROUTERS.join("|")})\\b`).test(read(f))).sort((a, b) => a.split(path.sep).length - b.split(path.sep).length || a.localeCompare(b))[0] ??
+    appEntry(base)
   if (!entryAbs) return null
   const entry = path.relative(repo, entryAbs).split(path.sep).join("/")
   const text = read(entryAbs)
   let body
   try {
-    body = parseAst(text, { lang: entry.endsWith("x") ? "tsx" : "ts" }).body
+    // .js and .jsx may hold JSX (Create React App writes it in .js)
+    body = parseAst(text, { lang: /\.tsx$/.test(entry) ? "tsx" : /\.ts$/.test(entry) ? "ts" : "jsx" }).body
   } catch {
     return null
   }
 
   const toRepo = (spec) => {
-    if (spec.startsWith("@/")) return `@repo/${config.id}/${path.posix.join(config.appDir ?? "", config.aliasRoot ?? "", spec.slice(2))}`
+    if (spec.startsWith("@/")) return `@repo/${config.id}/${path.posix.join(aliasDir(config), spec.slice(2))}`
     if (spec.startsWith(".")) return `@repo/${config.id}/${path.posix.join(path.posix.dirname(entry), spec)}`
     return spec
   }
   /** Where a local import lives in the repo (for a route's page file). */
   const fileOf = (spec) => {
-    const rel = spec.startsWith("@/") ? path.posix.join(config.appDir ?? "", config.aliasRoot ?? "", spec.slice(2)) : spec.startsWith(".") ? path.posix.join(path.posix.dirname(entry), spec) : null
+    const rel = spec.startsWith("@/") ? path.posix.join(aliasDir(config), spec.slice(2)) : spec.startsWith(".") ? path.posix.join(path.posix.dirname(entry), spec) : null
     if (!rel) return null
     return ["", ".tsx", ".jsx", ".ts", ".js", "/index.tsx", "/index.jsx"].map((x) => rel + x).find((f) => fs.existsSync(path.join(repo, f)) && fs.statSync(path.join(repo, f)).isFile()) ?? null
   }
@@ -100,9 +140,12 @@ export function routerApp(repo, config) {
     let code = text.slice(n.start, n.end)
     if (/^react-router(-dom)?$/.test(spec)) {
       routerModule = spec
-      for (const r of ROUTERS) {
-        const re = new RegExp(`\\b${r}\\b\\s*,?\\s*`)
-        if (re.test(code)) (used.add(r), (code = code.replace(re, "")))
+      // `BrowserRouter`, or `BrowserRouter as Router`: the stand-in takes the name the file uses
+      for (const sp of n.specifiers ?? []) {
+        const imported = sp.imported?.name
+        if (!ROUTERS.includes(imported)) continue
+        used.add(`${imported}:${sp.local.name}`)
+        code = code.replace(new RegExp(`\\b${imported}\\b(\\s+as\\s+${sp.local.name}\\b)?\\s*,?\\s*`), "")
       }
       if (/import\s*\{\s*\}\s*from/.test(code)) continue
     }
@@ -118,17 +161,13 @@ export function routerApp(repo, config) {
   }
 
   // the line that mounts the app, and what it mounts
-  const mount = body.find((n) => n.type === "ExpressionStatement" && /\b(createRoot|hydrateRoot)\s*\(|ReactDOM\.render\s*\(/.test(text.slice(n.start, n.end)))
-  let rendered = null
-  if (mount) {
-    const m = text.slice(mount.start, mount.end)
-    const at = m.search(/\.render\s*\(|hydrateRoot\s*\(/)
-    const args = at >= 0 ? balanced(m, m.indexOf("(", at)) : null
-    if (args) rendered = /hydrateRoot/.test(m.slice(at, at + 12)) ? args.split(",").slice(1).join(",").trim() : firstArg(args).trim().replace(/,\s*$/, "")
-  }
+  let { rootDecl, mount, rendered } = mountOf(text, body)
+  // the entry's own default export (App.tsx holding the router): kept as a plain declaration, since the module's
+  // default is CanvasApp; `export default App` on its own line is dropped
+  const ownDefault = mount ? null : body.find((n) => n.type === "ExportDefaultDeclaration")
   const rest = body
-    .filter((n) => n.type !== "ImportDeclaration" && n !== mount)
-    .map((n) => text.slice(n.start, n.end))
+    .filter((n) => n.type !== "ImportDeclaration" && n !== mount && !(mount && n === rootDecl) && !(n === ownDefault && n.declaration?.type === "Identifier"))
+    .map((n) => (n === ownDefault ? text.slice(n.start, n.end).replace(/^export\s+default\s+/, "") : text.slice(n.start, n.end)))
     .join("\n\n")
     // lazy pages: import("./pages/x") points at the repo too
     .replace(/\bimport\(\s*(["'])([^"']+)\1\s*\)/g, (_m, _q, spec) => `import(${JSON.stringify(toRepo(spec))})`)
@@ -139,14 +178,70 @@ export function routerApp(repo, config) {
     rendered = `<${exported} />`
   }
 
+  // The router lives in App.tsx and the entry wraps <App /> in providers of its own (main.tsx:
+  // <ThemeProvider><App /></ThemeProvider>): those wrap the copied app and its providers too, or a component that asks
+  // for the theme has none. The entry's imports come along, pointing at the repo.
+  let wrap = null
+  const entryImports = []
+  const mountFile = mount ? null : appEntry(base)
+  if (mountFile && mountFile !== entryAbs) {
+    const mtext = read(mountFile)
+    let mbody = null
+    try {
+      mbody = parseAst(mtext, { lang: langOf(mountFile) }).body
+    } catch {
+      /* not parsed: no wrappers */
+    }
+    const mrel = path.relative(repo, mountFile).split(path.sep).join("/")
+    const fromMount = (spec) => (spec.startsWith(".") ? path.posix.join(path.posix.dirname(mrel), spec) : null)
+    const isRouterFile = (spec) => {
+      const rel = fromMount(spec)
+      return !!rel && ["", ".tsx", ".jsx", ".ts", ".js"].some((x) => rel + x === entry)
+    }
+    const appImport = mbody?.find((n) => n.type === "ImportDeclaration" && isRouterFile(n.source.value))
+    const appName = appImport?.specifiers?.[0]?.local?.name
+    const args = mbody && mountOf(mtext, mbody).rendered
+    const tag = appName && new RegExp(`<${appName}\\b[^>]*/>`)
+    if (args && tag && tag.test(args) && args.replace(tag, "").replace(/<\/?(React\.)?StrictMode>/g, "").trim()) {
+      wrap = args.replace(tag, "{children}")
+      const have = new Set(imports.join("\n").match(/\b[A-Za-z_$][\w$]*\b/g) ?? [])
+      for (const n of mbody.filter((x) => x.type === "ImportDeclaration" && x !== appImport)) {
+        const spec = n.source.value
+        if (/\.(css|scss|sass|less|styl)(\?.*)?$/.test(spec) || /^react-dom(\/client)?$/.test(spec) || !n.specifiers?.length) continue
+        if (n.specifiers.some((sp) => have.has(sp.local.name))) continue
+        const target = spec.startsWith(".") ? `@repo/${config.id}/${fromMount(spec)}` : spec
+        entryImports.push(mtext.slice(n.start, n.end).replace(/((?:from|import)\s*)(["'])[^"']+\2\s*;?\s*$/, (_m, lead) => `${lead}${JSON.stringify(target)}`))
+      }
+    }
+  }
+
   // the providers alone: the function that holds <Routes> (or <RouterProvider>), with the routes swapped for children
-  const holder = body.find((n) => /^(FunctionDeclaration|ExportDefaultDeclaration|ExportNamedDeclaration)$/.test(n.type) && /<Routes\b[\s\S]*<\/Routes>/.test(text.slice(n.start, n.end)))
+  const fns = body.filter((n) => /^(FunctionDeclaration|ExportDefaultDeclaration|ExportNamedDeclaration)$/.test(n.type))
+  const nameOf = (n) => (n.type === "FunctionDeclaration" ? n.id?.name : n.declaration?.id?.name)
+  let holder = fns.find((n) => /<Routes\b[\s\S]*<\/Routes>/.test(text.slice(n.start, n.end)))
+  let inner = /<Routes\b[\s\S]*<\/Routes>/
+  // The providers are around the router: a function that holds <Routes> without it (AppRoutes, using hooks the routes
+  // need; a Shell with the site's header) is rendered inside one that has it
+  // (<HashRouter><AppProvider><Shell /></AppProvider></HashRouter>): up to that one, the inner one swapped for children.
+  const routerTags = [...used].filter((u) => !/^create/.test(u)).map((u) => u.split(":")[1])
+  const hasRouter = (n) => routerTags.some((r) => new RegExp(`<${r}\\b`).test(text.slice(n.start, n.end)))
+  for (let i = 0; holder && routerTags.length && !hasRouter(holder) && nameOf(holder) && i < 3; i++) {
+    const tag = new RegExp(`<${nameOf(holder)}\\b[^>]*/>`)
+    const outer = fns.find((n) => n !== holder && tag.test(text.slice(n.start, n.end)))
+    if (!outer) break
+    ;(holder = outer), (inner = tag)
+  }
+  // the router is in no function here (the mount wraps it): the memory router alone
+  if (holder && routerTags.length && !hasRouter(holder)) holder = null
   let providers = "export function CanvasProviders({ children }) {\n  return <__MemoryRouter initialEntries={[__start()]}>{children}</__MemoryRouter>\n}"
   if (holder) {
     const code = text
       .slice(holder.start, holder.end)
       .replace(/^export\s+(default\s+)?/, "")
-      .replace(/<Routes\b[\s\S]*<\/Routes>/, "{children}")
+      .replace(inner, "<>{children}</>")
+      // a layout (MobileLayout, AppLayout: the app's frame, its navigation) is not a provider: a component shown on its
+      // own would sit inside the whole app's chrome
+      .replace(/<\/?[A-Z]\w*Layout\b[^>]*>/g, "")
       .replace(/^function\s+\w+\s*\([^)]*\)(\s*:\s*[^{]+)?/, "function CanvasProviders({ children })")
     if (/^function CanvasProviders/.test(code)) providers = `export ${code}`
   }
@@ -155,10 +250,12 @@ export function routerApp(repo, config) {
     `import { MemoryRouter as __MemoryRouter, createMemoryRouter as __createMemoryRouter } from ${JSON.stringify(routerModule)}`,
     `/** The route this screen starts at (src/preview/router-screen.tsx sets it before this module loads). */`,
     `const __start = () => globalThis.__canvasStart ?? "/"`,
-    ...(used.has("BrowserRouter") ? [`function BrowserRouter({ children }) {\n  return <__MemoryRouter initialEntries={[__start()]}>{children}</__MemoryRouter>\n}`] : []),
-    ...(used.has("HashRouter") ? [`function HashRouter({ children }) {\n  return <__MemoryRouter initialEntries={[__start()]}>{children}</__MemoryRouter>\n}`] : []),
-    ...(used.has("createBrowserRouter") ? [`const createBrowserRouter = (routes, opts) => __createMemoryRouter(routes, { ...opts, initialEntries: [__start()] })`] : []),
-    ...(used.has("createHashRouter") ? [`const createHashRouter = (routes, opts) => __createMemoryRouter(routes, { ...opts, initialEntries: [__start()] })`] : []),
+    ...[...used].map((u) => {
+      const [kind, name] = u.split(":")
+      return /^create/.test(kind)
+        ? `const ${name} = (routes, opts) => __createMemoryRouter(routes, { ...opts, initialEntries: [__start()] })`
+        : `function ${name}({ children }) {\n  return <__MemoryRouter initialEntries={[__start()]}>{children}</__MemoryRouter>\n}`
+    }),
   ]
   const source = [
     `// @ts-nocheck`,
@@ -168,15 +265,17 @@ export function routerApp(repo, config) {
     ` * point at the repo. Generated: onboard again instead of editing it.`,
     ` */`,
     ...imports,
+    ...entryImports,
     ...helpers,
     "",
     rest,
     "",
+    ...(wrap ? [`/** What the entry (${path.relative(repo, mountFile).split(path.sep).join("/")}) wraps around the app. */`, `function __EntryWrap({ children }) {\n  return (\n    ${wrap}\n  )\n}`, ""] : []),
     `/** Everything the app wraps around its routes (router, store, Suspense), for a component shown on its own. */`,
-    providers,
+    wrap ? `${providers.replace(/^export function CanvasProviders/, "function __RouterProviders")}\nexport function CanvasProviders({ children }) {\n  return <__EntryWrap><__RouterProviders>{children}</__RouterProviders></__EntryWrap>\n}` : providers,
     "",
     `/** The app, as its entry mounts it. */`,
-    `export default function CanvasApp() {\n  return (\n    ${rendered}\n  )\n}`,
+    `export default function CanvasApp() {\n  return (\n    ${wrap ? `<__EntryWrap>${rendered}</__EntryWrap>` : rendered}\n  )\n}`,
     "",
   ].join("\n")
 

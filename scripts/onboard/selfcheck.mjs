@@ -108,7 +108,9 @@ export async function selfCheck(server, project, targets, { concurrency = 8, log
                 : !r.shown
                   ? "renders nothing visible"
                   : null
-      if (why && retry && /Failed to fetch dynamically imported module|error loading dynamically imported module|Execution context was destroyed/i.test(why)) {
+      // a load hiccup, not the component: a module the dev server was still preparing, a frame the server reloaded, or a
+      // frame that never started at all (no error, no paint, no checks: the server was busy) is tried once more
+      if (why && retry && /Failed to fetch dynamically imported module|error loading dynamically imported module|Execution context was destroyed|^showed nothing$/i.test(why)) {
         await new Promise((res) => setTimeout(res, 2000))
         return one(page, t, false, began)
       }

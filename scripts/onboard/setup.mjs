@@ -134,29 +134,60 @@ export function sh(cmd, args, cwd, log, timeout = 600_000) {
 }
 
 /** Install what the repo needs to run its code and its checks: its node packages, or a Python environment. */
+const NODE_BUILTINS = new Set(["assert", "buffer", "child_process", "crypto", "events", "fs", "http", "https", "module", "net", "os", "path", "process", "querystring", "stream", "string_decoder", "timers", "tty", "url", "util", "vm", "worker_threads", "zlib"])
+/** Packages the source imports that are installed nowhere the app could find them (its folder, the repo root). */
+export function missingPackages(repo, config) {
+  const app = path.join(repo, config.appDir ?? "")
+  const local = new Set(["@/", "~/", "#", "virtual:", "figma:", "/", ".", ...Object.keys(config.aliases ?? {})])
+  const names = new Set()
+  for (const d of config.sourceDirs ?? [])
+    for (const f of walk(path.join(repo, d), (x) => /\.(t|j)sx?$/.test(x) && !/\.(test|spec|stories)\./.test(x) && !/\/(tests?|__tests__)\//.test(x)))
+      for (const m of read(f).matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\s+from\s+)?["']([^"']+)["']/gm)) {
+        const spec = m[1]
+        if ([...local].some((p) => spec.startsWith(p)) || spec.startsWith("node:") || /\.(css|scss|sass|less|svg|png|jpe?g|webp|gif|json|glsl)(\?.*)?$/.test(spec)) continue
+        const name = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]
+        if (!NODE_BUILTINS.has(name) && /^(@[\w.-]+\/)?[\w.-]+$/.test(name)) names.add(name)
+      }
+  return [...names].filter((n) => ![app, repo].some((d) => fs.existsSync(path.join(d, "node_modules", n, "package.json")))).sort()
+}
+
 export async function install(repo, info, log) {
   const done = []
+  // an app in a folder of a repo that is not a workspace (site/): its packages are installed there
+  const at = !fs.existsSync(path.join(repo, "package.json")) && info.config?.appDir ? path.join(repo, info.config.appDir) : repo
   // installed by onboarding, to the end: a node_modules left by a failed install is not an install
-  const marker = path.join(repo, "node_modules", ".canvas-installed")
-  if (fs.existsSync(path.join(repo, "package.json")) && (!fs.existsSync(path.join(repo, "node_modules")) || (fs.existsSync(path.join(repo, "node_modules", ".canvas-install-started")) && !fs.existsSync(marker)))) {
-    fs.mkdirSync(path.join(repo, "node_modules"), { recursive: true })
-    fs.writeFileSync(path.join(repo, "node_modules", ".canvas-install-started"), new Date().toISOString())
+  const marker = path.join(at, "node_modules", ".canvas-installed")
+  if (fs.existsSync(path.join(at, "package.json")) && (!fs.existsSync(path.join(at, "node_modules")) || (fs.existsSync(path.join(at, "node_modules", ".canvas-install-started")) && !fs.existsSync(marker)))) {
+    fs.mkdirSync(path.join(at, "node_modules"), { recursive: true })
+    fs.writeFileSync(path.join(at, "node_modules", ".canvas-install-started"), new Date().toISOString())
     // the package manager the repo declares (packageManager: "pnpm@10.19.0"), run through npx so it need not be installed
-    const declared = String(JSON.parse(read(path.join(repo, "package.json")) || "{}").packageManager ?? "").split("+")[0]
-    const which = declared.split("@")[0] || (fs.existsSync(path.join(repo, "pnpm-lock.yaml")) ? "pnpm" : fs.existsSync(path.join(repo, "yarn.lock")) ? "yarn" : "npm")
+    const declared = String(JSON.parse(read(path.join(at, "package.json")) || "{}").packageManager ?? "").split("+")[0]
+    const which = declared.split("@")[0] || (fs.existsSync(path.join(at, "pnpm-lock.yaml")) ? "pnpm" : fs.existsSync(path.join(at, "yarn.lock")) ? "yarn" : "npm")
     const spec = declared || `${which}@latest`
     const pm =
       // pnpm 10+ skips dependencies' build scripts unless approved, and newer versions fail the install over it:
       // the canvas needs no build scripts to show components, so skipping them is not a failure
       which === "pnpm" ? ["npx", ["--yes", spec, "install", "--frozen-lockfile=false", "--config.strict-dep-builds=false"]] : which === "yarn" ? ["npx", ["--yes", spec, "install"]] : ["npm", ["install", "--no-audit", "--no-fund"]]
-    await sh(pm[0], pm[1], repo, log, 900_000).catch(async (e) => {
+    await sh(pm[0], pm[1], at, log, 900_000).catch(async (e) => {
       // npm cannot install a pnpm or yarn workspace ("workspace:" links): only fall back for a plain repo
-      if (pm[0] === "npm" || /workspace:/.test(read(path.join(repo, "package.json"))) || fs.existsSync(path.join(repo, "pnpm-workspace.yaml"))) throw e
+      if (pm[0] === "npm" || /workspace:/.test(read(path.join(at, "package.json"))) || fs.existsSync(path.join(at, "pnpm-workspace.yaml"))) throw e
       log?.(`${spec} failed, trying npm`)
-      await sh("npm", ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"], repo, log, 900_000)
+      await sh("npm", ["install", "--no-audit", "--no-fund", "--legacy-peer-deps"], at, log, 900_000)
     })
     fs.writeFileSync(marker, new Date().toISOString())
     done.push("node packages")
+  }
+  // packages the code imports that package.json does not list (the app works on its author's machine because they
+  // were installed by hand): installed for the canvas without changing package.json
+  const missing = missingPackages(repo, info.config ?? {})
+  if (missing.length) {
+    const npmManaged = !fs.existsSync(path.join(repo, "pnpm-lock.yaml")) && !fs.existsSync(path.join(repo, "yarn.lock")) && !fs.existsSync(path.join(repo, "bun.lockb"))
+    if (npmManaged) {
+      await sh("npm", ["install", "--no-save", "--no-audit", "--no-fund", "--legacy-peer-deps", ...missing], path.join(repo, info.config?.appDir ?? ""), log, 600_000).then(
+        () => done.push(`${missing.join(", ")} (imported by the code, missing from package.json)`),
+        (e) => log?.(`could not install ${missing.join(", ")}, which the code imports but package.json does not list: ${String(e.message).split("\n")[0]}`),
+      )
+    } else log?.(`the code imports ${missing.join(", ")}, which package.json does not list: the components that use them will not render`)
   }
   if (info.py && !fs.existsSync(path.join(repo, ".venv"))) {
     const want = read(path.join(repo, ".python-version")).trim().split(".").slice(0, 2).join(".")
@@ -235,8 +266,13 @@ export function exactRecordingName(method, rest, search) {
 
 /** preview.css: the repo's styles for its frames (Tailwind built from its theme, or its global CSS), and its fonts. */
 export function previewCss(config, info) {
-  const fonts = config.fonts?.length ? `@import url("https://fonts.googleapis.com/css2?${config.fonts.map((f) => `family=${f.family.replace(/ /g, "+")}:wght@400..700`).join("&")}&display=swap");\n` : ""
+  const fonts =
+    (config.fonts?.length ? `@import url("https://fonts.googleapis.com/css2?${config.fonts.map((f) => `family=${f.family.replace(/ /g, "+")}:wght@400..700`).join("&")}&display=swap");\n` : "") +
+    (config.fontLinks ?? []).map((u) => `@import url(${JSON.stringify(u)});\n`).join("")
   const vars = config.fonts?.filter((f) => f.variable).length ? `\n:root {\n${config.fonts.filter((f) => f.variable).map((f) => `  ${f.variable}: "${f.family}";`).join("\n")}\n}\n` : ""
+  // a page project's frames load the page's own stylesheets, at the URLs the page uses (src/preview/repo-page.tsx):
+  // compiled here instead, its URLs ("/fonts.css", meant for its web server) would be read as files on disk
+  if (config.kind === "page") return `/* Generated by onboarding: a page project's frames load the page's own stylesheets (src/preview/repo-page.tsx), so nothing here. */\n`
   if (info.styling === "tailwind")
     return `/* Generated by onboarding: Tailwind with the repo's own theme (theme.css, written by the scan), and its fonts. */\n${fonts}@import "tailwindcss" source(none);\n${info.twAnimate ? '@import "tw-animate-css";\n' : ""}${config.tailwindConfig ? `@config "${path.relative(path.join(info.root, "src/projects", config.id), path.join(info.repo, config.tailwindConfig)).split(path.sep).join("/")}";\n` : ""}@source "./";\n@import "./theme.css";\n${vars}`
   return `/* Generated by onboarding: the repo's own global CSS, nothing from motioncn. */\n${fonts}${config.css ? `@import "@repo/${config.id}/${config.css}";\n` : ""}${vars}`
@@ -248,6 +284,19 @@ export function previewCss(config, info) {
  * components: they render as a failure that names the file and the error, and every other component still renders.
  */
 export function reactParts(config, library, repo) {
+  // no library (an app whose components each live in one place): nothing to load, and no unused names
+  if (!library.length)
+    return `/** The ${config.name} library's components (generated by onboarding): none, each component lives in one place. */
+import * as React from "react"
+import { partsLoader } from "@/preview/parts-loader"
+
+const { failed: partsFailed } = partsLoader()
+export { partsFailed }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const parts: Record<string, React.ComponentType<any>> = {}
+export const Parts = React.createContext(parts)
+export const useParts = () => React.useContext(Parts)
+`
   const loads = library.map((f) => `load(${JSON.stringify(f)}, () => import("@repo/${config.id}/${f.replace(/\.(t|j)sx$/, "")}"))`)
   const picks = library.map((f, i) => exportsOf(read(path.join(repo, f))).map((n) => `${n}: pick(L[${i}], ${JSON.stringify(f)}, "${n}")`).join(", ")).filter(Boolean)
   return `/** The ${config.name} library's components (generated by onboarding). A draft fix can replace any of them in a frame. */
@@ -271,6 +320,11 @@ export const useParts = () => React.useContext(Parts)
 /** previews.tsx for a React project: the parts, the AI-written specimens, and a plain render for the rest. */
 export function reactPreviews(config) {
   const dirs = config.sourceDirs.map((d) => `"@repo/${config.id}/${d}/**/*.tsx"`)
+  // the app's pages: a Next.js app's (routes.tsx, read from its app/ folder), the app itself starting at each page; or a
+  // React Router app's own entry (router-app.tsx) started at each route. A router app's come after the samples, so
+  // they win: a sample with the same id (an AI-written "screen-app") would mount a second copy of the app inside the
+  // first one's providers, and the two would fight over the screen.
+  const screens = `  ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => ${config.routerApp ? `<RouterScreen load={loadApp} route={s.route!} />` : `<NextApp routes={routes} start={s.route} />`}])),\n`
   return `/**
  * Previews for the ${config.name} canvas (generated by onboarding). Sample content for each component is in
  * specimens.tsx; a component without one renders with no props.
@@ -317,11 +371,9 @@ function SampleFailed({ name }: { name: string }): React.ReactNode {
 /** Each specimen renders as a component of its own, so it can use hooks (the parts context). */
 export const previews: Record<string, () => React.ReactNode> = {
   themes: () => <ThemeSwatches themes={[{ id: "app", name: ${JSON.stringify(config.name)}, scope: ":root", appearances: [{ id: "default", name: "Variables", selector: ":root", tokens: scan?.tokens ?? [] }] }]} theme={scan?.theme} source={${JSON.stringify(config.css ?? "")}} />,
-  ...Object.fromEntries(setup.entries.map((e) => [e.id, () => (specimensFailed && (e as { specimen?: boolean }).specimen ? <SampleFailed name={e.title} /> : ${config.routerApp ? `<InApp load={loadApp}><Bare name={e.title} /></InApp>` : `<Bare name={e.title} />`})])),
-  // a Next.js app's pages (routes.tsx, read from its app/ folder): the app itself, starting at each page
-  ...Object.fromEntries((setup.screens as Array<{ id: string; route?: string }>).filter((s) => s.route).map((s) => [s.id, () => ${config.routerApp ? `<RouterScreen load={loadApp} route={s.route!} />` : `<NextApp routes={routes} start={s.route} />`}])),
-  ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => ${config.routerApp ? `<InApp load={loadApp}>{React.createElement(Spec as React.FC)}</InApp>` : `React.createElement(Spec as React.FC)`}])),
-}
+  ...Object.fromEntries((setup.entries as Array<{ id: string; title: string; specimen?: boolean }>).map((e) => [e.id, () => (specimensFailed && (e as { specimen?: boolean }).specimen ? <SampleFailed name={e.title} /> : ${config.routerApp ? `<InApp load={loadApp}><Bare name={e.title} /></InApp>` : `<Bare name={e.title} />`})])),
+${config.routerApp ? "" : screens}  ...Object.fromEntries(Object.entries(specimens).map(([id, Spec]) => [id, () => ${config.routerApp ? `<InApp load={loadApp}>{React.createElement(Spec as React.FC)}</InApp>` : `React.createElement(Spec as React.FC)`}])),
+${config.routerApp ? screens : ""}}
 `
 }
 

@@ -35,6 +35,8 @@ import * as SharedJsxDev from "react/jsx-dev-runtime"
 ;(globalThis as { __canvasShared?: Record<string, unknown> }).__canvasShared = { react: SharedReact, "react-dom": SharedReactDOM, "react-dom/client": SharedReactDOMClient, "react/jsx-runtime": SharedJsx, "react/jsx-dev-runtime": SharedJsxDev }
 
 const params = new URLSearchParams(location.search)
+/** The frame's own address, before a page project's app moves it to its own root (src/preview/repo-page.tsx). */
+const frameUrl = location.href
 // only this project's files: a frame has no use for the other projects' scans and manifests (megabytes)
 // (an unknown one is undefined, as before: the frame says "Unknown project")
 const project = (await loadProject(params.get("p") ?? "")) as Project
@@ -316,7 +318,7 @@ function renderFailed(message: string) {
   // The dev server was still preparing packages (it reloads when it finds a new one): a loading hiccup, not the
   // component. Load the frame again once before calling it broken.
   if (/Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Outdated Optimize Dep/i.test(message) && !params.has("retried")) {
-    const u = new URL(location.href)
+    const u = new URL(frameUrl)
     u.searchParams.set("retried", "1")
     return void setTimeout(() => location.replace(u), 1500)
   }
@@ -809,11 +811,12 @@ async function main() {
     const missing = Object.entries(replaces).flatMap(([key, names]) => names.filter((n) => !declared.has(n)).map((n) => `${n} (${key})`))
     post({ type: "swapped", installed: Object.values(replaces).flat().filter((n) => declared.has(n)), missing })
   }
-  root.render(
-    <StrictMode>
-      <Boundary>{await content(mod)}</Boundary>
-    </StrictMode>,
-  )
+  // The whole app (a React Router app's own entry, copied: router-app.tsx) runs as its entry mounts it, StrictMode or
+  // not: StrictMode's second mount runs effects' cleanups in between, which an app written without it may not survive
+  // (an audio player that closes its audio engine in a cleanup, then plays on the closed one).
+  const wholeApp = !!(project.config as { routerApp?: string }).routerApp && /^screen-/.test(id)
+  const shown = <Boundary>{await content(mod)}</Boundary>
+  root.render(wholeApp ? shown : <StrictMode>{shown}</StrictMode>)
   // checks may run from the first frame the app has drawn
   requestAnimationFrame(() => requestAnimationFrame(() => (startedAt = Date.now())))
   // Height for specimens that size to content; screens use a fixed device height instead.
@@ -894,8 +897,8 @@ main().catch((e) => renderFailed(String((e as Error)?.message ?? e))).then(() =>
 if (import.meta.hot) {
   // a page project's fix is files, not a module: the dev server says when one changed
   // a fix made on the canvas changed the repo's files as the canvas renders them (server/workspace.ts)
-  import.meta.hot.on("canvas:workspace", (d: { project: string }) => d.project === project?.manifest.id && location.reload())
-  import.meta.hot.on("canvas:page-draft", (d: { project: string; entry: string }) => d.project === project?.manifest.id && fixKeys.includes(d.entry) && location.reload())
-  import.meta.hot.accept(["@/projects/drafts"], () => location.reload())
-  import.meta.hot.accept(() => location.reload())
+  import.meta.hot.on("canvas:workspace", (d: { project: string }) => d.project === project?.manifest.id && location.replace(frameUrl))
+  import.meta.hot.on("canvas:page-draft", (d: { project: string; entry: string }) => d.project === project?.manifest.id && fixKeys.includes(d.entry) && location.replace(frameUrl))
+  import.meta.hot.accept(["@/projects/drafts"], () => location.replace(frameUrl))
+  import.meta.hot.accept(() => location.replace(frameUrl))
 }
