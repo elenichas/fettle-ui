@@ -48,6 +48,7 @@ const KINDS: Array<[ProblemView["kind"], string]> = [
   ["around", "Space around"],
   ["gap", "Gaps"],
   ["line", "Alignment"],
+  ["radius", "Corners"],
   ["overlap", "Overlaps"],
 ]
 
@@ -176,13 +177,13 @@ function Finding({ p, onPick, onMark, onFix }: { p: ProblemView; onPick: () => v
         <span className="text-muted-foreground min-w-0 truncate">{p.text}</span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        {p.options.map((o, i) => (
-          <Button key={o.label} variant={i === p.best ? "destructive" : "outline"} size="xs" className="h-6 rounded-md px-2" onClick={() => onFix(o.value)}>
+        {p.options.map((o) => (
+          <Button key={o.label} variant="outline" size="xs" className="h-6 min-w-0 flex-1 rounded-md px-2" onClick={() => onFix(o.value)}>
             {o.label}
           </Button>
         ))}
         {p.custom && !asking && (
-          <Button variant="quiet" size="xs" className="h-6 rounded-md px-2" onClick={() => setAsking(true)}>
+          <Button variant="outline" size="xs" className="h-6 min-w-0 flex-1 rounded-md px-2" onClick={() => setAsking(true)}>
             Other…
           </Button>
         )}
@@ -196,7 +197,7 @@ function Finding({ p, onPick, onMark, onFix }: { p: ProblemView; onPick: () => v
               setAsking(false)
             }}
           >
-            <span className="text-muted-foreground">{p.kind === "gap" ? "Gap" : "Both"}</span>
+            <span className="text-muted-foreground">{p.kind === "gap" ? "Gap" : p.kind === "radius" ? "Radius" : "Both sides"}</span>
             <input autoFocus type="number" min={0} step={1} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setAsking(false)} aria-label={`${p.text}: a number for both`} className="bg-background h-6 w-14 rounded-md border px-1.5 tabular-nums" />
             <span className="text-muted-foreground">px</span>
             <Button type="submit" size="xs" className="h-6 rounded-md px-2">

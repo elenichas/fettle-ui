@@ -61,3 +61,21 @@ describe("fix words", () => {
     expect(unmoved(box(10, 10, 5, 5), { x: 2, y: 3 })).toEqual(box(8, 7, 5, 5))
   })
 })
+
+import { drawnRadius, isFull, nestedRadius, unevenGaps } from "./measure-geometry"
+describe("corners", () => {
+  it("reads a pill's huge radius as half its height, and as full", () => {
+    expect(drawnRadius(9999, 120, 40)).toBe(20)
+    expect(isFull(9999, 120, 40)).toBe(true)
+    expect(isFull(8, 120, 40)).toBe(false)
+  })
+  it("finds the corner a pixel or two off the others", () => {
+    expect(unevenGaps([8, 8, 10, 8])).toEqual([false, false, true, false])
+  })
+  it("says an inner corner rounder than the one around it should be the outer less the space between", () => {
+    expect(nestedRadius({ outer: 16, inner: 20, inset: 4 })).toBe(12)
+    expect(nestedRadius({ outer: 16, inner: 12, inset: 4 })).toBe(null)
+    // far in: the outer corner does not touch it
+    expect(nestedRadius({ outer: 16, inner: 20, inset: 24 })).toBe(null)
+  })
+})

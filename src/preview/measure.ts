@@ -12,7 +12,7 @@
  *
  * The overlay is outside <body> (on <html>), and aria-hidden, so the checks, which read the body, never see it.
  */
-import { axisOf, distances, fromPoints, gapsBetween, height, intersects, movedWords, nearMiss, offLine, overlapping, parseTranslate, pickTarget, placeChips, px, resize, shiftBy, sides, unevenGaps, unmoved, width, type Box } from "./measure-geometry"
+import { axisOf, distances, drawnRadius, isFull, nestedRadius, fromPoints, gapsBetween, height, intersects, movedWords, nearMiss, offLine, overlapping, parseTranslate, pickTarget, placeChips, px, resize, shiftBy, sides, unevenGaps, unmoved, width, type Box } from "./measure-geometry"
 
 export type Tool = "off" | "measure" | "edit"
 
@@ -51,7 +51,7 @@ export type ToolsHost = {
  */
 export type Problem = {
   el: Element
-  kind: "padding" | "around" | "gap" | "line" | "overlap" | "moved"
+  kind: "padding" | "around" | "gap" | "line" | "overlap" | "moved" | "radius"
   text: string
   /** A few characters, for the chip on the canvas ("↕ 20 · 18"): the text is its title. */
   short: string
@@ -210,6 +210,22 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
     const interactive = el.matches(INTERACTIVE)
     const inControl = !interactive && !!el.parentElement?.closest(INTERACTIVE)
     if ((interactive || (leaf && !inControl)) && !floats(el)) items.push(el)
+    // corners nearly the same but not quite (8, 8, 10, 8): one radius for all four
+    const corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map((v) => parseFloat(v) || 0)
+    const shown = corners.filter((r) => r >= 1 && !isFull(r, width(b), height(b)))
+    if (shown.length >= 3) {
+      const odd = unevenGaps(shown)
+      const off = shown.find((_, i) => odd[i])
+      const usual = shown.find((_, i) => !odd[i])
+      const NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"]
+      const offCorners = corners.map((r, i) => [r, NAMES[i]] as const).filter(([r]) => r === off).map(([, n]) => n)
+      const offName = offCorners.length === 1 ? offCorners[0] : "Those"
+      if (off !== undefined && usual !== undefined) {
+        issues++
+        problems?.push({ el, kind: "radius", text: `Corners ${px(usual)} and ${px(off)}`, short: `r ${px(usual)} · ${px(off)}`, options: [{ label: `Others ${Math.round(usual)}`, value: Math.round(usual) }, { label: `${offName} ${Math.round(off)}`, value: Math.round(off) }], best: 0, custom: true, apply: (v) => [[el, { "border-radius": `${v}px` }]] })
+        out.push(pill(b.left + 22, b.top + 2, `r ${px(usual)} · ${px(off)}`, C.bad, "t"))
+      }
+    }
     if (leaf) {
       draw(abs(b, `outline:1px solid ${C.faint};outline-offset:-1px`))
       // sizes for the things whose size matters: not a line of text (its size is its words), not the parts of a control
@@ -286,7 +302,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
             collapses: !/flex|grid/.test(cs.display),
             prevMargin: prev ? num(prev, "margin-bottom") : 0,
           }).flatMap((s): Array<[Element, Record<string, string>]> => (s.on === "self" ? [[next, s.styles]] : prev ? [[prev, s.styles]] : []))
-        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: `${m}, like the others`, value: m }], best: 0, custom: true, apply })
+        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: `Others ${m}`, value: m }], best: 0, custom: true, apply })
       }
     })
     // the space around what it holds, nearly even on two sides but not quite (padding aside: a child moved, sized off)
@@ -328,6 +344,38 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
       }
       out.push(abs(boxes[i], `outline:1.5px solid ${C.bad};outline-offset:-1px`))
     })
+    // corners: siblings rounded alike but one a pixel or two off (cards of 8, 8, 10), and a corner inside this one
+    // rounder than this one's (a curve that pulls away from the curve around it)
+    const outerR = drawnRadius(parseFloat(cs.borderTopLeftRadius) || 0, width(b), height(b))
+    const kidR = kids.map((k, i) => {
+      const r = parseFloat(getComputedStyle(k).borderTopLeftRadius) || 0
+      return r >= 1 && !isFull(r, width(boxes[i]), height(boxes[i])) ? r : null
+    })
+    const rounded = kidR.map((r, i) => [r, i] as const).filter((x): x is readonly [number, number] => x[0] !== null)
+    if (rounded.length >= 3) {
+      const odd = unevenGaps(rounded.map(([r]) => r))
+      const usual = rounded.find((_, j) => !odd[j])?.[0]
+      rounded.forEach(([r, i], j) => {
+        if (!odd[j] || usual === undefined) return
+        issues++
+        const kid = kids[i]
+        problems?.push({ el: kid, kind: "radius", text: `Radius ${px(r)}, the others ${px(usual)}`, short: `r ${px(r)} · ${px(usual)}`, options: [{ label: `Others ${Math.round(usual)}`, value: Math.round(usual) }, { label: `This one ${Math.round(r)}`, value: Math.round(r) }], best: 0, custom: true, apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
+        out.push(abs(boxes[i], `outline:1.5px solid ${C.bad};outline-offset:-1px`))
+      })
+    }
+    if (outerR >= 1 && !isFull(parseFloat(cs.borderTopLeftRadius) || 0, width(b), height(b)))
+      kids.forEach((kid, i) => {
+        const r = kidR[i]
+        if (r === null) return
+        const kb = boxes[i]
+        // how far in it sits from the nearest corner it shares with this one
+        const inset = Math.min(Math.max(kb.left - inner.left, kb.top - inner.top), Math.max(inner.right - kb.right, kb.top - inner.top), Math.max(kb.left - inner.left, inner.bottom - kb.bottom), Math.max(inner.right - kb.right, inner.bottom - kb.bottom))
+        const fit = nestedRadius({ outer: outerR, inner: r, inset })
+        if (fit === null) return
+        issues++
+        problems?.push({ el: kid, kind: "radius", text: `Corner ${px(r)} inside a corner of ${px(outerR)}, ${px(inset)} px in`, short: `r ${px(r)} in ${px(outerR)}`, options: [{ label: `Follow outer ${fit}`, value: fit }, { label: `Same as outer ${Math.round(outerR)}`, value: Math.round(outerR) }], best: 0, custom: true, apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
+        out.push(abs(kb, `outline:1.5px dashed ${C.bad};outline-offset:-1px`))
+      })
     const radius = parseFloat(cs.borderTopLeftRadius) || 0
     // a pill's radius is computed as a huge number: it is "full"
     if (radius >= 1 && drawn) draw(pill(b.left + 22, b.top + 2, `r ${radius >= Math.min(width(b), height(b)) / 2 && radius > 99 ? "full" : px(radius)}`, C.pill, "t"))
@@ -504,11 +552,11 @@ export function createTools(host: ToolsHost) {
     askBox.innerHTML =
       `<div style="display:flex;align-items:start;gap:8px"><span style="flex:1;font-weight:600;color:${C.bad}">${esc(problem.text)}</span>` +
       `<button type="button" data-ask-close aria-label="Close" style="height:18px;width:18px;border:0;border-radius:4px;background:transparent;color:#777;font:14px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer;padding:0">×</button></div>` +
-      `<div style="display:flex;flex-wrap:wrap;gap:4px">${problem.options.map((o, j) => `<button type="button" data-ask-option="${j}" style="${btn};background:${j === problem.best ? C.bad : "#fff"};color:${j === problem.best ? "#fff" : C.bad};box-shadow:inset 0 0 0 1px ${C.bad}">${esc(o.label)}</button>`).join("")}</div>` +
+      `<div style="display:flex;flex-wrap:wrap;gap:4px">${problem.options.map((o, j) => `<button type="button" data-ask-option="${j}" style="${btn};background:#fff;color:#111;box-shadow:inset 0 0 0 1px #d4d4d8">${esc(o.label)}</button>`).join("")}</div>` +
       (problem.custom
-        ? `<div style="display:flex;align-items:center;gap:4px"><span style="color:#555">${problem.kind === "gap" ? "Or a gap of" : "Or both"}</span>` +
+        ? `<div style="display:flex;align-items:center;gap:4px"><span style="color:#555">${problem.kind === "gap" ? "Or a gap of" : problem.kind === "radius" ? "Or a radius of" : "Or both sides"}</span>` +
           `<input name="v" type="number" min="0" step="1" value="${first ?? ""}" aria-label="${esc(problem.text)}: a number for both" style="width:52px;height:22px;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;padding:0 4px;font:inherit;color:inherit;background:#fff">` +
-          `<span style="color:#555">px</span><button type="submit" style="${btn};background:#111;color:#fff">Apply</button></div>`
+          `<span style="color:#555">px</span><button type="submit" style="${btn};background:#fff;color:#111;box-shadow:inset 0 0 0 1px #d4d4d8">Apply</button></div>`
         : "")
     document.documentElement.append(askBox)
     // kept inside the frame: a narrow phone would cut it off, so it lines up with the tag's right edge instead

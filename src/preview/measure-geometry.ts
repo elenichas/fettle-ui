@@ -318,3 +318,22 @@ export function placeChips(wanted: Box[], gapPx = 2): Box[] {
   }
   return out
 }
+
+/* ── corners ── */
+
+/** A corner radius as drawn: never more than half the shorter side (a pill's 9999px is half its height). */
+export const drawnRadius = (r: number, w: number, h: number) => Math.min(r, Math.min(w, h) / 2)
+/** Fully round (a pill, a circle): its radius follows its size, so it is not compared with fixed ones. */
+export const isFull = (r: number, w: number, h: number) => r >= Math.min(w, h) / 2 - 0.5
+
+/**
+ * A corner that sits inside another (a card inside a panel, a button inside a field) looks right when its radius is
+ * the outer radius less the space between them; rounder than that, the two curves pull apart. The radius it should
+ * have, or null when it is fine (or too far in for the outer corner to matter).
+ */
+export function nestedRadius(o: { outer: number; inner: number; inset: number }): number | null {
+  const { outer, inner, inset } = o
+  if (outer < 1 || inner < 1 || inset < 0 || inset >= outer) return null
+  const fit = Math.max(0, Math.round(outer - inset))
+  return Math.round(inner) > Math.max(fit, Math.round(outer)) ? fit : null
+}
