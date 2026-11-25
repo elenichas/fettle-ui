@@ -18,6 +18,9 @@ import { useWorkspace, workspaceApi, workspaceOf, type WorkspaceChange } from ".
 import { closest, colourIn, hueName, rgbOf } from "../fixes/colour"
 import { planThemeAlign, usedIn, type DriftItem, type DriftNote, type SwapOp } from "../fixes/theme-align"
 import { componentPages, themeDriftNow } from "../canvases/components/pages"
+import { builtFrom } from "../canvases/flows/flows"
+import { projectPath } from "../shell/routes"
+import { useNavigate } from "react-router"
 import { useDraftCodes } from "../model/draft-codes"
 import { PART, focusTheme, openEntryOnCanvas, placeOnCanvas, tokenOf, type ThemeFocus } from "../fixes/theme-focus"
 import { Button } from "@/components/ui/button"
@@ -173,6 +176,11 @@ export function ThemeChecks({ project, notes, settle }: { project: Project; note
             </>
           )}
         </p>
+        {remaining > 0 && (
+          <p className="text-muted-foreground text-xs leading-snug">
+            Under each value, <span className="text-foreground">×N</span> is how many times it is written in that component or screen. A fix in a <span className="text-foreground">component</span> reaches every screen that shows it; on a <span className="text-foreground">screen</span>, that screen only.
+          </p>
+        )}
         {/* one row: where the fixes go (left), what can be done here (right) */}
         <div className="flex flex-wrap items-center gap-2 pt-2">
           {fixedHere > 0 && (
@@ -255,7 +263,32 @@ function Part({ note, open, onToggle, entries, project, settle }: { note: DriftN
 
 function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, project }: { item: DriftItem; open: boolean; onPick: () => void; entries: Entry[]; /** fixed on the canvas */ done?: boolean; fix?: WorkspaceChange; check: string; items: DriftItem[]; project: Project }) {
   const known = (project.scan as unknown as { components?: Array<{ name: string; file: string; line: number }> }).components
-  const used = useMemo(() => usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries, known), [it, entries, known])
+  const all = useMemo(() => usedIn(it.at ?? it.files.map((f) => `${f}:0`), entries, known), [it, entries, known])
+  // a component the app draws as a whole screen of a user flow, or as the frame around such screens, is on the canvas
+  // as the app draws it, on Journeys: it links to the first flow screen it draws
+  const used = useMemo(() => {
+    const screenOf = (name: string) => {
+      const made = builtFrom(project, name)
+      // the screen that is this component, else the first one it holds (the frame around a flow's screens)
+      const fits = (is: (c: string) => boolean) => {
+        for (const f of project.flows) for (const x of f.screens) if (x.component && is(x.component)) return { flow: f.title, screen: x.title, at: `${f.id}/${x.id}` }
+        return null
+      }
+      return fits((c) => c === name) ?? fits((c) => made.has(c))
+    }
+    // only those with no card of their own: a library component that is also a flow screen keeps its card
+    const inFlows = all.unplaced
+      .map((c) => ({ name: c.name, count: c.count, on: screenOf(c.name) }))
+      .filter((c): c is { name: string; count: number; on: NonNullable<ReturnType<typeof screenOf>> } => !!c.on)
+    const flow = new Set(inFlows.map((c) => c.name))
+    return { ...all, inFlows, unplaced: all.unplaced.filter((c) => !flow.has(c.name)) }
+  }, [all, project])
+  const navigate = useNavigate()
+  const openScreen = (at: string) => {
+    navigate(`${projectPath(project.manifest.id, "journeys")}?s=${encodeURIComponent(at)}`)
+    // the canvas reads what to select from the address when it changes by Back or Forward: say it changed
+    window.dispatchEvent(new PopStateEvent("popstate"))
+  }
   // what a person chose for it on the canvas (another theme colour, or one added to the theme)
   const swappedTo = fix?.ops.flatMap((o) => (o.op === "swap-classes" ? o.swaps : [])).find((w) => w.from === it.value)?.to
   return (
@@ -264,8 +297,7 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
         {done && <Check className="size-3.5 shrink-0 text-success" aria-label="Fixed on the canvas" />}
         {check === "theme-colours" && <Swatch colour={colourIn(it.value)} />}
         <code className={cn(code, "min-w-0 truncate", done && "text-muted-foreground line-through")}>{it.label ? `“${it.label}”` : it.value}</code>
-        <span className="text-muted-foreground shrink-0 tabular-nums">×{it.count}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1">
+        <span className="flex shrink-0 items-center gap-1">
           {done && !it.to && swappedTo ? (
             <>
               <span className="text-muted-foreground">→</span>
@@ -284,72 +316,100 @@ function ValueRow({ item: it, open, onPick, entries, done, fix, check, items, pr
             <Badge variant="warning" className="px-1.5">{it.near?.length === 2 ? `${it.near[0]} or ${it.near[1]}?` : "your choice"}</Badge>
           )}
         </span>
+        <span className="text-muted-foreground ml-auto shrink-0 tabular-nums" title={`Used ${it.count} time${it.count === 1 ? "" : "s"}`}>×{it.count}</span>
       </button>
       {(!done || open) && (
         <div className="space-y-1.5 px-3 pb-2.5">
-          {!it.to && !done && <p className="text-xs text-warning">{it.why}</p>}
+          {!it.to && !done && !(check === "theme-colours" && colourIn(it.value)) && <p className="text-xs text-warning">{it.why}</p>}
           {it.halfway && (
             <p className="text-muted-foreground text-xs">
               Exactly halfway between <code className={code}>{it.halfway[0]}</code> and <code className={code}>{it.halfway[1]}</code>: it goes to the larger, <code className={code}>{it.to}</code>.
             </p>
           )}
           {it.label && <p className="text-muted-foreground text-xs">Its corners are <code className={code}>{it.value}</code>.</p>}
-          {check === "theme-colours" && colourIn(it.value) && <ColourChoice project={project} item={it} items={items} fix={fix} />}
+          {open && check === "theme-colours" && colourIn(it.value) && <ColourChoice project={project} item={it} items={items} fix={fix} />}
           {used.components.length > 0 && (
-            <>
-              <p className="text-muted-foreground text-xs">
-                In a component: <span className="text-foreground">a fix changes every screen that shows it</span>
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {used.components.map((c) => {
-                  const e = entries.find((x) => x.id === c.id)
-                  const on = e ? (scopeOf(project, e)?.screens ?? []) : []
-                  return (
-                    <Button variant="link" size="inline" className="text-xs underline underline-offset-2" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Go to ${c.title} on the canvas${on.length ? `. Shown on ${on.join(", ")}` : ""}`}>
-                      {c.title}
-                      <span className="text-muted-foreground tabular-nums">×{c.count}</span>
-                      {on.length > 0 && <span className="text-muted-foreground">· {on.length} screen{on.length === 1 ? "" : "s"}</span>}
-                      <ArrowUpRight className="text-muted-foreground size-3" />
-                    </Button>
-                  )
-                })}
-              </div>
-            </>
+            <UsedGroup label="Components" count={used.components.length}>
+              {used.components.map((c) => {
+                const e = entries.find((x) => x.id === c.id)
+                const on = e ? (scopeOf(project, e)?.screens ?? []) : []
+                return (
+                  <UsedRow key={c.id} name={c.title} count={c.count} onClick={() => openEntryOnCanvas(c.id)} title={`Written ${c.count} time${c.count === 1 ? "" : "s"} in ${c.title}. Go to it on the canvas${on.length ? `. Shown on ${on.join(", ")}` : ""}`} />
+                )
+              })}
+            </UsedGroup>
           )}
           {used.screens.length > 0 && (
-            <>
-              <p className="text-muted-foreground text-xs">
-                Written on a screen: <span className="text-foreground">a fix changes that screen only</span>
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {used.screens.map((c) => (
-                  <Button variant="link" size="inline" className="text-xs underline underline-offset-2" key={c.id} onClick={() => openEntryOnCanvas(c.id)} title={`Go to the ${c.title} screen on the canvas`}>
-                    {c.title}
-                    <span className="text-muted-foreground tabular-nums">×{c.count}</span>
-                    <ArrowUpRight className="text-muted-foreground size-3" />
-                  </Button>
-                ))}
-              </div>
-            </>
+            <UsedGroup label="Screens" count={used.screens.length}>
+              {used.screens.map((c) => (
+                <UsedRow key={c.id} name={c.title} count={c.count} onClick={() => openEntryOnCanvas(c.id)} title={`Written ${c.count} time${c.count === 1 ? "" : "s"} on the ${c.title} screen. Go to it on the canvas`} />
+              ))}
+            </UsedGroup>
           )}
-          {used.unplaced.length + used.files.length > 0 && <p className="text-muted-foreground text-xs">Not on the canvas</p>}
-          <div className="flex flex-wrap gap-1.5">
-            {used.unplaced.map((c) => (
-              <Button variant="outline" size="xs" key={`${c.file}~${c.name}`} onClick={() => placeOnCanvas(c)} className="border-dashed" title={`${c.name} (${c.file}) is not on the canvas yet: put it on the Components page and go to it`}>
-                {c.name}
-                <span className="text-muted-foreground tabular-nums">×{c.count}</span>
-                <ArrowUpRight className="text-muted-foreground size-3" />
-              </Button>
-            ))}
-            {used.files.map((f) => (
-              <span key={f.file} className="text-muted-foreground flex h-6 items-center rounded-md border border-dashed px-1.5 font-mono text-2xs" title="A file the canvas shows no component of">
-                {f.file.split("/").pop()} ×{f.count}
-              </span>
-            ))}
-          </div>
+          {used.inFlows.length > 0 && (
+            <UsedGroup label="Screens in user flows" count={used.inFlows.length}>
+              {used.inFlows.map((c) => (
+                <UsedRow key={c.name} name={c.name} count={c.count} onClick={() => openScreen(c.on.at)} title={`Written ${c.count} time${c.count === 1 ? "" : "s"} in ${c.name}, which the app draws as a whole screen: go to ${c.on.flow} · ${c.on.screen} on Journeys`} />
+              ))}
+            </UsedGroup>
+          )}
+          {used.unplaced.length + used.files.length > 0 && (
+            <UsedGroup label="Not on the canvas yet · click to add" count={used.unplaced.length + used.files.length}>
+              {used.unplaced.map((c) => (
+                <UsedRow key={`${c.file}~${c.name}`} name={c.name} count={c.count} dashed onClick={() => placeOnCanvas(c)} title={`Written ${c.count} time${c.count === 1 ? "" : "s"} in ${c.name} (${c.file}), which the canvas does not show yet: add it to the Components page and go to it`} />
+              ))}
+              {used.files.map((f) => (
+                <UsedRow key={f.file} name={f.file.split("/").pop()!} count={f.count} mono title="A file the canvas shows no component of" />
+              ))}
+            </UsedGroup>
+          )}
         </div>
       )}
     </li>
+  )
+}
+
+/** One kind of place a value is used (components, screens, not on the canvas): a heading with how many, then the places wrapped densely, the most uses first; a long list shows the first few. */
+function UsedGroup({ label, count, children }: { label: string; count: number; children: ReactNode[] }) {
+  const [all, setAll] = useState(false)
+  const FEW = 8
+  return (
+    <div className="pt-1">
+      <p className="text-muted-foreground flex items-baseline gap-1.5 pb-1 text-2xs font-medium uppercase tracking-wide">
+        {label} <span className="tabular-nums">{count}</span>
+      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {all ? children : children.slice(0, FEW)}
+        {children.length > FEW && (
+          <button onClick={() => setAll(!all)} className="text-muted-foreground hover:text-foreground text-xs">
+            {all ? "Show fewer" : `+${children.length - FEW} more`}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A place a value is used: its name as a link (goes there on the canvas), how many times, and a short note. */
+function UsedRow({ name, count, title, onClick, dashed, mono, children }: { name: string; count: number; title: string; onClick?: () => void; dashed?: boolean; mono?: boolean; children?: ReactNode }) {
+  const tail = (
+    <span className="text-muted-foreground tabular-nums">
+      ×{count}
+      {children ? <> · {children}</> : null}
+    </span>
+  )
+  if (!onClick)
+    return (
+      <span title={title} className="text-muted-foreground flex items-center gap-1 text-xs">
+        <span className={cn(mono && "font-mono text-2xs")}>{name}</span> ×{count}
+      </span>
+    )
+  return (
+    <Button variant="link" size="inline" title={title} onClick={onClick} className="text-xs no-underline hover:no-underline">
+      <span className={cn("underline underline-offset-2", dashed && "decoration-dashed")}>{name}</span>
+      {tail}
+      <ArrowUpRight className="text-muted-foreground size-3" />
+    </Button>
   )
 }
 
@@ -398,8 +458,13 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
       setBusy(false)
     }
   }
-  const useNearest = () => run(() => workspaceApi.change(id, { title: `Palette: ${it.value} → ${prefix}-${near!.name}${alpha}`, check: `theme-colours:${it.value}`, ops: swaps([it], () => `${prefix}-${near!.name}${alpha}`) }))
-  const addToTheme = (name: string) => {
+  const useToken = (name: string) => run(() => workspaceApi.change(id, { title: `Palette: ${it.value} → ${prefix}-${name}${alpha}`, check: `theme-colours:${it.value}`, ops: swaps([it], () => `${prefix}-${name}${alpha}`) }))
+  const [route, setRoute] = useState<"theme" | "keep" | "new" | null>(null)
+  // a new colour starts from this one, so it can be nudged rather than picked from nothing
+  const [other, setOther] = useState(() => (rgb ? `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}` : "#888888"))
+  const add = (e: React.FormEvent) => (e.preventDefault(), void addToTheme((naming ?? "").trim(), route === "new" ? other : css))
+  const open = (r: "keep" | "new") => (setRoute(r), setNaming(suggest()), setErr(null))
+  const addToTheme = (name: string, value: string = css) => {
     if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) return setErr("A name in lower case, words joined by dashes: surface-panel.")
     if (taken.has(name)) return setErr(`The theme already has --${name}.`)
     // every value in this part that is the same colour uses the new token too, whatever it colours
@@ -412,9 +477,9 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
     if (!css_) return setErr("The project names no stylesheet for its theme (config.json, css).")
     return run(() =>
       workspaceApi.change(id, {
-        title: `Palette: added --${name} (${css})`,
+        title: `Palette: added --${name} (${value})`,
         check: `theme-colours:+${name}`,
-        ops: [{ op: "add-token", file: css_, name, value: css }, ...swaps(same, (x) => `${partsOf(x.value)[1]}-${name}${partsOf(x.value)[2] ?? ""}`)],
+        ops: [{ op: "add-token", file: css_, name, value }, ...swaps(same, (x) => `${partsOf(x.value)[1]}-${name}${partsOf(x.value)[2] ?? ""}`)],
       }),
     )
   }
@@ -427,60 +492,82 @@ function ColourChoice({ project, item: it, items, fix }: { project: Project; ite
         </Button>
       </p>
     )
+  const close = near && near.distance < 10
+  const step = "flex w-full items-start gap-2 rounded px-1.5 py-1 text-left text-xs hover:bg-accent/50"
+  const num = (n: number) => <span className="text-muted-foreground mt-px w-3 shrink-0 tabular-nums">{n}</span>
   return (
-    <div className="space-y-2 rounded-md border bg-card p-2">
-      <div className="flex items-center gap-3 text-xs">
-        <span className="flex items-center gap-1.5">
-          <span className="size-6 rounded border" style={{ background: css }} />
-          <span>
-            This colour
-            <span className="text-muted-foreground block font-mono text-2xs">{css}</span>
-          </span>
+    <div className="space-y-1 rounded-md border bg-card p-2">
+      <p className="flex items-center gap-1.5 pb-1 text-xs">
+        <span className="size-4 shrink-0 rounded border border-foreground/15" style={{ background: css }} />
+        <span>
+          Typed by hand: <code className={code}>{css}</code>. Make it a theme colour:
         </span>
-        {near && (
-          <span className="flex items-center gap-1.5">
-            <span className="size-6 rounded border" style={{ background: near.value }} />
-            <span>
-              Closest in the theme
-              <span className="text-muted-foreground block font-mono text-2xs">
-                --{near.name} · {near.distance < 3 ? "looks the same" : near.distance < 10 ? "slightly different" : "visibly different"}
+      </p>
+      {/* 1: the theme's closest colour, or any other one of the theme's */}
+      <div className={cn("rounded", route === "theme" && "bg-accent/30")}>
+        <div className="flex items-start gap-2 px-1.5 py-1 text-xs">
+          {num(1)}
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Replace it with a theme colour</span>
+            {near && (
+              <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                <Button variant="outline" size="compact" onClick={() => useToken(near.name)} disabled={busy} className="text-xs" title={`The theme's closest colour (${near.distance < 3 ? "looks the same" : close ? "slightly different" : "visibly different"}): replace ${it.value} with ${prefix}-${near.name}${alpha}, on the canvas`}>
+                  <span className="size-3.5 rounded-sm border border-foreground/15" style={{ background: near.value }} />
+                  {near.name}
+                </Button>
+              </span>
+            )}
+            {route === "theme" ? (
+              <span className="mt-1.5 flex flex-wrap gap-1">
+                {palette.map((t) => (
+                  <button key={t.name} onClick={() => useToken(t.name)} disabled={busy} title={`Use ${t.name} (${t.value})`} className="size-5 rounded border border-foreground/15 ring-ring hover:ring-2" style={{ background: t.value }} aria-label={`Use ${t.name}`} />
+                ))}
+              </span>
+            ) : (
+              <Button variant="link" size="inline" onClick={() => setRoute("theme")} className="mt-1 text-xs">
+                Pick another theme colour
+              </Button>
+            )}
+          </span>
+        </div>
+      </div>
+      {/* 2 and 3: keep it, or pick any colour, and add it to the theme under a name */}
+      {(["keep", "new"] as const).map((r, i) =>
+        route === r ? (
+          <form key={r} onSubmit={add} className="space-y-1.5 rounded bg-accent/30 px-1.5 py-1 text-xs">
+            <span className="flex items-start gap-2">
+              {num(i + 2)}
+              <span className="min-w-0 flex-1 space-y-1.5">
+                <span className="block font-medium">{r === "keep" ? "Keep this colour, add it to the theme" : "Choose a new colour, add it to the theme"}</span>
+                <span className="flex items-center gap-1.5 font-mono">
+                  {r === "keep" ? (
+                    <span className="size-7 shrink-0 rounded border border-foreground/15" style={{ background: css }} />
+                  ) : (
+                    <input type="color" value={other} onChange={(e) => setOther(e.target.value)} className="size-7 shrink-0 cursor-pointer rounded border bg-transparent p-0.5" aria-label="The new colour" />
+                  )}
+                  --
+                  <Input autoFocus value={naming ?? ""} onChange={(e) => setNaming(e.target.value)} className="h-7 min-w-0 flex-1 px-1.5" aria-label="Its token name" />
+                </span>
+                <span className="text-muted-foreground block">
+                  Its places use <code className={code}>{prefix}-{naming || "…"}</code>, added to {(project.config as { css?: string }).css ?? "the theme"}.
+                </span>
+                <span className="flex gap-1.5">
+                  <Button size="compact" type="submit" disabled={busy || !naming?.trim()} className="text-xs">
+                    Add to the theme
+                  </Button>
+                  <Button variant="quiet" size="compact" type="button" onClick={() => (setRoute(null), setNaming(null))} className="px-1.5 text-xs">
+                    Cancel
+                  </Button>
+                </span>
               </span>
             </span>
-          </span>
-        )}
-      </div>
-      {naming === null ? (
-        <div className="flex flex-wrap gap-1.5">
-          {near && (
-            <Button variant="outline" size="compact" onClick={useNearest} disabled={busy} className="text-xs" title={`Replace ${it.value} with ${prefix}-${near.name}${alpha}, on the canvas`}>
-              Use {near.name}
-            </Button>
-          )}
-          <Button variant="outline" size="compact" onClick={() => setNaming(suggest())} disabled={busy} className="text-xs" title="Make this colour part of the theme, so these places use a token instead of a typed colour">
-            Add to the theme…
-          </Button>
-        </div>
-      ) : (
-        <form onSubmit={(e) => (e.preventDefault(), void addToTheme(naming.trim()))} className="space-y-1.5">
-          <label className="block text-xs">
-            Name it
-            <span className="mt-1 flex items-center gap-1 font-mono text-xs">
-              --
-              <Input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} className="h-7 min-w-0 flex-1 px-1.5" />
-            </span>
-          </label>
-          <p className="text-muted-foreground text-xs">
-            Its places use <code className={code}>{prefix}-{naming || "…"}</code>. Added to the theme in {(project.config as { css?: string }).css ?? "the stylesheet"}.
-          </p>
-          <div className="flex gap-1.5">
-            <Button size="compact" type="submit" disabled={busy || !naming.trim()} className="text-xs">
-              Add to the theme
-            </Button>
-            <Button variant="quiet" size="compact" type="button" onClick={() => setNaming(null)} className="px-1.5 text-xs">
-              Cancel
-            </Button>
-          </div>
-        </form>
+          </form>
+        ) : (
+          <button key={r} onClick={() => open(r)} disabled={busy} className={step}>
+            {num(i + 2)}
+            <span className="font-medium">{r === "keep" ? "Keep this colour, add it to the theme…" : "Choose a new colour, add it to the theme…"}</span>
+          </button>
+        ),
       )}
       {err && <p className="text-xs text-danger">{err}</p>}
     </div>

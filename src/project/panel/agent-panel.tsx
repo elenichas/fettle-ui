@@ -6,7 +6,7 @@
  * The agent runs on the server (server/agent), on the person's own Claude; this only talks to /__canvas/agent.
  */
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, Layers, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
+import { ArrowUpRight, Ban, BookOpen, Bot, Check, ChevronRight, CircleAlert, Eye, FileCode2, Layers, Lightbulb, ListChecks, LoaderCircle, PenTool, RotateCcw, Send, Square, Undo2, Wand2, X } from "lucide-react"
 import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry, Note } from "../model/types"
@@ -205,16 +205,12 @@ export function AgentTab(p: Props) {
   ]
   return (
     <div className="flex flex-col gap-3" data-agent>
-      <header className="flex items-start gap-2">
+      <header className="flex items-center gap-2">
         <span className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center rounded-full"><Bot className="size-4" /></span>
-        <p className="text-muted-foreground text-xs leading-snug">
-          <b className="text-foreground font-semibold">Design agent</b> <Badge variant="brand" className="ml-0.5 align-middle text-2xs">Uses AI</Badge>
-          <br />
-          It proposes before it changes, and each change is a version on the canvas you can undo. It runs on your Claude (Claude Code on this Mac) and never sends anything to the repo.
-        </p>
+        <b className="text-xs font-semibold">Design agent</b>
       </header>
 
-      <Section title="What it knows" count={view.knows.length || 8} defaultOpen={!has}>
+      <Section title="What it knows" count={view.knows.length || 8}>
         {view.knows.length ? (
           <ul className="space-y-1.5">
             {view.knows.map((k) => (
@@ -269,13 +265,17 @@ export function AgentTab(p: Props) {
 
       <div className="space-y-2">
         {!working && !text && (
-          <div className="flex flex-wrap gap-1.5">
+          <ul aria-label="Suggested questions" className="bg-muted/40 divide-y overflow-hidden rounded-lg border">
             {suggestions.map((s) => (
-              <button key={s} onClick={() => (setText(s), box.current?.focus({ preventScroll: true }))} className="hover:bg-accent rounded-full border px-2.5 py-1 text-xs">
-                {s}
-              </button>
+              <li key={s}>
+                <button onClick={() => (setText(s), box.current?.focus({ preventScroll: true }))} className="group hover:bg-background focus-visible:bg-background flex w-full items-center gap-2 px-2.5 py-2 text-left text-xs outline-none">
+                  <Lightbulb className="text-primary size-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1">{s}</span>
+                  <ArrowUpRight className="text-muted-foreground size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
         <label className="block">
           <span className="sr-only">Message to the design agent</span>

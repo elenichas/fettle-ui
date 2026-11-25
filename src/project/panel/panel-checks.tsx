@@ -2,8 +2,9 @@
  * The Checks tab: only what the canvas found, grouped, with a hint of which fix suits each group.
  * With a fix on screen it re-checks the fix (scanner rules on the fixed code, live scan on the fixed render).
  */
+import { findingRows } from "../model/finding-text"
 import { createContext, useContext, useEffect, useState } from "react"
-import { ArrowUpRight, Check, ChevronDown, PenTool, Sparkles, Tag, Undo2, Wand2 } from "lucide-react"
+import { Archive, ArrowUpRight, Check, ChevronDown, ChevronRight, Eye, PenTool, Sparkles, Tag, Undo2, Wand2 } from "lucide-react"
 import { markFinding, selectorFor } from "../fixes/mark-finding"
 import { themeDriftNow } from "../canvases/components/pages"
 import { useDraftCodes } from "../model/draft-codes"
@@ -16,12 +17,10 @@ import type { Entry, Note } from "../model/types"
 import { LEVEL_ICON, type FrameA11y } from "../frames/project-frame"
 import { autofixBlocked, openFindings, type FixType } from "../model/review-model"
 import { familyText } from "./family-text"
-import { GROUPS, SEVERITY, SOURCE_LABEL, countGroups, groupOf, refLabel, ruleOf, severityOf } from "../model/finding-groups"
+import { GROUPS, countGroups, groupOf } from "../model/finding-groups"
 import type { FindingGroup, SettleReason } from "../model/finding"
 import { OTHER, ROUTE, buttonsFor, issueOf, type IssueType, type Route } from "../fixes/issues"
 import { actionById } from "../specs/fixes"
-import { specsPath } from "./policies-panel"
-import { Link as RouterLink, useParams } from "react-router"
 import { SETTLE_LABEL, dispositionFor, settledOf, type Disposition } from "../model/decisions"
 import type { ResponsiveResult } from "../model/responsive"
 import type { Reach } from "../canvases/flows/flows"
@@ -29,6 +28,7 @@ import { ThemeChecks } from "./theme-align-panel"
 import { Button } from "@/components/ui/button"
 import { promptDialog } from "@/components/confirm"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { myName } from "@/canvas/presence"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 export type RoutingInfo = {
@@ -43,11 +43,6 @@ export type RoutingInfo = {
 
 
 
-/** The first finding of its rule in a list: the one that carries the rule's explanation, so it is said once. */
-const firstOfRule = (notes: Note[], f: Note) => {
-  const id = ruleOf(f)?.id
-  return !!id && notes.find((n) => ruleOf(n)?.id === id) === f
-}
 
 /** What a finding means in plain words: why it matters, and how to fix it (rules/explain.ts). */
 /**
@@ -64,51 +59,6 @@ export function fixText(fix: string, route: Route | "other" | undefined): string
   return [...said, instead].filter(Boolean).join(" ")
 }
 
-function Explained({ note, route }: { note: Note; route?: Route | "other" }) {
-  const rule = ruleOf(note)
-  if (!rule?.why && !rule?.fix) return null
-  return (
-    <span className="mt-1 block space-y-0.5 text-xs text-foreground/80">
-      {rule.why && <span className="block">{rule.why}</span>}
-      {rule.fix && (
-        <span className="block">
-          <span className="font-medium">To fix: </span>
-          {fixText(rule.fix, route)}
-        </span>
-      )}
-    </span>
-  )
-}
-
-/** Who found a finding and what it is measured against ("axe-core · WCAG 4.1.2 A"), with where to read more. */
-function RuleLine({ note }: { note: Note }) {
-  const { project } = useParams()
-  const rule = ruleOf(note)
-  if (!rule) return null
-  const sev = severityOf(note)
-  return (
-    <span className="text-muted-foreground mt-0.5 block text-xs">
-      {SOURCE_LABEL[rule.source]} · {refLabel(rule)}
-      {sev !== "issue" && ` · ${SEVERITY[sev].one}`}
-      {/* found by reading the code: say where, since it may not be anything you can click (a focus ring, a hover colour) */}
-      {rule.source === "shadcn-lint" && note.where && <> · <code className="font-mono">{note.where}</code></>}
-      {rule.helpUrl && (
-        <>
-          {" · "}
-          <a href={rule.helpUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
-            Read more
-          </a>
-        </>
-      )}
-      {/* the issue type it is, on the Specs page: what it is, what can be done, how it shows (read from the spec agents read) */}
-      {" · "}
-      <RouterLink to={specsPath(project ?? "", { type: issueOf(note)?.id ?? OTHER.id })} className="underline underline-offset-2 hover:text-foreground" title="This kind of problem on the Specs page: what it is, which tool finds it, what it is measured against and what the app does about it">
-        In the spec
-      </RouterLink>
-    </span>
-  )
-}
-
 /**
  * Settle a finding that a fix will not change, for one of the reasons everything is set aside for
  * (src/project/model/finding.ts): kept on purpose, not a real problem (the check is wrong here, or you looked and it
@@ -118,7 +68,7 @@ function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; 
   const pick = async (reason: SettleReason) => {
     const note = await promptDialog({
       title: reason === "intentional" ? "Why is it kept as it is?" : reason === "filed" ? "Where is it filed?" : "Why is it not a real problem?",
-      description: reason === "filed" ? "A link to the issue, or a few words. Everyone sees it." : "Everyone sees the reason.",
+      description: `${reason === "filed" ? "A link to the issue, or a few words. " : ""}Your team sees in Fettle UI that you settled it, and why. Nothing changes in the repo.`,
       placeholder: reason === "filed" ? "https://… or the ticket" : reason === "not-real" ? "Looked at it at every width: it reads fine" : "The reason",
       action: "Settle",
       required: reason !== "not-real",
@@ -126,13 +76,14 @@ function Settle({ texts, settle, label = "Settle", button }: { texts: string[]; 
     if (note === null) return
     if (reason !== "not-real" && !note.trim()) return
     const url = reason === "filed" && /^https?:\/\//.test(note.trim()) ? note.trim() : undefined
-    for (const text of texts) settle.set(text, dispositionFor(reason, url ? "" : note.trim(), url))
+    const by = myName()
+    for (const text of texts) settle.set(text, { ...dispositionFor(reason, url ? "" : note.trim(), url), by })
   }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="quiet" size="xs" className={cn("", button)} tooltip="Set this finding aside without changing the code: kept on purpose, not a real problem, or filed elsewhere. Your reason is kept with the project, and it no longer counts as open.">
-          {label}
+        <Button variant={button ? "outline" : "quiet"} size="xs" className={button} tooltip={`${texts.length > 1 ? "Set these findings aside" : "Set this finding aside"} without changing the code: kept on purpose, not a real problem, or filed elsewhere. Your reason is kept with the project, and everyone sees it.`}>
+          {button && <Archive className="size-3" />} {label}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
@@ -179,7 +130,28 @@ function shortText(text: string): string {
   return t
 }
 
-function NoteList({ notes, limit = 5, struck, settle, fixOne, route }: { notes: Note[]; limit?: number; struck?: boolean; settle?: Settler; /** Autofix for one finding alone */ fixOne?: (classes: string[]) => void; /** the fix offered for them, which the explanation follows */ route?: Route | "other" }) {
+/**
+ * A finding, in the one format every check uses (finding-text.ts): what is wrong, in bold on one line, and under it
+ * where it is (the element or the file), with whatever leads there (`children`: the component that draws it).
+ */
+function FindingText({ note, struck, children }: { note: Note; struck?: boolean; children?: React.ReactNode }) {
+  const { what, where } = findingRows(note, shortText)
+  return (
+    <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground")}>
+      <span className={cn("block truncate font-medium", struck && "line-through decoration-border")} title={note.text}>
+        {what}
+      </span>
+      {(where || children) && (
+        <span className="text-muted-foreground flex min-w-0 items-baseline text-xs">
+          {where && <span className="truncate" title={where}>{where}</span>}
+          {children}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function NoteList({ notes, limit = 5, struck, settle, fixOne }: { notes: Note[]; limit?: number; struck?: boolean; settle?: Settler; /** Autofix for one finding alone */ fixOne?: (classes: string[]) => void; /** the fix offered for them, which the explanation follows */ route?: Route | "other" }) {
   const [all, setAll] = useState(false)
   const newSince = useContext(NewCtx)
   // pointing at a finding marks what it is about on the canvas, in red (fixes/mark-finding.ts)
@@ -193,55 +165,95 @@ function NoteList({ notes, limit = 5, struck, settle, fixOne, route }: { notes: 
     setLink(f && row && to.length ? { text: f.text, from: row.getBoundingClientRect(), to } : null)
   }
   useEffect(() => () => void (entryId && markFinding(entryId, null)), [entryId])
+  // the same problem in several places ("Text contrast 3.27:1" on five texts): said once, its places under it
+  const by = new Map<string, Note[]>()
+  for (const f of notes) {
+    const k = `${f.level}|${findingRows(f, shortText).what}`
+    by.set(k, [...(by.get(k) ?? []), f])
+  }
+  const groups = [...by.values()]
+  const shown = all ? groups : groups.slice(0, limit)
+  const hover = (f: Note) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => mark(f, e.currentTarget),
+    onMouseLeave: () => mark(null),
+    style: link?.text === f.text ? { cursor: TARGET_CURSOR } : undefined,
+  })
+  const lit = (f: Note) => link?.text === f.text && "bg-danger/5 text-danger"
+  // drawn by another component: the fix belongs there, and reaches every screen that shows it
+  const owner = (f: Note) => {
+    const o = !struck && ownerOf?.(f.text)
+    return o ? (
+      <Button variant="link" size="inline" onClick={o.open} className="ml-1.5 shrink-0 text-xs underline underline-offset-2" title={`${o.name} draws this, so it is fixed there: ${o.reach}. Go to ${o.name}.`}>
+        in {o.name} <ArrowUpRight className="size-3" />
+      </Button>
+    ) : null
+  }
+  // on the right of a finding's row: new since, Settle, Autofix
+  const after = (f: Note) =>
+    !struck && (
+      <>
+        {newSince(f.text) && (
+          <span className="mt-0.5 shrink-0 rounded bg-danger px-1 py-px text-xs font-semibold text-on-status" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
+            New in {newSince(f.text)!.commit}
+          </span>
+        )}
+        {settle && <Settle texts={[f.text]} settle={settle} />}
+        {fixOne && classesOf(f) && (
+          <Button variant="ghost" size="xs" onClick={() => fixOne(classesOf(f)!)} className={ROUTE.autofix.className} title="Autofix this one only, by rules. No AI. It can be undone.">
+            <Wand2 className="size-3" /> Autofix
+          </Button>
+        )}
+      </>
+    )
   return (
-    <>
+    <div>
       <ul className="space-y-1.5">
-        {(all ? notes : notes.slice(0, limit)).map((f, i) => {
+        {shown.map((group, i) => {
+          const [f] = group
           const L = struck ? { icon: Check, className: "text-success" } : LEVEL_ICON[f.level]
+          if (group.length === 1)
+            return (
+              <li key={i} {...hover(f)} className={cn("-mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-0.5 text-ui leading-snug transition-colors", lit(f))}>
+                <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
+                <FindingText note={f} struck={struck}>
+                  {owner(f)}
+                </FindingText>
+                {after(f)}
+              </li>
+            )
+          const { what } = findingRows(f, shortText)
           return (
-            <li key={i} onMouseEnter={(e) => mark(f, e.currentTarget)} onMouseLeave={() => mark(null)} style={link?.text === f.text ? { cursor: TARGET_CURSOR } : undefined} className={cn("group/item -mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-0.5 text-ui leading-snug transition-colors", link?.text === f.text && "bg-danger/5 text-danger")}>
-              <L.icon className={cn("mt-0.5 size-3.5 shrink-0", L.className)} />
-              <span className={cn("min-w-0 flex-1", struck && "text-muted-foreground line-through decoration-border")}>
-                {shortText(f.text)}
-                {/* drawn by another component: the fix belongs there, and reaches every screen that shows it */}
-                {!struck &&
-                  (() => {
-                    const o = ownerOf?.(f.text)
-                    return o ? (
-                      <Button variant="link" size="inline" onClick={o.open} className="ml-1.5 text-xs underline underline-offset-2" title={`${o.name} draws this, so it is fixed there: ${o.reach}. Go to ${o.name}.`}>
-                        in {o.name} <ArrowUpRight className="size-3" />
-                      </Button>
-                    ) : null
-                  })()}
-                {!struck && newSince(f.text) && (
-                  <span className="ml-1.5 rounded bg-danger px-1 py-px text-xs font-semibold text-on-status" title={`Passed before. Appeared when main moved to ${newSince(f.text)!.commit}, with:\n${newSince(f.text)!.log.join("\n") || "(commits not known)"}`}>
-                    New in {newSince(f.text)!.commit}
-                  </span>
-                )}
-                {!struck && <RuleLine note={f} />}
-                {!struck && firstOfRule(notes, f) && <Explained note={f} route={route} />}
-              </span>
-              {settle && !struck && (
-                <span className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-within:opacity-100">
-                  <Settle texts={[f.text]} settle={settle} />
+            <li key={i} className="text-ui leading-snug">
+              <div className="flex min-h-6 items-center gap-2">
+                <L.icon className={cn("size-3.5 shrink-0", L.className)} />
+                <span className={cn("min-w-0 flex-1 font-medium", struck && "text-muted-foreground line-through decoration-border")}>
+                  {what} <span className="text-muted-foreground text-xs font-normal tabular-nums">· {group.length} places</span>
                 </span>
-              )}
-              {fixOne && !struck && classesOf(f) && (
-                <Button variant="ghost" size="xs" onClick={() => fixOne(classesOf(f)!)} className={ROUTE.autofix.className} title="Autofix this one only, by rules. No AI. It can be undone.">
-                  <Wand2 className="size-3" /> Autofix
-                </Button>
-              )}
+                {/* every place at once (when the kind has other problems too; otherwise its own Settle above does it) */}
+                {settle && !struck && groups.length > 1 && <Settle texts={group.map((n) => n.text)} settle={settle} label="Settle all" />}
+              </div>
+              <ul className="pl-5.5">
+                {group.map((n, j) => (
+                  <li key={j} {...hover(n)} className={cn("-mx-1.5 flex min-h-6 items-center gap-2 rounded-md px-1.5 text-xs transition-colors [&_button]:h-5", lit(n))}>
+                    <span className="text-muted-foreground flex min-w-0 flex-1 items-baseline">
+                      <span className="truncate" title={n.text}>{findingRows(n, shortText).where ?? shortText(n.text)}</span>
+                      {owner(n)}
+                    </span>
+                    {after(n)}
+                  </li>
+                ))}
+              </ul>
             </li>
           )
         })}
       </ul>
       <FindingLink link={link} />
-      {notes.length > limit && (
+      {groups.length > limit && (
         <Button variant="link-quiet" size="inline" onClick={() => setAll((x) => !x)} className="mt-1.5 text-xs">
-          {all ? "Show fewer" : `Show ${notes.length - limit} more`}
+          {all ? "Show fewer" : `Show ${groups.length - limit} more`}
         </Button>
       )}
-    </>
+    </div>
   )
 }
 
@@ -285,7 +297,7 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
   return (
     <Collapsible className="group">
       <CollapsibleTrigger className="flex cursor-pointer items-center gap-1 text-left flex cursor-pointer items-center gap-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> Settled by a reviewer · {list.length}
+        <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" /> Settled · {list.length}
       </CollapsibleTrigger><CollapsibleContent>
       <ul className="mt-2 space-y-1.5">
         {list.map(([k, d]) => (
@@ -304,7 +316,10 @@ function Settled({ entry, settle, map }: { entry: Entry; settle: Settler; map: R
                     </a>
                   </>
                 )}{" "}
-                <span className="text-muted-foreground">· {new Date(d.at).toLocaleDateString()}</span>
+                <span className="text-muted-foreground">
+                  · {d.by ? `${d.by}, ` : ""}
+                  {new Date(d.at).toLocaleDateString()}
+                </span>
               </span>
             </span>
             <Button variant="link-quiet" size="inline" onClick={() => settle.set(k, null)} className="text-xs" title={`Reopen this finding on ${entry.title}`}>
@@ -354,39 +369,54 @@ function Grouped({ notes, onSuggest, blocked, settle, preview }: { notes: Note[]
           if (r === "agent") return onSuggest?.("ai", undefined, undefined, undefined, type?.id ?? OTHER.id)
         }
         const can = (r: Route | "other") => r !== "other" && r !== "consolidate" && (r !== "name" || !!nameIt) && !!onSuggest
-        const icon = (r: Route | "other") => (r === "autofix" ? <Wand2 className="size-3" /> : r === "agent" ? <Sparkles className="size-3" /> : r === "edit" ? <PenTool className="size-3" /> : r === "name" ? <Tag className="size-3" /> : null)
+        const icon = (r: Route | "other") => (r === "autofix" ? <Wand2 className="size-3" /> : r === "agent" ? <Sparkles className="size-3" /> : r === "edit" ? <PenTool className="size-3" /> : r === "name" ? <Tag className="size-3" /> : r === "check-by-eye" ? <Eye className="size-3" /> : null)
         const label = (r: Route | "other") => (r === "agent" ? actionById("agent").button : r === "autofix" && list.length > 1 ? `${ROUTE.autofix.label} these ${list.length}` : ROUTE[r].label)
+        // on the group's row: an icon and a word or two ("Ask agent", not "Ask the agent")
+        const short = (r: Route | "other") => (r === "agent" ? "Ask agent" : r === "autofix" ? ROUTE.autofix.label : label(r))
         const R = ROUTE[route]
         return (
-          <section key={type?.id ?? "other"} className="space-y-2 px-3 py-2.5">
-            <header className="flex items-center gap-2">
-              <h4 className="text-ui font-semibold">{type?.title ?? OTHER.title}</h4>
-              <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
-              <span className="ml-auto" />
-              {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label={list.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" />}
-              {second && second !== "other" && (
-                <Button variant="ghost" size="xs" disabled={!can(second)} onClick={() => press(second)} className={cn("disabled:cursor-default", ROUTE[second].className)} title={ROUTE[second].hint}>
-                  {icon(second)} {ROUTE[second].label}
-                </Button>
-              )}
-              <Button variant="ghost" size="xs"
-                disabled={!can(route)}
-                onClick={() => can(route) && press(route)}
-                className={cn("disabled:cursor-default", R.className)}
-                title={byEye ? BY_EYE : route === "check-by-eye" ? `${R.hint} ${actionById("check-by-eye").rulesActHint}` : R.hint}
-              >
-                {icon(route)} {label(route)}
-              </Button>
-            </header>
-            {byEye && <p className="text-muted-foreground text-xs">{BY_EYE}</p>}
-            {/* one finding: the Settle on its row is enough; several: each can also be settled on its own (on hover) */}
-            <NoteList notes={list} route={route} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes], undefined, type?.policies) : undefined} />
-          </section>
+          // level 2, the kind of problem: folds open and shut; its name and count on the left, what to do on the right
+          <Collapsible asChild defaultOpen key={type?.id ?? "other"}>
+            <section className="group/kind px-3 py-2">
+              {/* the actions keep their words (an icon and one or two); where the name and they do not fit, they go under it, on the right */}
+              <div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
+                <CollapsibleTrigger className="hover:text-foreground flex min-w-32 flex-1 cursor-pointer items-center gap-1.5 text-left text-ui font-semibold">
+                  <ChevronRight className="text-muted-foreground size-3.5 shrink-0 transition-transform group-data-[state=open]/kind:rotate-90" />
+                  <span className="leading-tight">
+                    {type?.title ?? OTHER.title} <span className="text-muted-foreground text-xs font-normal tabular-nums">{list.length}</span>
+                  </span>
+                </CollapsibleTrigger>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  {settle && <Settle texts={list.map((n) => n.text)} settle={settle} label="Settle" button={ACTION} />}
+                  {second && second !== "other" && (
+                    <Button variant={second === "agent" ? "ghost" : "outline"} size="xs" disabled={!can(second)} onClick={() => press(second)} className={cn("disabled:cursor-default", second === "agent" ? ROUTE[second].className : ACTION)} tooltip={ROUTE[second].hint}>
+                      {icon(second)} {short(second)}
+                    </Button>
+                  )}
+                  <Button variant={route === "agent" ? "ghost" : "outline"} size="xs"
+                    disabled={!can(route)}
+                    onClick={() => can(route) && press(route)}
+                    className={cn("disabled:cursor-default", route === "agent" ? R.className : ACTION)}
+                    tooltip={byEye ? BY_EYE : route === "check-by-eye" ? `${R.hint} ${actionById("check-by-eye").rulesActHint}` : R.hint}
+                  >
+                    {icon(route)} {short(route)}
+                  </Button>
+                </div>
+              </div>
+              {/* level 3, its findings: indented under its name. One finding: the Settle above is enough; several: each has its own */}
+              <CollapsibleContent className="mt-1.5 pl-5">
+                <NoteList notes={list} route={route} settle={list.length > 1 ? settle : undefined} fixOne={route === "autofix" && list.length > 1 && onSuggest ? (classes) => onSuggest("autofix", [classes], undefined, type?.policies) : undefined} />
+              </CollapsibleContent>
+            </section>
+          </Collapsible>
         )
       })}
     </div>
   )
 }
+
+/** The look of a finding group's actions (Settle, Edit, Autofix…): one style, an icon each; the agent keeps its own. */
+const ACTION = "h-6 gap-1 px-2 text-xs font-medium text-foreground"
 
 /** What a person does about contrast that only they can judge (text over a photo or a see-through surface). */
 const BY_EYE = actionById("check-by-eye").rulesCannotActHint!
@@ -417,7 +447,7 @@ function FixedCard({ notes, onRevert }: { notes: Note[]; onRevert?: (classes: st
         {notes.map((n) => (
           <li key={n.text} className="flex items-start gap-2 text-ui leading-snug">
             <Check className="mt-0.5 size-3.5 shrink-0 text-success" />
-            <span className="text-muted-foreground min-w-0 flex-1">{shortText(n.text)}</span>
+            <FindingText note={n} struck />
             {onRevert && classesOf(n) && (
               <Button variant="quiet" size="xs" disabled={busy !== null} onClick={() => void revert(n)} className="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" title="Take this one fix back: its code goes back to what the repo has. The other fixes stay.">
                 <Undo2 className="size-3" /> {busy === n.text ? "Reverting…" : "Revert"}
@@ -433,15 +463,13 @@ function FixedCard({ notes, onRevert }: { notes: Note[]; onRevert?: (classes: st
 
 /** One group of findings (finding-groups.ts) as a card: its name and count (what it means on hover), then its types. */
 function GroupCard({ group, counts, children }: { group: FindingGroup; counts: ReturnType<typeof countGroups>[number]; children: React.ReactNode }) {
-  const split = (["issue", "warning", "eye", "decide"] as const).filter((k) => counts[k]).map((k) => `${counts[k]} ${counts[k] === 1 ? SEVERITY[k].one : SEVERITY[k].many}`)
   return (
     <section className="overflow-hidden rounded-lg border">
-      <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2" title={GROUPS[group].hint}>
+      {/* level 1, the category: the largest type, and its total (as the badge on the card says it) */}
+      <header className="bg-muted/40 flex cursor-help items-center gap-2 border-b px-3 py-2.5" title={GROUPS[group].hint}>
         <span className={cn("size-2 shrink-0 rounded-full", GROUPS[group].dot)} aria-hidden="true" />
-        <h3 className="text-ui font-semibold">{GROUPS[group].heading}</h3>
-        {/* the total, as the badge on the card says it; what it is made of after it */}
-        <span className="text-xs font-semibold tabular-nums">{counts.n}</span>
-        <span className="text-muted-foreground text-xs tabular-nums">{split.join(" · ")}</span>
+        <h3 className="text-sm font-semibold">{GROUPS[group].heading}</h3>
+        <span className="text-muted-foreground text-sm tabular-nums">{counts.n}</span>
       </header>
       {children}
     </section>
@@ -506,7 +534,7 @@ function ChecksBody({ project, entry, a11y, fixed, onSuggest, onRevert, settle, 
       <ThemeChecks
         project={project}
         notes={drift}
-        settle={(texts) => <Settle texts={texts} settle={settle} label={texts.length > 1 ? "Settle all" : "Settle"} button="hover:bg-accent text-muted-foreground hover:text-foreground flex h-6 items-center rounded-md border px-2 text-xs font-medium" />}
+        settle={(texts) => <Settle texts={texts} settle={settle} label={texts.length > 1 ? "Settle all" : "Settle"} button={ACTION} />}
       />
     ) : null
     body = themeView ? (

@@ -5,7 +5,7 @@
  */
 import { usePanelUndoKeys } from "./editor-structure"
 import { useEffect, useState } from "react"
-import { ChevronDown, LibraryBig, LoaderCircle, Redo2, Send, Undo2 } from "lucide-react"
+import { ChevronDown, LibraryBig, LoaderCircle, Redo2, Undo2 } from "lucide-react"
 import { draftKey } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { AutofixPreview } from "./panel-checks"
@@ -13,14 +13,13 @@ import { openSend } from "../model/outbox"
 import { repoApi } from "../model/draft-api"
 import { needsRedesign, type Applied } from "../model/review-model"
 import { editCheckOf } from "../model/edit-check"
-import { openNow, type AutofixReport, type FixProps } from "./fix-step"
+import { type AutofixReport, type FixProps } from "./fix-step"
 import { AgentTab, type AgentAsk } from "./agent-panel"
 import type { Note } from "../model/types"
 import { Button } from "@/components/ui/button"
 import { confirmDialog } from "@/components/confirm"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toSelect, fromSelect } from "@/lib/select"
-import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 
 type Props = FixProps & {
@@ -59,14 +58,9 @@ export function ActionsTab(p: Props) {
   const { entry } = p
   const fixable = entry.confidence !== "not-rendered" && import.meta.env.DEV
   const live = !!p.applied && (p.applied.state === "done" || p.applied.state === "running") && !p.applied.retired
-  const plan = applyPlan(p)
   return (
     <div className="space-y-4">
       {fixable ? <AgentTab project={p.project} entry={entry} notes={p.notes} fixedNotes={p.fixedNotes} newDesign={p.newDesign} checkedAt={p.checkedAt} editCheck={editCheckOf(p.a11y, p.manual.length > 0 || p.hasCode, { entry, owners: p.owners })} visualEdits={p.manual.length} fixed={p.fixed} ask={p.agentAsk} onBusy={p.onAgentBusy} redesign={needsRedesign(entry, p.a11y)} /> : <p className="text-muted-foreground text-ui">This one is not rendered on the canvas, so it cannot be fixed here. Keep it, or mark it for removal on the canvas.</p>}
-      {/* what has no single file to draft (the theme, a refactor): written instructions, followed by Claude when sent */}
-      {"blocked" in plan && !p.manual.length && !p.hasCode && !live && (
-        <Instruct {...p} />
-      )}
       <ul>
         <Promote {...p} live={live} />
       </ul>
@@ -85,7 +79,7 @@ type HistoryView = { index: number; versions: Array<{ label: string; at: string;
 export function UndoRedo({ project, entry, onDraftsChanged, setShowOriginal, onVersion }: Pick<Props, "project" | "entry" | "onDraftsChanged" | "setShowOriginal" | "onVersion">) {
   const key = draftKey(entry.id)
   const [h, setH] = useState<HistoryView>({ index: 0, versions: [] })
-  const load = () => fetch(`/__canvas/history?project=${encodeURIComponent(project.manifest.id)}&entry=${encodeURIComponent(key)}`).then((r) => r.json()).then(setH, () => {})
+  const load = () => fetch(`/__canvas/history?project=${encodeURIComponent(project.manifest.id)}&entry=${encodeURIComponent(key)}`).then((r) => r.json()).then((v: HistoryView) => Array.isArray(v?.versions) && setH(v), () => {})
   useEffect(() => {
     setH({ index: 0, versions: [] })
     load()
@@ -97,6 +91,7 @@ export function UndoRedo({ project, entry, onDraftsChanged, setShowOriginal, onV
   }, [project.manifest.id, key])
   const go = async (action: "undo" | "redo") => {
     const next = await fetch("/__canvas/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: project.manifest.id, entry: key, action }) }).then((r) => r.json())
+    if (!Array.isArray(next?.versions)) return
     setH(next)
     setShowOriginal(false)
     onVersion()
@@ -252,41 +247,3 @@ function Promote(p: Props & { live: boolean }) {
   )
 }
 
-/**
- * For what has no single component file to draft (tokens, the type scale, a screen, a refactor): describe the change,
- * and it waits in Send to repo; when sent, Claude makes it on the branch like any other change.
- */
-function Instruct(p: Props) {
-  const { project, entry } = p
-  const [text, setText] = useState("")
-  const [open, setOpen] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const findings = openNow(p)
-  if (!open)
-    return (
-      <Button variant="link-quiet" size="inline" onClick={() => (setOpen(true), setText(findings.length ? `Fix these findings:\n${findings.map((f) => `- ${f.text.replace(/^Accessibility: /, "")}`).join("\n")}` : ""))} className="mt-2 text-xs">
-        Or change it in the repo with written instructions
-      </Button>
-    )
-  const go = () => {
-    setErr(null)
-    repoApi
-      .queue(project.manifest.id, { entry: draftKey(entry.id), id: entry.id, title: entry.title, where: entry.where, kind: "brief", brief: text.trim(), note: text.trim().split("\n")[0].slice(0, 140) })
-      .then(() => (setOpen(false), openSend()), (e) => setErr(String((e as Error).message)))
-  }
-  return (
-    <div className="mt-2 space-y-2 rounded-lg border p-2.5">
-      <label className="block">
-        <span className="text-muted-foreground mb-1 block text-xs">What should change in the repo? It waits in Send to repo; when you send, Claude follows it on your branch.</span>
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} className="w-full resize-y px-2.5 py-2 text-xs" />
-      </label>
-      <div className="flex gap-2">
-        <Button size="sm" disabled={!text.trim()} onClick={go}>
-          <Send className="size-3.5" /> Add to Send to repo
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
-      </div>
-      {err && <p className="text-xs text-danger">{err}</p>}
-    </div>
-  )
-}

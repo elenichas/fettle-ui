@@ -184,7 +184,7 @@
     {
       "id": "agent",
       "label": "Ask the agent",
-      "button": "Ask the agent…",
+      "button": "Ask the agent",
       "by": "agent",
       "ai": true,
       "fixBy": "ai",

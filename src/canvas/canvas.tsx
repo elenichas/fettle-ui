@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { CanvasTray } from "./tray"
 import { Hand, Mouse } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PresenceBar, PresenceLayer } from "./presence"
@@ -266,7 +267,10 @@ export function Canvas({ view, onBackgroundClick, worldRef, children }: Props) {
       </div>
       {/* other people on this page: their pointers and selections; and who is on the project */}
       <PresenceLayer view={view} rootRef={rootRef} />
-      <PresenceBar />
+      {/* the bottom row: who is on the project, and what joins it (frames moved, hints) beside it, never on top */}
+      <CanvasTray>
+        <PresenceBar />
+      </CanvasTray>
       <Notices />
     </div>
   )

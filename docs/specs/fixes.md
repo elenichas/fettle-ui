@@ -19,7 +19,7 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 | Action | Who | AI | Button | What it is |
 |---|---|---|---|---|
 | **Autofix** `autofix` | rules | no | Autofix | Rules carry out a written policy. Instant, predictable, every change listed. On one finding only the rules of its type's policies run; Autofix all runs every rule. Offered only when a dry run shows the rules would change something; otherwise the type's fallback action is offered instead. |
-| **Ask the agent** `agent` | agent | yes | Ask the agent… | The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands. Wherever the rules cannot act, or a kind has no Autofix, the agent is offered. |
+| **Ask the agent** `agent` | agent | yes | Ask the agent | The fix changes how code behaves, or needs a choice the rules cannot make. The design agent (on the person's own Claude) sees the component, its findings, the theme, the policies and this spec, proposes before it changes anything, and every change it makes is a version that can be undone. It never sends to the repo and never runs commands. Wherever the rules cannot act, or a kind has no Autofix, the agent is offered. |
 | **Edit** `edit` | person | no | Edit | One visual property to change (a colour, a size, a corner): quicker by hand in the Edit tab than by asking Claude. Where a type goes when the rules have nothing to change for it. What a class can say is written into the code at once; the rest stays a visual edit until Send to repo. |
 | **Name it** `name` | person | no | Name it | A control with no accessible name. A person says what it does, and the rules write that as its label. No AI. |
 | **Check by eye** `check-by-eye` | person | no | Check by eye | Only a person can tell (text over a photo the scan can only estimate). Autofix may still help (scrims): when its rules act, the button runs them first. |
@@ -120,10 +120,10 @@ Where the code departs from the theme (scripts/theme.mjs), on the Theme entry: a
 
 - **Checks:** a group headed “Off the theme” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): On the Theme entry, where Align changes every place in the app at once. Its policies: type-size, shape, colour-tokens. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/theme-type-sizes`, `fettle/theme-radii`, `fettle/theme-button-corners`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/theme-type-sizes`, `fettle/theme-radii`, `fettle/theme-button-corners`).
 - **Pointing at a finding** marks, in red on the canvas: each element with the value typed by hand, or the button the finding names.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -169,10 +169,10 @@ The consistency check (scripts/consistency.mjs): a family member that differs fr
 
 - **Checks:** a group headed “Inconsistent with its family” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: consistency. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/consistency`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/consistency`).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -212,10 +212,10 @@ shadcn's design-system linter (src/project/model/lint.ts), typed by its rule, no
 
 - **Checks:** a group headed “Raw palette colours” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: colour-tokens. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`shadcn-lint/no-raw-colors`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`shadcn-lint/no-raw-colors`).
 - **Pointing at a finding** marks, in red on the canvas: the elements with the class the linter quotes.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -255,10 +255,10 @@ shadcn's design-system linter: a value typed in brackets (text-[15px], p-[13px])
 
 - **Checks:** a group headed “Arbitrary values” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: shape, type-size. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`shadcn-lint/no-arbitrary-values`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`shadcn-lint/no-arbitrary-values`).
 - **Pointing at a finding** marks, in red on the canvas: the elements with the class the linter quotes.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -298,7 +298,7 @@ shadcn's design-system linter: style={{…}} on an element, which the theme cann
 
 - **Checks:** a group headed “Inline styles” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: theme-alignment. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the element with the most inline styles setting the property the linter names.
@@ -338,11 +338,11 @@ A class naming a colour the theme does not declare (often on a state you cannot 
 **How it shows in the app:**
 
 - **Checks:** a group headed “Colours the theme doesn't have” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
-- **Button “Ask the agent…”** (AI: the design agent): Always: the right colour depends on what the class is for. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: the right colour depends on what the class is for. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the elements with the class the linter quotes.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -373,11 +373,11 @@ shadcn's design-system linter: classes on a library component that its contract 
 **How it shows in the app:**
 
 - **Checks:** a group headed “Library components restyled” in the Design section (counted in the card's “N design” badge); each finding counts as a warning (amber unless the card has an issue; the badge's hover splits it).
-- **Button “Ask the agent…”** (AI: the design agent): Always: a variant or a change of component is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: a variant or a change of component is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the elements with the class the linter quotes.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -411,10 +411,10 @@ One of the theme's button styles (src/preview/button-style.ts): a library button
 
 - **Checks:** a group headed “The theme's button styles” in the Design section (counted in the card's “N design” badge); each finding counts as an issue or to check by eye (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: theme-alignment. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/button-restyled`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/button-restyled`).
 - **Pointing at a finding** marks, in red on the canvas: the control (button, link, field…) whose text or label starts with the name the finding quotes.
 - **Audit:** a row per component with the button “Autofix”.
 
@@ -452,10 +452,10 @@ The render check against the theme (src/preview/theme-check.ts): a value a hair 
 
 - **Checks:** a group headed “Values typed by hand” in the Design section (counted in the card's “N design” badge); each finding counts as to check by eye (amber unless the card has an issue; the badge's hover splits it).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: colour-tokens, type-size, shape. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/render-token`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/render-token`).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”.
 
@@ -488,11 +488,11 @@ The render check against the theme: a value further off a token, or none close, 
 **How it shows in the app:**
 
 - **Checks:** a group headed “Values off the theme” in the Design section (counted in the card's “N design” badge); each finding counts as to check by eye (amber unless the card has an issue; the badge's hover splits it).
-- **Button “Ask the agent…”** (AI: the design agent): Always: which theme value was meant is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: which theme value was meant is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -530,7 +530,7 @@ Only a person can tell: the scan can only estimate contrast over a photo.
 
 - **Checks:** a group headed “Text or icons over photos” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as to check by eye (amber unless the card has an issue; the badge's hover splits it).
 - **Button “Check by eye”** (a person, no AI): Always; when a dry run shows the rules would strengthen a scrim, it runs Autofix first. Its policies: photo-text. Over a photo the scan can only estimate. Autofix strengthens scrims; then look and settle it.
-- **Button “Ask the agent…”** (AI: the design agent): When there is no scrim the rules can strengthen, the agent is asked to make the text darker, what is behind it lighter, or add a scrim. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When there is no scrim the rules can strengthen, the agent is asked to make the text darker, what is behind it lighter, or add a scrim. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, you can change the colours yourself in Edit, where contrast is checked as you go. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** none written: its findings show their rule's label and source only.
@@ -569,10 +569,10 @@ Text, icons or control edges too faint against what is behind them, measured on 
 
 - **Checks:** a group headed “Contrast” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: text-contrast, translucent-text, glass-surface. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/contrast`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/contrast`).
 - **Pointing at a finding** marks, in red on the canvas: the element whose text or label starts with the name the finding quotes (the one measuring that contrast, when the words appear twice); or nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -618,10 +618,10 @@ Buttons and links too small to hit reliably, measured on the rendered component.
 
 - **Checks:** a group headed “Touch targets” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: touch-target. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/target`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/target`).
 - **Pointing at a finding** marks, in red on the canvas: the control (button, link, field…) whose text or label starts with the name the finding quotes.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -664,10 +664,10 @@ Text too small to read, or sizes off the type scale: measured on the rendered co
 
 - **Checks:** a group headed “Type sizes” in the Accessibility section (counted in the card's “N a11y” badge), or the Design section (counted in the card's “N design” badge); each finding counts as a warning or an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: type-size. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/font`, `fettle/small-text`, `fettle/off-scale-type`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/font`, `fettle/small-text`, `fettle/off-scale-type`).
 - **Pointing at a finding** marks, in red on the canvas: the element whose text or label starts with the name the finding quotes; or nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -709,11 +709,11 @@ An app with several themes: a component that sits outside its theme's scope, or 
 **How it shows in the app:**
 
 - **Checks:** a group headed “Theme scope” in the Design section (counted in the card's “N design” badge); each finding counts as a warning or an issue (the badge turns red or blue).
-- **Button “Ask the agent…”** (AI: the design agent): Always: where it belongs is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: where it belongs is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -751,7 +751,7 @@ Colours, fonts, radii and spacing written by hand in the code instead of the the
 
 - **Checks:** a group headed “Colours, radii and spacing off the theme” in the Design section (counted in the card's “N design” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: colour-tokens, shape, theme-alignment. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Button “Edit”** (a person, no AI): Beside the agent, when the fix is one small visual change, you can make it by hand in Edit. A small visual change (a colour, a size, a corner): open the Edit tab, click the element and change it yourself. It is checked as you go. No AI.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
@@ -799,7 +799,7 @@ Two kinds, so Autofix on one never does the other: alt text on images (this one)
 
 - **Checks:** a group headed “Images without alt text” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: images. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
@@ -845,9 +845,9 @@ A div or span that acts as a button: a keyboard cannot reach it and a screen rea
 
 - **Checks:** a group headed “Clickable divs” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: touch-target. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/clickable-div`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/clickable-div`).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -884,11 +884,11 @@ Content wider than the screen at the width checked, so people scroll sideways or
 **How it shows in the app:**
 
 - **Checks:** a group headed “Wider than the screen” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
-- **Button “Ask the agent…”** (AI: the design agent): Always: how the layout should give way is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: how the layout should give way is a choice. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -921,9 +921,9 @@ A scrolling area the keyboard cannot reach, so its content is hidden from people
 
 - **Checks:** a group headed “Scrolling areas” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: scroll-region. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/scroll-focus`, `axe/scrollable-region-focusable`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/scroll-focus`, `axe/scrollable-region-focusable`).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”, and “Autofix:” the plain sentence below.
 
@@ -963,9 +963,9 @@ axe-core's rules one attribute fixes (server/autofix/axe-attrs.ts).
 
 - **Checks:** a group headed “Tab order, ids and ARIA attributes” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When a dry run shows its rules would change something. Its policies: keyboard. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`axe/aria-valid-attr`, `axe/aria-valid-attr-value`, `axe/aria-allowed-attr`, `axe/aria-prohibited-attr`, `axe/duplicate-id-aria`, `axe/duplicate-id`, `axe/duplicate-id-active`, `axe/tabindex`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`axe/aria-valid-attr`, `axe/aria-valid-attr-value`, `axe/aria-allowed-attr`, `axe/aria-prohibited-attr`, `axe/duplicate-id-aria`, `axe/duplicate-id`, `axe/duplicate-id-active`, `axe/tabindex`).
 - **Pointing at a finding** marks, in red on the canvas: the element axe-core names (its selector in the frame); failing that, nothing: the finding does not say which element.
 - **Audit:** a row per component with the button “Autofix”.
 
@@ -1003,7 +1003,7 @@ A control a screen reader announces with no name (just “button”), from axe-c
 
 - **Checks:** a group headed “Controls without a name” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Name it”** (a person, no AI): Always: only a person knows what the control does. A screen reader announces this as just “button”. Say what it does, and that is written as its label. No AI; it can be undone.
-- **Button “Ask the agent…”** (AI: the design agent): Beside Name it, the agent can name it from what the control does in the code. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Beside Name it, the agent can name it from what the control does in the code. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the controls with no name.
@@ -1046,9 +1046,9 @@ A radio group or tab list with a Tab stop per option: the rules make it one stop
 
 - **Checks:** a group headed “One Tab stop per group” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
 - **Button “Autofix”** (rules, no AI): When the group is written the usual way: a list of options mapped to buttons, with a picked state. Its policies: keyboard. With several findings it reads “Autofix these N”, and each finding has its own Autofix. Runs now: the rules fix this, following the project's policies (no AI, can be undone). What it fixed moves to Fixed in this list, where each fix can be taken back.
-- **Button “Ask the agent…”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): When the rules cannot act (a dry run shows no change, or Autofix is blocked), the agent is asked, with these findings. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
-- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent…” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/roving`).
+- **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below). When “Ask the agent” is offered instead, its Autofix sentences are replaced by “Autofix's rules can't change this one as it is written: ask the agent, or change it yourself in the code.” (`fettle/roving`).
 - **Pointing at a finding** marks, in red on the canvas: the radio group the finding names (or the only one).
 - **Audit:** a row per component with the button “Autofix”.
 
@@ -1081,11 +1081,11 @@ What keyboard and screen reader users cannot do: reach a control, keep focus in 
 **How it shows in the app:**
 
 - **Checks:** a group headed “Keyboard and names” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
-- **Button “Ask the agent…”** (AI: the design agent): Always: it changes how the component behaves. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: it changes how the component behaves. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the element whose text or label starts with the name the finding quotes; or the dialog the finding names (or the only one); or the tab list the finding names (or the only one).
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -1132,11 +1132,11 @@ A component with no loading, disabled or error state, so people cannot tell what
 **How it shows in the app:**
 
 - **Checks:** a group headed “Missing states” in the Design section (counted in the card's “N design” badge); each finding counts as a warning (amber unless the card has an issue; the badge's hover splits it).
-- **Button “Ask the agent…”** (AI: the design agent): Always: the state has to be written into how the component behaves. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: the state has to be written into how the component behaves. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -1167,11 +1167,11 @@ The rest of what axe-core finds (labels, heading order, lists, controls inside c
 **How it shows in the app:**
 
 - **Checks:** a group headed “Structure and labels” in the Accessibility section (counted in the card's “N a11y” badge); each finding counts as an issue (the badge turns red or blue).
-- **Button “Ask the agent…”** (AI: the design agent): Always: the right structure depends on what the content is. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: the right structure depends on what the content is. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: the element axe-core names (its selector in the frame); failing that, nothing: the finding does not say which element.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 
@@ -1254,7 +1254,7 @@ The same component written more than once: copies of a library component, or han
 
 - **Checks:** a group headed “Duplicates” in the Design section (counted in the card's “N design” badge); each finding counts as a warning (amber unless the card has an issue; the badge's hover splits it).
 - **Button “Consolidate”** (AI: the design agent): Always: decided as a plan, applied as one change. Copies of a library component: decide a plan, then apply it.
-- **Button “Ask the agent…”** (AI: the design agent): Beside Consolidate, the agent can merge the copies into the library component, following the consolidation policy. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Beside Consolidate, the agent can merge the copies into the library component, following the consolidation policy. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
@@ -1292,7 +1292,7 @@ A sheet, modal or page with nothing to go back with: people are stuck.
 **How it shows in the app:**
 
 - On the Journeys canvas, under each check's own name (“No way back”, “Dead end”), never on a component's badges or Checks.
-- The fix it offers: “Autofix”, “Ask the agent…” instead, when the rules cannot act.
+- The fix it offers: “Autofix”, “Ask the agent” instead, when the rules cannot act.
 
 **Found by:**
 
@@ -1326,7 +1326,7 @@ Delete, remove, sign out and the like happen at once, with nothing to confirm.
 **How it shows in the app:**
 
 - On the Journeys canvas, under each check's own name (“No confirmation”), never on a component's badges or Checks.
-- The fix it offers: “Autofix”, “Ask the agent…” instead, when the rules cannot act.
+- The fix it offers: “Autofix”, “Ask the agent” instead, when the rules cannot act.
 
 **Found by:**
 
@@ -1358,7 +1358,7 @@ The same action named differently on different screens, or a flow's steps named 
 **How it shows in the app:**
 
 - On the Journeys canvas, under each check's own name (“Inconsistent labels”, “Inconsistent steps”), never on a component's badges or Checks.
-- The fix it offers: “Autofix”, “Ask the agent…” instead, when the rules cannot act.
+- The fix it offers: “Autofix”, “Ask the agent” instead, when the rules cannot act.
 
 **Found by:**
 
@@ -1391,7 +1391,7 @@ Journey problems whose fix depends on what the screens are for: buttons that do 
 **How it shows in the app:**
 
 - On the Journeys canvas, under each check's own name (“Does nothing”, “Can't submit”, “Same name, different place”, “One action, two places”, “Overlay on overlay”, “Buried deep”, “No way to undo”, “Missing states”, “No feedback”, “No progress”, “Friction”), never on a component's badges or Checks.
-- The fix it offers: “Ask the agent…”.
+- The fix it offers: “Ask the agent”.
 
 **Found by:**
 
@@ -1513,11 +1513,11 @@ What no other issue type covers: onboarding's review notes, a component that doe
 **How it shows in the app:**
 
 - **Checks:** a group headed “Other notes” in the Broken section (counted in the card's “Broken” badge), or the Design section (counted in the card's “N design” badge); each finding counts as an issue or a warning (the badge turns red or blue).
-- **Button “Ask the agent…”** (AI: the design agent): Always: no issue type covers it, so the agent is asked, with the finding. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
+- **Button “Ask the agent”** (AI: the design agent): Always: no issue type covers it, so the agent is asked, with the finding. Opens the Agent tab, where the design agent sees this component and its findings, proposes fixes and changes the code only when you agree. Every change can be undone.
 - **Settle** is on every finding (kept on purpose, not a real problem, or filed elsewhere).
 - **Explanation:** under the first finding of each rule, why it matters and “To fix:” (the table below).
 - **Pointing at a finding** marks, in red on the canvas: nothing: the finding does not say which element.
-- **Audit:** a row per component with the button “Ask the agent…”.
+- **Audit:** a row per component with the button “Ask the agent”.
 
 **Found by:**
 

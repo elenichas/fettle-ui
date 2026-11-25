@@ -101,6 +101,39 @@ export function parseTranslate(v: string | undefined): { x: number; y: number } 
 }
 
 /**
+ * The style changes that move an element by `delta` px along one axis (right or down when positive), for a fix of
+ * Wonky Watch. What put it there is what changes: a drag's translate on that axis takes the difference; else, when its
+ * top margin collapses with the bottom margin of the one before (a block parent, as Tailwind's space-y draws it, where
+ * only the larger of the two counts), the one before gives up its margin and this one's top margin is the whole gap;
+ * else its own margin on that side grows or shrinks.
+ */
+export function shiftBy(o: {
+  delta: number
+  axis: "x" | "y"
+  translate: string | undefined
+  /** Its margin on the side towards the one before (margin-top for y, margin-left for x). */
+  margin: number
+  /** Vertical margins collapse between it and the one before: its parent is not a flex or grid layout. */
+  collapses: boolean
+  /** The bottom margin of the one before (when they collapse). */
+  prevMargin: number
+}): Array<{ on: "self" | "prev"; styles: Record<string, string> }> {
+  const t = parseTranslate(o.translate)
+  if ((o.axis === "y" ? t.y : t.x) !== 0) {
+    const x = Math.round(t.x + (o.axis === "x" ? o.delta : 0))
+    const y = Math.round(t.y + (o.axis === "y" ? o.delta : 0))
+    return [{ on: "self", styles: { translate: `${x}px ${y}px` } }]
+  }
+  if (o.axis === "y" && o.collapses && o.prevMargin > 0) {
+    return [
+      { on: "prev", styles: { "margin-bottom": "0px" } },
+      { on: "self", styles: { "margin-top": `${Math.round(Math.max(o.prevMargin, o.margin) + o.delta)}px` } },
+    ]
+  }
+  return [{ on: "self", styles: { [o.axis === "y" ? "margin-top" : "margin-left"]: `${Math.round(o.margin + o.delta)}px` } }]
+}
+
+/**
  * A resize from one corner: the new width and height for a pointer moved by (dx, dy). The corner says which sides
  * move ("se": right and bottom grow with the pointer, "nw": they grow against it). With `keep`, the aspect ratio holds.
  */

@@ -1,4 +1,5 @@
 import { ownerIn, useDispositions } from "../model/decisions"
+import { useSpacingCheck, type SpacingFix, type SpacingReport } from "../model/spacing-check"
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
 import { foundOn, locate, lookAgain, rememberFound, screenKey } from "./locate"
 import { useEffect, useRef, useState } from "react"
@@ -74,6 +75,8 @@ type Props = {
   onFocus: () => void
   /** Whether there is a fix (a draft or manual edits, or you are about to make some): it replaces the original. */
   hasDraft: boolean
+  /** Whether the fix has code (a draft file), which its frame loads; without it the fix is only edits, made in place */
+  hasCode?: boolean
   /** The last saved check of the component (all widths, background checks among them): what the badges count until this frame has measured. */
   saved?: A11yResult
   /** Show the original instead of the fix, for comparing. */
@@ -147,7 +150,7 @@ function InfoTip({ lines }: { lines: string[] }) {
  * A fix replaces the original in place (the original stays one toggle away); while a fix runs, a sparkly
  * cloud covers it, and it goes poof once the fixed version has rendered.
  */
-export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
+export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, widths, theme, view, selected, showA11y, saved, decision, decisionNote, onResponsive, hasDraft, hasCode = hasDraft, showOriginal, fixing, status, manual, tool = "off", onPicked, onEdit, pick, fixes, plan, onSelect, onFocus, onA11y, actions, reviewClosed, merges, ready = true }: Props) {
   const dispositions = useDispositions(project.manifest.id)
   const frames: Array<{ vp: Viewport | null; w: number; h: number | null }> = entry.responsive
     ? widths.map((vp) => ({ vp, w: vp.w, h: vp.h }))
@@ -283,15 +286,17 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, 
         <div className={cn("relative", PENDING.includes(status) && "rounded-2xl outline-3 outline-offset-8 outline-pending outline-dotted", merges?.into && "opacity-45 grayscale")} title={PENDING.includes(status) ? "Changed on the canvas or sent: main does not have it yet" : undefined}>
           <div className="flex items-start gap-12">
             {versions.map((v) => (
-              <div key={v}>
+              // one frame whether it shows the original or the fix: starting to edit does not load it again
+              <div key={compare ? v : "one"}>
                 {compare && <p className={cn("mb-2 text-ui font-semibold tracking-wider uppercase", v === "draft" ? "text-primary" : "text-muted-foreground")}>{v === "draft" ? "Fix" : "Original"}</p>}
                 <div className="flex items-start gap-8">
                   {frames.map((f) => (
                     <PreviewFrame
-                      key={`${v}-${f.vp?.id ?? "one"}`}
+                      key={`${compare ? v : "one"}-${f.vp?.id ?? "one"}`}
                       project={project}
                       entry={entry}
                       draft={v === "draft"}
+                      code={v === "draft" && hasCode}
                       // a fix to a component shows wherever the component is drawn: on the screens of the app, and
                       // in any other component's sample that holds it. Its own fix is the Fix frame's, not the Original's.
                       fixes={(entry.inApp ? fixes : fixes?.filter((k) => !k.startsWith("screen-")))?.filter((k) => v === "draft" || k !== draftKey(entry.id))}
@@ -338,11 +343,11 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, 
   )
 }
 
-function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; draft: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number; add?: boolean }; cloud?: "autofix" | "ai" | "agent" | null; ready: boolean }) {
+function PreviewFrame({ project, entry, draft, code, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; /** the fix: it takes edits */ draft: boolean; /** the fix's code is loaded (draft=1) */ code: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number; add?: boolean }; cloud?: "autofix" | "ai" | "agent" | null; ready: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // it starts at the height it had last time, so the page does not jump as frames load
-  const heightKey = `${project.manifest.id}/${entry.id}/${vp?.id ?? "frame"}${draft ? "/draft" : ""}`
+  const heightKey = `${project.manifest.id}/${entry.id}/${vp?.id ?? "frame"}${code ? "/draft" : ""}`
   const [autoH, setAutoH] = useState(() => lastHeight(heightKey) ?? 160)
   const [error, setError] = useState<string | null>(null)
   /** For a page app: where its API answers came from, shown on the frame (recorded data is not the live app). */
@@ -373,8 +378,8 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
     : place && !at
     ? null
     : at
-    ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${draft ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
-    : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${draft ? "&draft=1" : ""}${applied}${samplePropsOf(project, entry.id)}`
+    ? `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(at.base)}&theme=${startTheme}&fixed=1&drive=${encodeURIComponent(JSON.stringify(at.drive))}&focus=${encodeURIComponent(place!.component)}${code ? `&draft=1&key=${draftKey(entry.id)}` : ""}${applied}`
+    : `/preview.html?p=${project.manifest.id}&id=${encodeURIComponent(entry.id)}&theme=${startTheme}${h ? "&fixed=1" : ""}${code ? "&draft=1" : ""}${applied}${samplePropsOf(project, entry.id)}`
   // until the preview says it rendered, the frame says it is loading (a white box looks like an empty component)
   const [painted, setPainted] = useState<null | "ok" | "blank" | "error">(null)
   useEffect(() => (setPainted(null), setStep(null)), [src])
@@ -485,6 +490,7 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
       else if (e.data.type === "layers") dispatchEvent(new CustomEvent("fettle:layers", { detail: { entry: entry.id, draft: e.data.draft, layers: e.data.layers } }))
       else if (e.data.type === "reorder") dispatchEvent(new CustomEvent("fettle:reorder", { detail: { entry: entry.id, selector: e.data.selector, parent: e.data.parent, index: e.data.index } }))
       else if (e.data.type === "edit-key") dispatchEvent(new CustomEvent("fettle:edit-key", { detail: { entry: entry.id, ...e.data } }))
+      else if (e.data.type === "spacing") dispatchEvent(new CustomEvent<SpacingReport>("fettle:spacing", { detail: { entry: entry.id, problems: e.data.problems } }))
     }
     window.addEventListener("message", onMsg)
     return () => window.removeEventListener("message", onMsg)
@@ -501,21 +507,33 @@ function PreviewFrame({ project, entry, draft, fixes, plan, merges, mergeView, v
 
   // The edit layer gets your edits; every frame gets the tool in use (and again whenever the frame reloads).
   const sentEdits = useRef("")
+  const spacing = useSpacingCheck()
   const sendFix = (again = false) => {
     const win = ref.current?.contentWindow
     if (!win) return
     // only edits that changed: applying them restarts the frame's checks, and an unchanged list must not
     const edits = JSON.stringify(manual ?? [])
+    // the tool first: it says whether the frame is the fix, which takes the edits
+    win.postMessage({ type: "tool", tool, zoom: view.get().z, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, ""), fix: draft, spacing }, location.origin)
     if (draft && manual && (again || edits !== sentEdits.current)) win.postMessage({ type: "manual", edits: manual }, location.origin)
     sentEdits.current = edits
-    win.postMessage({ type: "tool", tool, zoom: view.get().z, root: entry.inPlace?.component ?? entry.title.replace(/ · new$/, "") }, location.origin)
     win.postMessage({ type: "layers-watch", on: selected }, location.origin)
   }
   // the zoom matters only to a frame with a tool on (its labels keep their size): the others do not follow it, so
   // zooming a page of sixty frames is not sixty messages a step
   const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => sendFix(), [manual, tool, zoomStep, selected])
+  useEffect(() => sendFix(), [manual, tool, zoomStep, selected, draft, spacing])
+  // the Editor fixes a spacing finding: the fix frame makes the change, as edits
+  useEffect(() => {
+    if (!draft) return
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<SpacingFix>).detail
+      if (d.entry === entry.id) ref.current?.contentWindow?.postMessage({ type: "spacing-fix", id: d.id, value: d.value }, location.origin)
+    }
+    addEventListener("fettle:spacing-fix", on)
+    return () => removeEventListener("fettle:spacing-fix", on)
+  }, [draft, entry.id])
   // the Editor points at a finding: the fix frame marks its element
   useEffect(() => {
     if (!draft) return

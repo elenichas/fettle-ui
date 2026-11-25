@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { axisOf, distances, fromPoints, gapsBetween, nearMiss, offLine, overlapping, parseTranslate, resize, unevenGaps, type Box } from "./measure-geometry"
+import { axisOf, distances, fromPoints, gapsBetween, nearMiss, offLine, overlapping, parseTranslate, resize, shiftBy, unevenGaps, type Box } from "./measure-geometry"
 
 const box = (left: number, top: number, w: number, h: number): Box => ({ left, top, right: left + w, bottom: top + h })
 
@@ -126,5 +126,24 @@ describe("what looks like a mistake", () => {
     expect(overlapping([a, box(80, 10, 100, 40)])).toEqual([{ i: 0, j: 1, box: { left: 80, top: 10, right: 100, bottom: 40 } }])
     expect(overlapping([a, box(100, 0, 50, 40)])).toEqual([])
     expect(overlapping([a, box(99.5, 0, 50, 40)])).toEqual([])
+  })
+})
+
+describe("shiftBy", () => {
+  const base = { translate: "none", margin: 0, collapses: false, prevMargin: 0 }
+  it("takes a gap off by a drag back through the drag's translate", () => {
+    // space-y-3 list, item dragged 1px up: gap 11, made 12
+    expect(shiftBy({ ...base, delta: 1, axis: "y", translate: "12px -1px", collapses: true, prevMargin: 12 })).toEqual([{ on: "self", styles: { translate: "12px 0px" } }])
+  })
+  it("sets the whole gap as the top margin where block margins collapse (space-y), the one before giving up its own", () => {
+    // gap 12 from the one before's margin-bottom; a margin-top of 1 would be swallowed by it
+    expect(shiftBy({ ...base, delta: 4, axis: "y", collapses: true, prevMargin: 12 })).toEqual([
+      { on: "prev", styles: { "margin-bottom": "0px" } },
+      { on: "self", styles: { "margin-top": "16px" } },
+    ])
+  })
+  it("adds to its own margin in a flex or grid layout, where margins add up", () => {
+    expect(shiftBy({ ...base, delta: -2, axis: "y", margin: 6 })).toEqual([{ on: "self", styles: { "margin-top": "4px" } }])
+    expect(shiftBy({ ...base, delta: 3, axis: "x", translate: "0px 5px", margin: 0 })).toEqual([{ on: "self", styles: { "margin-left": "3px" } }])
   })
 })

@@ -33,7 +33,7 @@ const list = (names: string[]) => (names.length > 3 ? `${names.slice(0, 3).join(
 export function scopeOf(project: Project, entry: Entry): Scope | null {
   if (entry.id === "themes" || entry.id.startsWith("buttons~") || entry.proposal) return null
   if (entry.pageFile)
-    return { kind: "screen", short: "This screen only", text: `Written in this screen's own file (${entry.pageFile}), not in a component. A fix here changes this screen and nothing else.`, screens: [entry.title] }
+    return { kind: "screen", short: "This screen only", text: `Its own file, ${entry.pageFile}.`, screens: [entry.title] }
   const name = entry.inPlace?.component ?? componentOf(project, entry)
   if (!name) return null
   const screens = screensShowing(project, name)

@@ -53,6 +53,8 @@ export type Disposition = {
   reason?: SettleReason
   /** Where it was filed (an issue tracker's link), for "filed". */
   url?: string
+  /** Who settled it: the name they go by on the canvas (presence.tsx). Records saved before have none. */
+  by?: string
 }
 /** The shared reasons, in plain words. */
 export const SETTLE_LABEL: Record<SettleReason, string> = { intentional: "Intentional", "not-real": "Not a real problem", filed: "Filed" }
@@ -118,6 +120,10 @@ export function lookupDisposition(map: Record<string, Record<string, Disposition
   return d && !worse(finding, d.measured) ? d : undefined
 }
 
+/** Two copies of one settle (its entry's and its owner's): the same reason, words and person, saved within a moment. */
+const sameSettle = (a: Disposition, b: Disposition) =>
+  a.state === b.state && a.reason === b.reason && a.note === b.note && a.by === b.by && Math.abs(Date.parse(a.at) - Date.parse(b.at)) < 2000
+
 export type Dispositions = ReturnType<typeof useDispositions>
 /**
  * Settled findings. A live finding (about an element on screen) is the same finding wherever its owner shows: its
@@ -133,9 +139,23 @@ export function useDispositions(projectId: string) {
         const k = findingKey(finding)
         const next = { ...m }
         const measured = measuredOf(finding)
+        // one time for the copies saved together (here and under the owner), so they are known as one settle
+        const at = new Date().toISOString()
+        // reopening: the copy settled with this one under its owner ("*@SuiteTour") goes too, also when the caller
+        // names no owner (the Settled list reopens by the key it shows, which no longer says it is a live finding)
+        if (!d) {
+          const was = m[entry]?.[k]
+          if (was)
+            for (const [key, bucket] of Object.entries(m))
+              if (key.startsWith("*@") && bucket[k] && sameSettle(bucket[k], was)) {
+                const rest = { ...bucket }
+                delete rest[k]
+                next[key] = rest
+              }
+        }
         for (const key of live(finding) && owner ? [entry, `*@${owner}`] : [entry]) {
           const forKey = { ...(next[key] ?? {}) }
-          if (d) forKey[k] = { ...d, at: new Date().toISOString(), ...(measured !== undefined ? { measured } : {}) }
+          if (d) forKey[k] = { ...d, at, ...(measured !== undefined ? { measured } : {}) }
           else delete forKey[k]
           next[key] = forKey
         }

@@ -6,6 +6,7 @@
  * one screen per step, to read it in order and compare steps. The toolbar says how much of the app's navigation the
  * flows cover, and lists the gaps. One toolbar, one panel and one Checks switch for both layouts.
  */
+import { InTray } from "@/canvas/tray"
 import { setUrlParams, urlParam } from "../../shell/url-state"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
@@ -412,7 +413,9 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
         extra={selected && <Button variant="quiet" size="icon-sm" aria-label="Centre the selected screen (C)" tooltip="Centre the selected screen (C)" onClick={() => centre(selected)}><LocateFixed /></Button>}
       />
       {!live && !row && (
-        <p className="bg-background/90 text-muted-foreground pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur">Zoom in to see the live screens</p>
+        <InTray>
+          <p className="bg-background/90 text-muted-foreground pointer-events-none rounded-full border px-3 py-1.5 text-xs shadow-sm backdrop-blur">Zoom in to see the live screens</p>
+        </InTray>
       )}
 
       <AnimatePresence>

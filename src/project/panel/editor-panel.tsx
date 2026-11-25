@@ -10,6 +10,7 @@
  * the decisions (the export and the agent brief), for a developer or an agent to make.
  */
 import { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import {
   AlignCenter,
   AlignCenterVertical,
@@ -19,7 +20,6 @@ import {
   AlignStartVertical,
   ArrowDown,
   ArrowRight,
-  ChevronRight,
   Component as ComponentIcon,
   Eye,
   EyeOff,
@@ -40,7 +40,6 @@ import { draftKey, type Project } from "@/projects"
 import { cn } from "@/lib/utils"
 import type { Entry } from "../model/types"
 import type { FrameA11y } from "../frames/project-frame"
-import { editCheckOf, failKey } from "../model/edit-check"
 import { applyEdit, describeEdit, type ManualEdit, type Picked } from "../model/manual"
 import { applyEditOps, blueprintFor, editLibrary, findLayer, indexOf, isRoot, moveTarget, parentOf, shiftSelector, type EditLayers, type EditOp, type EditOpsResult, type InsertKind } from "../model/edit-ops"
 import { addedSelector, EditorToolbar, insertTarget, LayersList, neighbour, useEditorHistory, useEditorKeys } from "./editor-structure"
@@ -428,8 +427,9 @@ export function EditorTab(p: Props) {
 
   return (
     <div className="text-xs">
-      <EditorToolbar lib={lib} onAdd={add} onDuplicate={duplicate} onDelete={remove} undo={h.undo} redo={h.redo} canUndo={h.canUndo} canRedo={h.canRedo} canAdd={!!insertTarget(picked, layers)} canChange={canChange} busy={busy} />
-      <Checked a11y={p.a11y} openChecks={p.openChecks} edited={manual.length > 0 || p.hasCode} entry={p.entry} owners={p.owners} pick={p.pick} />
+      <OnCanvas>
+        <EditorToolbar lib={lib} onAdd={add} onDuplicate={duplicate} onDelete={remove} undo={h.undo} redo={h.redo} canUndo={h.canUndo} canRedo={h.canRedo} canAdd={!!insertTarget(picked, layers)} canChange={canChange} busy={busy} />
+      </OnCanvas>
       {(busy || note) && (
         <p className={cn("flex items-start gap-1.5 border-b px-3 py-1.5 text-2xs leading-snug", note && !note.ok ? "bg-warning/10" : "bg-success/5")} role="status">
           {busy ? <LoaderCircle className="mt-px size-3 shrink-0 animate-spin" /> : null}
@@ -478,65 +478,7 @@ export function EditorTab(p: Props) {
   )
 }
 
-/** Mark an element of the edit layer (pointing at a finding), or none. */
-const mark = (entry: string, selector: string | null) => dispatchEvent(new CustomEvent("fettle:mark", { detail: { entry, selector } }))
-
-/**
- * The edit layer is checked like any version, as it changes: what fails now against the original, and by name what
- * the edits made worse (which check, on which element). Pointing at one marks the element on the canvas; pressing it
- * selects it.
- */
-function Checked({ a11y, openChecks, edited, entry, owners, pick }: { a11y?: FrameA11y; openChecks: () => void; edited: boolean; entry: Entry; owners?: Record<string, unknown>; pick: (s: string) => void }) {
-  // (model/edit-check.ts: the design agent is told the same)
-  const check = editCheckOf(a11y, edited, { entry, owners })
-  if (!check) return null
-  const { worse, fixed } = check
-  const theirs = Object.entries(check.elsewhere)
-  return (
-    <div className={cn("border-b", worse.length && "bg-danger/5")}>
-      <button onClick={openChecks} className="hover:bg-accent flex w-full items-center gap-1.5 px-3 py-1 text-left text-2xs" title="Open the Checks tab">
-        <span className={cn("size-1.5 shrink-0 rounded-full", check.failing ? "bg-danger" : "bg-success")} />
-        <span className="min-w-0 flex-1 truncate">
-          Checked as it changes: <b className="font-semibold tabular-nums">{check.failing ? `${check.failing} failing` : "nothing failing"}</b>
-          {theirs.map(([o, n]) => (
-            <span key={o} className="text-muted-foreground tabular-nums" title={`Drawn by ${o}: counted on ${o}, as in Checks`}>
-              , and {n} in {o}
-            </span>
-          ))}
-          {worse.length > 0 && <span className="text-danger font-medium tabular-nums">, {worse.length} new from these edits</span>}
-          {fixed > 0 && <span className="text-success font-medium tabular-nums">, {fixed} fixed</span>}
-        </span>
-        <ChevronRight className="text-muted-foreground size-3 shrink-0" />
-      </button>
-      {worse.length > 0 && (
-        <ul className="space-y-px px-2 pb-1.5" aria-label="What these edits made worse">
-          {worse.slice(0, 6).map((f) => (
-            <li key={failKey(f)}>
-              <button
-                onPointerEnter={() => f.target && mark(entry.id, f.target)}
-                onPointerLeave={() => mark(entry.id, null)}
-                onFocus={() => f.target && mark(entry.id, f.target)}
-                onBlur={() => mark(entry.id, null)}
-                onClick={() => f.target && pick(f.target)}
-                className="hover:bg-danger/10 flex w-full items-start gap-1.5 rounded-xs px-1 py-0.5 text-left text-2xs leading-snug"
-                title={f.target ? "Point to see it on the canvas; press to select it" : undefined}
-              >
-                <span className="text-danger mt-px font-semibold">✕</span>
-                <span className="min-w-0 flex-1">
-                  <b className="font-semibold">{f.check}</b> on {f.what}
-                  {f.drawnBy && <span className="text-muted-foreground"> (drawn by {f.drawnBy})</span>}
-                  {f.value && <span className="text-muted-foreground"> · {f.value}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props & { picked: Picked; own?: ManualEdit; set: (s: Record<string, string | null>) => void; setText: (t: string | null) => void; sw: ReturnType<typeof useSwatches>; commit: (next: ManualEdit[], key?: string) => void }) {
+function Design({ picked, own, set, setText, sw, manual, commit }: Props & { picked: Picked; own?: ManualEdit; set: (s: Record<string, string | null>) => void; setText: (t: string | null) => void; sw: ReturnType<typeof useSwatches>; commit: (next: ManualEdit[], key?: string) => void }) {
   const cs = picked.computed
   const t = parseTranslate(cs.translate)
   const scale = cs.scale && cs.scale !== "none" ? parseFloat(cs.scale) : 1
@@ -553,20 +495,8 @@ function Design({ picked, own, set, setText, sw, pick, manual, commit }: Props &
 
   return (
     <>
-      {/* the layer: where it is in the component, and what it is */}
-      <div className="border-b px-3 py-2">
-        {!!picked.path.length && (
-          <nav aria-label="Layers holding it" className="text-muted-foreground mb-1 flex flex-wrap items-center gap-0.5 text-2xs">
-            {picked.path.map((n) => (
-              <span key={n.selector} className="flex items-center gap-0.5">
-                <Button variant="ghost" size="xs" onClick={() => pick(n.selector)} className="max-w-28 truncate" title={`Select ${n.name}`}>
-                  {n.name}
-                </Button>
-                <ChevronRight className="size-3 shrink-0 opacity-60" />
-              </span>
-            ))}
-          </nav>
-        )}
+      {/* the layer selected, on one line (the layers above show where it is) */}
+      <div className="border-b px-3 py-1.5">
         <div className="flex items-center gap-1.5">
           {/^[A-Z]/.test(picked.name) ? <ComponentIcon className="size-3.5 shrink-0 text-primary" /> : picked.text !== undefined ? <Type className="text-muted-foreground size-3.5 shrink-0" /> : <Square className="text-muted-foreground size-3.5 shrink-0" />}
           <span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", /^[A-Z]/.test(picked.name) && "text-primary")} title={picked.label}>
@@ -796,4 +726,20 @@ function Changes(p: Props & { commit: (next: ManualEdit[]) => void }) {
       <p className="text-muted-foreground text-2xs leading-snug">What the rules could not write into the component&apos;s code: shown here on the canvas, kept with the project, and written in when you send it (or with the decisions: export or agent brief).</p>
     </Section>
   )
+}
+
+/** The editing toolbar floats at the bottom centre of the canvas (the Edit tool's own place there), as in Figma. */
+function OnCanvas({ children }: { children: React.ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    let raf = 0
+    const find = () => {
+      const el = document.getElementById("edit-toolbar")
+      if (el) setHost(el)
+      else raf = requestAnimationFrame(find)
+    }
+    find()
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return host ? createPortal(children, host) : null
 }

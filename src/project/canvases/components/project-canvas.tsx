@@ -1,4 +1,6 @@
 import { setUrlParams, urlParam } from "../../shell/url-state"
+import { useSpacingCheck } from "../../model/spacing-check"
+import { WonkyWidget } from "../../panel/spacing-panel"
 import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
@@ -311,7 +313,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     setFixTab(null)
   }, [selected])
   // The Edit tab turns the selected component into its edit layer, where you measure and change it.
-  const tool: Tool = selected && panelTab === "edit" ? "edit" : "off"
+  // Wonky Watch on: the selected one is measured as you point at it, and takes its fixes as edits
+  const wonky = useSpacingCheck()
+  const wonkyOn = (id: string | null) => !!id && wonky && !isGroup(id) && id !== "themes"
+  const tool: Tool = selected && panelTab === "edit" ? "edit" : wonkyOn(selected) ? "measure" : "off"
   useEffect(() => setPicked(null), [tool])
   // An AI fix writes the manual edits into the code and clears them; re-read when it finishes.
   useEffect(() => {
@@ -322,7 +327,7 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
     return () => hot?.off("canvas:autofix", on)
   }, [manifest.id, takeManual])
   /** The fix row shows when there is a draft, manual edits, or you are about to make some. */
-  const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && tool === "edit")
+  const hasFix = (id: string) => drafts.has(draftKey(id)) || !!manual[draftKey(id)]?.length || (selected === id && tool !== "off")
 
   const incoming = useMemo(() => new Set([...(newFromMain(project)?.entries.map((e) => e.id) ?? []).filter((id) => !placements.get(id)), ...newScreens(project)]), [project, placements])
   const libraryFiles = project.config.library ?? []
@@ -766,13 +771,14 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
                     decision={decisions.get(e.id)?.status}
                     decisionNote={decisions.get(e.id)?.note}
                     hasDraft={hasFix(e.id)}
+                    hasCode={drafts.has(draftKey(e.id))}
                     showOriginal={selected === e.id && showOriginal}
                     fixing={fixing[e.id] ?? null}
                     status={statusFor(e)}
                     manual={manual[draftKey(e.id)] ?? NO_EDITS}
                     tool={selected === e.id ? tool : "off"}
                     onPicked={setPicked}
-                    onEdit={(c) => setManual(draftKey(e.id), applyEdit(manual[draftKey(e.id)] ?? NO_EDITS, c))}
+                    onEdit={(c) => setManual(draftKey(e.id), applyEdit(latestManual.current[draftKey(e.id)] ?? manual[draftKey(e.id)] ?? NO_EDITS, c))}
                     pick={selected === e.id ? pick : undefined}
                     fixes={fixes}
                     plan={isGroup(e.id) ? consolidation.plan : undefined}
@@ -833,10 +839,10 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         sendable={[...all.map(sendFor).filter((c): c is SendCandidate => !!c), ...mergeCandidates]}
       />
 
-      {tool === "edit" && <ToolHint onExit={() => setPanelTab("checks")} />}
+      {selectedEntry && !isGroup(selectedEntry.id) && selectedEntry.id !== "themes" && selectedEntry.confidence !== "not-rendered" && <Dock entry={selectedEntry.id} edit={tool === "edit"} onExit={() => setPanelTab("checks")} />}
 
       {/* what the badges mean; it moves left of a component's panel while one is open */}
-      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend clearOfPanel={!!selectedEntry} />}
+      {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend />}
 
       {/* on a phone the details sheet takes the bottom of the screen: the news from main waits until it closes */}
       {!isoEntry && !(selectedEntry && window.innerWidth < 640) && <UpdateBanner project={manifest.id} changes={project.changes} screens={newScreens(project).length} onReview={project.changes.added.length ? () => setPageId((reviewPage ?? pages.find((p) => p.sections.some((sec) => sec.entries.some((e) => incoming.has(e.id)))) ?? page).id) : undefined} />}
@@ -941,9 +947,23 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 }
 
 /** While the Edit tab is open: what the pointer does in the component, and the way back. */
+/** At the bottom centre of the canvas while a component or screen is selected: Wonky Watch, and in Edit its hint and toolbar. */
+function Dock({ entry, edit, onExit }: { entry: string; edit: boolean; onExit: () => void }) {
+  return (
+    <div className="left-chrome right-panel pointer-events-none absolute bottom-16 flex flex-col items-center gap-2 px-3 max-sm:hidden">
+      {edit && <ToolHint onExit={onExit} />}
+      <div className="flex max-w-full flex-wrap items-end justify-center gap-2">
+        {/* the Edit tab's toolbar (add, duplicate, delete, undo) is drawn here, Figma style (editor-panel.tsx) */}
+        {edit && <div id="edit-toolbar" className="pointer-events-auto empty:hidden" />}
+        <WonkyWidget entry={entry} />
+      </div>
+    </div>
+  )
+}
+
 function ToolHint({ onExit }: { onExit: () => void }) {
   return (
-    <div className="left-chrome right-panel pointer-events-none absolute bottom-16 flex justify-center px-3 max-sm:hidden">
+    <>
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
         <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select, Shift-click to select several · drag it to move, corners to resize · double-click text · Alt: distances</span>
@@ -951,6 +971,6 @@ function ToolHint({ onExit }: { onExit: () => void }) {
           Done
         </Button>
       </div>
-    </div>
+    </>
   )
 }

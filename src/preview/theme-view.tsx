@@ -92,13 +92,19 @@ function useAdded(): Array<{ name: string; value: string }> {
   React.useEffect(() => {
     const project = new URLSearchParams(location.search).get("p")
     if (!project) return
-    // the frame loads again when the workspace changes, so reading it once is enough
-    fetch(`/__canvas/workspace?project=${encodeURIComponent(project)}`)
-      .then((r) => r.json())
-      .then((w: { changes?: Array<{ ops: Array<{ op: string; name?: string; value?: string }> }> }) =>
-        setAdded((w.changes ?? []).flatMap((c) => c.ops).filter((o) => o.op === "add-token").map((o) => ({ name: o.name!, value: o.value! }))),
-      )
-      .catch(() => {})
+    const read = () =>
+      fetch(`/__canvas/workspace?project=${encodeURIComponent(project)}`)
+        .then((r) => r.json())
+        .then((w: { changes?: Array<{ ops: Array<{ op: string; name?: string; value?: string }> }> }) =>
+          setAdded((w.changes ?? []).flatMap((c) => c.ops).filter((o) => o.op === "add-token").map((o) => ({ name: o.name!, value: o.value! }))),
+        )
+        .catch(() => {})
+    read()
+    // the Theme frame does not load again when the workspace changes (main.tsx): it reads it again, in place
+    const hot = import.meta.hot
+    const on = (d: { project: string }) => d.project === project && read()
+    hot?.on("canvas:workspace", on)
+    return () => hot?.off("canvas:workspace", on)
   }, [])
   return added
 }

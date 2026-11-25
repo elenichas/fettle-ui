@@ -227,7 +227,7 @@ export function PresenceBar() {
   const others = byPerson(all.filter((p) => p.person !== self.person && projectOf(p.room) === project))
   return (
     // its own controls: pressing them must not start panning the canvas or clear my selection
-    <div data-presence-ui onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="People on this project" className="bg-background/90 absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur max-sm:hidden">
+    <div data-presence-ui onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="People on this project" className="bg-background/90 pointer-events-auto flex items-center gap-1 rounded-xl border p-1 shadow-sm backdrop-blur max-sm:hidden">
       {others.slice(0, 6).map((sessions) => {
         const p = sessions[0]
         const where = roomLabel(p.room)

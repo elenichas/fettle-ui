@@ -3,6 +3,7 @@
  * other. A moved frame keeps an offset from where the canvas laid it out, remembered per canvas in this browser;
  * "Put back" forgets them. Overlaps are measured from the frames as drawn, so a frame that grows as it loads counts.
  */
+import { InTray } from "./tray"
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react"
 import { RotateCcw, TriangleAlert } from "lucide-react"
 import { storageKey } from "@/lib/storage"
@@ -139,7 +140,8 @@ const same = (a: Map<string, string[]>, b: Map<string, string[]>) => a.size === 
 export function MovedBar({ moved, overlapping, onReset }: { moved: number; overlapping: number; onReset: () => void }) {
   if (!moved && !overlapping) return null
   return (
-    <div className="left-chrome pointer-events-none right-3 absolute bottom-4 flex justify-center transition-[left] duration-200">
+    // beside who is on the project, in the canvas's bottom row (tray.tsx)
+    <InTray>
       <div className="bg-background/95 pointer-events-auto flex items-center gap-2 rounded-xl border p-1 pl-3 text-ui shadow-sm backdrop-blur">
         {!!overlapping && (
           <span className="text-danger flex items-center gap-1.5 font-semibold">
@@ -154,6 +156,6 @@ export function MovedBar({ moved, overlapping, onReset }: { moved: number; overl
           </Button>
         )}
       </div>
-    </div>
+    </InTray>
   )
 }

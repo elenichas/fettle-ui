@@ -91,7 +91,9 @@ export type ToPreview =
   | { type: "theme"; vars: Record<string, string>; attrs?: Record<string, string> }
   | { type: "manual"; edits: import("./manual").ManualEdit[] }
   /** The Measure tool or the Editor, on or off, and the canvas zoom (labels keep a readable size). */
-  | { type: "tool"; tool: import("../../preview/measure").Tool; zoom: number; /** The component, selected when Edit opens. */ root?: string }
+  | { type: "tool"; tool: import("../../preview/measure").Tool; zoom: number; /** The component, selected when Edit opens. */ root?: string; /** The frame is the fix: it takes your edits (switched on without loading again) */ fix?: boolean; /** The spacing check (Edit): the blueprint on hover, and its findings with fixes */ spacing?: boolean }
+  /** Fix a finding of the spacing check (null: all, each with its first fix), with a number or its first. */
+  | { type: "spacing-fix"; id: string | null; value?: number }
   | { type: "pick"; selector: string; /** with what is selected (Shift) */ add?: boolean }
   | { type: "locate"; on: boolean }
   | { type: "consolidate"; plan: import("../fixes/consolidate").Plan }
@@ -160,6 +162,9 @@ export type FromPreview =
   | { type: "reorder"; selector: string; parent: string; index: number }
   /** A key pressed in the edit layer that the Editor acts on (delete, duplicate, nudge, select parent…). */
   | { type: "edit-key"; key: string; shift: boolean; meta: boolean; alt: boolean }
+  /** The spacing check's findings in what is selected, with their fixes (Edit, the edit layer). */
+  | { type: "spacing"; problems: import("../../preview/measure").ProblemView[] }
+  /** "Other" pressed on a finding's chip, on the canvas: the number is asked for outside the frame. */
 
 /** A control on a flow screen, as the user meets it: on top, visible. */
 export type ScreenControl = {

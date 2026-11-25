@@ -331,6 +331,8 @@ export function DetailPanel(p: Props) {
       // on a phone it is a sheet from the bottom, the full width, the component it is about still in view above it
       className="bg-background top-canvas absolute right-3 bottom-3 z-10 flex w-panel flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto max-sm:rounded-b-none"
       aria-label={`${entry.title} details`}
+      // the canvas's bottom row stops at its edge (canvas/tray.tsx)
+      data-detail-panel=""
       // the panel itself never scrolls (its tabs' content does): focusing a field deep in a tab could move it, leaving the
       // header and the content out of sight with no way back
       onScroll={(e) => {

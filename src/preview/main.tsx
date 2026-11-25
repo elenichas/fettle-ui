@@ -374,7 +374,9 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
 
 /* ─── the Editor's edits, and the Measure and Edit tools ─── */
 
-const isFix = params.get("draft") === "1"
+/** The frame is the fix: it takes your edits. Loaded as one (draft=1, its draft's code swapped in), or switched to one
+ * when you start editing a component that has no fix yet (the "tool" message): the same frame, not loaded again. */
+let isFix = params.get("draft") === "1"
 /** The draft this frame is fixing. A component shown in place names its own: the frame's id is the screen's. */
 const fixKey = params.get("key") ?? draftKey(id)
 /** Draft fixes swapped into the app in this frame: the one being fixed, and those approved on the canvas. */
@@ -462,10 +464,13 @@ function labelOf(el: Element) {
 
 /** Opening Edit selects the component itself (its outermost element), so the panel has something to show at once. */
 async function selectRoot(name?: string) {
+  // a screen is named by its route ("Home", "/details"), not by a component: there is nothing to wait for
+  const components = (project?.scan as { components?: Array<{ name: string }> } | undefined)?.components
+  const waitFor = focusName || (name && (!components || components.some((c) => c.name === name)))
   for (let i = 0; i < 25 && tools.tool === "edit" && !tools.selected; i++) {
     const own = (focusName ? rootsOf(focusName)[0] : undefined) ?? (name ? rootsOf(name)[0] : undefined)
     // the specimen's outermost element, once the component has had a moment to appear under its own name
-    const el = own ?? (i >= 10 ? document.getElementById("root")?.firstElementChild : undefined)
+    const el = own ?? (i >= 10 || !waitFor ? document.getElementById("root")?.firstElementChild : undefined)
     if (el && el.getBoundingClientRect().width > 0) return tools.select(el)
     await new Promise((r) => setTimeout(r, 200))
   }
@@ -517,7 +522,8 @@ function componentRoots(): Element[] {
   if (named.length) return named
   return [...(document.getElementById("root")?.children ?? [])].filter((el) => el.getBoundingClientRect().width > 0)
 }
-function reportLayers() {
+/** The layers, to the Editor: a moment after the page changes (it settles), or at once when it starts watching. */
+function reportLayers(now = false) {
   if (!watchingLayers) return
   clearTimeout(layersTimer)
   layersTimer = setTimeout(() => {
@@ -545,7 +551,7 @@ function reportLayers() {
     if (json === lastLayers) return
     lastLayers = json
     post({ type: "layers", layers, draft: isFix })
-  }, 300)
+  }, now ? 0 : 300)
 }
 new MutationObserver(() => watchingLayers && reportLayers()).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"], characterData: true })
 
@@ -576,13 +582,17 @@ document.addEventListener(
 
 const tools = createTools({
   roots: () => (focusName ? rootsOf(focusName) : [document.getElementById("root") ?? document.body]),
-  canEdit: isFix,
+  get canEdit() {
+    return isFix
+  },
   selectorOf,
   // (and once more when its own transitions have settled: a colour that fades in is read as it ends)
   onSelect: () => (reportPicked(), clearTimeout(pickedTimer), (pickedTimer = setTimeout(reportPicked, 450))),
   onEdit: (el, styles) => post({ type: "edit", selector: selectorOf(el), label: labelOf(el), styles }),
   onReorder: (el, index) => el.parentElement && post({ type: "reorder", selector: selectorOf(el), parent: selectorOf(el.parentElement), index }),
   onText: (el, text, before) => post({ type: "edit", selector: selectorOf(el), label: `<${el.tagName.toLowerCase()}> “${before.trim().slice(0, 36)}”`, text }),
+  nameOf: layerName,
+  onProblems: (problems) => post({ type: "spacing", problems }),
 })
 
 /* ─── locate: in a flow screen, pointing at something shows which component it is ─── */
@@ -628,10 +638,20 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   if (e.data?.type === "theme") applyTheme(e.data.vars, e.data.attrs)
   else if (e.data?.type === "manual" && isFix) applyManual(e.data.edits)
   else if (e.data?.type === "tool") {
+    if (e.data.fix !== undefined && e.data.fix !== isFix && project) {
+      isFix = e.data.fix
+      // its edits so far (none, for a component with no fix yet), and its layers again, now as the fix's
+      if (isFix) manualApi.get(project.manifest.id, fixKey).then(applyManual)
+      else applyManual([])
+      lastLayers = ""
+      if (watchingLayers) reportLayers(true)
+    }
     editRoot = e.data.root
+    if (e.data.spacing !== undefined) tools.setSpacing(e.data.spacing)
     tools.set(e.data.tool, e.data.zoom)
     if (e.data.tool === "edit" && !tools.selected) void selectRoot(e.data.root)
   }
+  else if (e.data?.type === "spacing-fix") tools.fix(e.data.id, e.data.value)
   else if (e.data?.type === "mark") {
     // a finding pointed at in the Editor: its element, marked
     for (const n of document.querySelectorAll("[data-canvas-mark]")) n.removeAttribute("data-canvas-mark")
@@ -646,7 +666,7 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
   else if (e.data?.type === "layers-watch") {
     watchingLayers = e.data.on
     lastLayers = ""
-    reportLayers()
+    reportLayers(true)
   }
   else if (e.data?.type === "locate") {
     locating = e.data.on
@@ -897,7 +917,9 @@ main().catch((e) => renderFailed(String((e as Error)?.message ?? e))).then(() =>
 if (import.meta.hot) {
   // a page project's fix is files, not a module: the dev server says when one changed
   // a fix made on the canvas changed the repo's files as the canvas renders them (server/workspace.ts)
-  import.meta.hot.on("canvas:workspace", (d: { project: string }) => d.project === project?.manifest.id && location.replace(frameUrl))
+  // (not the Theme card: it draws the theme, not the repo's code, and reads the colours added on the canvas again
+  // itself, so it changes in place instead of flashing; theme-view.tsx)
+  import.meta.hot.on("canvas:workspace", (d: { project: string }) => d.project === project?.manifest.id && params.get("id") !== "themes" && location.replace(frameUrl))
   import.meta.hot.on("canvas:page-draft", (d: { project: string; entry: string }) => d.project === project?.manifest.id && fixKeys.includes(d.entry) && location.replace(frameUrl))
   import.meta.hot.accept(["@/projects/drafts"], () => location.replace(frameUrl))
   import.meta.hot.accept(() => location.replace(frameUrl))

@@ -144,7 +144,7 @@ export function EditorToolbar(p: {
   const variants = b ? Object.keys(b.variants) : []
   const first = b?.variant
   return (
-    <div className="flex items-center gap-1 border-b px-3 py-1">
+    <div role="toolbar" aria-label="Edit" className="bg-background flex items-center gap-1 rounded-xl border p-1 shadow-lg">
       <Button variant="field" size="xs" onClick={() => p.onAdd("button", first)} disabled={!p.canAdd || p.busy} className="rounded-xs" tooltip={`Add the app's ${b?.name ?? "button"}${first ? ` (${first})` : ""}: inside the selected frame, or after the selected layer`}>
         <Plus className="size-3.5" /> {first ? `${first[0].toUpperCase()}${first.slice(1)} button` : "Button"}
       </Button>
@@ -154,7 +154,7 @@ export function EditorToolbar(p: {
             Add <ChevronDown className="size-3" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-60">
+        <DropdownMenuContent side="top" align="center" sideOffset={8} className="w-60">
           <DropdownMenuLabel className="text-2xs">From the app&apos;s library and theme</DropdownMenuLabel>
           {variants.length > 1 && (
             <DropdownMenuSub>
@@ -182,7 +182,7 @@ export function EditorToolbar(p: {
           <p className="text-muted-foreground px-2 py-1 text-2xs leading-snug">Written into the code when the rules can place it; otherwise added to the edit layer, written in at Send.</p>
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="flex-1" />
+      <span className="bg-border mx-0.5 h-4 w-px" />
       <Button variant="quiet" size="icon-xs" onClick={p.onDuplicate} disabled={!p.canChange || p.busy} className="rounded-xs" tooltip="Duplicate (⌘D)" aria-label="Duplicate">
         <Copy className="size-3.5" />
       </Button>
