@@ -1,6 +1,6 @@
 import { setUrlParams, urlParam } from "../../shell/url-state"
 import { useSpacingCheck } from "../../model/spacing-check"
-import { WonkyWidget } from "../../panel/spacing-panel"
+import { WonkyWidget, type WonkyHistory } from "../../panel/spacing-panel"
 import { SHOWS, showCounts, showsStatus, type Show } from "./show-filter"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence } from "motion/react"
@@ -839,7 +839,14 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
         sendable={[...all.map(sendFor).filter((c): c is SendCandidate => !!c), ...mergeCandidates]}
       />
 
-      {selectedEntry && !isGroup(selectedEntry.id) && selectedEntry.id !== "themes" && selectedEntry.confidence !== "not-rendered" && <Dock entry={selectedEntry.id} edit={tool === "edit"} onExit={() => setPanelTab("checks")} />}
+      {selectedEntry && !isGroup(selectedEntry.id) && selectedEntry.id !== "themes" && selectedEntry.confidence !== "not-rendered" && (
+        <Dock
+          entry={selectedEntry.id}
+          edit={tool === "edit"}
+          onExit={() => setPanelTab("checks")}
+          history={{ project, entry: selectedEntry, manual: manual[draftKey(selectedEntry.id)] ?? NO_EDITS, setManual: (edits) => setManual(draftKey(selectedEntry.id), edits), onDraftsChanged: refreshDrafts }}
+        />
+      )}
 
       {/* what the badges mean; it moves left of a component's panel while one is open */}
       {!(selectedEntry && window.innerWidth < 900) && <BadgeLegend />}
@@ -948,14 +955,27 @@ export function ProjectCanvas({ project, page: routePage, setPage, focusEntry, f
 
 /** While the Edit tab is open: what the pointer does in the component, and the way back. */
 /** At the bottom centre of the canvas while a component or screen is selected: Wonky Watch, and in Edit its hint and toolbar. */
-function Dock({ entry, edit, onExit }: { entry: string; edit: boolean; onExit: () => void }) {
+function Dock({ entry, edit, onExit, history }: { entry: string; edit: boolean; onExit: () => void; history: WonkyHistory }) {
+  // the canvas's notices (checks running, saving) stack above it, never on top of it (save-status.tsx)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const ro = new ResizeObserver(() => root.style.setProperty("--canvas-dock-h", `${el.offsetHeight + 8}px`))
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.style.removeProperty("--canvas-dock-h")
+    }
+  }, [])
   return (
-    <div className="left-chrome right-panel pointer-events-none absolute bottom-16 flex flex-col items-center gap-2 px-3 max-sm:hidden">
+    <div ref={ref} data-canvas-dock className="left-chrome right-panel pointer-events-none absolute bottom-16 flex flex-col items-center gap-2 px-3 max-sm:hidden">
       {edit && <ToolHint onExit={onExit} />}
       <div className="flex max-w-full flex-wrap items-end justify-center gap-2">
         {/* the Edit tab's toolbar (add, duplicate, delete, undo) is drawn here, Figma style (editor-panel.tsx) */}
         {edit && <div id="edit-toolbar" className="pointer-events-auto empty:hidden" />}
-        <WonkyWidget entry={entry} />
+        <WonkyWidget entry={entry} edit={edit} history={history} />
       </div>
     </div>
   )
@@ -966,7 +986,7 @@ function ToolHint({ onExit }: { onExit: () => void }) {
     <>
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/5 py-1 pr-1 pl-3 text-xs text-primary shadow-md">
         <span className="font-semibold">Edit</span>
-        <span className="min-w-0 truncate">Point for spacing · drag on empty space to measure an area · click to select, Shift-click to select several · drag it to move, corners to resize · double-click text · Alt: distances</span>
+        <span className="min-w-0 truncate">Click to select, again to go in, Esc: up, ⌘-click: deepest · Shift-click to select several · drag it to move, corners to resize · drag elsewhere to measure an area · double-click text · Alt: distances</span>
         <Button variant="outline" size="xs" onClick={onExit} className="rounded-full">
           Done
         </Button>

@@ -34,10 +34,22 @@ Click a component and its panel opens with three tabs:
   (direction, gap, padding, alignment), *Layer* (opacity), *Text* (words, weight, size, line height, letter spacing,
   alignment, colour), *Fill* and *Stroke*. Number fields take typing, the arrow keys, or a drag on their label. Each
   colour says whether it is one of the theme's colours (by name) or a custom one. ⌘Z undoes.
-  On the component: point at anything for its blueprint (size, padding, gaps, radius); drag on empty space to measure
-  an area; click to select; drag the selection to move it, its corners to resize it; double-click text to change it;
-  Alt shows distances. The edit layer is checked like any version of the component, so an edit that breaks something
-  shows at once: red text on a red button fails contrast, on the canvas badge and in the tab (*Your edits broke*).
+  On the component, a click selects as in a design tool: at the level of what is selected (a sibling, not the icon
+  inside it); a click inside the selection goes one level in; Escape goes up; ⌘-click takes what is under the
+  pointer. What a click would select is outlined as you point. Drag the selection to move it, its corners to resize
+  it; drag on empty space to measure an area; double-click text to change it; Alt shows distances. The edit layer is
+  checked like any version of the component, so an edit that breaks something shows at once: red text on a red
+  button fails contrast, on the canvas badge and in the tab (*Your edits broke*).
+
+**Wonky Watch** (the switch at the bottom of the canvas while a component or screen is selected) checks spacing, in
+Edit or outside it. It selects the component; what is selected has its spacing drawn (padding, the gaps between what
+it holds, two levels in: select a part to see further in), and what is off is red, with a small tag: padding or space
+around that is a pixel or two different on two sides (12 and 14), the gap that breaks an even run (4, 4, 6), the child
+just off the line the others share, things on top of each other, and anything you moved by hand (dragged or nudged)
+off where its layout puts it. The widget names what is selected (its path selects what holds it) and lists what is
+off in it, each with its fixes: *Left 12* or *Right 14* (both sides take that side's number), *Other…* (a number both
+take), *Put it back* for a move. A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
+selection with the first fix. Fixes are edits: undo them in the widget or with ⌘Z.
 
 Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take
 them. They are kept with the project (`drafts/<component>.manual.json`) and wait in **Send to repo**; when you send,

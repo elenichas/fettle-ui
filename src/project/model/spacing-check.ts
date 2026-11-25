@@ -34,7 +34,17 @@ export const spacingCheck = {
 
 export const useSpacingCheck = () => useSyncExternalStore(spacingCheck.subscribe, spacingCheck.get)
 
-/** A frame's spacing findings reach the Editor, and its fixes go back to the frame, as these window events. */
-export type SpacingReport = { entry: string; problems: import("../../preview/measure").ProblemView[] }
-export type SpacingFix = { entry: string; id: string | null; value?: number }
+/**
+ * A frame's findings reach Wonky Watch's widget, and its fixes and selections go back to the frame, as these window
+ * events. `frame` names one frame of the component (one per width): the widget follows the first that reports, and
+ * its fixes go to that frame alone (a fix measured at one width is not right at another).
+ */
+export type SpacingScope = { selector: string; name: string; path: Array<{ selector: string; name: string }> }
+export type SpacingReport = { entry: string; frame: string; problems: import("../../preview/measure").ProblemView[]; scope: SpacingScope | null }
+export type SpacingFix = { entry: string; frame?: string; id: string | null; value?: number }
 export const fixSpacing = (d: SpacingFix) => dispatchEvent(new CustomEvent<SpacingFix>("fettle:spacing-fix", { detail: d }))
+/** Select an element in the frame (from the widget's path or its list of findings). */
+export type SpacingPick = { entry: string; frame?: string; selector: string }
+export const pickSpacing = (d: SpacingPick) => dispatchEvent(new CustomEvent<SpacingPick>("fettle:spacing-pick", { detail: d }))
+/** Mark an element in the frame while its finding is pointed at in the widget (null: none). */
+export const markSpacing = (entry: string, selector: string | null) => dispatchEvent(new CustomEvent("fettle:mark", { detail: { entry, selector } }))

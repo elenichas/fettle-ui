@@ -23,7 +23,8 @@ export function Notice({ order, children }: { order: number; children: ReactNode
 export function SaveStatus() {
   const { saving, problems } = useStoreStatus()
   return (
-    <div id={HOST} className="pointer-events-none fixed inset-x-0 bottom-15.5 z-50 flex flex-col items-center gap-2 px-3">
+    // above the canvas's dock (Wonky Watch, the Editor's toolbar) while it is open: it says its height
+    <div id={HOST} className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-3" style={{ bottom: "calc(3.875rem + var(--canvas-dock-h, 0px))" }}>
       {problems.map((p) => (
         <div key={`${p.id}/${p.kind}`} role="alert" className="order-40 pointer-events-auto flex max-w-xl items-start gap-2 rounded-lg border border-danger/40 bg-danger/5 p-2.5 text-ui text-danger shadow-md">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />

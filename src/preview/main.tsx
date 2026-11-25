@@ -12,6 +12,7 @@ import { buttonStyles, type LibraryButton } from "./button-style"
 import { themeCheck, type ThemeScan } from "./theme-check"
 import { manualApi, manualCss, PICKED_PROPS, type ManualEdit } from "@/project/model/manual"
 import { createTools, textOnly } from "./measure"
+import { parseTranslate } from "./measure-geometry"
 import type { FromPreview, LayoutMetrics, ToPreview } from "@/project/model/types"
 import { libraryAuthor, ownership, rootOf, rootsOf, setKnown, trail } from "./owners"
 import { addedOutOfPlace, layersOf, placeAdded } from "./structure"
@@ -467,7 +468,7 @@ async function selectRoot(name?: string) {
   // a screen is named by its route ("Home", "/details"), not by a component: there is nothing to wait for
   const components = (project?.scan as { components?: Array<{ name: string }> } | undefined)?.components
   const waitFor = focusName || (name && (!components || components.some((c) => c.name === name)))
-  for (let i = 0; i < 25 && tools.tool === "edit" && !tools.selected; i++) {
+  for (let i = 0; i < 25 && tools.tool !== "off" && !tools.selected; i++) {
     const own = (focusName ? rootsOf(focusName)[0] : undefined) ?? (name ? rootsOf(name)[0] : undefined)
     // the specimen's outermost element, once the component has had a moment to appear under its own name
     const el = own ?? (i >= 10 || !waitFor ? document.getElementById("root")?.firstElementChild : undefined)
@@ -481,6 +482,26 @@ function layerName(el: Element) {
   const own = trail(el)[0]?.name
   const parent = el.parentElement && el.parentElement.id !== "root" ? trail(el.parentElement)[0]?.name : undefined
   return own && own !== parent ? own : el.tagName.toLowerCase()
+}
+
+/**
+ * A name to find an element by in a list of findings: its layer name, and for a plain element (a div) what it says
+ * or is labelled, and the component it is in: `div “Step 1 of 4” in FlowHeader`.
+ */
+function findingName(el: Element) {
+  const name = layerName(el)
+  if (name !== el.tagName.toLowerCase()) return name
+  const text = (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()
+  const said = text ? ` “${text.length > 24 ? text.slice(0, 23) + "…" : text}”` : ""
+  const owner = trail(el)[0]?.name
+  return `${name}${said}${owner ? ` in ${owner}` : ""}`
+}
+
+/** The elements holding one, outermost first, up to six: to select one of them. */
+function pathOf(el: Element) {
+  const out: Array<{ selector: string; name: string }> = []
+  for (let n = el.parentElement; n && n.id !== "root" && n !== document.body && out.length < 6; n = n.parentElement) out.unshift({ selector: selectorOf(n), name: layerName(n) })
+  return out
 }
 
 function reportPicked() {
@@ -498,11 +519,7 @@ function reportPicked() {
     text: textOnly(picked) ? (picked.textContent ?? "") : undefined,
     name: layerName(picked),
     also: tools.also.map((el) => ({ selector: selectorOf(el), label: edits.find((e) => e.selector === selectorOf(el))?.label ?? labelOf(el), tag: el.tagName.toLowerCase() })),
-    path: (() => {
-      const out: Array<{ selector: string; name: string }> = []
-      for (let n = picked.parentElement; n && n.id !== "root" && n !== document.body && out.length < 6; n = n.parentElement) out.unshift({ selector: selectorOf(n), name: layerName(n) })
-      return out
-    })(),
+    path: pathOf(picked),
     contrast:
       report.ratio && report.fg && report.bg
         ? { ratio: report.ratio, fg: hex(report.fg), bg: hex(report.bg), large: parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && Number(cs.fontWeight) >= 700) }
@@ -592,7 +609,14 @@ const tools = createTools({
   onReorder: (el, index) => el.parentElement && post({ type: "reorder", selector: selectorOf(el), parent: selectorOf(el.parentElement), index }),
   onText: (el, text, before) => post({ type: "edit", selector: selectorOf(el), label: `<${el.tagName.toLowerCase()}> “${before.trim().slice(0, 36)}”`, text }),
   nameOf: layerName,
-  onProblems: (problems) => post({ type: "spacing", problems }),
+  findingNameOf: findingName,
+  // Wonky Watch: what is off, and what is selected (with the layers holding it, to go up to)
+  onProblems: (problems, scope) => post({ type: "spacing", problems, scope: scope ? { selector: selectorOf(scope), name: layerName(scope), path: pathOf(scope) } : null }),
+  // moved by hand: a translate that is one of your edits (the app's own transforms are its business)
+  movedBy: (el) => {
+    const t = edits.find((x) => x.selector === selectorOf(el))?.styles.translate
+    return t ? parseTranslate(t) : null
+  },
 })
 
 /* ─── locate: in a flow screen, pointing at something shows which component it is ─── */
@@ -649,7 +673,10 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
     editRoot = e.data.root
     if (e.data.spacing !== undefined) tools.setSpacing(e.data.spacing)
     tools.set(e.data.tool, e.data.zoom)
-    if (e.data.tool === "edit" && !tools.selected) void selectRoot(e.data.root)
+    // Edit and Wonky Watch start with the component itself selected
+    if (e.data.tool !== "off" && !tools.selected) void selectRoot(e.data.root)
+    // what was selected with Wonky Watch stays selected in Edit (and back): the panel is told again
+    else if (e.data.tool !== "off") reportPicked()
   }
   else if (e.data?.type === "spacing-fix") tools.fix(e.data.id, e.data.value)
   else if (e.data?.type === "mark") {

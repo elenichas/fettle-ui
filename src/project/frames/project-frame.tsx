@@ -1,5 +1,5 @@
 import { ownerIn, useDispositions } from "../model/decisions"
-import { useSpacingCheck, type SpacingFix, type SpacingReport } from "../model/spacing-check"
+import { useSpacingCheck, type SpacingFix, type SpacingPick, type SpacingReport } from "../model/spacing-check"
 import { lastHeight, rememberHeight, takeFrameSlot } from "./frame-queue"
 import { foundOn, locate, lookAgain, rememberFound, screenKey } from "./locate"
 import { useEffect, useRef, useState } from "react"
@@ -346,6 +346,8 @@ export function ProjectFrame({ offset, onDrag, overlap, project, entry, owners, 
 function PreviewFrame({ project, entry, draft, code, fixes, plan, merges, mergeView, vp, w, h, theme, selected, overlap, onA11y, onLayout, onSwapped, onUnseen, manual, tool, view, onPicked, onEdit, pick, cloud, ready }: { project: Project; entry: Entry; /** the fix: it takes edits */ draft: boolean; /** the fix's code is loaded (draft=1) */ code: boolean; fixes?: string[]; plan?: Plan; merges?: string; mergeView?: string; vp: Viewport | null; w: number; h: number | null; theme: ProjectTheme; selected: boolean; overlap?: boolean; onA11y: (r: A11yResult) => void; onLayout?: (m: LayoutMetrics) => void; onSwapped?: (missing: string[]) => void; onUnseen?: () => void; manual?: ManualEdit[]; tool: Tool; view: ViewStore; onPicked?: (p: Picked) => void; onEdit?: (c: EditChange) => void; pick?: { selector: string; n: number; add?: boolean }; cloud?: "autofix" | "ai" | "agent" | null; ready: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
+  /** This frame among the component's (one per width), for Wonky Watch. */
+  const frameKey = vp?.id ?? "one"
   // it starts at the height it had last time, so the page does not jump as frames load
   const heightKey = `${project.manifest.id}/${entry.id}/${vp?.id ?? "frame"}${code ? "/draft" : ""}`
   const [autoH, setAutoH] = useState(() => lastHeight(heightKey) ?? 160)
@@ -490,7 +492,7 @@ function PreviewFrame({ project, entry, draft, code, fixes, plan, merges, mergeV
       else if (e.data.type === "layers") dispatchEvent(new CustomEvent("fettle:layers", { detail: { entry: entry.id, draft: e.data.draft, layers: e.data.layers } }))
       else if (e.data.type === "reorder") dispatchEvent(new CustomEvent("fettle:reorder", { detail: { entry: entry.id, selector: e.data.selector, parent: e.data.parent, index: e.data.index } }))
       else if (e.data.type === "edit-key") dispatchEvent(new CustomEvent("fettle:edit-key", { detail: { entry: entry.id, ...e.data } }))
-      else if (e.data.type === "spacing") dispatchEvent(new CustomEvent<SpacingReport>("fettle:spacing", { detail: { entry: entry.id, problems: e.data.problems } }))
+      else if (e.data.type === "spacing") dispatchEvent(new CustomEvent<SpacingReport>("fettle:spacing", { detail: { entry: entry.id, frame: frameKey, problems: e.data.problems, scope: e.data.scope } }))
     }
     window.addEventListener("message", onMsg)
     return () => window.removeEventListener("message", onMsg)
@@ -524,16 +526,22 @@ function PreviewFrame({ project, entry, draft, code, fixes, plan, merges, mergeV
   const zoomStep = useViewValue(view, (v) => (tool === "off" ? 0 : Math.round(v.z * 20)))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => sendFix(), [manual, tool, zoomStep, selected, draft, spacing])
-  // the Editor fixes a spacing finding: the fix frame makes the change, as edits
+  // Wonky Watch fixes a finding, or selects an element: in the frame it follows (one per component), as edits
   useEffect(() => {
     if (!draft) return
-    const on = (e: Event) => {
+    const mine = (d: { entry: string; frame?: string }) => d.entry === entry.id && (!d.frame || d.frame === frameKey)
+    const onFix = (e: Event) => {
       const d = (e as CustomEvent<SpacingFix>).detail
-      if (d.entry === entry.id) ref.current?.contentWindow?.postMessage({ type: "spacing-fix", id: d.id, value: d.value }, location.origin)
+      if (mine(d)) ref.current?.contentWindow?.postMessage({ type: "spacing-fix", id: d.id, value: d.value }, location.origin)
     }
-    addEventListener("fettle:spacing-fix", on)
-    return () => removeEventListener("fettle:spacing-fix", on)
-  }, [draft, entry.id])
+    const onPick = (e: Event) => {
+      const d = (e as CustomEvent<SpacingPick>).detail
+      if (mine(d)) ref.current?.contentWindow?.postMessage({ type: "pick", selector: d.selector }, location.origin)
+    }
+    addEventListener("fettle:spacing-fix", onFix)
+    addEventListener("fettle:spacing-pick", onPick)
+    return () => (removeEventListener("fettle:spacing-fix", onFix), removeEventListener("fettle:spacing-pick", onPick))
+  }, [draft, entry.id, frameKey])
   // the Editor points at a finding: the fix frame marks its element
   useEffect(() => {
     if (!draft) return

@@ -163,7 +163,7 @@ export type FromPreview =
   /** A key pressed in the edit layer that the Editor acts on (delete, duplicate, nudge, select parent…). */
   | { type: "edit-key"; key: string; shift: boolean; meta: boolean; alt: boolean }
   /** The spacing check's findings in what is selected, with their fixes (Edit, the edit layer). */
-  | { type: "spacing"; problems: import("../../preview/measure").ProblemView[] }
+  | { type: "spacing"; problems: import("../../preview/measure").ProblemView[]; scope: import("./spacing-check").SpacingScope | null }
   /** "Other" pressed on a finding's chip, on the canvas: the number is asked for outside the frame. */
 
 /** A control on a flow screen, as the user meets it: on top, visible. */

@@ -238,3 +238,83 @@ export function overlapping(boxes: Box[], minShare = 0): Array<{ i: number; j: n
     }
   return out
 }
+
+/* ── Wonky Watch: what a click selects, and where its chips go ── */
+
+/** Where an element would be without its translate: where its layout puts it. */
+export const unmoved = (b: Box, t: { x: number; y: number }): Box => ({ left: b.left - t.x, top: b.top - t.y, right: b.right - t.x, bottom: b.bottom - t.y })
+
+/** A move to say in words: "3 px down", "4 px left and 2 px up". */
+export function movedWords(t: { x: number; y: number }): string {
+  const parts: string[] = []
+  if (Math.round(t.x)) parts.push(`${px(Math.abs(t.x))} px ${t.x > 0 ? "right" : "left"}`)
+  if (Math.round(t.y)) parts.push(`${px(Math.abs(t.y))} px ${t.y > 0 ? "down" : "up"}`)
+  return parts.join(" and ")
+}
+
+/**
+ * The two ways to even out two sides that should match, named by the side whose number they take ("Left 12",
+ * "Right 14"), and which of them Straighten all takes: the one on the 4 px grid, else the first.
+ */
+export function sides(a: number, b: number, names: [string, string]): { options: Array<{ label: string; value: number }>; best: number } {
+  const [x, y] = [Math.round(a), Math.round(b)]
+  return { options: [{ label: `${names[0]} ${x}`, value: x }, { label: `${names[1]} ${y}`, value: y }], best: y % 4 === 0 && x % 4 !== 0 ? 1 : 0 }
+}
+
+/**
+ * What a click selects, as in a design tool, given the element under the pointer (`hit`) and what is selected:
+ * - inside the selection: one level deeper, towards the pointer (a click again goes deeper still);
+ * - elsewhere: the element at the selection's level, i.e. the child of what holds both that leads to the pointer;
+ * - with nothing selected: the child of `top` that leads to it.
+ * Wrappers exactly the size of what they hold are passed through (a click that changes nothing you can see is no use),
+ * and `deep` (⌘-click) takes the element under the pointer itself.
+ */
+export function pickTarget<N>(o: { hit: N; selected: N | null; top: N | null; parent: (n: N) => N | null; box: (n: N) => Box; deep?: boolean }): N {
+  const { hit, parent, box } = o
+  if (o.deep) return hit
+  const chain: N[] = []
+  for (let n: N | null = hit; n; n = parent(n)) chain.unshift(n)
+  const sameBox = (a: N, b: N) => {
+    const [p, q] = [box(a), box(b)]
+    return Math.abs(p.left - q.left) < 0.5 && Math.abs(p.top - q.top) < 0.5 && Math.abs(p.right - q.right) < 0.5 && Math.abs(p.bottom - q.bottom) < 0.5
+  }
+  /** The element after `from` on the way to the hit, past wrappers the same size as it. */
+  const below = (from: N | null) => {
+    let i = from === null ? 0 : chain.indexOf(from) + 1
+    if (i <= 0 && from !== null) return hit
+    if (i >= chain.length) return hit
+    while (i < chain.length - 1 && from !== null && sameBox(chain[i], from)) i++
+    while (i < chain.length - 1 && sameBox(chain[i], chain[i + 1])) i++
+    return chain[i]
+  }
+  const sel = o.selected
+  if (sel !== null && sel === hit) return hit
+  if (sel !== null && chain.includes(sel)) return below(sel)
+  // what holds both the selection and the hit (else the top): the hit's ancestor just below it
+  let common: N | null = o.top !== null && chain.includes(o.top) ? o.top : null
+  if (sel !== null) {
+    const holds = new Set<N>()
+    for (let n: N | null = sel; n; n = parent(n)) holds.add(n)
+    const shared = [...chain].reverse().find((n) => holds.has(n))
+    if (shared !== undefined && (common === null || chain.indexOf(shared) > chain.indexOf(common))) common = shared
+  }
+  return common === null ? chain[0] : below(common)
+}
+
+/**
+ * Chips placed one after another, each moved down until it covers none placed before it (so two findings on one
+ * element, or on neighbours, never hide each other).
+ */
+export function placeChips(wanted: Box[], gapPx = 2): Box[] {
+  const out: Box[] = []
+  for (const w of wanted) {
+    let b = { ...w }
+    for (let tries = 0; tries < 40 && out.some((o) => intersects(o, b)); tries++) {
+      const hit = out.filter((o) => intersects(o, b))
+      const dy = Math.max(...hit.map((o) => o.bottom)) + gapPx - b.top
+      b = { ...b, top: b.top + dy, bottom: b.bottom + dy }
+    }
+    out.push(b)
+  }
+  return out
+}

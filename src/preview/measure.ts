@@ -12,7 +12,7 @@
  *
  * The overlay is outside <body> (on <html>), and aria-hidden, so the checks, which read the body, never see it.
  */
-import { axisOf, distances, fromPoints, gapsBetween, height, intersects, nearMiss, offLine, overlapping, parseTranslate, px, resize, shiftBy, unevenGaps, width, type Box } from "./measure-geometry"
+import { axisOf, distances, fromPoints, gapsBetween, height, intersects, movedWords, nearMiss, offLine, overlapping, parseTranslate, pickTarget, placeChips, px, resize, shiftBy, sides, unevenGaps, unmoved, width, type Box } from "./measure-geometry"
 
 export type Tool = "off" | "measure" | "edit"
 
@@ -34,9 +34,15 @@ export type ToolsHost = {
   onReorder?: (el: Element, index: number) => void
   /** A name for an element, as the layers show it. */
   nameOf?: (el: Element) => string
-  /** In Edit, with the spacing check on: what is red in the selection (or the whole component), and how to fix it. */
-  onProblems?: (list: ProblemView[]) => void
-  /** "Other" pressed on a finding's chip: the canvas asks for the number, and fixes it with fix(id, value). */
+  /** A longer name, to find it by in a list of findings (what it says, the component it is in). */
+  findingNameOf?: (el: Element) => string
+  /**
+   * With Wonky Watch on: what is red in the component, each said to be in the selection or not, and how to fix it;
+   * and what is selected (null: the whole component).
+   */
+  onProblems?: (list: ProblemView[], scope: Element | null) => void
+  /** How far an element was moved by hand in the edit layer (a drag or a nudge: its translate), if it was. */
+  movedBy?: (el: Element) => { x: number; y: number } | null
 }
 
 /**
@@ -45,24 +51,21 @@ export type ToolsHost = {
  */
 export type Problem = {
   el: Element
-  kind: "padding" | "around" | "gap" | "line" | "overlap"
+  kind: "padding" | "around" | "gap" | "line" | "overlap" | "moved"
   text: string
   /** A few characters, for the chip on the canvas ("↕ 20 · 18"): the text is its title. */
   short: string
+  /** The ways to fix it ("Left 12", "Right 14"), and which one Straighten all takes. */
   options: Array<{ label: string; value: number }>
+  best: number
   custom: boolean
-  apply: (value: number) => Array<[Element, Record<string, string>]>
+  /** The style changes (null takes an edit's value away, back to the code's). */
+  apply: (value: number) => Array<[Element, Record<string, string | null>]>
 }
-/** What the canvas is told of one: everything but the element and how to apply it. */
-export type ProblemView = { id: string; selector: string; name: string; kind: Problem["kind"]; text: string; options: Problem["options"]; custom: boolean }
+/** What the canvas is told of one: everything but the element and how to apply it. `inScope`: in what is selected. */
+export type ProblemView = { id: string; selector: string; name: string; kind: Problem["kind"]; text: string; short: string; options: Problem["options"]; best: number; custom: boolean; inScope: boolean }
 
 const num = (el: Element, prop: string) => parseFloat(getComputedStyle(el).getPropertyValue(prop)) || 0
-/** Two sides that should match: the one on the 4 px grid first (the fix-all choice), then the other. */
-function both(a: number, b: number): Problem["options"] {
-  const [x, y] = [Math.round(a), Math.round(b)]
-  const first = y % 4 === 0 && x % 4 !== 0 ? [y, x] : [x, y]
-  return first.map((v) => ({ label: `Both ${v}`, value: v }))
-}
 /** Where a child just off the line the others share should go: how far, along the cross axis (null: no line to go to). */
 function offBy(boxes: Box[], i: number, axis: "x" | "y"): number | null {
   const lines: Array<(b: Box) => number> = axis === "y" ? [(b) => b.left, (b) => (b.left + b.right) / 2, (b) => b.right] : [(b) => b.top, (b) => (b.top + b.bottom) / 2, (b) => b.bottom]
@@ -165,12 +168,16 @@ const issueNote = (n: number) => (n ? ` · ${n} to check` : "")
 /**
  * The blueprint of everything under `roots`, as far as `clip` (null: everywhere): padding as shaded bands, the gaps
  * between children with their size, corner radius, and the size of the small things inside (icons, avatars, controls).
+ * With `depth`, the blueprint is drawn that many levels below the roots; deeper, only what is off is drawn.
  *
  * What looks like a mistake is red, and counted: things on top of each other, spacing that is nearly the same on two
- * sides but not quite (12 and 13), the gap that breaks an even run (8, 8, 9), and the child 1–2 px off the edge the
- * others line up on.
+ * sides but not quite (12 and 13), the gap that breaks an even run (8, 8, 9), the child 1–2 px off the edge the
+ * others line up on, and a child moved by hand (dragged or nudged in Edit) off where its layout puts it. The others
+ * are measured from where the layout puts the moved one, so one move is one finding, not three.
  */
-function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, problems?: Problem[]): { html: string; issues: number } {
+type BlueprintOptions = { clip?: Box | null; skipSize?: Element; problems?: Problem[]; depth?: number; movedBy?: (el: Element) => { x: number; y: number } | null }
+function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; issues: number } {
+  const { clip = null, skipSize, problems, depth: maxDepth = Infinity, movedBy } = o
   const out: string[] = []
   let issues = 0
   /** The things that should not sit on top of each other: controls, and the smallest pieces (not absolutely placed ones). */
@@ -183,27 +190,30 @@ function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, probl
     }
     return false
   }
-  const queue = [...roots]
+  const queue: Array<[Element, number]> = roots.map((r) => [r, 0])
   let n = 0
   while (queue.length && n < MAX_ELEMENTS) {
-    const el = queue.shift()!
+    const [el, d] = queue.shift()!
     n++
     const b = boxOf(el)
     // every layer is looked into, fixed and absolutely placed ones too (a screen drawn in a fixed layer, a card's
     // overlay); the gaps and lines are measured between the children in the flow only
-    queue.push(...allKids(el))
+    queue.push(...allKids(el).map((k): [Element, number] => [k, d + 1]))
     if (!visibleBox(b)) continue
     const kids = flowKids(el)
     if (clip && !intersects(b, clip)) continue
+    /** Below the depth asked for, only what is off is drawn. */
+    const quiet = d > maxDepth
+    const draw = (html: string) => void (quiet || out.push(html))
     const cs = getComputedStyle(el)
     const leaf = !kids.length || MEDIA.test(el.tagName) || el instanceof SVGElement
     const interactive = el.matches(INTERACTIVE)
     const inControl = !interactive && !!el.parentElement?.closest(INTERACTIVE)
     if ((interactive || (leaf && !inControl)) && !floats(el)) items.push(el)
     if (leaf) {
-      out.push(abs(b, `outline:1px solid ${C.faint};outline-offset:-1px`))
+      draw(abs(b, `outline:1px solid ${C.faint};outline-offset:-1px`))
       // sizes for the things whose size matters: not a line of text (its size is its words), not the parts of a control
-      if ((!textOnly(el) || interactive) && !inControl && el !== skipSize) out.push(pill((b.left + b.right) / 2, b.bottom + 3, sizeOf(b), C.pill, "t"))
+      if ((!textOnly(el) || interactive) && !inControl && el !== skipSize) draw(pill((b.left + b.right) / 2, b.bottom + 3, sizeOf(b), C.pill, "t"))
       continue
     }
     const bt = parseFloat(cs.borderTopWidth) || 0
@@ -217,27 +227,39 @@ function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, probl
     const inner: Box = { left: b.left + bl, top: b.top + bt, right: b.right - br, bottom: b.bottom - bb }
     const content: Box = { left: inner.left + pl, top: inner.top + pt, right: inner.right - pr, bottom: inner.bottom - pb }
     const drawn = pt >= 1 || pr >= 1 || pb >= 1 || pl >= 1 || bt > 0 || cs.backgroundColor !== "rgba(0, 0, 0, 0)" || interactive
-    if (drawn) out.push(abs(b, `outline:1px solid ${C.faint};outline-offset:-1px;border-radius:${cs.borderRadius}`))
-    if (pt >= 1 || pr >= 1 || pb >= 1 || pl >= 1) out.push(abs(content, `outline:1px dashed ${C.faint};outline-offset:-1px`))
+    if (drawn) draw(abs(b, `outline:1px solid ${C.faint};outline-offset:-1px;border-radius:${cs.borderRadius}`))
+    if (pt >= 1 || pr >= 1 || pb >= 1 || pl >= 1) draw(abs(content, `outline:1px dashed ${C.faint};outline-offset:-1px`))
     // padding is not painted: the dashed content box shows it, with its numbers; only what is off is filled, lightly
     const band = (r: Box, v: number, label: boolean, odd = false) => {
       if (v < 1) return
       if (odd) out.push(abs(r, `background:${C.badBand};outline:1px dashed ${C.bad};outline-offset:-1px`))
-      if (label || odd) out.push(pill((r.left + r.right) / 2, (r.top + r.bottom) / 2, px(v), odd ? C.bad : C.pill))
+      if (odd) out.push(pill((r.left + r.right) / 2, (r.top + r.bottom) / 2, px(v), C.bad))
+      else if (label) draw(pill((r.left + r.right) / 2, (r.top + r.bottom) / 2, px(v), C.pill))
     }
     const even = pt === pb && pt === pl && pt === pr
     // padding nearly the same on two sides but not quite
     const oddY = Math.max(pt, pb) >= 1 && nearMiss(pt, pb)
     const oddX = Math.max(pl, pr) >= 1 && nearMiss(pl, pr)
     issues += Number(oddY) + Number(oddX)
-    if (oddY) problems?.push({ el, kind: "padding", text: `Padding top ${px(pt)}, bottom ${px(pb)}`, short: `↕ ${px(pt)} · ${px(pb)}`, options: both(pt, pb), custom: true, apply: (v) => [[el, { "padding-top": `${v}px`, "padding-bottom": `${v}px` }]] })
-    if (oddX) problems?.push({ el, kind: "padding", text: `Padding left ${px(pl)}, right ${px(pr)}`, short: `↔ ${px(pl)} · ${px(pr)}`, options: both(pl, pr), custom: true, apply: (v) => [[el, { "padding-left": `${v}px`, "padding-right": `${v}px` }]] })
+    if (oddY) problems?.push({ el, kind: "padding", text: `Padding top ${px(pt)}, bottom ${px(pb)}`, short: `↕ ${px(pt)} · ${px(pb)}`, ...sides(pt, pb, ["Top", "Bottom"]), custom: true, apply: (v) => [[el, { "padding-top": `${v}px`, "padding-bottom": `${v}px` }]] })
+    if (oddX) problems?.push({ el, kind: "padding", text: `Padding left ${px(pl)}, right ${px(pr)}`, short: `↔ ${px(pl)} · ${px(pr)}`, ...sides(pl, pr, ["Left", "Right"]), custom: true, apply: (v) => [[el, { "padding-left": `${v}px`, "padding-right": `${v}px` }]] })
     band({ left: inner.left, top: inner.top, right: inner.right, bottom: inner.top + pt }, pt, true, oddY)
     band({ left: inner.left, top: inner.bottom - pb, right: inner.right, bottom: inner.bottom }, pb, !even, oddY)
     band({ left: inner.left, top: inner.top + pt, right: inner.left + pl, bottom: inner.bottom - pb }, pl, pl !== pt || pl !== pr, oddX)
     band({ left: inner.right - pr, top: inner.top + pt, right: inner.right, bottom: inner.bottom - pb }, pr, pr !== pt || pl !== pr, oddX)
+    // children moved by hand: each is one finding (put it back), and the others are measured from where the layout
+    // puts it, so its move does not also show as an uneven gap, a line missed and space around that is off
+    const boxes = kids.map((k) => {
+      const kb = boxOf(k)
+      const t = movedBy?.(k)
+      if (!t || (!Math.round(t.x) && !Math.round(t.y))) return kb
+      issues++
+      const home = unmoved(kb, t)
+      problems?.push({ el: k, kind: "moved", text: `Moved ${movedWords(t)} off where its layout puts it`, short: `moved ${movedWords(t).replace(/ px/g, "")}`, options: [{ label: "Put it back", value: 0 }], best: 0, custom: false, apply: () => [[k, { translate: null }]] })
+      out.push(abs(home, `outline:1.5px dashed ${C.bad};outline-offset:-1px`), abs(kb, `outline:1.5px solid ${C.bad};outline-offset:-1px`))
+      return home
+    })
     // the gaps between children, across the content box; the one that breaks an even run is red
-    const boxes = kids.map(boxOf)
     const flex = /flex/.test(cs.display) ? (cs.flexDirection.startsWith("row") ? "x" : "y") : null
     const axis = flex ?? axisOf(boxes)
     const gaps = gapsBetween(boxes, axis)
@@ -245,16 +267,17 @@ function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, probl
     gaps.forEach((g, i) => {
       const r: Box = axis === "y" ? { left: content.left, top: g.from, right: content.right, bottom: g.to } : { left: g.from, top: content.top, right: g.to, bottom: content.bottom }
       // a gap is a thin line across it with its size; the one that is off, lightly filled
+      const put = uneven[i] ? (h: string) => void out.push(h) : draw
       if (uneven[i]) out.push(abs(r, `background:${C.badBand}`))
       const mid = axis === "y" ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2
-      out.push(abs(axis === "y" ? { left: mid - 0.5, top: r.top, right: mid + 0.5, bottom: r.bottom } : { left: r.left, top: mid - 0.5, right: r.right, bottom: mid + 0.5 }, `background:${uneven[i] ? C.bad : C.faint}`))
-      out.push(pill((r.left + r.right) / 2, (r.top + r.bottom) / 2, px(g.value), uneven[i] ? C.bad : C.pill))
+      put(abs(axis === "y" ? { left: mid - 0.5, top: r.top, right: mid + 0.5, bottom: r.bottom } : { left: r.left, top: mid - 0.5, right: r.right, bottom: mid + 0.5 }, `background:${uneven[i] ? C.bad : C.faint}`))
+      put(pill((r.left + r.right) / 2, (r.top + r.bottom) / 2, px(g.value), uneven[i] ? C.bad : C.pill))
       if (uneven[i]) issues++
       const next = uneven[i] ? nextAfter(kids, boxes, axis, g.to) : null
       if (next) {
         const m = Math.round(gaps.find((x, j) => !uneven[j] && x !== g)?.value ?? g.value)
         const prev = kids[kids.indexOf(next) - 1]
-        const apply = (v: number): Array<[Element, Record<string, string>]> =>
+        const apply = (v: number): Array<[Element, Record<string, string | null>]> =>
           shiftBy({
             delta: v - g.value,
             axis,
@@ -263,26 +286,26 @@ function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, probl
             collapses: !/flex|grid/.test(cs.display),
             prevMargin: prev ? num(prev, "margin-bottom") : 0,
           }).flatMap((s): Array<[Element, Record<string, string>]> => (s.on === "self" ? [[next, s.styles]] : prev ? [[prev, s.styles]] : []))
-        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)}`, options: [{ label: `${m}, like the others`, value: m }], custom: true, apply })
+        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: `${m}, like the others`, value: m }], best: 0, custom: true, apply })
       }
     })
     // the space around what it holds, nearly even on two sides but not quite (padding aside: a child moved, sized off)
     if (boxes.length) {
       const all: Box = { left: Math.min(...boxes.map((x) => x.left)), top: Math.min(...boxes.map((x) => x.top)), right: Math.max(...boxes.map((x) => x.right)), bottom: Math.max(...boxes.map((x) => x.bottom)) }
-      const sides = { left: all.left - inner.left, right: inner.right - all.right, top: all.top - inner.top, bottom: inner.bottom - all.bottom }
-      if (!oddX && Math.min(sides.left, sides.right) >= 1 && nearMiss(sides.left, sides.right)) {
+      const room = { left: all.left - inner.left, right: inner.right - all.right, top: all.top - inner.top, bottom: inner.bottom - all.bottom }
+      if (!oddX && Math.min(room.left, room.right) >= 1 && nearMiss(room.left, room.right)) {
         issues++
-        const { left: l, right: rr } = sides
-        problems?.push({ el, kind: "around", text: `Space left ${px(l)}, right ${px(rr)} of what it holds`, short: `↔ ${px(l)} · ${px(rr)}`, options: both(l, rr), custom: true, apply: (v) => [[el, { "padding-left": `${Math.max(0, Math.round(pl + v - l))}px`, "padding-right": `${Math.max(0, Math.round(pr + v - rr))}px` }]] })
+        const { left: l, right: rr } = room
+        problems?.push({ el, kind: "around", text: `Space left ${px(l)}, right ${px(rr)} of what it holds`, short: `↔ ${px(l)} · ${px(rr)}`, ...sides(l, rr, ["Left", "Right"]), custom: true, apply: (v) => [[el, { "padding-left": `${Math.max(0, Math.round(pl + v - l))}px`, "padding-right": `${Math.max(0, Math.round(pr + v - rr))}px` }]] })
         const y = (all.top + all.bottom) / 2
-        out.push(redLine({ x1: inner.left, y1: y, x2: all.left, y2: y, value: sides.left, axis: "x" }), redLine({ x1: all.right, y1: y, x2: inner.right, y2: y, value: sides.right, axis: "x" }))
+        out.push(redLine({ x1: inner.left, y1: y, x2: all.left, y2: y, value: room.left, axis: "x" }), redLine({ x1: all.right, y1: y, x2: inner.right, y2: y, value: room.right, axis: "x" }))
       }
-      if (!oddY && Math.min(sides.top, sides.bottom) >= 1 && nearMiss(sides.top, sides.bottom)) {
+      if (!oddY && Math.min(room.top, room.bottom) >= 1 && nearMiss(room.top, room.bottom)) {
         issues++
-        const { top: t, bottom: bo } = sides
-        problems?.push({ el, kind: "around", text: `Space above ${px(t)}, below ${px(bo)} what it holds`, short: `↕ ${px(t)} · ${px(bo)}`, options: both(t, bo), custom: true, apply: (v) => [[el, { "padding-top": `${Math.max(0, Math.round(pt + v - t))}px`, "padding-bottom": `${Math.max(0, Math.round(pb + v - bo))}px` }]] })
+        const { top: t, bottom: bo } = room
+        problems?.push({ el, kind: "around", text: `Space above ${px(t)}, below ${px(bo)} what it holds`, short: `↕ ${px(t)} · ${px(bo)}`, ...sides(t, bo, ["Top", "Bottom"]), custom: true, apply: (v) => [[el, { "padding-top": `${Math.max(0, Math.round(pt + v - t))}px`, "padding-bottom": `${Math.max(0, Math.round(pb + v - bo))}px` }]] })
         const x = (all.left + all.right) / 2
-        out.push(redLine({ x1: x, y1: inner.top, x2: x, y2: all.top, value: sides.top, axis: "y" }), redLine({ x1: x, y1: all.bottom, x2: x, y2: inner.bottom, value: sides.bottom, axis: "y" }))
+        out.push(redLine({ x1: x, y1: inner.top, x2: x, y2: all.top, value: room.top, axis: "y" }), redLine({ x1: x, y1: all.bottom, x2: x, y2: inner.bottom, value: room.bottom, axis: "y" }))
       }
     }
     // the child just off the edge the others line up on
@@ -297,31 +320,33 @@ function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, probl
         // dragged off the line: the drag's translate takes it back, not a margin on top of it
         const t = parseTranslate(getComputedStyle(kid).translate)
         const dragged = (axis === "y" ? t.x : t.y) !== 0
-        const apply = (v: number): Array<[Element, Record<string, string>]> =>
+        const apply = (v: number): Array<[Element, Record<string, string | null>]> =>
           dragged
             ? [[kid, { translate: axis === "y" ? `${Math.round(t.x + v)}px ${Math.round(t.y)}px` : `${Math.round(t.x)}px ${Math.round(t.y + v)}px` }]]
             : [[kid, { [a]: `${Math.round(num(kid, a) + v)}px`, [b]: `${Math.round(num(kid, b) - v)}px` }]]
-        problems?.push({ el: kid, kind: "line", text: `${px(Math.abs(d))} off the line the others share`, short: `${px(Math.abs(d))} off`, options: [{ label: "Line it up", value: d }], custom: false, apply })
+        problems?.push({ el: kid, kind: "line", text: `${px(Math.abs(d))} px off the line the others share`, short: `${px(Math.abs(d))} off`, options: [{ label: "Line it up", value: d }], best: 0, custom: false, apply })
       }
-      out.push(abs(boxes[i], `outline:1.5px solid ${C.bad};outline-offset:-1px`), pill(boxes[i].left + 24, boxes[i].top - 9, "not aligned", C.bad))
+      out.push(abs(boxes[i], `outline:1.5px solid ${C.bad};outline-offset:-1px`))
     })
     const radius = parseFloat(cs.borderTopLeftRadius) || 0
     // a pill's radius is computed as a huge number: it is "full"
-    if (radius >= 1 && drawn) out.push(pill(b.left + 22, b.top + 2, `r ${radius >= Math.min(width(b), height(b)) / 2 && radius > 99 ? "full" : px(radius)}`, C.pill, "t"))
-    if (interactive && el !== skipSize) out.push(pill((b.left + b.right) / 2, b.bottom + 3, sizeOf(b), C.pill, "t"))
+    if (radius >= 1 && drawn) draw(pill(b.left + 22, b.top + 2, `r ${radius >= Math.min(width(b), height(b)) / 2 && radius > 99 ? "full" : px(radius)}`, C.pill, "t"))
+    if (interactive && el !== skipSize) draw(pill((b.left + b.right) / 2, b.bottom + 3, sizeOf(b), C.pill, "t"))
   }
   // things on top of each other (one inside the other is not that), by at least a tenth of the smaller one
   const boxes = items.map(boxOf)
   for (const o of overlapping(boxes, 0.1)) {
     const [a, b] = [items[o.i], items[o.j]]
     if (a.contains(b) || b.contains(a) || (clip && !intersects(o.box, clip))) continue
+    // a child moved by hand onto another is that move's finding (put it back), not a second one
+    if ([a, b].some((x) => { const t = movedBy?.(x); return !!t && (!!Math.round(t.x) || !!Math.round(t.y)) })) continue
     issues++
     // the later one moves, along the shorter way out
     const later = a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? b : a
     const down = height(o.box) <= width(o.box)
     const by = Math.ceil(down ? height(o.box) : width(o.box))
     const side = down ? "margin-top" : "margin-left"
-    problems?.push({ el: later, kind: "overlap", text: `On top of another by ${px(by)}`, short: "overlap", options: [{ label: "Move it clear", value: by }], custom: false, apply: (v) => [[later, { [side]: `${Math.round(num(later, side) + v)}px` }]] })
+    problems?.push({ el: later, kind: "overlap", text: `On top of another by ${px(by)} px`, short: "overlap", options: [{ label: "Move it clear", value: by }], best: 0, custom: false, apply: (v) => [[later, { [side]: `${Math.round(num(later, side) + v)}px` }]] })
     out.push(abs(boxes[o.i], `outline:1.5px dashed ${C.bad};outline-offset:-1px`), abs(boxes[o.j], `outline:1.5px dashed ${C.bad};outline-offset:-1px`), abs(o.box, `background:${C.badBand}`), pill((o.box.left + o.box.right) / 2, (o.box.top + o.box.bottom) / 2, "overlap", C.bad))
   }
   return { html: out.join(""), issues }
@@ -329,14 +354,21 @@ function blueprint(roots: Element[], clip: Box | null, skipSize?: Element, probl
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 /**
- * A finding of Wonky Watch, on the canvas: what is off, in red, and its fixes as buttons, inside the top right of
- * the element (never cut off by the frame's edge). Pressing one fixes it there and then (an edit, undone like any other).
+ * A finding of Wonky Watch on the canvas: a small red tag at the element's top right, just above it (out of the way
+ * of what it is about; inside, when there is no room above). Its title says what is off; pressed, its fixes open
+ * under it. `at` is where the tags were laid out so none covers another (placeChips).
  */
-function fixChip(i: number, p: Problem, b: Box) {
-  const options: Array<[number | "other", string]> = [...p.options.map((o, j): [number, string] => [j, o.label]), ...(p.custom ? [["other", "Other…"] as ["other", string]] : [])]
-  const btn = (j: number | string, label: string) =>
-    `<span data-fix="${i}" data-v="${j}" style="pointer-events:auto;cursor:pointer;background:#fff;color:${C.bad};border-radius:3px;padding:2px 5px">${esc(label)}</span>`
-  return `<div data-fix-chip title="${esc(p.text)}" style="position:absolute;left:${b.right - 2}px;top:${b.top + 2}px;transform:translate(-100%,0) scale(var(--s));transform-origin:top right;display:flex;align-items:center;gap:3px;background:${C.bad};color:#fff;font:600 10px/1.2 ui-sans-serif,system-ui,sans-serif;padding:2px 2px 2px 6px;border-radius:5px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:auto">${esc(p.short)}${options.map(([j, label]) => btn(j, label)).join("")}</div>`
+const CHIP_H = 16
+const chipWidth = (p: Problem) => p.short.length * 5.8 + 12
+function chipWanted(p: Problem, b: Box, s: number): Box {
+  const w = chipWidth(p) * s
+  const h = CHIP_H * s
+  const top = b.top - h - 2 >= 0 ? b.top - h - 2 : b.top + 2
+  const right = Math.max(w + 2, Math.min(b.right, innerWidth - 2))
+  return { left: right - w, top, right, bottom: top + h }
+}
+function fixChip(i: number, p: Problem, at: Box, open: boolean, s: number) {
+  return `<div data-fix-chip="${i}" title="${esc(p.text)}: press for the ways to fix it" style="position:absolute;left:${at.left}px;top:${at.top}px;width:${width(at)}px;height:${height(at)}px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:${open ? "#9f1239" : C.bad};color:#fff;font:600 ${10 * s}px/1 ui-sans-serif,system-ui,sans-serif;border-radius:${4 * s}px;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:pointer;pointer-events:auto;box-shadow:0 1px 3px rgba(0,0,0,.25)${open ? `;outline:${2 * s}px solid #fff` : ""}">${esc(p.short)}</div>`
 }
 
 /** What can be measured: an element with no size of its own (a screen drawn in a fixed layer leaves #root 0 px high) gives way to its children. */
@@ -383,7 +415,11 @@ export function createTools(host: ToolsHost) {
   let tool: Tool = "off"
   let scale = 1
   let hovered: Element | null = null
-  let pinned: Element | null = null
+  /**
+   * What is selected: in Edit, what the Editor changes; with Wonky Watch, what it looks at (its spacing drawn, its
+   * findings listed). One selection for both, chosen the same way (pickTarget): a click picks at the selection's
+   * level, a click inside it goes a level deeper, Escape goes up, ⌘-click picks what is under the pointer.
+   */
   let selected: Element | null = null
   /** Selected with it (Shift-click): the Editor's changes go to all of them, so several texts take one colour at once. */
   let also: Element[] = []
@@ -392,35 +428,46 @@ export function createTools(host: ToolsHost) {
   let drag: Drag | null = null
   let editing: { el: HTMLElement; before: string } | null = null
   let frame = 0
-  /** The spacing check: the blueprint on hover, and its red findings listed with their fixes. */
+  /** Wonky Watch: the selection's spacing drawn, and what is off in the component, in red, with its fixes. */
   let spacing = true
+  /** Every finding in the component, by a name each frame of the component gives it alike. */
   let problems = new Map<string, Problem>()
-  /** The findings as drawn on the canvas, by the number their chip carries. */
+  /** The findings in the selection, as tags on the canvas, by the number their tag carries. */
   let chips: Array<[string, Problem]> = []
+  /** The selection's blueprint, drawn again only when the page or the selection changes (not as the pointer moves). */
+  let scopeHtml = ""
+  let scopeDirty = true
   let problemsTimer = 0
   let lastProblems = ""
+  const inScope = (el: Element) => !selected?.isConnected || selected.contains(el)
+  /** What Wonky Watch measures: the component (a screen has no component roots: the page it draws). */
+  const componentRoots = () => {
+    const roots = host.roots()
+    return seen(roots.length ? roots : [document.getElementById("root") ?? document.body])
+  }
   const reportProblems = () => {
+    scopeDirty = true
     clearTimeout(problemsTimer)
     problemsTimer = window.setTimeout(() => {
       const list: Problem[] = []
-      // the selection (in Edit), else the whole component; a screen has no component roots: the page it draws
-      const roots = selected?.isConnected ? [selected] : host.roots()
-      const scope = seen(roots.length ? roots : [document.getElementById("root") ?? document.body])
-      if (tool !== "off" && spacing && host.canEdit) blueprint(scope, null, undefined, list)
+      // the whole component, always: a child moved off its siblings' line is found whether the child or what holds
+      // it is selected; what is in the selection is listed first and tagged on the canvas
+      if (tool !== "off" && spacing && host.canEdit) blueprint(componentRoots(), { problems: list, movedBy: host.movedBy })
       // named by what it is, so each frame showing the edit layer (one per width) knows a finding by the same name
       problems = new Map(list.map((p) => [`${p.kind}|${host.selectorOf(p.el)}|${p.text}`, p]))
-      const views = [...problems].map(([id, p]): ProblemView => ({ id, selector: host.selectorOf(p.el), name: host.nameOf?.(p.el) ?? p.el.tagName.toLowerCase(), kind: p.kind, text: p.text, options: p.options, custom: p.custom }))
-      chips = [...problems]
+      const views = [...problems].map(([id, p]): ProblemView => ({ id, selector: host.selectorOf(p.el), name: (host.findingNameOf ?? host.nameOf)?.(p.el) ?? p.el.tagName.toLowerCase(), kind: p.kind, text: p.text, short: p.short, options: p.options, best: p.best, custom: p.custom, inScope: inScope(p.el) }))
+      chips = [...problems].filter(([, p]) => inScope(p.el))
       // the finding asked about is gone (fixed some other way, or the check went off): nothing left to ask
-      if (asking && !problems.has(asking.id)) closeAsk()
+      if (asking && !chips.some(([id]) => id === asking!.id)) closeAsk()
+      scopeDirty = true
       redraw()
-      const key = JSON.stringify(views)
-      if (key !== lastProblems) (lastProblems = key), host.onProblems?.(views)
-    }, 200)
+      const key = JSON.stringify([views, selected?.isConnected ? host.selectorOf(selected) : null])
+      if (key !== lastProblems) (lastProblems = key), host.onProblems?.(views, selected?.isConnected ? selected : null)
+    }, 150)
   }
   /** Fixes, merged per element so each element gets one edit. */
-  const applyFixes = (fixes: Array<[Element, Record<string, string>]>) => {
-    const by = new Map<Element, Record<string, string>>()
+  const applyFixes = (fixes: Array<[Element, Record<string, string | null>]>) => {
+    const by = new Map<Element, Record<string, string | null>>()
     for (const [el, styles] of fixes) by.set(el, { ...by.get(el), ...styles })
     for (const [el, styles] of by) host.onEdit(el, styles)
   }
@@ -436,43 +483,58 @@ export function createTools(host: ToolsHost) {
   document.head.append(live, cursor)
 
   /**
-   * "Other…" on a finding: a number field right under the button pressed (never somewhere else on the screen), with
-   * Apply. Enter applies, Escape or a click elsewhere closes it. It lives beside the layer, which is redrawn often.
+   * A finding's tag pressed: its fixes, right under it (never somewhere else on the screen). Each way to fix it is a
+   * button ("Left 12", "Right 14"), and where any number will do, a field for one number both sides take. Enter
+   * applies the number, Escape or a click elsewhere closes it. It lives beside the layer, which is redrawn often.
    */
   const askBox = document.createElement("form")
   askBox.id = "canvas-fix-ask"
   let asking: { id: string; problem: Problem } | null = null
   const closeAsk = () => {
+    if (!asking) return
     asking = null
     askBox.remove()
+    redraw()
   }
   const openAsk = (id: string, problem: Problem, at: DOMRect) => {
     asking = { id, problem }
-    const first = problem.options[0]?.value
-    askBox.style.cssText = `position:fixed;left:${at.left}px;top:${at.bottom + 4}px;z-index:2147483647;transform:scale(${scale});transform-origin:top left;display:flex;align-items:center;gap:4px;background:#fff;color:#111;border:1px solid ${C.bad};border-radius:6px;padding:4px;font:500 11px/1.2 ui-sans-serif,system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.18);white-space:nowrap;pointer-events:auto`
+    const first = problem.options[problem.best]?.value
+    const btn = "height:22px;border:0;border-radius:4px;padding:0 8px;font:600 11px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer;white-space:nowrap"
+    askBox.style.cssText = `position:fixed;left:${at.left}px;top:${at.bottom + 4}px;z-index:2147483647;transform:scale(${scale});transform-origin:top left;display:flex;flex-direction:column;gap:6px;background:#fff;color:#111;border:1px solid ${C.bad};border-radius:8px;padding:8px;font:500 11px/1.3 ui-sans-serif,system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.18);max-width:280px;pointer-events:auto`
     askBox.innerHTML =
-      `<span style="color:#555;padding:0 2px">Both</span>` +
-      `<input name="v" type="number" min="0" step="1" value="${first ?? ""}" aria-label="${esc(problem.text)}: a number for both" style="width:52px;height:22px;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;padding:0 4px;font:inherit;color:inherit;background:#fff">` +
-      `<span style="color:#555">px</span>` +
-      `<button type="submit" style="height:22px;border:0;border-radius:4px;background:${C.bad};color:#fff;padding:0 8px;font:600 11px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer">Apply</button>` +
-      `<button type="button" data-ask-close aria-label="Cancel" style="height:22px;width:22px;border:0;border-radius:4px;background:transparent;color:#777;font:14px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer">×</button>`
+      `<div style="display:flex;align-items:start;gap:8px"><span style="flex:1;font-weight:600;color:${C.bad}">${esc(problem.text)}</span>` +
+      `<button type="button" data-ask-close aria-label="Close" style="height:18px;width:18px;border:0;border-radius:4px;background:transparent;color:#777;font:14px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer;padding:0">×</button></div>` +
+      `<div style="display:flex;flex-wrap:wrap;gap:4px">${problem.options.map((o, j) => `<button type="button" data-ask-option="${j}" style="${btn};background:${j === problem.best ? C.bad : "#fff"};color:${j === problem.best ? "#fff" : C.bad};box-shadow:inset 0 0 0 1px ${C.bad}">${esc(o.label)}</button>`).join("")}</div>` +
+      (problem.custom
+        ? `<div style="display:flex;align-items:center;gap:4px"><span style="color:#555">${problem.kind === "gap" ? "Or a gap of" : "Or both"}</span>` +
+          `<input name="v" type="number" min="0" step="1" value="${first ?? ""}" aria-label="${esc(problem.text)}: a number for both" style="width:52px;height:22px;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;padding:0 4px;font:inherit;color:inherit;background:#fff">` +
+          `<span style="color:#555">px</span><button type="submit" style="${btn};background:#111;color:#fff">Apply</button></div>`
+        : "")
     document.documentElement.append(askBox)
-    // kept inside the frame: a narrow phone would cut it off, so it lines up with the button's right edge instead
+    // kept inside the frame: a narrow phone would cut it off, so it lines up with the tag's right edge instead
     const r = askBox.getBoundingClientRect()
     if (r.right > innerWidth - 4) askBox.style.left = `${Math.max(4, Math.min(at.right, innerWidth - 4) - r.width)}px`
     if (r.bottom > innerHeight - 4) askBox.style.top = `${Math.max(4, at.top - 4 - r.height)}px`
-    const input = askBox.querySelector("input")!
-    input.focus()
-    input.select()
+    const input = askBox.querySelector("input")
+    if (input) (input.focus(), input.select())
+    else askBox.querySelector<HTMLElement>("[data-ask-option]")?.focus()
+    redraw()
   }
   askBox.addEventListener("submit", (e) => {
     e.preventDefault()
-    const v = Number((askBox.querySelector("input") as HTMLInputElement).value)
+    const v = Number((askBox.querySelector("input") as HTMLInputElement | null)?.value)
     if (asking && Number.isFinite(v) && v >= 0) applyFixes(asking.problem.apply(Math.round(v)))
     closeAsk()
   })
   askBox.addEventListener("click", (e) => {
-    if (e.target instanceof Element && e.target.closest("[data-ask-close]")) closeAsk()
+    const t = e.target instanceof Element ? e.target : null
+    const opt = t?.closest<HTMLElement>("[data-ask-option]")
+    if (opt && asking) {
+      const o = asking.problem.options[Number(opt.dataset.askOption)]
+      if (o) applyFixes(asking.problem.apply(o.value))
+      return closeAsk()
+    }
+    if (t?.closest("[data-ask-close]")) closeAsk()
   })
   askBox.addEventListener("keydown", (e) => {
     if (e.key === "Escape") (e.preventDefault(), closeAsk())
@@ -484,6 +546,16 @@ export function createTools(host: ToolsHost) {
     const el = document.elementFromPoint(x, y)
     return el && !ours(el) && el !== document.documentElement ? el : null
   }
+  /** What a click on `hit` selects (see `selected`); never a part of a drawing: the drawing (an icon) as a whole. */
+  const targetOf = (hit: Element | null, deep = false): Element | null => {
+    if (!hit || hit === document.body) return hit
+    let el = hit
+    for (let svg = el.closest("svg"); svg; svg = svg.parentElement?.closest("svg") ?? null) el = svg
+    const top = host.roots()[0]?.parentElement ?? document.body
+    return pickTarget<Element>({ hit: el, selected: selected?.isConnected ? selected : null, top, parent: (n) => (n === document.body ? null : n.parentElement), box: boxOf, deep })
+  }
+  /** What a click would select, under the pointer now: outlined, so you know before you click. */
+  let hoverTarget: Element | null = null
 
   function draw() {
     frame = 0
@@ -491,51 +563,55 @@ export function createTools(host: ToolsHost) {
     if (!layer.isConnected) document.documentElement.append(layer)
     layer.style.setProperty("--s", String(scale))
     const html: string[] = []
-    const sel = tool === "edit" && selected?.isConnected ? selected : null
-    // the measuring layer, in both tools: a lens over an area, or the blueprint of what the pointer is on
-    {
-      if (lens) {
-        const clip = `clip-path:inset(${lens.top}px calc(100% - ${lens.right}px) calc(100% - ${lens.bottom}px) ${lens.left}px)`
-        const bp = blueprint(host.roots(), lens)
-        html.push(`<div style="position:absolute;inset:0;${clip}"><div style="position:absolute;inset:0;background:${C.tint}"></div>${bp.html}</div>`)
-        html.push(abs(lens, `outline:1.5px solid ${C.line};outline-offset:-1px`))
-        html.push(abs({ left: lens.right - 5, top: lens.bottom - 5, right: lens.right + 5, bottom: lens.bottom + 5 }, `background:#fff;border:1.5px solid ${C.line};border-radius:2px;transform:scale(var(--s))`))
-        html.push(pill((lens.left + lens.right) / 2, lens.bottom + 6, sizeOf(lens) + issueNote(bp.issues), bp.issues ? C.bad : C.pill, "t"))
-      } else if (hovered && hovered !== sel && !drag && !editing) {
-        const b = boxOf(hovered)
-        const clip = `clip-path:inset(${b.top - 1}px calc(100% - ${b.right + 1}px) calc(100% - ${b.bottom + 1}px) ${b.left - 1}px)`
-        const bp = spacing ? blueprint([hovered], b, hovered) : { html: "", issues: 0 }
-        if (spacing) html.push(`<div style="position:absolute;inset:0;${clip}">${bp.html}</div>`)
-        html.push(abs(b, `outline:1.5px solid ${C.line};outline-offset:-1px`))
-        html.push(pill((b.left + b.right) / 2, b.bottom + 6, sizeOf(b) + issueNote(bp.issues), bp.issues ? C.bad : C.pill, "t"))
+    const sel = selected?.isConnected ? selected : null
+    const busy = !!drag || !!editing
+    if (lens) {
+      // an area measured: the blueprint of everything under it
+      const clip = `clip-path:inset(${lens.top}px calc(100% - ${lens.right}px) calc(100% - ${lens.bottom}px) ${lens.left}px)`
+      const bp = blueprint(host.roots(), { clip: lens, movedBy: host.movedBy })
+      html.push(`<div style="position:absolute;inset:0;${clip}"><div style="position:absolute;inset:0;background:${C.tint}"></div>${bp.html}</div>`)
+      html.push(abs(lens, `outline:1.5px solid ${C.line};outline-offset:-1px`))
+      html.push(abs({ left: lens.right - 5, top: lens.bottom - 5, right: lens.right + 5, bottom: lens.bottom + 5 }, `background:#fff;border:1.5px solid ${C.line};border-radius:2px;transform:scale(var(--s))`))
+      html.push(pill((lens.left + lens.right) / 2, lens.bottom + 6, sizeOf(lens) + issueNote(bp.issues), bp.issues ? C.bad : C.pill, "t"))
+    } else if (spacing && !busy) {
+      // Wonky Watch: the selection's spacing, two levels in (select a part to see further in); what is off, at any depth
+      if (scopeDirty) {
+        const scope = sel ? [sel] : componentRoots()
+        scopeHtml = blueprint(scope, { depth: 2, skipSize: sel ?? undefined, movedBy: host.movedBy }).html
+        scopeDirty = false
       }
+      html.push(scopeHtml)
     }
-    if (tool === "measure") {
-      if (pinned?.isConnected) {
-        const p = boxOf(pinned)
-        html.push(abs(p, `outline:1.5px solid ${C.dist};outline-offset:-1px`))
-        if (hovered && hovered !== pinned && !drag) html.push(abs(boxOf(hovered), `outline:1px dashed ${C.dist};outline-offset:-1px`), distanceLines(p, boxOf(hovered)))
-      } else if (alt && hovered?.parentElement && !drag) html.push(distanceLines(boxOf(hovered), boxOf(hovered.parentElement)))
-    } else {
-      if (sel) {
-        const b = boxOf(sel)
-        html.push(abs(b, `outline:1.5px solid ${C.sel};outline-offset:-1px`))
-        if (!editing)
-          for (const c of ["nw", "ne", "sw", "se"] as const) {
-            const x = c.endsWith("w") ? b.left : b.right
-            const y = c.startsWith("n") ? b.top : b.bottom
-            html.push(`<div data-handle="${c}" style="position:absolute;left:${x - 4}px;top:${y - 4}px;width:8px;height:8px;background:#fff;border:1.5px solid ${C.sel};border-radius:1px;box-sizing:border-box;pointer-events:auto;cursor:${c === "nw" || c === "se" ? "nwse" : "nesw"}-resize;transform:scale(var(--s))"></div>`)
-          }
-        const more = also.filter((a) => a.isConnected)
-        for (const a of more) html.push(abs(boxOf(a), `outline:1.5px solid ${C.sel};outline-offset:-1px`))
-        html.push(pill((b.left + b.right) / 2, b.bottom + 7, more.length ? `${more.length + 1} selected` : sizeOf(b), C.sel, "t"))
-        if (alt && hovered && hovered !== sel && !drag) html.push(abs(boxOf(hovered), `outline:1px dashed ${C.dist};outline-offset:-1px`), distanceLines(b, boxOf(hovered)))
-        else if (alt && sel.parentElement && !drag) html.push(distanceLines(b, boxOf(sel.parentElement)))
-      }
+    // what a click would select: outlined, with its name
+    if (hoverTarget?.isConnected && hoverTarget !== sel && !busy && !lens) {
+      const b = boxOf(hoverTarget)
+      html.push(abs(b, `outline:1.5px solid ${C.line};outline-offset:-1px`))
+      const name = hoverTarget instanceof SVGElement ? "icon" : (host.nameOf?.(hoverTarget) ?? hoverTarget.tagName.toLowerCase())
+      html.push(pill((b.left + b.right) / 2, b.bottom + 6, `${esc(name)} · ${sizeOf(b)}`, C.pill, "t"))
     }
-    // Wonky Watch's findings in the selection, each with its fixes, to press right here
-    if (spacing && host.canEdit && !drag && !editing)
-      chips.forEach(([, p], i) => p.el.isConnected && html.push(fixChip(i, p, boxOf(p.el))))
+    if (sel) {
+      const b = boxOf(sel)
+      const color = tool === "edit" ? C.sel : C.line
+      html.push(abs(b, `outline:2px solid ${color};outline-offset:-1px`))
+      if (tool === "edit" && !editing)
+        for (const c of ["nw", "ne", "sw", "se"] as const) {
+          const x = c.endsWith("w") ? b.left : b.right
+          const y = c.startsWith("n") ? b.top : b.bottom
+          html.push(`<div data-handle="${c}" style="position:absolute;left:${x - 4}px;top:${y - 4}px;width:8px;height:8px;background:#fff;border:1.5px solid ${C.sel};border-radius:1px;box-sizing:border-box;pointer-events:auto;cursor:${c === "nw" || c === "se" ? "nwse" : "nesw"}-resize;transform:scale(var(--s))"></div>`)
+        }
+      const more = also.filter((a) => a.isConnected)
+      for (const a of more) html.push(abs(boxOf(a), `outline:1.5px solid ${C.sel};outline-offset:-1px`))
+      html.push(pill((b.left + b.right) / 2, b.bottom + 7, more.length ? `${more.length + 1} selected` : sizeOf(b), color, "t"))
+      // Alt: the distances from the selection to what the pointer is on, or to the box holding it
+      if (alt && hovered && hovered !== sel && !drag) html.push(abs(boxOf(hovered), `outline:1px dashed ${C.dist};outline-offset:-1px`), distanceLines(b, boxOf(hovered)))
+      else if (alt && sel.parentElement && !drag) html.push(distanceLines(b, boxOf(sel.parentElement)))
+    } else if (alt && hovered?.parentElement && !drag) html.push(distanceLines(boxOf(hovered), boxOf(hovered.parentElement)))
+    // Wonky Watch's findings in the selection: a tag each, laid out so none covers another; pressed, its fixes open
+    if (spacing && host.canEdit && !busy) {
+      const shown = chips.filter(([, p]) => p.el.isConnected)
+      const placed = placeChips(shown.map(([, p]) => chipWanted(p, boxOf(p.el), scale)), 2 * scale)
+      shown.forEach(([id, p], i) => html.push(fixChip(chips.findIndex(([x]) => x === id), p, placed[i], asking?.id === id, scale)))
+    }
     layer.innerHTML = html.join("")
   }
   const redraw = () => tool !== "off" && !frame && (frame = requestAnimationFrame(draw))
@@ -586,7 +662,10 @@ export function createTools(host: ToolsHost) {
     alt = e.altKey
     if (!drag || drag.kind === "click") {
       const el = at(e.clientX, e.clientY)
-      if (el !== hovered) hovered = el
+      if (el !== hovered) {
+        hovered = el
+        hoverTarget = targetOf(el, e.metaKey || e.ctrlKey)
+      }
       return redraw()
     }
     const dx = e.clientX - drag.x
@@ -616,42 +695,39 @@ export function createTools(host: ToolsHost) {
   }
   const onDown = (e: PointerEvent) => {
     if (tool === "off" || e.button !== 0 || inAsk(e.target)) return
-    closeAsk()
-    // a fix pressed on the canvas
-    const fix = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-fix]") : null
-    if (fix && host.canEdit) {
+    // a finding's tag pressed: its fixes open under it (pressed again: they close)
+    const chip = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-fix-chip]") : null
+    if (chip) {
       block(e)
-      const [id, found] = chips[Number(fix.dataset.fix)] ?? []
-      if (id && found && fix.dataset.v === "other") return void openAsk(id, found, fix.getBoundingClientRect())
-      const opt = found?.options[Number(fix.dataset.v)]
-      if (found && opt) applyFixes(found.apply(opt.value))
-      return
+      const [id, found] = chips[Number(chip.dataset.fixChip)] ?? []
+      if (!id || !found || !host.canEdit) return
+      if (asking?.id === id) return void closeAsk()
+      closeAsk()
+      return void openAsk(id, found, chip.getBoundingClientRect())
     }
-    if (e.target instanceof Element && e.target.closest("[data-fix-chip]")) return void block(e)
+    closeAsk()
     if (editing && editing.el.contains(e.target as Node)) return
     if (editing) endText()
     block(e)
+    // the press is the tool's, not the app's (no focus moves to what was pressed), but the keys are now the frame's:
+    // arrows nudge, Escape goes up, Delete deletes, rather than acting on whatever had focus outside it
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur()
+    window.focus()
     const target = (e.target as Element) ?? null
-    if (tool === "measure") {
-      const inside = lens && e.clientX >= lens.left && e.clientX <= lens.right && e.clientY >= lens.top && e.clientY <= lens.bottom
-      const corner = lens && Math.abs(e.clientX - lens.right) < 10 * scale && Math.abs(e.clientY - lens.bottom) < 10 * scale
-      if (lens && corner) drag = { kind: "lens-size", x: e.clientX, y: e.clientY, lens }
-      else if (lens && inside) drag = { kind: "lens-move", x: e.clientX, y: e.clientY, lens }
-      else drag = { kind: "lens-new", x: e.clientX, y: e.clientY, moved: false, target: at(e.clientX, e.clientY) ?? target }
-    } else {
-      const handle = target instanceof Element ? target.closest<HTMLElement>("[data-handle]") : null
-      if (handle && selected) {
-        const h = selected as HTMLElement
-        drag = { kind: "edit-size", x: e.clientX, y: e.clientY, el: selected, corner: handle.dataset.handle as "nw", start: { w: h.offsetWidth ?? width(boxOf(selected)), h: h.offsetHeight ?? height(boxOf(selected)) } }
-      } else {
-        const el = at(e.clientX, e.clientY)
-        const corner = lens && Math.abs(e.clientX - lens.right) < 10 * scale && Math.abs(e.clientY - lens.bottom) < 10 * scale
-        if (el && selected && (el === selected || selected.contains(el)) && host.canEdit) drag = { kind: "edit-move", x: e.clientX, y: e.clientY, moved: false, el: selected, start: parseTranslate(getComputedStyle(selected).translate), target: el }
-        else if (lens && corner) drag = { kind: "lens-size", x: e.clientX, y: e.clientY, lens }
-        // anywhere else: a click selects, a drag measures an area
-        else drag = { kind: "lens-new", x: e.clientX, y: e.clientY, moved: false, target: el ?? target }
-      }
-    }
+    const handle = target instanceof Element ? target.closest<HTMLElement>("[data-handle]") : null
+    const el = at(e.clientX, e.clientY)
+    const corner = lens && Math.abs(e.clientX - lens.right) < 10 * scale && Math.abs(e.clientY - lens.bottom) < 10 * scale
+    const inside = lens && e.clientX >= lens.left && e.clientX <= lens.right && e.clientY >= lens.top && e.clientY <= lens.bottom
+    if (tool === "edit" && handle && selected) {
+      const h = selected as HTMLElement
+      drag = { kind: "edit-size", x: e.clientX, y: e.clientY, el: selected, corner: handle.dataset.handle as "nw", start: { w: h.offsetWidth ?? width(boxOf(selected)), h: h.offsetHeight ?? height(boxOf(selected)) } }
+    } else if (tool === "edit" && el && selected && (el === selected || selected.contains(el)) && host.canEdit)
+      // the selection pressed: a drag moves it; a click (no drag) selects the part of it clicked, a level in
+      drag = { kind: "edit-move", x: e.clientX, y: e.clientY, moved: false, el: selected, start: parseTranslate(getComputedStyle(selected).translate), target: el }
+    else if (lens && corner) drag = { kind: "lens-size", x: e.clientX, y: e.clientY, lens }
+    else if (lens && inside && tool === "measure") drag = { kind: "lens-move", x: e.clientX, y: e.clientY, lens }
+    // anywhere else: a click selects, a drag measures an area
+    else drag = { kind: "lens-new", x: e.clientX, y: e.clientY, moved: false, target: el ?? target }
     try {
       document.documentElement.setPointerCapture(e.pointerId)
     } catch {
@@ -664,12 +740,11 @@ export function createTools(host: ToolsHost) {
     block(e)
     const d = drag
     drag = null
+    const deep = e.metaKey || e.ctrlKey
     if (d.kind === "lens-new" && !d.moved) {
-      // a click closes the lens, and pins what is under the pointer (again: unpins), or in Edit selects it
+      // a click closes the lens, and selects (Shift: adds to the selection, in Edit)
       lens = null
-      const el = at(e.clientX, e.clientY)
-      if (tool === "edit") select(el ?? d.target, e.shiftKey)
-      else pinned = el && el !== pinned ? el : null
+      select(targetOf(at(e.clientX, e.clientY) ?? d.target, deep), e.shiftKey)
     } else if (d.kind === "edit-move") {
       dropLine.remove()
       const flow = d.moved && host.onReorder ? flowOf(d.el) : null
@@ -677,9 +752,10 @@ export function createTools(host: ToolsHost) {
         live.textContent = ""
         host.onReorder!(d.el, dropIn(d.el, e.clientX, e.clientY, flow).index)
       } else if (d.moved) host.onEdit(d.el, { translate: `${Math.round(d.start.x + e.clientX - d.x)}px ${Math.round(d.start.y + e.clientY - d.y)}px` })
-      else select(d.target, e.shiftKey)
+      else select(targetOf(d.target, deep), e.shiftKey)
     } else if (d.kind === "edit-size" && d.last) host.onEdit(d.el, { width: `${d.last.w}px`, height: `${d.last.h}px`, "box-sizing": "border-box" })
-    else if (d.kind === "click") select(d.target)
+    else if (d.kind === "click") select(targetOf(d.target, deep))
+    hoverTarget = targetOf(hovered)
     redraw()
   }
   const onDbl = (e: MouseEvent) => {
@@ -696,6 +772,7 @@ export function createTools(host: ToolsHost) {
   const onKey = (e: KeyboardEvent) => {
     if (tool === "off" || inAsk(e.target)) return
     if (e.key === "Alt") (alt = e.type === "keydown"), redraw()
+    if (e.key === "Meta" || e.key === "Control") (hoverTarget = targetOf(hovered, e.type === "keydown")), redraw()
     if (e.type !== "keydown") return
     if (editing) {
       if (e.key === "Escape") (e.preventDefault(), endText(false))
@@ -703,9 +780,16 @@ export function createTools(host: ToolsHost) {
       return
     }
     if (e.key === "Escape") {
-      lens = null
-      pinned = null
-      redraw()
+      if (asking) return closeAsk()
+      if (lens) return void ((lens = null), redraw())
+      // Wonky Watch: up a level, as far as the component (the Editor does the same in Edit, with its layers)
+      if (tool === "measure" && selected?.isConnected && !host.roots().includes(selected)) {
+        const up = selected.parentElement
+        if (up && up !== document.body && up.id !== "root") {
+          e.preventDefault()
+          select(up)
+        }
+      }
     }
   }
 
@@ -716,15 +800,22 @@ export function createTools(host: ToolsHost) {
   document.addEventListener("dblclick", onDbl, true)
   document.addEventListener("keydown", onKey, true)
   document.addEventListener("keyup", onKey, true)
-  document.addEventListener("pointerleave", () => ((hovered = null), redraw()))
-  addEventListener("scroll", redraw, true)
-  addEventListener("resize", redraw)
+  document.addEventListener("pointerleave", () => ((hovered = hoverTarget = null), redraw()))
+  addEventListener("scroll", () => ((scopeDirty = true), redraw()), true)
+  addEventListener("resize", () => ((scopeDirty = true), redraw()))
+  // the app drawing again (data arriving, a state changing): measured again
+  // (at most every 400 ms: an app that animates would otherwise put the measuring off for as long as it moves)
+  let changed = 0
+  new MutationObserver(() => {
+    if (tool === "off" || !spacing || changed) return
+    changed = window.setTimeout(() => ((changed = 0), reportProblems()), 400)
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"], characterData: true })
 
-  /** add (Shift-click): select it with what is selected, or take it out again; a plain click selects it alone. */
+  /** add (Shift-click, in Edit): select it with what is selected, or take it out again; a plain click selects it alone. */
   function select(el: Element | null, add = false) {
-    if (tool !== "edit" || !el) return
+    if (tool === "off" || !el) return
     // adding a part of what is selected (the whole card, selected when Edit opens) starts the selection with that part
-    if (add && selected && selected !== el && !selected.contains(el) && !el.contains(selected)) {
+    if (tool === "edit" && add && selected && selected !== el && !selected.contains(el) && !el.contains(selected)) {
       also = also.includes(el) ? also.filter((a) => a !== el) : [...also.filter((a) => !a.contains(el) && !el.contains(a)), el]
     } else if (!(add && selected === el)) {
       selected = el
@@ -747,24 +838,26 @@ export function createTools(host: ToolsHost) {
       return also.filter((a) => a.isConnected)
     },
     set(next: Tool, zoom = 1) {
-      // labels keep a readable size when the canvas is zoomed out
-      scale = Math.min(3, Math.max(1, 1 / (zoom || 1)))
+      // labels keep their size on screen whatever the canvas zoom (never larger than the app's own text when zoomed in)
+      scale = Math.min(3, Math.max(0.5, 1 / (zoom || 1)))
       if (next === "edit" && !host.canEdit) next = "measure"
       if (next !== tool) {
         if (editing) endText()
-        hovered = pinned = null
+        hovered = hoverTarget = null
         lens = null
         drag = null
-        if (next !== "edit") (selected = null), (also = [])
+        // the selection stays from Wonky Watch to Edit and back; it goes with the tool
+        if (next === "off") (selected = null), (also = [])
+        if (next !== "edit") also = []
         live.textContent = ""
       }
       tool = next
       reportProblems()
-      cursor.textContent = tool === "measure" ? "*{cursor:crosshair !important}" : tool === "edit" ? "*{cursor:default !important}" : ""
+      cursor.textContent = tool !== "off" ? "*{cursor:default !important}" : ""
       if (tool === "off") layer.remove(), closeAsk()
       redraw()
     },
-    /** Select by the canvas (from the Editor panel): the same element, or its parent. */
+    /** Select by the canvas (from the Editor panel or Wonky Watch's list): the same element, or its parent. */
     select(el: Element | null, add = false) {
       if (!el) return
       if (add && selected) return select(el, true)
@@ -780,19 +873,20 @@ export function createTools(host: ToolsHost) {
       reportProblems()
       redraw()
     },
-    /** The spacing check on or off: the blueprint on hover, and its findings with their fixes. */
+    /** Wonky Watch on or off: the selection's spacing drawn, and its findings with their fixes. */
     setSpacing(on: boolean) {
       if (on === spacing) return
       spacing = on
+      if (!on) closeAsk()
       reportProblems()
       redraw()
     },
-    /** Fix one finding of the spacing check, with one of its numbers (or a number typed), or all with their first. */
+    /** Fix one finding, with one of its numbers (or a number typed), or (null) all in the selection with their best. */
     fix(id: string | null, value?: number) {
       if (!host.canEdit) return
-      if (id === null) return applyFixes([...problems.values()].flatMap((p) => p.apply(p.options[0].value)))
+      if (id === null) return applyFixes(chips.flatMap(([, p]) => p.apply(p.options[p.best].value)))
       const p = problems.get(id)
-      if (p) applyFixes(p.apply(value ?? p.options[0].value))
+      if (p) applyFixes(p.apply(value ?? p.options[p.best].value))
     },
     /** True while a pointer is resizing or moving something, or text is being typed. */
     get busy() {
