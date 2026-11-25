@@ -9,7 +9,7 @@
  * red tag on the canvas opens the same fixes. A fix is an edit, undone like any other.
  */
 import { useEffect, useRef, useState } from "react"
-import { ChevronDown, ChevronUp, CircleCheck, Redo2, Ruler, Undo2, Wand2 } from "lucide-react"
+import { ChevronDown, ChevronUp, CircleCheck, GripVertical, Redo2, Ruler, Undo2, Wand2 } from "lucide-react"
 import type { ProblemView } from "@/preview/measure"
 import type { Project } from "@/projects"
 import type { Entry } from "../model/types"
@@ -54,6 +54,81 @@ const KINDS: Array<[ProblemView["kind"], string]> = [
   ["overlap", "Overlaps"],
 ]
 
+const MOVED = "fettle:wonky-offset"
+/**
+ * The card moved by its title row, anywhere on the screen (kept in this browser). Double-click the title to put it
+ * back in its place at the bottom. It never leaves the window: a resize or a taller card pulls it back in.
+ */
+function useCardDrag() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState<{ x: number; y: number }>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(MOVED) ?? "null") as { x: number; y: number } | null
+      return v && Number.isFinite(v.x) && Number.isFinite(v.y) ? v : { x: 0, y: 0 }
+    } catch {
+      return { x: 0, y: 0 }
+    }
+  })
+  const save = (v: { x: number; y: number }) => {
+    try {
+      localStorage.setItem(MOVED, JSON.stringify(v))
+    } catch {
+      /* not kept: it still applies now */
+    }
+  }
+  /** The offset that keeps the card inside the window, from where it would be with `o`. */
+  const inside = (o: { x: number; y: number }) => {
+    const el = ref.current
+    if (!el) return o
+    const r = el.getBoundingClientRect()
+    // where it is with no offset
+    const left = r.left - offsetRef.current.x
+    const top = r.top - offsetRef.current.y
+    const m = 8
+    return {
+      x: Math.round(Math.min(Math.max(o.x, m - left), window.innerWidth - m - r.width - left)),
+      y: Math.round(Math.min(Math.max(o.y, m - top), window.innerHeight - m - r.height - top)),
+    }
+  }
+  const offsetRef = useRef(offset)
+  offsetRef.current = offset
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const keep = () => setOffset((o) => {
+      const n = inside(o)
+      return n.x === o.x && n.y === o.y ? o : n
+    })
+    keep()
+    const ro = new ResizeObserver(keep)
+    ro.observe(el)
+    addEventListener("resize", keep)
+    return () => (ro.disconnect(), removeEventListener("resize", keep))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    // the switch and the buttons in the title row are pressed, not dragged
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return
+    e.preventDefault()
+    const start = { x: e.clientX, y: e.clientY, o: offsetRef.current }
+    const target = e.currentTarget
+    target.setPointerCapture(e.pointerId)
+    const move = (ev: PointerEvent) => setOffset(inside({ x: start.o.x + ev.clientX - start.x, y: start.o.y + ev.clientY - start.y }))
+    const up = () => {
+      target.removeEventListener("pointermove", move)
+      target.removeEventListener("pointerup", up)
+      target.removeEventListener("pointercancel", up)
+      save(offsetRef.current)
+    }
+    target.addEventListener("pointermove", move)
+    target.addEventListener("pointerup", up)
+    target.addEventListener("pointercancel", up)
+  }
+  const reset = () => (setOffset({ x: 0, y: 0 }), save({ x: 0, y: 0 }))
+  const moved = offset.x !== 0 || offset.y !== 0
+  return { ref, style: moved ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined, handle: { onPointerDown, onDoubleClick: reset }, moved }
+}
+
 const COLLAPSED = "fettle:wonky-collapsed"
 function useCollapsed(): [boolean, (v: boolean) => void] {
   const [v, setV] = useState(() => {
@@ -94,10 +169,12 @@ export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: bo
   const point = (id: string, option: number, from: HTMLElement | null) =>
     setLink(!from ? null : option < 0 ? { from: from.getBoundingClientRect(), to: [], toEach: changesOnPage(entry, id), fromTop: true } : { from: from.getBoundingClientRect(), to: spotsOnPage(entry, id, option), fromTop: true })
   useEffect(() => setLink(null), [report])
+  const drag = useCardDrag()
   return (
-    <div role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto flex w-72 max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
-      {/* 1: the title, the switch, minimise */}
-      <div className="flex items-center gap-1.5 py-1.5 pr-1 pl-2.5">
+    <div ref={drag.ref} style={drag.style} role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto relative z-20 flex w-72 max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
+      {/* 1: the title (drag it to move the card; double-click puts it back), the switch, minimise */}
+      <div {...drag.handle} className="flex cursor-grab touch-none items-center gap-1.5 py-1.5 pr-1 pl-1 select-none active:cursor-grabbing" title={drag.moved ? "Drag to move · double-click to put it back" : "Drag to move it anywhere"}>
+        <GripVertical className="text-muted-foreground/60 size-3.5 shrink-0" aria-hidden="true" />
         <Ruler className={cn("size-3.5 shrink-0", on ? "text-primary" : "text-muted-foreground")} />
         <span className="font-semibold">Wonky Watch</span>
         {on && report && (here.length ? <span className="bg-danger/10 text-danger rounded-full px-1.5 font-semibold tabular-nums">{here.length}</span> : <CircleCheck className="text-success size-3.5" aria-label="All straight" />)}

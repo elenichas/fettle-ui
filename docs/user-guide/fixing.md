@@ -48,7 +48,7 @@ around that is a pixel or two different on two sides (12 and 14), the gap that b
 just off the line the others share, things on top of each other, anything you moved by hand (dragged or nudged)
 off where its layout puts it, and corners: one corner a pixel or two off the other three (18, 18, 16, 18), a radius
 a pixel or two off its siblings', and a corner inside another that is rounder than the outer corner less the space
-between them (the curves pull apart). Its card has three rows: the title with the switch and minimise; Straighten all, Undo
+between them (the curves pull apart). Drag its card by the title to put it anywhere (double-click the title to put it back at the bottom). It has three rows: the title with the switch and minimise; Straighten all, Undo
 and Redo; and what is off in the selection, by kind, each with its fixes, as equal choices: the side whose number both take (*Use left* / *Use right*, or *Use top* /
 *Use bottom*), *Match others* for a gap or a corner that breaks the run, *Use other* for a number of your own, *Put it
 back* for a move. Pointing at a choice draws a dotted line from it to what it means on the canvas: the padding whose
