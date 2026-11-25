@@ -52,7 +52,8 @@ between them (the curves pull apart). Its card has three rows: the title with th
 and Redo; and what is off in the selection, by kind, each with its fixes, as equal choices: the side whose number both take (*Use left* / *Use right*, or *Use top* /
 *Use bottom*), *Match others* for a gap or a corner that breaks the run, *Use other* for a number of your own, *Put it
 back* for a move. Pointing at a choice draws a dotted line from it to what it means on the canvas: the padding whose
-number it takes, the gaps it matches, the corner it copies. A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
+number it takes, the gaps it matches, the corner it copies; from *Use other*, a line to each place your number
+would change (both sides, the gap, the corners). A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
 selection with the first fix. Fixes are edits: undo them in the card or with ⌘Z.
 
 Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take

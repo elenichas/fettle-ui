@@ -61,6 +61,8 @@ export type Problem = {
   custom: boolean
   /** Where on the page each option's number is (the left padding, the even gaps, a corner): the line from its button points there. */
   spots?: Array<Box | null>
+  /** What a number of your own (Use other) changes: where the lines from Use other go. Without it, every option's spot. */
+  changes?: Box[]
   /** The style changes (null takes an edit's value away, back to the code's). */
   apply: (value: number) => Array<[Element, Record<string, string | null>]>
 }
@@ -311,7 +313,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
             collapses: !/flex|grid/.test(cs.display),
             prevMargin: prev ? num(prev, "margin-bottom") : 0,
           }).flatMap((s): Array<[Element, Record<string, string>]> => (s.on === "self" ? [[next, s.styles]] : prev ? [[prev, s.styles]] : []))
-        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: "Match others", value: m }], best: 0, custom: true, spots: [(() => { const o = gaps.find((x, j) => !uneven[j] && x !== g); return o ? (axis === "y" ? { left: content.left, top: o.from, right: content.right, bottom: o.to } : { left: o.from, top: content.top, right: o.to, bottom: content.bottom }) : null })()], apply })
+        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: "Match others", value: m }], best: 0, custom: true, changes: [r], spots: [(() => { const o = gaps.find((x, j) => !uneven[j] && x !== g); return o ? (axis === "y" ? { left: content.left, top: o.from, right: content.right, bottom: o.to } : { left: o.from, top: content.top, right: o.to, bottom: content.bottom }) : null })()], apply })
       }
     })
     // the space around what it holds, nearly even on two sides but not quite (padding aside: a child moved, sized off)
@@ -368,7 +370,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
         if (!odd[j] || usual === undefined) return
         issues++
         const kid = kids[i]
-        problems?.push({ el: kid, kind: "radius", text: `Radius ${px(r)}, the others ${px(usual)}`, short: `r ${px(r)} · ${px(usual)}`, options: [{ label: "Match others", value: Math.round(usual) }, { label: "Use this one", value: Math.round(r) }], best: 0, custom: true, spots: [boxes[rounded.find((_, jj) => !odd[jj])![1]], boxes[i]], apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
+        problems?.push({ el: kid, kind: "radius", text: `Radius ${px(r)}, the others ${px(usual)}`, short: `r ${px(r)} · ${px(usual)}`, options: [{ label: "Match others", value: Math.round(usual) }, { label: "Use this one", value: Math.round(r) }], best: 0, custom: true, changes: [boxes[i]], spots: [boxes[rounded.find((_, jj) => !odd[jj])![1]], boxes[i]], apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
         out.push(abs(boxes[i], `outline:1.5px solid ${C.bad};outline-offset:-1px`))
       })
     }
@@ -382,7 +384,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
         const fit = nestedRadius({ outer: outerR, inner: r, inset })
         if (fit === null) return
         issues++
-        problems?.push({ el: kid, kind: "radius", text: `Corner ${px(r)} inside a corner of ${px(outerR)}, ${px(inset)} px in`, short: `r ${px(r)} in ${px(outerR)}`, options: [{ label: "Follow outer", value: fit }, { label: "Same as outer", value: Math.round(outerR) }], best: 0, custom: true, spots: [b, b], apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
+        problems?.push({ el: kid, kind: "radius", text: `Corner ${px(r)} inside a corner of ${px(outerR)}, ${px(inset)} px in`, short: `r ${px(r)} in ${px(outerR)}`, options: [{ label: "Follow outer", value: fit }, { label: "Same as outer", value: Math.round(outerR) }], best: 0, custom: true, spots: [b, b], changes: [kb], apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
         out.push(abs(kb, `outline:1.5px dashed ${C.bad};outline-offset:-1px`))
       })
     const radius = parseFloat(cs.borderTopLeftRadius) || 0
@@ -496,6 +498,7 @@ export function createTools(host: ToolsHost) {
   let scopeDirty = true
   let problemsTimer = 0
   let spotsFrom = new Map<string, Array<Box | null>>()
+  let changesFrom = new Map<string, Box[]>()
   let lastProblems = ""
   const inScope = (el: Element) => !selected?.isConnected || selected.contains(el)
   /** What Wonky Watch measures: the component (a screen has no component roots: the page it draws). */
@@ -518,6 +521,13 @@ export function createTools(host: ToolsHost) {
         [...problems].map(([id, p]) => {
           const a = boxOf(p.el)
           return [id, (p.spots ?? []).map((s) => (s ? { left: s.left - a.left, top: s.top - a.top, right: s.right - a.left, bottom: s.bottom - a.top } : null))]
+        }),
+      )
+      changesFrom = new Map(
+        [...problems].map(([id, p]) => {
+          const a = boxOf(p.el)
+          const all = p.changes ?? (p.spots ?? []).filter((x): x is Box => !!x)
+          return [id, all.map((s) => ({ left: s.left - a.left, top: s.top - a.top, right: s.right - a.left, bottom: s.bottom - a.top }))]
         }),
       )
       const views = [...problems].map(([id, p]): ProblemView => ({ id, selector: host.selectorOf(p.el), name: (host.findingNameOf ?? host.nameOf)?.(p.el) ?? p.el.tagName.toLowerCase(), kind: p.kind, text: p.text, short: p.short, options: p.options, best: p.best, custom: p.custom, inScope: inScope(p.el) }))
@@ -963,6 +973,14 @@ export function createTools(host: ToolsHost) {
       const a = boxOf(p.el)
       const s = spotsFrom.get(id)?.[option]
       return s ? { left: a.left + s.left, top: a.top + s.top, right: a.left + s.right, bottom: a.top + s.bottom } : a
+    },
+    /** What a number of your own would change, in this frame's viewport now: both sides, the gap, the corners. */
+    changes(id: string): Box[] {
+      const p = problems.get(id)
+      if (!p?.el.isConnected) return []
+      const a = boxOf(p.el)
+      const all = changesFrom.get(id) ?? []
+      return all.length ? all.map((s) => ({ left: a.left + s.left, top: a.top + s.top, right: a.left + s.right, bottom: a.top + s.bottom })) : [a]
     },
     /** True while a pointer is resizing or moving something, or text is being typed. */
     get busy() {

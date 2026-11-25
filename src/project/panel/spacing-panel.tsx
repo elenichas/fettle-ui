@@ -90,7 +90,9 @@ export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: bo
   const open = on && !collapsed
   /** The option pointed at: a line from it to the number it takes on the canvas. */
   const [link, setLink] = useState<Link | null>(null)
-  const point = (id: string, option: number, from: HTMLElement | null) => setLink(from ? { from: from.getBoundingClientRect(), to: spotsOnPage(entry, id, option), fromTop: true } : null)
+  // Use other (-1): a line to each place its number would change (both sides, the gap, the corners)
+  const point = (id: string, option: number, from: HTMLElement | null) =>
+    setLink(!from ? null : option < 0 ? { from: from.getBoundingClientRect(), to: [], toEach: changesOnPage(entry, id), fromTop: true } : { from: from.getBoundingClientRect(), to: spotsOnPage(entry, id, option), fromTop: true })
   useEffect(() => setLink(null), [report])
   return (
     <div role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto flex w-72 max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
@@ -178,6 +180,21 @@ function spotsOnPage(entry: string, id: string, option: number): DOMRect[] {
       return []
     }
   })
+}
+
+/** What a number of your own would change, each place across the component's frames, on the page. */
+function changesOnPage(entry: string, id: string): DOMRect[][] {
+  const per = [...document.querySelectorAll<HTMLIFrameElement>(`[data-fit="${CSS.escape(entry)}"] iframe`)].map((f) => {
+    try {
+      const all = (f.contentWindow as unknown as { __wonkyChanges?: (id: string) => Array<{ left: number; top: number; right: number; bottom: number }> } | null)?.__wonkyChanges?.(id) ?? []
+      return all.map((b) => framePlace(f, { left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top }))
+    } catch {
+      return []
+    }
+  })
+  // group by place: the first place in every frame, then the second…
+  const n = Math.max(0, ...per.map((p) => p.length))
+  return Array.from({ length: n }, (_, i) => per.flatMap((p) => (p[i] ? [p[i]] : [])))
 }
 
 /** One thing that is off: what, where (pressed: selected), and the ways to fix it, a number for both among them. */

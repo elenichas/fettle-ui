@@ -621,6 +621,7 @@ const tools = createTools({
 
 // the canvas draws a line from a Wonky Watch option to the spot it means (src/project/panel/spacing-panel.tsx)
 ;(window as unknown as { __wonkySpot?: typeof tools.spot }).__wonkySpot = (id, option) => tools.spot(id, option)
+;(window as unknown as { __wonkyChanges?: typeof tools.changes }).__wonkyChanges = (id) => tools.changes(id)
 
 /* ─── locate: in a flow screen, pointing at something shows which component it is ─── */
 

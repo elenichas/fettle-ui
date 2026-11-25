@@ -13,7 +13,7 @@ export const TARGET_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
  * `fromTop`: the line leaves the top of what it starts from (a button in Wonky Watch's card, below the canvas) and
  * the spot it arrives at is outlined (a padding band, a gap, a corner: small things a dot alone would hide).
  */
-export type Link = { from: DOMRect; to: DOMRect[]; fromTop?: boolean }
+export type Link = { from: DOMRect; to: DOMRect[]; fromTop?: boolean; /** several places at once: a line to each (the nearest of each group) */ toEach?: DOMRect[][] }
 
 /** Of the places the element is shown (a frame per width), the one nearest the finding and on screen. */
 function nearest(from: DOMRect, to: DOMRect[]): DOMRect | null {
@@ -23,6 +23,17 @@ function nearest(from: DOMRect, to: DOMRect[]): DOMRect | null {
 }
 
 export function FindingLink({ link }: { link: Link | null }) {
+  if (link?.toEach) {
+    const ends = link.toEach.map((g) => nearest(link.from, g)).filter((r): r is DOMRect => !!r)
+    if (!ends.length) return null
+    return (
+      <>
+        {ends.map((to, i) => (
+          <FindingLink key={i} link={{ from: link.from, to: [to], fromTop: link.fromTop }} />
+        ))}
+      </>
+    )
+  }
   const to = link && nearest(link.from, link.to)
   if (!link || !to) return null
   const up = !!link.fromTop && to.top + to.height / 2 < link.from.top
