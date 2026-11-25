@@ -66,8 +66,11 @@ export default defineConfig({
     // every open page. Each preview frame reports its own failure instead ("Renders" fails on that component).
     hmr: { overlay: false },
     fs: { allow: [import.meta.dirname, ...projects.map((p) => p.abs)] },
-    // repo worktrees made by "Apply in repo" live here; they are not part of this app
-    watch: { ignored: ["**/.canvas/**"] },
+    // repo worktrees made by "Apply in repo" live here; they are not part of this app. And the canvas's visual edits
+    // (drafts/<entry>.manual.json): no module imports them, so a change to one made Vite reload every open preview
+    // frame (each screen replaying its splash and steps, white meanwhile) for an edit the frames already show live.
+    // The server tells the canvas itself ("canvas:manual", server/api/routes/drafts.ts).
+    watch: { ignored: ["**/.canvas/**", "**/src/projects/*/drafts/*.manual.json"] },
   },
   build: {
     rolldownOptions: {
