@@ -170,6 +170,22 @@ export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: bo
     setLink(!from ? null : option < 0 ? { from: from.getBoundingClientRect(), to: [], toEach: changesOnPage(entry, id), fromTop: true } : { from: from.getBoundingClientRect(), to: spotsOnPage(entry, id, option), fromTop: true })
   useEffect(() => setLink(null), [report])
   const drag = useCardDrag()
+  // fewer things off than a moment ago: said, in green, for a moment (the canvas lights up what changed)
+  const [fixed, setFixed] = useState(0)
+  const before = useRef<number | null>(null)
+  useEffect(() => {
+    if (!report) return
+    const n = here.length
+    if (before.current !== null && n < before.current) {
+      setFixed(before.current - n)
+      const t = setTimeout(() => setFixed(0), 2200)
+      before.current = n
+      return () => clearTimeout(t)
+    }
+    before.current = n
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [report])
+  useEffect(() => void (before.current = null), [entry])
   return (
     <div ref={drag.ref} style={drag.style} role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto relative z-20 flex w-72 max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
       {/* 1: the title (drag it to move the card; double-click puts it back), the switch, minimise */}
@@ -199,7 +215,13 @@ export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: bo
             <Wand2 className="size-3.5" /> Straighten all
           </Button>
           {!edit && history && <WonkyUndo {...history} />}
-          <span className="text-muted-foreground ml-auto truncate pr-1">{!report ? "Measuring…" : here.length ? `${here.length} off` : "All straight"}</span>
+          {fixed > 0 ? (
+            <span role="status" className="text-success animate-in fade-in zoom-in-95 ml-auto flex items-center gap-1 truncate pr-1 font-semibold">
+              <CircleCheck className="size-3.5" /> {fixed > 1 ? `${fixed} fixed` : "Fixed"}
+            </span>
+          ) : (
+            <span className="text-muted-foreground ml-auto truncate pr-1">{!report ? "Measuring…" : here.length ? `${here.length} off` : "All straight"}</span>
+          )}
         </div>
       )}
       {/* 3: what is off, by kind, each with its fixes */}

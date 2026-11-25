@@ -545,6 +545,63 @@ export function createTools(host: ToolsHost) {
     const by = new Map<Element, Record<string, string | null>>()
     for (const [el, styles] of fixes) by.set(el, { ...by.get(el), ...styles })
     for (const [el, styles] of by) host.onEdit(el, styles)
+    // once the edits are back and drawn (refresh), what they changed glows green for a moment
+    toFlash = [...by]
+    clearTimeout(flashTimer)
+    flashTimer = window.setTimeout(() => (toFlash = []), 4000)
+  }
+  /** A fix just made: what it changed, to light up when its edits arrive. */
+  let toFlash: Array<[Element, Record<string, string | null>]> = []
+  let flashTimer = 0
+  const flashLayer = document.createElement("div")
+  flashLayer.setAttribute("aria-hidden", "true")
+  flashLayer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;overflow:hidden"
+  /**
+   * Fixed: the padding bands, the gap, the corner or the element a fix changed light up green with their new number,
+   * then fade (a pixel or two is hard to see change). Drawn apart from the overlay, which is redrawn as the pointer
+   * moves, so the animation runs once, start to end.
+   */
+  const flash = () => {
+    const list = toFlash.filter(([el]) => el.isConnected)
+    toFlash = []
+    if (!list.length) return
+    const G = "#16a34a"
+    const band = (r: Box, v?: string) => abs(r, `background:rgba(22,163,74,.28);outline:1.5px solid ${G};outline-offset:-1px`) + (v ? pill((r.left + r.right) / 2, (r.top + r.bottom) / 2, v, G) : "")
+    const html: string[] = []
+    for (const [el, styles] of list) {
+      const b = boxOf(el)
+      const cs = getComputedStyle(el)
+      const n = (prop: string) => parseFloat(cs.getPropertyValue(prop)) || 0
+      const [bt, br, bb, bl] = ["border-top-width", "border-right-width", "border-bottom-width", "border-left-width"].map(n)
+      const inner: Box = { left: b.left + bl, top: b.top + bt, right: b.right - br, bottom: b.bottom - bb }
+      const prev = el.previousElementSibling ? boxOf(el.previousElementSibling) : null
+      const next = el.nextElementSibling ? boxOf(el.nextElementSibling) : null
+      let outlined = false
+      // the element it was done to, glowing softly, so the eye finds the change however small it is
+      if (!Object.keys(styles).some((p) => /radius|translate/.test(p))) html.push(abs(b, `outline:1.5px dashed ${G};outline-offset:2px;box-shadow:0 0 0 6px rgba(22,163,74,.14);border-radius:${cs.borderRadius}`))
+      for (const prop of Object.keys(styles)) {
+        const v = px(n(prop))
+        if (prop === "padding-top") html.push(band({ left: inner.left, top: inner.top, right: inner.right, bottom: inner.top + n(prop) }, v))
+        else if (prop === "padding-bottom") html.push(band({ left: inner.left, top: inner.bottom - n(prop), right: inner.right, bottom: inner.bottom }, v))
+        else if (prop === "padding-left") html.push(band({ left: inner.left, top: inner.top, right: inner.left + n(prop), bottom: inner.bottom }, v))
+        else if (prop === "padding-right") html.push(band({ left: inner.right - n(prop), top: inner.top, right: inner.right, bottom: inner.bottom }, v))
+        // a margin: the space it makes, to the one before or after (as the gap is seen)
+        else if (prop === "margin-top" && prev && prev.bottom <= b.top) html.push(band({ left: Math.max(b.left, prev.left), top: prev.bottom, right: Math.min(b.right, prev.right), bottom: b.top }, px(b.top - prev.bottom)))
+        else if (prop === "margin-left" && prev && prev.right <= b.left) html.push(band({ left: prev.right, top: Math.max(b.top, prev.top), right: b.left, bottom: Math.min(b.bottom, prev.bottom) }, px(b.left - prev.right)))
+        else if (prop === "margin-bottom" && next && b.bottom <= next.top) html.push(band({ left: b.left, top: b.bottom, right: b.right, bottom: next.top }, px(next.top - b.bottom)))
+        else if (prop === "margin-right" && next && b.right <= next.left) html.push(band({ left: b.right, top: b.top, right: next.left, bottom: b.bottom }, px(next.left - b.right)))
+        else if (!outlined) {
+          // a corner, a move, a margin with nothing beside it: the element itself, at its new radius
+          outlined = true
+          html.push(abs(b, `outline:2px solid ${G};outline-offset:1px;border-radius:${cs.borderRadius};box-shadow:0 0 0 5px rgba(22,163,74,.2)`))
+          if (prop.includes("radius")) html.push(pill(b.left + 22, b.top + 2, `r ${px(n("border-top-left-radius"))}`, G, "t"))
+        }
+      }
+    }
+    flashLayer.innerHTML = `<style>@keyframes wonky-fixed{0%{opacity:0;transform:scale(1.04)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}@media (prefers-reduced-motion:reduce){#wonky-fixed{animation-duration:2.4s!important}}</style><div id="wonky-fixed" style="position:absolute;inset:0;--s:${scale};animation:wonky-fixed 1.8s ease-out forwards">${html.join("")}</div>`
+    if (!flashLayer.isConnected) document.documentElement.append(flashLayer)
+    clearTimeout(flashTimer)
+    flashTimer = window.setTimeout(() => flashLayer.remove(), 1900)
   }
 
   const layer = document.createElement("div")
@@ -947,6 +1004,8 @@ export function createTools(host: ToolsHost) {
       live.textContent = ""
       reportProblems()
       redraw()
+      // a fix's edits, now drawn: light up what changed (after a frame, so it is measured as it is now)
+      if (toFlash.length) requestAnimationFrame(() => requestAnimationFrame(flash))
     },
     /** Wonky Watch on or off: the selection's spacing drawn, and its findings with their fixes. */
     setSpacing(on: boolean) {

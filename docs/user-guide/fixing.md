@@ -54,7 +54,9 @@ and Redo; and what is off in the selection, by kind, each with its fixes, as equ
 back* for a move. Pointing at a choice draws a dotted line from it to what it means on the canvas: the padding whose
 number it takes, the gaps it matches, the corner it copies; from *Use other*, a line to each place your number
 would change (both sides, the gap, the corners). A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
-selection with the first fix. Fixes are edits: undo them in the card or with ⌘Z.
+selection with the first fix. What a fix changed lights up green on the canvas for a moment, with its new number (the padding on both sides, the
+gap, the corner), and the card says *Fixed*: a pixel or two is hard to see change. Fixes are edits: undo them in the
+card or with ⌘Z.
 
 Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take
 them. They are kept with the project (`drafts/<component>.manual.json`) and wait in **Send to repo**; when you send,
