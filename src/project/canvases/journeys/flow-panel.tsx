@@ -9,12 +9,27 @@ import type { Flow } from "../flows/flows"
 import { Button } from "@/components/ui/button"
 import { PlayControls, StepLine, type Player } from "./player"
 import type { Friction } from "../flows/experience"
+import { cn } from "@/lib/utils"
+import type { Anchor } from "./anchored"
 
-export function FlowPanel({ flow, index, player, onClose, children }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode }) {
+/** `anchor`: where it sits on the canvas, beside the step being played (none: docked at the side, on a small window). */
+export function FlowPanel({ flow, index, player, onClose, children, anchor, colour }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; anchor?: Anchor | null; colour?: string }) {
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
   return (
-    <motion.aside initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: 0.2 }} className="top-canvas bg-background absolute right-3 bottom-3 z-10 flex w-100 flex-col overflow-hidden rounded-xl border shadow-lg max-sm:inset-x-0 max-sm:top-[45dvh]! max-sm:bottom-0 max-sm:w-auto max-sm:rounded-b-none" aria-label={`${flow.title}, flow ${index}`}>
+    <motion.aside
+      initial={{ scale: 0.96, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      exit={{ scale: 0.96, opacity: 0 }}
+      transition={{ duration: 0.16 }}
+      style={anchor ? { left: anchor.left, top: anchor.top, width: anchor.width, maxHeight: anchor.maxHeight } : undefined}
+      className={cn(
+        "bg-background flex flex-col overflow-hidden rounded-xl border shadow-lg",
+        anchor ? "fixed z-20" : "top-canvas absolute right-3 bottom-3 z-10 w-100 max-sm:inset-x-0 max-sm:top-[45dvh]! max-sm:bottom-0 max-sm:w-auto max-sm:rounded-b-none",
+      )}
+      aria-label={`${flow.title}, flow ${index}`}
+    >
+      {colour && <span className="h-1.5 shrink-0" style={{ background: colour }} aria-hidden />}
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">Flow {index} · {flow.screens.length} steps</p>

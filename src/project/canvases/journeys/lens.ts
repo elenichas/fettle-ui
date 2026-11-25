@@ -59,7 +59,7 @@ export function rowLayout(graph: ScreenGraph, flow: Flow, o: { w: number; h: num
     const p = { x: a.x + a.w, y: a.y + a.h * 0.4 }
     const q = { x: b.x, y: b.y + b.h * 0.4 }
     const dx = Math.max(60, (q.x - p.x) / 2)
-    edges.push({ edge: { ...edge, id: `${edge.id}@${toKey}` }, back: false, from: p, to: q, d: `M${p.x},${p.y} C${p.x + dx},${p.y} ${q.x - dx},${q.y} ${q.x},${q.y}`, label: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } })
+    edges.push({ edge: { ...edge, id: `${edge.id}@${toKey}` }, back: false, from: p, to: q, c1: { x: p.x + dx, y: p.y }, c2: { x: q.x - dx, y: q.y }, d: `M${p.x},${p.y} C${p.x + dx},${p.y} ${q.x - dx},${q.y} ${q.x},${q.y}`, label: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } })
   })
   const width = Math.max(0, ...Object.values(boxes).map((b) => b.x + b.w))
   const height = Math.max(0, ...Object.values(boxes).map((b) => b.y + b.h))

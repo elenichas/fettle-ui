@@ -8,7 +8,8 @@ import type { MapEdge, ScreenGraph } from "./map"
 
 export type Box = { x: number; y: number; w: number; h: number }
 export type Point = { x: number; y: number }
-type LaidEdge = { edge: MapEdge; d: string; from: Point; to: Point; label: Point; back: boolean }
+/** `c1`, `c2`: the curve's control points (the path is M from C c1 c2 to), for drawing it again offset, per flow. */
+export type LaidEdge = { edge: MapEdge; d: string; from: Point; to: Point; c1: Point; c2: Point; label: Point; back: boolean }
 export type Layout = { boxes: Record<string, Box>; edges: LaidEdge[]; width: number; height: number }
 /** `moved`: screens moved by hand, as offsets from where the layout puts them; their arrows follow. */
 export type LayoutOptions = { w: number; h: number; gapX?: number; gapY?: number; moved?: Record<string, Point> }
@@ -80,7 +81,7 @@ export function layout(graph: ScreenGraph, o: LayoutOptions): Layout {
       const dx = Math.max(80, (to.x - from.x) / 2)
       const c1 = { x: from.x + dx, y: from.y }
       const c2 = { x: to.x - dx, y: to.y }
-      return { edge: e, back: false, from, to, d: `M${from.x},${from.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${to.x},${to.y}`, label: bez(from, c1, c2, to) }
+      return { edge: e, back: false, from, to, c1, c2, d: `M${from.x},${from.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${to.x},${to.y}`, label: bez(from, c1, c2, to) }
     }
     // a loop under both screens, below the lowest of them (each loop a little lower, so they stay apart)
     const from = { x: a.x + a.w * 0.6, y: a.y + a.h }
@@ -88,7 +89,7 @@ export function layout(graph: ScreenGraph, o: LayoutOptions): Layout {
     const dip = Math.min(bottom + 60, Math.max(from.y, to.y) + gapY * 0.45 + (i % 4) * 24)
     const c1 = { x: from.x, y: dip }
     const c2 = { x: to.x, y: dip }
-    return { edge: e, back: true, from, to, d: `M${from.x},${from.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${to.x},${to.y}`, label: bez(from, c1, c2, to) }
+    return { edge: e, back: true, from, to, c1, c2, d: `M${from.x},${from.y} C${c1.x},${c1.y} ${c2.x},${c2.y} ${to.x},${to.y}`, label: bez(from, c1, c2, to) }
   })
 
   const width = Math.max(0, ...Object.values(boxes).map((b) => b.x + b.w))
