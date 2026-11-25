@@ -9,7 +9,11 @@ export const TARGET_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="9" fill="none" stroke="white" stroke-width="4"/><circle cx="14" cy="14" r="9" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/><circle cx="14" cy="14" r="2.5" fill="#dc2626" stroke="white" stroke-width="1"/></svg>',
 )}") 14 14, crosshair`
 
-export type Link = { from: DOMRect; to: DOMRect[] }
+/**
+ * `fromTop`: the line leaves the top of what it starts from (a button in Wonky Watch's card, below the canvas) and
+ * the spot it arrives at is outlined (a padding band, a gap, a corner: small things a dot alone would hide).
+ */
+export type Link = { from: DOMRect; to: DOMRect[]; fromTop?: boolean }
 
 /** Of the places the element is shown (a frame per width), the one nearest the finding and on screen. */
 function nearest(from: DOMRect, to: DOMRect[]): DOMRect | null {
@@ -21,14 +25,26 @@ function nearest(from: DOMRect, to: DOMRect[]): DOMRect | null {
 export function FindingLink({ link }: { link: Link | null }) {
   const to = link && nearest(link.from, link.to)
   if (!link || !to) return null
-  // from the finding's left edge to the nearest side of the element, leaving the panel level and arriving level
-  const x1 = link.from.left - 6
-  const y1 = link.from.top + Math.min(link.from.height / 2, 12)
-  const right = to.right < x1
-  const x2 = right ? to.right + 8 : to.left + to.width / 2
-  const y2 = right ? to.top + to.height / 2 : to.bottom + 8
-  const bend = Math.max(40, Math.abs(x1 - x2) / 2)
-  const path = right ? `M ${x1} ${y1} C ${x1 - bend} ${y1}, ${x2 + bend} ${y2}, ${x2} ${y2}` : `M ${x1} ${y1} C ${x1 - bend} ${y1}, ${x2} ${y2 + bend}, ${x2} ${y2}`
+  const up = !!link.fromTop && to.top + to.height / 2 < link.from.top
+  let x1: number, y1: number, x2: number, y2: number, path: string
+  if (up) {
+    // from the button's top, rising, to the middle of the spot it means
+    x1 = link.from.left + link.from.width / 2
+    y1 = link.from.top - 4
+    x2 = to.left + to.width / 2
+    y2 = to.top + to.height / 2
+    const bend = Math.max(30, (y1 - y2) / 2)
+    path = `M ${x1} ${y1} C ${x1} ${y1 - bend}, ${x2} ${y2 + bend}, ${x2} ${y2}`
+  } else {
+    // from the finding's left edge to the nearest side of the element, leaving the panel level and arriving level
+    x1 = link.from.left - 6
+    y1 = link.from.top + Math.min(link.from.height / 2, 12)
+    const right = to.right < x1
+    x2 = right ? to.right + 8 : to.left + to.width / 2
+    y2 = right ? to.top + to.height / 2 : to.bottom + 8
+    const bend = Math.max(40, Math.abs(x1 - x2) / 2)
+    path = right ? `M ${x1} ${y1} C ${x1 - bend} ${y1}, ${x2 + bend} ${y2}, ${x2} ${y2}` : `M ${x1} ${y1} C ${x1 - bend} ${y1}, ${x2} ${y2 + bend}, ${x2} ${y2}`
+  }
   return createPortal(
     <svg className="pointer-events-none fixed inset-0 z-50 size-full text-danger" aria-hidden="true">
       <style>{`
@@ -38,6 +54,7 @@ export function FindingLink({ link }: { link: Link | null }) {
         .finding-link-end { animation: finding-link-pulse 1s ease-in-out infinite }
         @media (prefers-reduced-motion: reduce) { .finding-link-line, .finding-link-end { animation: none } }
       `}</style>
+      {link.fromTop && <rect x={to.left - 1.5} y={to.top - 1.5} width={to.width + 3} height={to.height + 3} rx="2" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" />}
       <path d={path} fill="none" stroke="var(--background)" strokeWidth="5" strokeLinecap="round" opacity="0.9" />
       <path d={path} className="finding-link-line" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="2 7" />
       <circle cx={x1} cy={y1} r="3.5" fill="currentColor" />

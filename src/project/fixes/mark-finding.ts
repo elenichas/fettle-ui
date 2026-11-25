@@ -179,9 +179,12 @@ export function frames(entry: string): Document[] {
 function onPage(el: Element): DOMRect | null {
   const frame = el.ownerDocument.defaultView?.frameElement as HTMLIFrameElement | null
   if (!frame) return null
+  return framePlace(frame, el.getBoundingClientRect())
+}
+/** A box in a frame's own viewport, on the page: the frame's place, plus the box inside it at the canvas's zoom. */
+export function framePlace(frame: HTMLIFrameElement, r: { left: number; top: number; width: number; height: number }): DOMRect {
   const fr = frame.getBoundingClientRect()
   const scale = frame.clientWidth ? fr.width / frame.clientWidth : 1
-  const r = el.getBoundingClientRect()
   return new DOMRect(fr.left + r.left * scale, fr.top + r.top * scale, r.width * scale, r.height * scale)
 }
 

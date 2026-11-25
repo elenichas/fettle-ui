@@ -49,9 +49,10 @@ just off the line the others share, things on top of each other, anything you mo
 off where its layout puts it, and corners: one corner a pixel or two off the other three (18, 18, 16, 18), a radius
 a pixel or two off its siblings', and a corner inside another that is rounder than the outer corner less the space
 between them (the curves pull apart). Its card has three rows: the title with the switch and minimise; Straighten all, Undo
-and Redo; and what is off in the selection, by kind, each with its fixes, as equal choices: the side whose number both take (*Left 12* / *Right 14* for left and right,
-*Top* / *Bottom* for above and below), *Others 4* for a gap or a corner that breaks the run, *Other…* for a number
-of your own, *Put it back* for a move. A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
+and Redo; and what is off in the selection, by kind, each with its fixes, as equal choices: the side whose number both take (*Use left* / *Use right*, or *Use top* /
+*Use bottom*), *Match others* for a gap or a corner that breaks the run, *Use other* for a number of your own, *Put it
+back* for a move. Pointing at a choice draws a dotted line from it to what it means on the canvas: the padding whose
+number it takes, the gaps it matches, the corner it copies. A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
 selection with the first fix. Fixes are edits: undo them in the card or with ⌘Z.
 
 Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take

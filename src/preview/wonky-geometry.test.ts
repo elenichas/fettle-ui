@@ -51,7 +51,7 @@ describe("chips", () => {
 
 describe("fix words", () => {
   it("names each way to even out two sides by the side whose number it takes", () => {
-    expect(sides(12, 14, ["Left", "Right"])).toEqual({ options: [{ label: "Left 12", value: 12 }, { label: "Right 14", value: 14 }], best: 0 })
+    expect(sides(12, 14, ["Left", "Right"])).toEqual({ options: [{ label: "Use left", value: 12 }, { label: "Use right", value: 14 }], best: 0 })
     // Straighten all takes the one on the 4 px grid
     expect(sides(13, 12, ["Top", "Bottom"]).best).toBe(1)
   })

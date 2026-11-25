@@ -253,12 +253,12 @@ export function movedWords(t: { x: number; y: number }): string {
 }
 
 /**
- * The two ways to even out two sides that should match, named by the side whose number they take ("Left 12",
- * "Right 14"), and which of them Straighten all takes: the one on the 4 px grid, else the first.
+ * The two ways to even out two sides that should match, named by the side whose number they take ("Use left",
+ * "Use right": the line from the button shows which number that is), and which of them Straighten all takes: the one on the 4 px grid, else the first.
  */
 export function sides(a: number, b: number, names: [string, string]): { options: Array<{ label: string; value: number }>; best: number } {
   const [x, y] = [Math.round(a), Math.round(b)]
-  return { options: [{ label: `${names[0]} ${x}`, value: x }, { label: `${names[1]} ${y}`, value: y }], best: y % 4 === 0 && x % 4 !== 0 ? 1 : 0 }
+  return { options: [{ label: `Use ${names[0].toLowerCase()}`, value: x }, { label: `Use ${names[1].toLowerCase()}`, value: y }], best: y % 4 === 0 && x % 4 !== 0 ? 1 : 0 }
 }
 
 /**

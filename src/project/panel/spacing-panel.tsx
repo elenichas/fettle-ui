@@ -17,6 +17,8 @@ import type { ManualEdit } from "../model/manual"
 import { useEditorHistory, useEditorKeys } from "./editor-structure"
 import { fixSpacing, markSpacing, pickSpacing, spacingCheck, useSpacingCheck, type SpacingReport } from "../model/spacing-check"
 import { Button } from "@/components/ui/button"
+import { FindingLink, type Link } from "./finding-link"
+import { framePlace } from "../fixes/mark-finding"
 import { cn } from "@/lib/utils"
 
 /** What the frame Wonky Watch follows (the first of the component's frames to report) said last. */
@@ -86,6 +88,10 @@ export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: bo
   const target = { entry, frame: report?.frame }
   const pick = (selector: string) => pickSpacing({ ...target, selector })
   const open = on && !collapsed
+  /** The option pointed at: a line from it to the number it takes on the canvas. */
+  const [link, setLink] = useState<Link | null>(null)
+  const point = (id: string, option: number, from: HTMLElement | null) => setLink(from ? { from: from.getBoundingClientRect(), to: spotsOnPage(entry, id, option), fromTop: true } : null)
+  useEffect(() => setLink(null), [report])
   return (
     <div role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto flex w-72 max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
       {/* 1: the title, the switch, minimise */}
@@ -129,13 +135,14 @@ export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: bo
                 {here
                   .filter((p) => p.kind === k)
                   .map((p) => (
-                    <Finding key={p.id} p={p} onPick={() => pick(p.selector)} onMark={(m) => markSpacing(entry, m ? p.selector : null)} onFix={(value) => fixSpacing({ ...target, id: p.id, value })} />
+                    <Finding key={p.id} p={p} onPick={() => pick(p.selector)} onMark={(m) => markSpacing(entry, m ? p.selector : null)} onPoint={(option, el) => point(p.id, option, el)} onFix={(value) => fixSpacing({ ...target, id: p.id, value })} />
                   ))}
               </ul>
             </section>
           ))}
         </div>
       )}
+      <FindingLink link={link} />
     </div>
   )
 }
@@ -160,8 +167,23 @@ function WonkyUndo(h: WonkyHistory) {
   )
 }
 
+type SpotFn = (id: string, option: number) => { left: number; top: number; right: number; bottom: number } | null
+/** Where a finding's option points, in each of the component's frames, on the page (-1: the element itself). */
+function spotsOnPage(entry: string, id: string, option: number): DOMRect[] {
+  return [...document.querySelectorAll<HTMLIFrameElement>(`[data-fit="${CSS.escape(entry)}"] iframe`)].flatMap((f) => {
+    try {
+      const b = (f.contentWindow as unknown as { __wonkySpot?: SpotFn } | null)?.__wonkySpot?.(id, option)
+      return b ? [framePlace(f, { left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top })] : []
+    } catch {
+      return []
+    }
+  })
+}
+
 /** One thing that is off: what, where (pressed: selected), and the ways to fix it, a number for both among them. */
-function Finding({ p, onPick, onMark, onFix }: { p: ProblemView; onPick: () => void; onMark: (on: boolean) => void; onFix: (value: number) => void }) {
+function Finding({ p, onPick, onMark, onPoint, onFix }: { p: ProblemView; onPick: () => void; onMark: (on: boolean) => void; onPoint: (option: number, from: HTMLElement | null) => void; onFix: (value: number) => void }) {
+  // pointing at an option: the line to what it means (its number on the canvas, or the element for a number of your own)
+  const hover = (option: number) => ({ onMouseEnter: (e: React.MouseEvent<HTMLElement>) => onPoint(option, e.currentTarget), onMouseLeave: () => onPoint(option, null), onFocus: (e: React.FocusEvent<HTMLElement>) => onPoint(option, e.currentTarget), onBlur: () => onPoint(option, null) })
   const [asking, setAsking] = useState(false)
   const [value, setValue] = useState(String(p.options[p.best]?.value ?? ""))
   // fixed while pointed at, it goes from the list: its mark goes with it
@@ -177,14 +199,14 @@ function Finding({ p, onPick, onMark, onFix }: { p: ProblemView; onPick: () => v
         <span className="text-muted-foreground min-w-0 truncate">{p.text}</span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        {p.options.map((o) => (
-          <Button key={o.label} variant="outline" size="xs" className="h-6 min-w-0 flex-1 rounded-md px-2" onClick={() => onFix(o.value)}>
+        {p.options.map((o, i) => (
+          <Button key={o.label} variant="outline" size="xs" className="h-6 min-w-0 flex-1 rounded-md px-2" onClick={() => onFix(o.value)} {...hover(i)} title={`${o.label}: ${o.value} px`}>
             {o.label}
           </Button>
         ))}
         {p.custom && !asking && (
-          <Button variant="outline" size="xs" className="h-6 min-w-0 flex-1 rounded-md px-2" onClick={() => setAsking(true)}>
-            Other…
+          <Button variant="outline" size="xs" className="h-6 min-w-0 flex-1 rounded-md px-2" onClick={() => (onPoint(-1, null), setAsking(true))} {...hover(-1)}>
+            Use other
           </Button>
         )}
         {p.custom && asking && (

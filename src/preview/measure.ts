@@ -59,6 +59,8 @@ export type Problem = {
   options: Array<{ label: string; value: number }>
   best: number
   custom: boolean
+  /** Where on the page each option's number is (the left padding, the even gaps, a corner): the line from its button points there. */
+  spots?: Array<Box | null>
   /** The style changes (null takes an edit's value away, back to the code's). */
   apply: (value: number) => Array<[Element, Record<string, string | null>]>
 }
@@ -175,6 +177,13 @@ const issueNote = (n: number) => (n ? ` · ${n} to check` : "")
  * others line up on, and a child moved by hand (dragged or nudged in Edit) off where its layout puts it. The others
  * are measured from where the layout puts the moved one, so one move is one finding, not three.
  */
+/** The square a corner's curve takes (0 top left, then clockwise): where a line points at that corner. */
+function cornerBox(b: Box, i: number, r: number): Box {
+  const s = Math.max(6, Math.min(r, width(b) / 2, height(b) / 2))
+  const left = i === 0 || i === 3 ? b.left : b.right - s
+  const top = i < 2 ? b.top : b.bottom - s
+  return { left, top, right: left + s, bottom: top + s }
+}
 type BlueprintOptions = { clip?: Box | null; skipSize?: Element; problems?: Problem[]; depth?: number; movedBy?: (el: Element) => { x: number; y: number } | null }
 function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; issues: number } {
   const { clip = null, skipSize, problems, depth: maxDepth = Infinity, movedBy } = o
@@ -219,10 +228,10 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
       const usual = shown.find((_, i) => !odd[i])
       const NAMES = ["Top left", "Top right", "Bottom right", "Bottom left"]
       const offCorners = corners.map((r, i) => [r, NAMES[i]] as const).filter(([r]) => r === off).map(([, n]) => n)
-      const offName = offCorners.length === 1 ? offCorners[0] : "Those"
+      const offName = offCorners.length === 1 ? offCorners[0] : "those"
       if (off !== undefined && usual !== undefined) {
         issues++
-        problems?.push({ el, kind: "radius", text: `Corners ${px(usual)} and ${px(off)}`, short: `r ${px(usual)} · ${px(off)}`, options: [{ label: `Others ${Math.round(usual)}`, value: Math.round(usual) }, { label: `${offName} ${Math.round(off)}`, value: Math.round(off) }], best: 0, custom: true, apply: (v) => [[el, { "border-radius": `${v}px` }]] })
+        problems?.push({ el, kind: "radius", text: `Corners ${px(usual)} and ${px(off)}`, short: `r ${px(usual)} · ${px(off)}`, options: [{ label: "Match others", value: Math.round(usual) }, { label: `Use ${offName.toLowerCase()}`, value: Math.round(off) }], best: 0, custom: true, spots: [cornerBox(b, corners.findIndex((r) => r === usual), usual), cornerBox(b, corners.findIndex((r) => r === off), off)], apply: (v) => [[el, { "border-radius": `${v}px` }]] })
         out.push(pill(b.left + 22, b.top + 2, `r ${px(usual)} · ${px(off)}`, C.bad, "t"))
       }
     }
@@ -257,8 +266,8 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
     const oddY = Math.max(pt, pb) >= 1 && nearMiss(pt, pb)
     const oddX = Math.max(pl, pr) >= 1 && nearMiss(pl, pr)
     issues += Number(oddY) + Number(oddX)
-    if (oddY) problems?.push({ el, kind: "padding", text: `Padding top ${px(pt)}, bottom ${px(pb)}`, short: `↕ ${px(pt)} · ${px(pb)}`, ...sides(pt, pb, ["Top", "Bottom"]), custom: true, apply: (v) => [[el, { "padding-top": `${v}px`, "padding-bottom": `${v}px` }]] })
-    if (oddX) problems?.push({ el, kind: "padding", text: `Padding left ${px(pl)}, right ${px(pr)}`, short: `↔ ${px(pl)} · ${px(pr)}`, ...sides(pl, pr, ["Left", "Right"]), custom: true, apply: (v) => [[el, { "padding-left": `${v}px`, "padding-right": `${v}px` }]] })
+    if (oddY) problems?.push({ el, kind: "padding", text: `Padding top ${px(pt)}, bottom ${px(pb)}`, short: `↕ ${px(pt)} · ${px(pb)}`, ...sides(pt, pb, ["Top", "Bottom"]), custom: true, spots: [{ left: inner.left, top: inner.top, right: inner.right, bottom: inner.top + pt }, { left: inner.left, top: inner.bottom - pb, right: inner.right, bottom: inner.bottom }], apply: (v) => [[el, { "padding-top": `${v}px`, "padding-bottom": `${v}px` }]] })
+    if (oddX) problems?.push({ el, kind: "padding", text: `Padding left ${px(pl)}, right ${px(pr)}`, short: `↔ ${px(pl)} · ${px(pr)}`, ...sides(pl, pr, ["Left", "Right"]), custom: true, spots: [{ left: inner.left, top: inner.top + pt, right: inner.left + pl, bottom: inner.bottom - pb }, { left: inner.right - pr, top: inner.top + pt, right: inner.right, bottom: inner.bottom - pb }], apply: (v) => [[el, { "padding-left": `${v}px`, "padding-right": `${v}px` }]] })
     band({ left: inner.left, top: inner.top, right: inner.right, bottom: inner.top + pt }, pt, true, oddY)
     band({ left: inner.left, top: inner.bottom - pb, right: inner.right, bottom: inner.bottom }, pb, !even, oddY)
     band({ left: inner.left, top: inner.top + pt, right: inner.left + pl, bottom: inner.bottom - pb }, pl, pl !== pt || pl !== pr, oddX)
@@ -271,7 +280,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
       if (!t || (!Math.round(t.x) && !Math.round(t.y))) return kb
       issues++
       const home = unmoved(kb, t)
-      problems?.push({ el: k, kind: "moved", text: `Moved ${movedWords(t)} off where its layout puts it`, short: `moved ${movedWords(t).replace(/ px/g, "")}`, options: [{ label: "Put it back", value: 0 }], best: 0, custom: false, apply: () => [[k, { translate: null }]] })
+      problems?.push({ el: k, kind: "moved", text: `Moved ${movedWords(t)} off where its layout puts it`, short: `moved ${movedWords(t).replace(/ px/g, "")}`, options: [{ label: "Put it back", value: 0 }], best: 0, custom: false, spots: [home], apply: () => [[k, { translate: null }]] })
       out.push(abs(home, `outline:1.5px dashed ${C.bad};outline-offset:-1px`), abs(kb, `outline:1.5px solid ${C.bad};outline-offset:-1px`))
       return home
     })
@@ -302,7 +311,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
             collapses: !/flex|grid/.test(cs.display),
             prevMargin: prev ? num(prev, "margin-bottom") : 0,
           }).flatMap((s): Array<[Element, Record<string, string>]> => (s.on === "self" ? [[next, s.styles]] : prev ? [[prev, s.styles]] : []))
-        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: `Others ${m}`, value: m }], best: 0, custom: true, apply })
+        problems?.push({ el: next, kind: "gap", text: `Gap ${px(g.value)}, the others ${px(m)}`, short: `gap ${px(g.value)} · ${px(m)}`, options: [{ label: "Match others", value: m }], best: 0, custom: true, spots: [(() => { const o = gaps.find((x, j) => !uneven[j] && x !== g); return o ? (axis === "y" ? { left: content.left, top: o.from, right: content.right, bottom: o.to } : { left: o.from, top: content.top, right: o.to, bottom: content.bottom }) : null })()], apply })
       }
     })
     // the space around what it holds, nearly even on two sides but not quite (padding aside: a child moved, sized off)
@@ -312,14 +321,14 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
       if (!oddX && Math.min(room.left, room.right) >= 1 && nearMiss(room.left, room.right)) {
         issues++
         const { left: l, right: rr } = room
-        problems?.push({ el, kind: "around", text: `Space left ${px(l)}, right ${px(rr)} of what it holds`, short: `↔ ${px(l)} · ${px(rr)}`, ...sides(l, rr, ["Left", "Right"]), custom: true, apply: (v) => [[el, { "padding-left": `${Math.max(0, Math.round(pl + v - l))}px`, "padding-right": `${Math.max(0, Math.round(pr + v - rr))}px` }]] })
+        problems?.push({ el, kind: "around", text: `Space left ${px(l)}, right ${px(rr)} of what it holds`, short: `↔ ${px(l)} · ${px(rr)}`, ...sides(l, rr, ["Left", "Right"]), custom: true, spots: [{ left: inner.left, top: all.top, right: all.left, bottom: all.bottom }, { left: all.right, top: all.top, right: inner.right, bottom: all.bottom }], apply: (v) => [[el, { "padding-left": `${Math.max(0, Math.round(pl + v - l))}px`, "padding-right": `${Math.max(0, Math.round(pr + v - rr))}px` }]] })
         const y = (all.top + all.bottom) / 2
         out.push(redLine({ x1: inner.left, y1: y, x2: all.left, y2: y, value: room.left, axis: "x" }), redLine({ x1: all.right, y1: y, x2: inner.right, y2: y, value: room.right, axis: "x" }))
       }
       if (!oddY && Math.min(room.top, room.bottom) >= 1 && nearMiss(room.top, room.bottom)) {
         issues++
         const { top: t, bottom: bo } = room
-        problems?.push({ el, kind: "around", text: `Space above ${px(t)}, below ${px(bo)} what it holds`, short: `↕ ${px(t)} · ${px(bo)}`, ...sides(t, bo, ["Top", "Bottom"]), custom: true, apply: (v) => [[el, { "padding-top": `${Math.max(0, Math.round(pt + v - t))}px`, "padding-bottom": `${Math.max(0, Math.round(pb + v - bo))}px` }]] })
+        problems?.push({ el, kind: "around", text: `Space above ${px(t)}, below ${px(bo)} what it holds`, short: `↕ ${px(t)} · ${px(bo)}`, ...sides(t, bo, ["Top", "Bottom"]), custom: true, spots: [{ left: all.left, top: inner.top, right: all.right, bottom: all.top }, { left: all.left, top: all.bottom, right: all.right, bottom: inner.bottom }], apply: (v) => [[el, { "padding-top": `${Math.max(0, Math.round(pt + v - t))}px`, "padding-bottom": `${Math.max(0, Math.round(pb + v - bo))}px` }]] })
         const x = (all.left + all.right) / 2
         out.push(redLine({ x1: x, y1: inner.top, x2: x, y2: all.top, value: room.top, axis: "y" }), redLine({ x1: x, y1: all.bottom, x2: x, y2: inner.bottom, value: room.bottom, axis: "y" }))
       }
@@ -359,7 +368,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
         if (!odd[j] || usual === undefined) return
         issues++
         const kid = kids[i]
-        problems?.push({ el: kid, kind: "radius", text: `Radius ${px(r)}, the others ${px(usual)}`, short: `r ${px(r)} · ${px(usual)}`, options: [{ label: `Others ${Math.round(usual)}`, value: Math.round(usual) }, { label: `This one ${Math.round(r)}`, value: Math.round(r) }], best: 0, custom: true, apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
+        problems?.push({ el: kid, kind: "radius", text: `Radius ${px(r)}, the others ${px(usual)}`, short: `r ${px(r)} · ${px(usual)}`, options: [{ label: "Match others", value: Math.round(usual) }, { label: "Use this one", value: Math.round(r) }], best: 0, custom: true, spots: [boxes[rounded.find((_, jj) => !odd[jj])![1]], boxes[i]], apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
         out.push(abs(boxes[i], `outline:1.5px solid ${C.bad};outline-offset:-1px`))
       })
     }
@@ -373,7 +382,7 @@ function blueprint(roots: Element[], o: BlueprintOptions = {}): { html: string; 
         const fit = nestedRadius({ outer: outerR, inner: r, inset })
         if (fit === null) return
         issues++
-        problems?.push({ el: kid, kind: "radius", text: `Corner ${px(r)} inside a corner of ${px(outerR)}, ${px(inset)} px in`, short: `r ${px(r)} in ${px(outerR)}`, options: [{ label: `Follow outer ${fit}`, value: fit }, { label: `Same as outer ${Math.round(outerR)}`, value: Math.round(outerR) }], best: 0, custom: true, apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
+        problems?.push({ el: kid, kind: "radius", text: `Corner ${px(r)} inside a corner of ${px(outerR)}, ${px(inset)} px in`, short: `r ${px(r)} in ${px(outerR)}`, options: [{ label: "Follow outer", value: fit }, { label: "Same as outer", value: Math.round(outerR) }], best: 0, custom: true, spots: [b, b], apply: (v) => [[kid, { "border-radius": `${v}px` }]] })
         out.push(abs(kb, `outline:1.5px dashed ${C.bad};outline-offset:-1px`))
       })
     const radius = parseFloat(cs.borderTopLeftRadius) || 0
@@ -486,6 +495,7 @@ export function createTools(host: ToolsHost) {
   let scopeHtml = ""
   let scopeDirty = true
   let problemsTimer = 0
+  let spotsFrom = new Map<string, Array<Box | null>>()
   let lastProblems = ""
   const inScope = (el: Element) => !selected?.isConnected || selected.contains(el)
   /** What Wonky Watch measures: the component (a screen has no component roots: the page it draws). */
@@ -503,6 +513,13 @@ export function createTools(host: ToolsHost) {
       if (tool !== "off" && spacing && host.canEdit) blueprint(componentRoots(), { problems: list, movedBy: host.movedBy })
       // named by what it is, so each frame showing the edit layer (one per width) knows a finding by the same name
       problems = new Map(list.map((p) => [`${p.kind}|${host.selectorOf(p.el)}|${p.text}`, p]))
+      // each option's spot, kept from its element's corner, so it follows the element as the page scrolls
+      spotsFrom = new Map(
+        [...problems].map(([id, p]) => {
+          const a = boxOf(p.el)
+          return [id, (p.spots ?? []).map((s) => (s ? { left: s.left - a.left, top: s.top - a.top, right: s.right - a.left, bottom: s.bottom - a.top } : null))]
+        }),
+      )
       const views = [...problems].map(([id, p]): ProblemView => ({ id, selector: host.selectorOf(p.el), name: (host.findingNameOf ?? host.nameOf)?.(p.el) ?? p.el.tagName.toLowerCase(), kind: p.kind, text: p.text, short: p.short, options: p.options, best: p.best, custom: p.custom, inScope: inScope(p.el) }))
       chips = [...problems].filter(([, p]) => inScope(p.el))
       // the finding asked about is gone (fixed some other way, or the check went off): nothing left to ask
@@ -554,7 +571,7 @@ export function createTools(host: ToolsHost) {
       `<button type="button" data-ask-close aria-label="Close" style="height:18px;width:18px;border:0;border-radius:4px;background:transparent;color:#777;font:14px/1 ui-sans-serif,system-ui,sans-serif;cursor:pointer;padding:0">×</button></div>` +
       `<div style="display:flex;flex-wrap:wrap;gap:4px">${problem.options.map((o, j) => `<button type="button" data-ask-option="${j}" style="${btn};background:#fff;color:#111;box-shadow:inset 0 0 0 1px #d4d4d8">${esc(o.label)}</button>`).join("")}</div>` +
       (problem.custom
-        ? `<div style="display:flex;align-items:center;gap:4px"><span style="color:#555">${problem.kind === "gap" ? "Or a gap of" : problem.kind === "radius" ? "Or a radius of" : "Or both sides"}</span>` +
+        ? `<div style="display:flex;align-items:center;gap:4px"><span style="color:#555">${problem.kind === "gap" ? "Use other gap" : problem.kind === "radius" ? "Use other radius" : "Use other"}</span>` +
           `<input name="v" type="number" min="0" step="1" value="${first ?? ""}" aria-label="${esc(problem.text)}: a number for both" style="width:52px;height:22px;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;padding:0 4px;font:inherit;color:inherit;background:#fff">` +
           `<span style="color:#555">px</span><button type="submit" style="${btn};background:#fff;color:#111;box-shadow:inset 0 0 0 1px #d4d4d8">Apply</button></div>`
         : "")
@@ -935,6 +952,17 @@ export function createTools(host: ToolsHost) {
       if (id === null) return applyFixes(chips.flatMap(([, p]) => p.apply(p.options[p.best].value)))
       const p = problems.get(id)
       if (p) applyFixes(p.apply(value ?? p.options[p.best].value))
+    },
+    /**
+     * Where a finding's option points, in this frame's viewport now: the number it takes (the left padding, the other
+     * gaps, a corner), or the element itself (an option with no spot of its own, or "Use other").
+     */
+    spot(id: string, option: number): Box | null {
+      const p = problems.get(id)
+      if (!p?.el.isConnected) return null
+      const a = boxOf(p.el)
+      const s = spotsFrom.get(id)?.[option]
+      return s ? { left: a.left + s.left, top: a.top + s.top, right: a.left + s.right, bottom: a.top + s.bottom } : a
     },
     /** True while a pointer is resizing or moving something, or text is being typed. */
     get busy() {
