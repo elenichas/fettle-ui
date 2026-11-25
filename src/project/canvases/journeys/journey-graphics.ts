@@ -70,6 +70,22 @@ export function flowRoute(flow: Flow, laid: LaidEdge[], order: string[], gap: nu
   return parts.length ? parts.join(" ") : null
 }
 
+/**
+ * What Play proved about a journey's arrows, the way usability tools mark a path walked (Maze draws the expected path
+ * green and where people dropped off red): each step Play pressed through is "played", the step it stopped at
+ * "stopped". `results` are Play's, by step index (step 0 is the first screen, reached without a press). `edgeOf`
+ * finds the laid arrow into step i, by its id.
+ */
+export function playedArrows(flow: Flow, results: Array<{ index: number; ok: boolean }>, edgeOf: (i: number) => string | undefined): Record<string, "played" | "stopped"> {
+  const out: Record<string, "played" | "stopped"> = {}
+  for (const r of results) {
+    if (r.index < 1 || r.index >= flow.screens.length) continue
+    const id = edgeOf(r.index)
+    if (id) out[id] = r.ok ? "played" : "stopped"
+  }
+  return out
+}
+
 export type Fork = { node: string; to: string[] }
 /** Screens with more than one way on (to different screens): where the user chooses, and journeys split. */
 export function forks(graph: ScreenGraph): Fork[] {

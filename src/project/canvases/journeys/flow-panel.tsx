@@ -10,11 +10,13 @@ import { Button } from "@/components/ui/button"
 import { PlayControls, StepLine, type Player } from "./player"
 import type { Friction } from "../flows/experience"
 import { cn } from "@/lib/utils"
+import { useSheet } from "./sheet"
 
 /** `floating`: held beside a screen on the canvas (anchored.tsx); else docked, on a small window. */
 export function FlowPanel({ flow, index, player, onClose, children, floating, colour }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; floating?: boolean; colour?: string }) {
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
+  const sheet = useSheet()
   return (
     <motion.aside
       initial={{ scale: 0.96, opacity: 0 }}
@@ -23,11 +25,12 @@ export function FlowPanel({ flow, index, player, onClose, children, floating, co
       transition={{ duration: 0.16 }}
       className={cn(
         "bg-background flex flex-col overflow-hidden rounded-xl border shadow-lg",
-        floating ? "max-h-full min-h-0" : "top-canvas absolute right-3 bottom-3 z-10 w-100 max-sm:inset-x-0 max-sm:top-[45dvh]! max-sm:bottom-0 max-sm:w-auto max-sm:rounded-b-none",
+        floating ? "max-h-full min-h-0" : sheet.className,
       )}
       aria-label={`${flow.title}, journey ${index}`}
     >
       {colour && <span className="h-1.5 shrink-0" style={{ background: colour }} aria-hidden />}
+      {!floating && sheet.handle}
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">Journey {index} · {flow.screens.length} steps</p>

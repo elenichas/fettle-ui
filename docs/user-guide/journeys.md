@@ -38,8 +38,9 @@ Every flow merged into one graph.
   then stops following the journey.
 - **Select a screen** and its card opens on the canvas, beside the screen and tied to it by a dashed line: its flows
   (*Follow* picks one), the steps in and out, its checks, and the components it is built from (*Open component*).
-  The card follows the screen as you pan and zoom, and sits on whichever side has room. (On a small window it docks
-  at the bottom.)
+  The card follows the screen as you pan and zoom, and sits on whichever side has room. On a phone, cards are a
+  sheet at the bottom of the window: low at first, so the journey stays in view above it (the view leaves room for
+  it), and taller with its handle. The key folds away while a card is open, and on a phone it is hidden then.
 - **Keys**: `F` (or Shift+1) fits the map, `C` centres the selected screen, `+` and `-` zoom, Esc deselects.
 - Screens are title cards below 15% zoom, and load four at a time as they come into view.
 - **Priorities** (flag button): each screen shows the highest priority of the open issues it shows, and how many.
@@ -65,6 +66,10 @@ readers hear each step as it plays, and where Play stopped. *Pause*, *Step* (one
 
 At each step the panel says what was pressed (the control is ringed in the app) and what it changed: a new screen,
 a dialog, a message, or something on screen. A confirmation the app asks for is answered yes, and said.
+
+**What Play proved shows on the map**, the way usability tools mark a path walked: each arrow Play pressed through
+gets a green tick on its label, and the one it stopped at turns red and runs, labelled *Play stopped here*. Every
+journey played since the page opened keeps its ticks on the map (they are not saved: play again after a reload).
 
 **When a step breaks, Play stops there.** The step is marked red, on the screen (*Play stopped here*) and in the
 panel, with what happened and the code line the flow cites for it:

@@ -3,7 +3,7 @@ import { project } from "../../__fixtures__/project"
 import { screenGraph } from "../map/map"
 import { layout } from "../map/map-layout"
 import type { LogicFinding } from "../flows/flow-logic"
-import { flowColour, flowEnds, flowRoute, forks, joins, signals, strands } from "./journey-graphics"
+import { flowColour, flowEnds, flowRoute, forks, joins, playedArrows, signals, strands } from "./journey-graphics"
 
 const graph = screenGraph(project)
 const node = (title: string) => graph.nodes.find((n) => n.title === title)!.id
@@ -34,6 +34,16 @@ describe("journey strands", () => {
     const route = flowRoute(browse, laid.edges, order, 8, (a, b) => laid.edges.find((l) => l.edge.from === a && l.edge.to === b && l.edge.flows.includes("browse")), (k) => graph.byScreen[k])
     expect(route).toMatch(/^M[^M]*$/)
     expect(route!.split("C")).toHaveLength(3)
+  })
+})
+
+describe("what Play proved", () => {
+  it("marks the arrows Play pressed through, and the one it stopped at", () => {
+    const browse = project.flows.find((f) => f.id === "browse")!
+    const into = (i: number) => `into-${i}`
+    expect(playedArrows(browse, [{ index: 0, ok: true }, { index: 1, ok: true }, { index: 2, ok: false }], into)).toEqual({ "into-1": "played", "into-2": "stopped" })
+    // an arrow the layout does not have is left out
+    expect(playedArrows(browse, [{ index: 1, ok: true }], () => undefined)).toEqual({})
   })
 })
 

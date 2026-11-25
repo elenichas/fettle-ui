@@ -54,10 +54,13 @@ type LinesProps = {
   route?: { d: string; colour: string; steps: number } | null
   /** Arrows into a screen the canvas could not press its way to: drawn red and running, like a pointer at an issue. */
   broken?: (e: MapEdge) => boolean
+  /** What Play proved, by laid arrow id: pressed through (a tick), or stopped at (red, running). */
+  played?: Record<string, "played" | "stopped">
   gapX: number
 }
 
-export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, broken, gapX }: LinesProps) {
+export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, broken: unreached, played = {}, gapX }: LinesProps) {
+  const broken = (e: MapEdge) => !!unreached?.(e) || played[e.id] === "stopped"
   // the lines' weight follows the zoom: they read it themselves, so zooming draws the lines again and nothing else
   const zoom = useViewValue(view, (v) => v.z)
   const h = useHoverValue(hover, (x) => x)
@@ -71,7 +74,7 @@ export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, bro
   // what runs: the strands in focus, and arrows into a screen that could not be reached
   const running: Array<{ s: Strand; cut: boolean }> = []
   for (const { l, strands: ss } of laid) {
-    const cut = !!broken?.(l.edge)
+    const cut = broken(l.edge)
     for (const s of ss) if (cut || (emphasis(l.edge, s.flow) === "lit" && l.edge.state !== "changed")) running.push({ s, cut })
   }
   return (
@@ -86,7 +89,7 @@ export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, bro
         {laid.map(({ l, strands: ss }) =>
           ss.map((s) => {
             const e = emphasis(l.edge, s.flow)
-            const changed = l.edge.state === "changed" || !!broken?.(l.edge)
+            const changed = l.edge.state === "changed" || broken(l.edge)
             const i = order.indexOf(s.flow)
             return (
               <path
@@ -107,14 +110,15 @@ export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, bro
       <RunLayer running={running} route={route} view={view} w={w} />
       {/* zoomed out, the labels are unreadable and tangle: only the arrows in focus keep theirs */}
       {laid
-        .filter(({ l }) => zoom >= 0.3 || l.edge.flows.some((f) => emphasis(l.edge, f) === "lit"))
+        .filter(({ l }) => zoom >= 0.3 || !!played[l.edge.id] || l.edge.flows.some((f) => emphasis(l.edge, f) === "lit"))
         .map(({ l }) => {
           const dim = l.edge.flows.every((f) => emphasis(l.edge, f) === "dim")
-          const cut = !!broken?.(l.edge)
+          const proof = played[l.edge.id]
+          const cut = !!unreached?.(l.edge)
           return (
             <div
               key={l.edge.id}
-              className={cn("pointer-events-none absolute flex w-max -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border bg-card/95 py-1 pr-2.5 pl-1 text-ui leading-tight shadow-sm", (l.edge.state === "changed" || cut) && "border-danger/40 text-danger", dim && "opacity-20")}
+              className={cn("pointer-events-none absolute flex w-max -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border bg-card/95 py-1 pr-2.5 pl-1 text-ui leading-tight shadow-sm", (l.edge.state === "changed" || cut || proof === "stopped") && "border-danger/40 text-danger", dim && "opacity-20")}
               style={{ left: l.label.x, top: l.label.y, maxWidth: (gapX - 60) / k, transform: `scale(${k})` }}
               title={l.edge.vias.map((v) => `${v.call} · ${v.file}`).join("\n")}
             >
@@ -124,6 +128,12 @@ export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, bro
                 ))}
               </span>
               <span className="font-medium">{l.edge.action || "Next"}</span>
+              {proof === "played" && (
+                <span className="bg-success text-on-status grid size-4.5 shrink-0 place-items-center rounded-full" title="Play pressed through here" aria-label="played">
+                  <Check className="size-3" strokeWidth={3} />
+                </span>
+              )}
+              {proof === "stopped" && <span className="bg-danger text-on-status rounded-full px-1.5 text-xs font-semibold">Play stopped here</span>}
               {l.edge.state === "changed" && <span className="text-xs font-semibold">· changed in the repo: trace again</span>}
               {cut && l.edge.state !== "changed" && <span className="text-xs font-semibold">· the canvas could not get through here</span>}
             </div>
@@ -343,7 +353,7 @@ type KeyProps = {
 export function JourneyKey({ flows, troubles, followed, hover, onFollow, open, setOpen, forks }: KeyProps) {
   const hovered = useHoverValue(hover, (h) => h.flow)
   return (
-    <section className="bg-background/95 left-chrome absolute bottom-16 z-10 w-72 rounded-xl border shadow-sm backdrop-blur transition-[left] duration-200 max-sm:right-3 max-sm:w-auto" aria-label="Journeys key">
+    <section className="bg-background/95 left-chrome absolute bottom-16 z-10 w-72 rounded-xl border shadow-sm backdrop-blur transition-[left] duration-200 max-sm:right-3 max-sm:left-3! max-sm:max-h-[60dvh] max-sm:w-auto max-sm:overflow-y-auto" aria-label="Journeys key">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn("flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left", FOCUS_RING)}>
         <span className="text-2xs text-muted-foreground flex-1 font-semibold tracking-wider uppercase">Journeys · {flows.length}</span>
         <ChevronDown className={cn("text-muted-foreground size-3.5 transition-transform", !open && "-rotate-90")} aria-hidden />
