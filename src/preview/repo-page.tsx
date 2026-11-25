@@ -72,8 +72,9 @@ async function mount({ project, api = ["/api/"], ready }: Options) {
   }
   const failures: string[] = []
   // An error thrown by the app's own code while it starts means the preview is not the app: say so, never pass it.
+  const own = location.href
   const onError = (e: ErrorEvent) => {
-    if (e.filename?.includes(`/__canvas/page/${project}/`) || e.filename === location.href) failures.push(`${e.message} (${e.filename.split("/").pop()?.split("?")[0]}:${e.lineno})`)
+    if (e.filename?.includes(`/__canvas/page/${project}/`) || e.filename === own || e.filename === location.href || e.filename?.includes(`${base}/`) || /\/@fs\//.test(e.filename ?? "")) failures.push(`${e.message} (${e.filename.split("/").pop()?.split("?")[0]}:${e.lineno})`)
   }
   window.addEventListener("error", onError)
 
@@ -120,6 +121,10 @@ async function mount({ project, api = ["/api/"], ready }: Options) {
   for (const el of bodyScripts) el.remove()
   document.body.prepend(...doc.body.childNodes)
   await Promise.all(sheets)
+  // The page runs at its own address, its root ("/"), not the frame's (/preview.html): a router in the page (Vue
+  // Router, a hand-written one reading location.pathname) would otherwise match no route and show nothing. The query
+  // stays, the frame reads its settings from it. (The frame's own address is kept for reloading: main.tsx › frameUrl.)
+  if (location.pathname !== "/") history.replaceState(history.state, "", `/${location.search}${location.hash}`)
   // body scripts in document order: blocking ones now (inline and files alike), deferred and modules after
   for (const el of bodyScripts) {
     if (later(el)) deferred.push(el)

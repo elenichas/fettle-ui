@@ -3,6 +3,7 @@
  * src/projects/<id>/config.json, plus notes on what it decided and why.
  */
 import fs from "node:fs"
+import { appEntry } from "./react-router-app.mjs"
 import path from "node:path"
 import { execSync } from "node:child_process"
 
@@ -149,6 +150,24 @@ function nextFonts(repo) {
   return fonts
 }
 
+/** Path aliases in a Vite config: { "@": "src", "~": "app" } (folders from the repo root). */
+export function viteAliasesOf(text) {
+  const out = {}
+  const code = text.replace(/\/\/[^\n]*/g, "")
+  const at = code.search(/\balias\s*:/)
+  if (at < 0) return out
+  const block = code.slice(at, at + 1500)
+  // each key, and what follows it up to the next key: the first path literal there is where it points
+  const keys = [...block.matchAll(/(?:["']([@~#$][\w-]*)["']\s*:|find\s*:\s*["']([@~#$][\w-]*)["'])/g)]
+  const pairs = keys.map((m, i) => [m[1] ?? m[2], block.slice(m.index + m[0].length, keys[i + 1]?.index ?? m.index + 300)])
+  for (const [key, expr] of pairs) {
+    const to = [...expr.matchAll(/["'](\.{0,2}\/?[\w./-]+)["']/g)].map((m) => m[1]).find((x) => !/^(path|url|node:)/.test(x))
+    const dir = to?.replace(/^\.?\//, "").replace(/\/$/, "")
+    if (dir && !dir.startsWith("..") && !(key in out)) out[key] = dir
+  }
+  return out
+}
+
 export function detect(repo, { id: wantId, url } = {}) {
   const notes = []
   const pkg = json(path.join(repo, "package.json")) ?? {}
@@ -212,17 +231,21 @@ export function detect(repo, { id: wantId, url } = {}) {
   if (react) {
     /* ── where code lives ── */
     const tsc = [json(path.join(repo, "tsconfig.app.json")), json(path.join(repo, "tsconfig.json"))].filter(Boolean)
+    const viteCfg = ["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts"].map((f) => read(path.join(repo, f))).join("\n")
+    // aliases set in vite.config only (a Figma Make export has no tsconfig): "@": path.resolve(__dirname, "./src"),
+    // { find: "@", replacement: "/src" }, "~": fileURLToPath(new URL("./app", import.meta.url))
+    const viteAliases = viteAliasesOf(viteCfg)
     const alias = tsc.map((t) => t.compilerOptions?.paths?.["@/*"]?.[0]).find(Boolean)
-    config.aliasRoot = alias ? alias.replace(/^\.\//, "").replace(/\/?\*$/, "") : framework === "vite" ? "src" : ""
+    config.aliasRoot = alias ? alias.replace(/^\.\//, "").replace(/\/?\*$/, "") : (viteAliases["@"] ?? (framework === "vite" ? "src" : ""))
     // other aliases ("~/*": ["./src/*"]): prefix → folder
     const paths = Object.assign({}, ...tsc.map((t) => t.compilerOptions?.paths ?? {}).reverse())
     const aliases = Object.fromEntries(Object.entries(paths).filter(([k, v]) => k.endsWith("/*") && k !== "@/*" && Array.isArray(v) && v[0]?.endsWith("/*")).map(([k, v]) => [k.slice(0, -1), v[0].replace(/^\.\//, "").slice(0, -2)]))
+    for (const [k, v] of Object.entries(viteAliases)) if (k !== "@" && !(`${k}/` in aliases)) aliases[`${k}/`] = v
     if (Object.keys(aliases).length) config.aliases = aliases
-    const viteCfg = ["vite.config.ts", "vite.config.js", "vite.config.mjs"].map((f) => read(path.join(repo, f))).join("\n")
     const jsxSource = tsc.map((t) => t.compilerOptions?.jsxImportSource).find(Boolean) ?? viteCfg.match(/jsxImportSource\s*:\s*["']([^"']+)["']/)?.[1]
     if (jsxSource && jsxSource !== "react") config.jsxImportSource = jsxSource
     // the global stylesheet the app loads
-    const entry = framework === "next" ? ["app", "src/app"].map((d) => path.join(repo, d, "layout.tsx")).concat(["app", "src/app"].map((d) => path.join(repo, d, "layout.jsx"))).find(fs.existsSync) : ["src/main.tsx", "src/main.jsx", "src/index.tsx"].map((f) => path.join(repo, f)).find(fs.existsSync)
+    const entry = framework === "next" ? ["app", "src/app"].map((d) => path.join(repo, d, "layout.tsx")).concat(["app", "src/app"].map((d) => path.join(repo, d, "layout.jsx"))).find(fs.existsSync) : (appEntry(repo) ?? ["src/main.tsx", "src/main.jsx", "src/index.tsx", "src/index.jsx", "src/index.js"].map((f) => path.join(repo, f)).find(fs.existsSync))
     const viaAlias = (spec) => {
       for (const [prefix, dir] of Object.entries({ "@/": config.aliasRoot ?? "", ...(config.aliases ?? {}) })) if (spec.startsWith(prefix)) return path.join(repo, dir, spec.slice(prefix.length))
       return path.resolve(path.dirname(entry ?? repo), spec)
@@ -257,13 +280,34 @@ export function detect(repo, { id: wantId, url } = {}) {
     if (heavy.length) config.stubs = Object.fromEntries(heavy.map((f) => [path.relative(repo, f), `src/projects/${id}/stubs/${path.basename(f).replace(/\.(t|j)sx$/, ".tsx")}`]))
     if (heavy.length) notes.push(`${heavy.length} 3D module${heavy.length > 1 ? "s" : ""} shown as placeholders: ${heavy.map((f) => path.relative(repo, f)).join(", ")}.`)
     if (framework === "next") config.fonts = nextFonts(repo)
+    // web fonts the app links outside its CSS (index.html, a TanStack root route's head): frames load only the CSS
+    const fontLinks = [read(path.join(repo, "index.html")), ...config.sourceDirs.flatMap((d) => walk(path.join(repo, d), (f) => /__root\.(t|j)sx$|root\.(t|j)sx$/.test(f))).map(read)]
+      .flatMap((t) => [...t.matchAll(/["'](https:\/\/(?:fonts\.googleapis\.com|fonts\.bunny\.net|use\.typekit\.net|api\.fontshare\.com)\/[^"']+)["']/g)].map((m) => m[1].replace(/&amp;/g, "&")))
+      .filter((u) => !/fonts\.googleapis\.com\/?$/.test(u))
+    if (fontLinks.length) config.fontLinks = [...new Set(fontLinks)]
     // the app's own package versions, bundled for its frames (server/repo-deps.ts), so it renders as it does for its users
     config.deps = "own"
   } else {
     /* ── page project ── */
-    const htmls = walk(repo, (f) => f.endsWith(".html") && !/node_modules|docs|tests?\//.test(f)).sort((a, b) => a.split(path.sep).length - b.split(path.sep).length)
-    const html = htmls.find((f) => /<script[^>]+src=/.test(read(f))) ?? htmls[0]
-    if (!html) throw new Error("No React and no HTML page found: the canvas does not know how to show this repo.")
+    // a server's templates (Flask, Django, Jinja: {% … %}, {{ … }}) are not pages until its server fills them in
+    const template = (f) => /\{%[\s\S]*?%\}|\{\{[^}]*\}\}/.test(read(f))
+    const byDepth = (a, b) => a.split(path.sep).length - b.split(path.sep).length
+    const found = walk(repo, (f) => f.endsWith(".html") && !/node_modules|docs|tests?\//.test(f)).sort(byDepth)
+    let htmls = found.filter((f) => !template(f))
+    // only a built site in the repo (dist/, build/, out/): shown as it is
+    if (!htmls.length)
+      for (const d of ["dist", "build", "out", "public"]) {
+        const built = exists(d) ? fs.readdirSync(path.join(repo, d)).filter((f) => f.endsWith(".html")).map((f) => path.join(repo, d, f)) : []
+        if (built.length) {
+          htmls = built.sort((a, b) => (path.basename(a) === "index.html" ? -1 : path.basename(b) === "index.html" ? 1 : 0))
+          notes.push(`Only a built site is in the repo (${d}/): the canvas shows it as it is.`)
+          break
+        }
+      }
+    const html = htmls.find((f) => /<script[^>]+src=/.test(read(f)) && path.basename(f) === "index.html") ?? htmls.find((f) => /<script[^>]+src=/.test(read(f))) ?? htmls[0]
+    if (!html && found.length)
+      throw new Error(`Out of scope: a server-rendered app. Its pages are templates (${path.relative(repo, found[0])}) that only become pages when its server fills them in, so there is no front end the canvas can show on its own.`)
+    if (!html) throw new Error("Out of scope: no front end found. The repo has no React app and no HTML page (a backend, a library or scripts), so there is nothing for the canvas to show.")
     const page = read(html)
     const refs = [...page.matchAll(/<(?:link[^>]+href|script[^>]+src)=["']([^"'?#]+)/g)].map((m) => m[1]).filter((u) => !/^https?:/.test(u) && /\.(css|js)$/.test(u))
     // where the page's URLs point in the repo: "/static/styles.css" → web/styles.css
@@ -275,11 +319,18 @@ export function detect(repo, { id: wantId, url } = {}) {
       if (!found) continue
       const rel = path.relative(repo, found)
       files.push(rel)
-      const prefix = u.slice(0, u.length - base.length)
+      // as the browser asks for it: the page is served at "/", so "./static/" and "static/" are "/static/"
+      const prefix = u.slice(0, u.length - base.length).replace(/^\.\//, "/").replace(/^(?!\/)(?=.)/, "/")
       const dir = rel.slice(0, rel.length - base.length)
       if (prefix && !mount[prefix]) mount[prefix] = dir
     }
     config.kind = "page"
+    // a Vite page app's "@/" (a Vue app's imports): where its vite.config points it
+    const pageAlias = viteAliasesOf(["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts"].map((f) => read(path.join(repo, f))).join("\n"))
+    if (pageAlias["@"]) config.aliasRoot = pageAlias["@"]
+    // a page app with packages of its own (a Vite app: Vue, three): one bundle of them, so every module gets the same
+    // copy (Vue and vue-router each with their own Vue would render nothing)
+    if (Object.keys(pkg.dependencies ?? {}).length) config.deps = "own"
     config.page = { html: path.relative(repo, html), mount, files: [...new Set(files)], fixtures: `src/projects/${id}/fixtures` }
     config.css = files.find((f) => f.endsWith(".css")) ?? ""
     config.sourceDirs = [path.dirname(path.relative(repo, html))]
@@ -325,7 +376,7 @@ export function listApps(repo) {
   const globs = [...(Array.isArray(pkg.workspaces) ? pkg.workspaces : (pkg.workspaces?.packages ?? []))]
   const pnpm = read(path.join(repo, "pnpm-workspace.yaml"))
   for (const m of pnpm.matchAll(/^\s*-\s*["']?([^"'\n#]+?)["']?\s*$/gm)) globs.push(m[1].trim())
-  if (!globs.length) return []
+  if (!globs.length) return nestedApps(repo)
   const dirs = new Set()
   for (const g of globs.filter((x) => !x.startsWith("!"))) {
     const base = g.replace(/\/\*\*?$/, "")
@@ -343,6 +394,32 @@ export function listApps(repo) {
       return kind ? { dir: d, name: p.name ?? path.basename(d), kind, react: "react" in deps } : null
     })
     .filter(Boolean)
+}
+
+/**
+ * An app in a folder of a repo that is not a workspace (site/, frontend/, web/app/): the repo's root is not an app
+ * itself (no React, Next.js or Vite of its own), and a folder one or two levels down is. [] otherwise.
+ */
+function nestedApps(repo) {
+  const isApp = (dir) => {
+    const p = json(path.join(dir, "package.json"))
+    if (!p) return null
+    const deps = { ...(p.peerDependencies ?? {}), ...(p.dependencies ?? {}), ...(p.devDependencies ?? {}) }
+    return "next" in deps ? "Next.js" : ("vite" in deps || "react" in deps) && fs.existsSync(path.join(dir, "index.html")) ? "Vite" : "react-scripts" in deps ? "Create React App" : null
+  }
+  if (isApp(repo) || json(path.join(repo, "package.json"))?.dependencies?.react) return []
+  const found = []
+  const look = (dir, depth) => {
+    for (const d of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
+      if (!d.isDirectory() || SKIP.has(d.name) || d.name.startsWith(".")) continue
+      const sub = path.join(dir, d.name)
+      const kind = isApp(sub)
+      if (kind) found.push({ dir: path.relative(repo, sub).split(path.sep).join("/"), name: json(path.join(sub, "package.json"))?.name ?? d.name, kind, react: kind !== null })
+      else if (depth < 2) look(sub, depth + 1)
+    }
+  }
+  look(repo, 1)
+  return found
 }
 
 /**

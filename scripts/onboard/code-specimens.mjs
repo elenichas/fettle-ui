@@ -190,8 +190,7 @@ import * as React from "react"
 import { useParts } from "./parts"
 
 const pad: React.CSSProperties = { padding: 20, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }
-const row: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }
-
+${out.some((l) => /style=\{row\}/.test(l)) ? `const row: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }\n` : ""}
 export const specimens: Record<string, () => React.ReactNode> = {
 ${out.join("\n")}
 }

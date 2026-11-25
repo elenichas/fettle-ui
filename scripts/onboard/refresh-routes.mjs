@@ -14,6 +14,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { routerApp } from "./react-router-app.mjs"
+import { tanstackApp } from "./tanstack-app.mjs"
 import { flowsModule, linkFlows, screenIdOf } from "./next-routes.mjs"
 
 const root = path.resolve(import.meta.dirname, "../..")
@@ -26,7 +27,7 @@ const config = read(path.join(dir, "config.json"))
 // only an app onboarding set up this way: its screens are its routes
 if (!config.routerApp) none()
 const repo = path.resolve(dir, "../../..", config.repo)
-const router = fs.existsSync(repo) ? routerApp(repo, config) : null
+const router = fs.existsSync(repo) ? (tanstackApp(repo, config) ?? routerApp(repo, config)) : null
 if (!router) none()
 
 const setup = read(path.join(dir, "setup.json"))

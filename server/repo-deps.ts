@@ -28,7 +28,7 @@ const walk = (dir: string, out: string[] = []): string[] => {
     if (d.name === "node_modules" || d.name.startsWith(".")) continue
     const f = path.join(dir, d.name)
     if (d.isDirectory()) walk(f, out)
-    else if (/\.(tsx?|jsx?|mjs)$/.test(d.name)) out.push(f)
+    else if (/\.(tsx?|jsx?|mjs|vue|svelte)$/.test(d.name)) out.push(f)
   }
   return out
 }

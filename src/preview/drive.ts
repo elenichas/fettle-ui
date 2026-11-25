@@ -57,7 +57,15 @@ function find(step: string): HTMLElement | null {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       return !!hit && (el.contains(hit) || hit.contains(el))
     }) ?? els[0] ?? null
-  return onTop(all.filter((el) => names(el).some((n) => n === want))) ?? onTop(all.filter((el) => names(el).some((n) => n.startsWith(want)))) ?? (tab ? onTop(all.filter((el) => names(el).some((n) => n.includes(want)))) : null)
+  // last, without spaces: a name read from the code ("A ALDER PRIVATE OFFICE", one per JSX child) against text whose
+  // spacing is CSS ("AALDERPRIVATE OFFICE")
+  const bare = (n: string) => n.replace(/\s+/g, "")
+  return (
+    onTop(all.filter((el) => names(el).some((n) => n === want))) ??
+    onTop(all.filter((el) => names(el).some((n) => n.startsWith(want)))) ??
+    (tab ? onTop(all.filter((el) => names(el).some((n) => n.includes(want)))) : null) ??
+    (bare(want).length >= 4 ? onTop(all.filter((el) => names(el).some((n) => bare(n) === bare(want)))) : null)
+  )
 }
 
 /** Press, move and release on an element (both mouse and pointer events, which map and canvas libraries listen to). */

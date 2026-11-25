@@ -88,8 +88,15 @@ export function repoJsx(projects: LoadedProject[]): Plugin {
   return {
     name: "canvas-repo-jsx",
     enforce: "pre",
-    transform(code, id) {
+    async transform(code, id) {
       const file = id.split("?")[0]
+      // JSX in a .js file (Create React App writes components that way; Vite reads .js as plain JavaScript and fails on
+      // the first tag): compiled as JSX, only in a repo's own files, only when the file has a tag in it
+      if (file.endsWith(".js") && !file.includes("node_modules") && projects.some((x) => file.startsWith(x.abs + path.sep)) && /(^|[\s(=,:?&|{[}])<(\/?[A-Za-z][\w.]*|\/?>)/m.test(code) && /\breact\b|React/.test(code)) {
+        const { transformWithOxc } = await import("vite")
+        const r = await transformWithOxc(code, file, { lang: "jsx", jsx: { runtime: "automatic" } }).catch(() => null)
+        if (r) return { code: r.code, map: r.map ?? null }
+      }
       // the repo's files, and the drafts of its components (they are its code, written on the canvas)
       const draft = file.match(/[\\/]src[\\/]projects[\\/]([\w-]+)[\\/](?:drafts[\\/]|(?:specimens(?:-\d+)?|router-app)\.tsx$)/)?.[1]
       const p = projects.find((x) => file.startsWith(x.abs + path.sep) || x.id === draft)
@@ -163,6 +170,17 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       // it); its previews still get bundled, so their repo imports resolve to an empty stand-in instead of failing.
       const repoId = source.match(/^@repo\/([\w-]+)\//)?.[1]
       if (repoId && !projects.some((p) => p.id === repoId)) return source.endsWith(".css") ? "\0canvas-missing-repo.css" : "\0canvas-missing-repo"
+      // a module shown as a placeholder (config "stubs": a 3D scene), imported through @repo/ (router-app.tsx, the
+      // specimens), which Vite's alias has already made an absolute path: the placeholder too, not only when the repo's
+      // own files import it relatively
+      if (path.isAbsolute(source) && !source.endsWith(".css")) {
+        const stubbing = projects.find((p) => p.stubs && source.startsWith(p.abs + path.sep))
+        if (stubbing) {
+          const bare = (f: string) => f.split("?")[0].replace(/\.(m?[tj]sx?)$/, "")
+          const stub = Object.entries(stubbing.stubs ?? {}).find(([from]) => bare(path.join(stubbing.abs, from)) === bare(source))
+          if (stub) return path.resolve(root, stub[1])
+        }
+      }
       // Next.js markers that only guard against importing server code on the client: nothing to run in a frame. As
       // real packages they break Vite's dependency scan for every project (and each failed scan reloads every page).
       if (source === "server-only" || source === "client-only") return "\0canvas-empty"
@@ -210,9 +228,19 @@ export function externalRepos(projects: LoadedProject[]): Plugin {
       return null
     },
     transform(code, id) {
+      const file = id.split("?")[0]
+      // A stylesheet of the repo's that a component imports (App.css) and that uses Tailwind (@apply border-border,
+      // v3's @tailwind lines): Tailwind compiles each CSS file on its own, where the app's theme is unknown, and the
+      // whole module fails. It is compiled against the project's own stylesheet (@reference: the theme and the v3
+      // config it loads, no CSS of its own), and v3's @tailwind lines go (preview.css brings Tailwind in once).
+      if (file.endsWith(".css") && /@apply\b|@tailwind\s/.test(code)) {
+        const css = owner(file)
+        const preview = css && path.join(root, "src/projects", css.id, "preview.css")
+        if (preview && fs.existsSync(preview) && /@import\s+["']tailwindcss/.test(fs.readFileSync(preview, "utf8")) && !/@reference\b/.test(code))
+          return { code: `@reference ${JSON.stringify(preview)};\n${code.replace(/^\s*@tailwind\s+[\w-]+\s*;?\s*$/gm, "")}`, map: null }
+      }
       // next/font in a Next.js app: the canvas loads its fonts itself (preview.css), so a font call only needs to
       // give the class names and variables the app passes on, here empty
-      const file = id.split("?")[0]
       const p = owner(file) ?? draftOf(file)
       if (p?.framework !== "next") return null
       // The root layout (app/layout.tsx) is the document: in a frame, which is a document already, its <html>, <head>

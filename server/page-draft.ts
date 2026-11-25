@@ -248,6 +248,32 @@ export function recordingCandidates(method: string, rest: string, search?: URLSe
 const MIME: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".html": "text/html", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2" }
 
 /**
+ * A page's import map (<script type="importmap">: "three" → "./js/three.module.js") applied to its modules here, as
+ * they are served: in a frame the map would come too late (the canvas's own modules have loaded, and a browser takes
+ * no map after that), and its relative paths would be read against the frame's address instead of the page's.
+ */
+const readHtml = (p: P) => (fs.existsSync(path.join(p.abs, p.page!.html)) ? fs.readFileSync(path.join(p.abs, p.page!.html), "utf8") : "")
+
+function withImportMap(p: P, code: string): string {
+  const html = readHtml(p)
+  const raw = html.match(/<script[^>]*type=["']importmap["'][^>]*>([\s\S]*?)<\/script>/i)?.[1]
+  if (!raw) return code
+  let imports: Record<string, string> = {}
+  try {
+    imports = JSON.parse(raw).imports ?? {}
+  } catch {
+    return code
+  }
+  const base = `/__canvas/page/${p.id}/`
+  const target = (to: string) => (/^(https?:)?\/\//.test(to) ? to : base + path.posix.normalize(path.posix.join(path.posix.dirname(p.page!.html), to)).replace(/^\/+/, ""))
+  const keys = Object.keys(imports).sort((a, b) => b.length - a.length)
+  return code.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'./][^"']*)\2/g, (whole, lead: string, q: string, spec: string) => {
+    const key = keys.find((k) => k === spec || (k.endsWith("/") && spec.startsWith(k)))
+    return key ? `${lead}${q}${target(imports[key]) + spec.slice(key.length)}${q}` : whole
+  })
+}
+
+/**
  * /__canvas/page/<id>/<url>: the app's files for frames, at the URLs the app uses, with drafts merged in
  * (?fixes=a,b). /__canvas/page-api/<id>/<url>: its API calls, answered from recorded responses (or a backend).
  */
@@ -261,6 +287,19 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
     const file = url === "/" || url === "/index.html" ? cfg.html : mount ? mount[1] + url.slice(mount[0].length) : fs.existsSync(path.join(p.abs, beside)) ? beside : null
     const keys = (search.get("fixes") ?? "").split(",").filter((k) => /^[\w-]+$/.test(k))
     const ext = path.extname(file ?? "").toLowerCase()
+    // A module that needs compiling (TypeScript, JSX, Vue) or that imports packages by name (`import * as THREE from
+    // "three"`, a Vite app's entry): Vite serves it, compiled, its imports resolved from the repo's own packages.
+    // The browser follows the redirect, so the module's own relative imports go to Vite too.
+    const abs0 = file ? path.join(p.abs, file) : ""
+    if (file && abs0.startsWith(p.abs + path.sep) && fs.existsSync(abs0)) {
+      const compiled = /\.(m?tsx?|jsx|vue|svelte)$/.test(file)
+      const bare = ext === ".js" && !/<script[^>]*type=["']importmap/i.test(readHtml(p)) && /(?:^|[\n;])\s*(?:import|export)\s[^"'`]*?from\s*["'][^"'./][^"']*["']|(?:^|[\n;])\s*import\s*["'][^"'./][^"']*["']/.test(fs.readFileSync(abs0, "utf8"))
+      if (compiled || bare) {
+        res.statusCode = 302
+        res.setHeader("Location", `/@fs${abs0}`)
+        return res.end()
+      }
+    }
     if (file && /\.(css|js|html|json|svg)$/.test(file)) {
       const r = await pageFile(p, file, keys)
       if (!r) return (res.statusCode = 404), res.end("not found")
@@ -268,7 +307,7 @@ export async function servePage(p: P, kind: "file" | "api", rest: string, search
       res.setHeader("Cache-Control", "no-store")
       if (r.conflicts.length) res.setHeader("X-Canvas-Conflicts", r.conflicts.join(","))
       // the app's own URLs for its files carry the frame's fixes, so a stylesheet's url() and imports get them too
-      return res.end(r.content)
+      return res.end(ext === ".js" ? withImportMap(p, r.content) : r.content)
     }
     const abs = file ? path.join(p.abs, file) : ""
     if (!file || !abs.startsWith(p.abs + path.sep) || !fs.existsSync(abs)) return (res.statusCode = 404), res.end("not found")

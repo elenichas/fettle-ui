@@ -77,3 +77,79 @@ describe("a React Router app whose router is in App.tsx (a Figma Make export)", 
     expect(providers).not.toContain("MobileLayout")
   })
 })
+
+describe("a React app without a router", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-norouter-"))
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true })
+  fs.writeFileSync(path.join(dir, "index.html"), `<div id="root"></div><script type="module" src="/src/main.tsx"></script>`)
+  fs.writeFileSync(path.join(dir, "src/main.tsx"), `import { StrictMode } from "react"\nimport { createRoot } from "react-dom/client"\nimport "./style.css"\nfunction App() { return <h1>Hi</h1> }\ncreateRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>)\n`)
+  const r = routerApp(dir, { id: "plain", name: "plain", sourceDirs: ["src"] })!
+  it("is one screen: its entry, without the mount, rendering what it mounted", () => {
+    expect(r.entry).toBe("src/main.tsx")
+    expect(r.routes).toEqual([])
+    expect(r.source).not.toMatch(/createRoot\(document/)
+    expect(r.source).toMatch(/export default function CanvasApp\(\) \{\s+return \(\s+<StrictMode><App \/><\/StrictMode>/)
+  })
+})
+
+describe("a router imported under another name", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-router-alias-"))
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true })
+  fs.writeFileSync(path.join(dir, "src/App.tsx"), `import { BrowserRouter as Router, Routes, Route } from "react-router-dom"\nexport default function App() {\n  return (\n    <Router>\n      <Routes>\n        <Route path="/" element={<p />} />\n      </Routes>\n    </Router>\n  )\n}\n`)
+  const r = routerApp(dir, { id: "alias", name: "alias", sourceDirs: ["src"] })!
+  it("gets the memory router under the name the file uses", () => {
+    expect(r.source).toContain(`import { Routes, Route } from "react-router-dom"`)
+    expect(r.source).toContain("function Router({ children })")
+    expect(r.source).not.toMatch(/\{\s*as\b/)
+  })
+})
+
+describe("a Create React App entry (JSX in .js, a root variable)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-cra-"))
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true })
+  fs.writeFileSync(path.join(dir, "src/index.js"), `import React from 'react';\nimport ReactDOM from 'react-dom/client';\nimport './index.css';\nimport App from './App';\n\nconst root = ReactDOM.createRoot(document.getElementById('root'));\nroot.render(\n  <React.StrictMode>\n    <App />\n  </React.StrictMode>\n);\n`)
+  const r = routerApp(dir, { id: "cra", name: "cra", sourceDirs: ["src"] })!
+  it("drops the root and its render, and renders what it rendered", () => {
+    expect(r.entry).toBe("src/index.js")
+    expect(r.source).not.toContain("createRoot")
+    expect(r.source).toMatch(/export default function CanvasApp\(\) \{\s+return \(\s+<React\.StrictMode>\s+<App \/>/)
+  })
+})
+
+describe("an app in a folder of the repo (site/)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-router-sub-"))
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, "site/src/components"), { recursive: true })
+  fs.writeFileSync(path.join(dir, "site/src/components/Header.tsx"), "export function Header() { return null }")
+  fs.writeFileSync(path.join(dir, "site/src/main.tsx"), `import { createRoot } from "react-dom/client"\nimport { BrowserRouter, Routes, Route } from "react-router"\nimport { Header } from "@/components/Header"\ncreateRoot(document.getElementById("root")!).render(<BrowserRouter><Header /><Routes><Route path="/" element={<p />} /></Routes></BrowserRouter>)\n`)
+  // as detectApp leaves it: the alias root already starts with the app's folder
+  const r = routerApp(dir, { id: "sub", name: "sub", appDir: "site", aliasRoot: "site/src", sourceDirs: ["site/src"] })!
+  it("points @/ at the app's folder once", () => {
+    expect(r.source).toContain(`import { Header } from "@repo/sub/site/src/components/Header"`)
+  })
+})
+
+describe("a router around a Shell, inside an entry that wraps the app in a theme", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-router-shell-"))
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, "src/theme"), { recursive: true })
+  fs.writeFileSync(path.join(dir, "index.html"), `<script type="module" src="/src/main.tsx"></script>`)
+  fs.writeFileSync(path.join(dir, "src/theme/ThemeProvider.tsx"), "export function ThemeProvider({ children }) { return children }")
+  fs.writeFileSync(path.join(dir, "src/main.tsx"), `import { createRoot } from "react-dom/client"\nimport App from "./App"\nimport { ThemeProvider } from "./theme/ThemeProvider"\nimport "./index.css"\ncreateRoot(document.getElementById("root")!).render(<ThemeProvider><App /></ThemeProvider>)\n`)
+  fs.writeFileSync(path.join(dir, "src/App.tsx"), `import { HashRouter, Routes, Route, useLocation } from "react-router-dom"\nexport default function App() {\n  return (\n    <HashRouter>\n      <Shell />\n    </HashRouter>\n  )\n}\nfunction Shell() {\n  const bare = useLocation().pathname === "/present"\n  return (\n    <main>\n      {!bare && <header />}\n      <Routes>\n        <Route path="/" element={<p />} />\n      </Routes>\n    </main>\n  )\n}\n`)
+  const r = routerApp(dir, { id: "shell", name: "shell", sourceDirs: ["src"] })!
+  const providers = r.source.slice(r.source.indexOf("function __RouterProviders"), r.source.indexOf("/** The app, as its entry mounts it"))
+  it("takes the providers from the function with the router, not the Shell inside it", () => {
+    expect(providers).toContain("<HashRouter>")
+    expect(providers).not.toContain("useLocation")
+  })
+  it("wraps the app and its providers in what the entry wraps around <App />", () => {
+    expect(r.source).toContain(`import { ThemeProvider } from "@repo/shell/src/theme/ThemeProvider"`)
+    expect(r.source).toMatch(/function __EntryWrap\(\{ children \}\) \{\s+return \(\s+<ThemeProvider>\{children\}<\/ThemeProvider>/)
+    expect(r.source).toContain("<__EntryWrap><__RouterProviders>{children}</__RouterProviders></__EntryWrap>")
+    expect(r.source).toContain("<__EntryWrap><App /></__EntryWrap>")
+  })
+})

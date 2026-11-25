@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process"
 import { detect, detectApp, listApps } from "./detect.mjs"
 import { pageComponentsFromCode } from "./page-components.mjs"
 import { routerApp } from "./react-router-app.mjs"
+import { tanstackApp } from "./tanstack-app.mjs"
 import { emptySpecimens, exportsOf, findLibrary, install, previewCss, reactParts, reactPreviews, recordBackend, sh, stubFor, tailwindRoles } from "./setup.mjs"
 import { findClaude, writeComponents, writeFlows, writeSpecimens } from "./ai.mjs"
 import { codeSpecimens } from "./code-specimens.mjs"
@@ -154,18 +155,25 @@ try {
       // a Next.js app's pages are its screens (read from app/, no AI); any other app has one screen, written by the AI
       // a React Router app's routes are its screens too, read from its entry file, which is copied with a memory router
       // so the app runs in a frame (react-router-app.mjs, no AI)
-      const router = config.framework === "next" ? null : routerApp(repo, config)
+      const router = config.framework === "next" ? null : (tanstackApp(repo, config) ?? routerApp(repo, config))
       if (router) {
         write(path.join(dir, "router-app.tsx"), router.source)
         config.routerApp = router.entry
         write(path.join(dir, "config.json"), JSON.stringify(config, null, 2) + "\n")
-        status.notes.push(`Routes: ${router.routes.length} read from ${router.entry} (React Router)${router.dynamic.length ? `; ${router.dynamic.length} need a parameter and are not shown as screens (${router.dynamic.slice(0, 4).join(", ")}${router.dynamic.length > 4 ? "…" : ""})` : ""}.`)
+        if (!router.routes.length && !router.dynamic.length) status.notes.push(`No router: the app is one screen, ${router.entry} as it mounts it.`)
+        else status.notes.push(`Routes: ${router.routes.length} read from ${router.entry} (${/tanstack/.test(router.source.slice(0, 600)) ? "TanStack Router" : "React Router"})${router.dynamic.length ? `; ${router.dynamic.length} need a parameter and are not shown as screens (${router.dynamic.slice(0, 4).join(", ")}${router.dynamic.length > 4 ? "…" : ""})` : ""}.`)
       }
       const routes = config.framework === "next" ? nextRoutes(repo, config) : (router?.routes ?? [])
       write(path.join(dir, "routes.tsx"), routesModule(config, config.framework === "next" ? routes : []))
       const shown = routes.filter((r) => !r.server && !r.path.includes("["))
-      setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts], ...(r.component ? { component: r.component } : {}) })) : [{ id: "screen-app", title: "The app" }]
-      if (!shown.some((r) => r.path === "/")) setup.screens.unshift({ id: "screen-app", title: "The app", ...(shown.length ? { route: "/" } : {}) })
+      setup.screens = shown.length ? shown.map((r) => ({ id: screenIdOf(r.path), title: r.path === "/" ? "Home" : r.path, route: r.path, files: [r.page, ...r.layouts], ...(r.component ? { component: r.component } : {}) })) : [{ id: "screen-app", title: "The app", ...(router ? { route: "/" } : {}) }]
+      if (!shown.some((r) => r.path === "/") && shown.length) setup.screens.unshift({ id: "screen-app", title: "The app", route: "/" })
+      // no entry that mounts the app (a build script makes it, a library of components) and no AI to write the first
+      // screen: the canvas shows the components alone, and says so, instead of a screen that cannot render
+      if (!router && !shown.length && !(useAi && findClaude())) {
+        setup.screens = []
+        status.notes.push("No file mounts the app (no createRoot in an entry the canvas can find): its components are shown on their own, without a screen of the whole app.")
+      }
       if (routes.length && config.framework === "next") status.notes.push(`Pages: ${routes.length} in app/ (${shown.length} shown as screens${routes.length > shown.length ? `; ${routes.length - shown.length} need the server or a parameter: ${routes.filter((r) => !shown.includes(r)).map((r) => r.path).join(", ")}` : ""}).`)
       write(path.join(dir, "parts.tsx"), reactParts(config, config.library, repo))
       write(path.join(dir, "previews.tsx"), reactPreviews(config))
@@ -233,7 +241,17 @@ try {
   const ai = useAi && findClaude()
   if (useAi && !ai) status.notes.push("The Claude Code CLI is not installed: no sample content or flows were written. Install it and run onboarding again.")
   /** Driven frames are checked at desktop and phone width: an app often hides its navigation behind a menu on a phone. */
-  const check = (targets) => selfCheck(server, config.id, targets.flatMap((t) => (t.drive && !t.once ? [t, { ...t, key: `${t.key} (phone)`, width: 390 }] : [t])), { log })
+  /**
+   * Before frames load: ask the dev server for the project's modules once, so the repo's own packages are bundled
+   * (server/repo-deps.ts) before any frame imports them. A bundle built while frames are loading reloads the modules
+   * they have, and a frame can end up with two copies of a package (two routers: "useNavigate() may be used only in
+   * the context of a <Router>").
+   */
+  const warm = async () => {
+    for (const f of fs.readdirSync(dir).filter((x) => /^(router-app|specimens(-\d+)?|parts|previews)\.tsx$/.test(x)))
+      await fetch(`${server}/src/projects/${config.id}/${f}`).catch(() => null)
+  }
+  const check = async (targets) => (await warm(), selfCheck(server, config.id, targets.flatMap((t) => (t.drive && !t.once ? [t, { ...t, key: `${t.key} (phone)`, width: 390 }] : [t])), { log }))
   const theme = JSON.parse(read(path.join(dir, "config.json"))).themes?.[0]?.appearances?.[0]?.id ?? "default"
 
   /* The flows (AI) need only the scan and the first screen's sample (screen-app, in the first specimens): they are
