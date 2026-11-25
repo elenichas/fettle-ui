@@ -3,9 +3,9 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 // @ts-expect-error: plain .mjs modules of the onboarding scripts
-import { detectThemes } from "./detect.mjs"
+import { detect, detectThemes } from "./detect.mjs"
 // @ts-expect-error: plain .mjs modules of the onboarding scripts
-import { findLibrary } from "./setup.mjs"
+import { findLibrary, previewCss } from "./setup.mjs"
 // @ts-expect-error: plain .mjs modules of the scanner
 import { readCss, rootTokens } from "../css-tokens.mjs"
 
@@ -57,5 +57,31 @@ describe("the library", () => {
     const page = (n: number) => `import { Part0, Part1 } from "../components/wealth-ui"\nexport function Page${n}() { return null }\n${"// ...\n".repeat(500)}`
     const dir = repo({ "src/components/wealth-ui.tsx": kit, "src/pages/a.tsx": page(1), "src/pages/b.tsx": page(2), "src/pages/c.tsx": page(3) })
     expect(findLibrary(dir, { sourceDirs: ["src"] })).toContain("src/components/wealth-ui.tsx")
+  })
+})
+
+describe("a Figma Make export", () => {
+  it("is a React app though react is only a peer dependency", () => {
+    const pkg = { name: "@figma/my-make-file", dependencies: { vite: "6.3.5", tailwindcss: "4.1.12" }, peerDependencies: { react: "18.3.1", "react-dom": "18.3.1" } }
+    const dir = repo({
+      "package.json": JSON.stringify(pkg),
+      "index.html": '<div id="root"></div><script type="module" src="/src/main.tsx"></script>',
+      "src/main.tsx": 'import "./styles/index.css"\n',
+      "src/styles/index.css": '@import "./theme.css";\n',
+      "src/styles/theme.css": ":root {\n  --background: #fff;\n}\n",
+      "src/app/App.tsx": "export default function App() { return null }\n",
+    })
+    const { react, framework, config } = detect(dir)
+    expect(react).toBe(true)
+    expect(framework).toBe("vite")
+    expect(config.kind).toBeUndefined()
+    expect(config.css).toBe("src/styles/index.css")
+  })
+})
+
+describe("preview.css", () => {
+  it("of a page project with Tailwind does not import a theme.css its scan never writes", () => {
+    const css = previewCss({ id: "p", kind: "page", css: "" }, { styling: "tailwind" })
+    expect(css).not.toContain("theme.css")
   })
 })

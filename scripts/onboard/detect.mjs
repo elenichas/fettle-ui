@@ -152,7 +152,8 @@ function nextFonts(repo) {
 export function detect(repo, { id: wantId, url } = {}) {
   const notes = []
   const pkg = json(path.join(repo, "package.json")) ?? {}
-  const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) }
+  // peerDependencies too: a Figma Make export lists react and react-dom only there
+  const deps = { ...(pkg.peerDependencies ?? {}), ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) }
   const has = (d) => d in deps
   const name = path.basename(repo)
   const id = (wantId ?? name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
@@ -337,7 +338,7 @@ export function listApps(repo) {
     .filter((d) => fs.existsSync(path.join(repo, d, "package.json")))
     .map((d) => {
       const p = json(path.join(repo, d, "package.json")) ?? {}
-      const deps = { ...(p.dependencies ?? {}), ...(p.devDependencies ?? {}) }
+      const deps = { ...(p.peerDependencies ?? {}), ...(p.dependencies ?? {}), ...(p.devDependencies ?? {}) }
       const kind = "next" in deps ? "Next.js" : "vite" in deps && fs.existsSync(path.join(repo, d, "index.html")) ? "Vite" : "react-scripts" in deps ? "Create React App" : null
       return kind ? { dir: d, name: p.name ?? path.basename(d), kind, react: "react" in deps } : null
     })

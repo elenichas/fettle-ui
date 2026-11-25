@@ -210,13 +210,21 @@ try {
       if (gone >= 16) throw new Error(`The dev server at ${server} stopped while loading the project and did not come back: its terminal says why (often a package of the repo it could not bundle). Start it again; the project folder is written, so onboarding can be run again with --force.`)
       if (s && config.id in s) {
         // the frames' styles and previews must compile, or every frame fails for one reason: say which
+        // (the status may have come from the server before it restarted: a connection dropped by the restart is not
+        // an answer, so it waits for the restarted one)
+        let restarting = false
         for (const f of ["preview.css", "previews.tsx"]) {
-          const r = await fetch(`${server}/src/projects/${config.id}/${f}`)
+          const r = await fetch(`${server}/src/projects/${config.id}/${f}`).catch(() => null)
+          if (!r) {
+            restarting = true
+            break
+          }
           if (!r.ok) {
             const msg = (await r.text()).match(/"message":"((?:[^"\\]|\\.)*)"/)?.[1] ?? `HTTP ${r.status}`
             throw new Error(`${f} does not compile: ${msg}`)
           }
         }
+        if (restarting) continue
         return "The dev server knows the project, and its preview styles compile"
       }
     }

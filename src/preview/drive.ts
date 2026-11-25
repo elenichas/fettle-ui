@@ -27,6 +27,16 @@ function closedMenu(): HTMLElement | null {
   return all.find(named) ?? (all.length === 1 ? all[0] : null) ?? icon[0] ?? null
 }
 
+/** An element's text as it is read out: images by their alt text, blocks apart, hidden parts left out. */
+function accText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return (node as Text).data
+  if (!(node instanceof Element) || node.getAttribute("aria-hidden") === "true") return ""
+  if (node instanceof HTMLImageElement) return ` ${node.alt} `
+  const label = node.getAttribute("aria-label")
+  const inner = label ?? [...node.childNodes].map(accText).join("")
+  return node instanceof HTMLElement && !getComputedStyle(node).display.startsWith("inline") ? ` ${inner} ` : inner
+}
+
 function find(step: string): HTMLElement | null {
   const tab = step.startsWith("tab:")
   const want = norm(tab ? step.slice(4) : step)
@@ -36,6 +46,10 @@ function find(step: string): HTMLElement | null {
     const input = el instanceof HTMLInputElement ? el : null
     return norm(el.getAttribute("aria-label") ?? (input ? ([...(input.labels ?? [])].map((l) => l.textContent).join(" ") || input.value) : el.textContent) ?? "")
   }
+  // the name as a screen reader reads it (an image's alt text, a space between blocks): a card that is one link reads
+  // "Cappuccino buy again Cappuccino £3.50", where its text content runs together ("buy againCappuccino£3.50")
+  const spoken = (el: HTMLElement) => (el.hasAttribute("aria-label") || el instanceof HTMLInputElement ? name(el) : norm(accText(el)))
+  const names = (el: HTMLElement) => [name(el), spoken(el)]
   // The topmost match wins: a sheet's button over one with the same name on the page under it.
   const onTop = (els: HTMLElement[]) =>
     els.find((el) => {
@@ -43,7 +57,7 @@ function find(step: string): HTMLElement | null {
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
       return !!hit && (el.contains(hit) || hit.contains(el))
     }) ?? els[0] ?? null
-  return onTop(all.filter((el) => name(el) === want)) ?? onTop(all.filter((el) => name(el).startsWith(want))) ?? (tab ? onTop(all.filter((el) => name(el).includes(want))) : null)
+  return onTop(all.filter((el) => names(el).some((n) => n === want))) ?? onTop(all.filter((el) => names(el).some((n) => n.startsWith(want)))) ?? (tab ? onTop(all.filter((el) => names(el).some((n) => n.includes(want)))) : null)
 }
 
 /** Press, move and release on an element (both mouse and pointer events, which map and canvas libraries listen to). */

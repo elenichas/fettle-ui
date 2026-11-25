@@ -50,3 +50,30 @@ describe("a React Router app, without AI", () => {
     ])
   })
 })
+
+describe("a React Router app whose router is in App.tsx (a Figma Make export)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "canvas-router-app-"))
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, "src/app/pages"), { recursive: true })
+  fs.writeFileSync(path.join(dir, "src/main.tsx"), `import { createRoot } from "react-dom/client"\nimport App from "./app/App.tsx"\ncreateRoot(document.getElementById("root")!).render(<App />)\n`)
+  fs.writeFileSync(path.join(dir, "src/app/pages/Home.tsx"), `export function Home() { return null }`)
+  fs.writeFileSync(
+    path.join(dir, "src/app/App.tsx"),
+    `import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom"\nimport { Store } from "./Store"\nimport { Home } from "./pages/Home"\n\nfunction AppRoutes() {\n  const location = useLocation()\n  return (\n    <Routes>\n      <Route path="/" element={<Home />} />\n    </Routes>\n  )\n}\n\nexport default function App() {\n  return (\n    <BrowserRouter>\n      <Store>\n        <MobileLayout>\n          <AppRoutes />\n        </MobileLayout>\n      </Store>\n    </BrowserRouter>\n  )\n}\n`,
+  )
+  const r = routerApp(dir, { id: "make", name: "make", sourceDirs: ["src"] })!
+  it("has one default export, CanvasApp rendering the app", () => {
+    expect(r.entry).toBe("src/app/App.tsx")
+    expect(r.source.match(/export default/g)).toHaveLength(1)
+    expect(r.source).toMatch(/^function App\(\)/m)
+    expect(r.source).toMatch(/export default function CanvasApp\(\) \{\s+return \(\s+<App \/>/)
+  })
+  it("takes its providers from around <AppRoutes />, not from AppRoutes itself", () => {
+    const providers = r.source.slice(r.source.indexOf("export function CanvasProviders"), r.source.indexOf("/** The app, as its entry mounts it"))
+    expect(providers).toContain("<Store>")
+    expect(providers).toContain("<BrowserRouter>")
+    expect(providers).toContain("<>{children}</>")
+    expect(providers).not.toContain("useLocation")
+    expect(providers).not.toContain("MobileLayout")
+  })
+})

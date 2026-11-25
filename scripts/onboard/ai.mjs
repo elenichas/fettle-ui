@@ -71,6 +71,8 @@ const markNoCheck = (file) => {
 }
 
 export function writeSpecimens({ root, repo, config, entries, failed, file = path.join(root, "src/projects", config.id, "specimens.tsx"), screen = true, part }) {
+  // a React Router app's screens are its own entry with a memory router (router-app.tsx, no AI): not asked for again
+  if (config.routerApp) screen = false
   const prompt = [
     `You are setting up a design canvas for the React app at ${config.appDir ? path.join(repo, config.appDir) : repo}${config.appDir ? ` (one app of the monorepo at ${repo}; paths below are from the repo root)` : ""}. Read its code as much as you need.`,
     `Write ${file}: sample content so each of its library components can be shown on the canvas, the way the app really uses it.`,
@@ -136,7 +138,11 @@ export function writeFlows({ root, repo, config, base, components, navigation, f
     "export const flows: Flow[] = [{ id, title, goal, screens: [{ id, title, base, drive, component?, action?, via?, note? }], exits?: [{ from, label, to }] }]",
     `- base: always "${base}" (the first screen). drive: every control pressed from the first screen to this one, in order (the full list for each screen, not only the new step).`,
     ...(base === "screen-app"
-      ? [`- the first screen is what "screen-app" in ${screenFile} renders: read it first (its router's starting route, and what that route shows). Every drive starts there, with nothing pressed: if that is a landing page, the flows begin by pressing through it into the product.`]
+      ? [
+          config.routerApp
+            ? `- the first screen is the app itself, as ${config.routerApp} runs it, started at the route "/" (read that file: where "/" leads, a splash or a redirect, and what it shows). Every drive starts there, with nothing pressed: if that is a landing page or a splash, the flows begin by pressing through it, or waiting ("see:") for the first control after it.`
+            : `- the first screen is what "screen-app" in ${screenFile} renders: read it first (its router's starting route, and what that route shows). Every drive starts there, with nothing pressed: if that is a landing page, the flows begin by pressing through it into the product.`,
+        ]
       : []),
     '- a step is a control\'s visible name or aria-label ("Plan a stay"); "tab:Name" for navigation tabs; "see:Name" to wait for a control without pressing it; "maybe:Name" for a control that only exists at some widths (a phone\'s menu); "drag:<css selector>:x1,y1>x2,y2" (percent of the element) to drag.',
     `- component: the component that is this screen, from: ${components.slice(0, 60).join(", ")}.`,

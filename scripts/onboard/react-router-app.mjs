@@ -126,9 +126,12 @@ export function routerApp(repo, config) {
     const args = at >= 0 ? balanced(m, m.indexOf("(", at)) : null
     if (args) rendered = /hydrateRoot/.test(m.slice(at, at + 12)) ? args.split(",").slice(1).join(",").trim() : firstArg(args).trim().replace(/,\s*$/, "")
   }
+  // the entry's own default export (App.tsx holding the router): kept as a plain declaration, since the module's
+  // default is CanvasApp; `export default App` on its own line is dropped
+  const ownDefault = mount ? null : body.find((n) => n.type === "ExportDefaultDeclaration")
   const rest = body
-    .filter((n) => n.type !== "ImportDeclaration" && n !== mount)
-    .map((n) => text.slice(n.start, n.end))
+    .filter((n) => n.type !== "ImportDeclaration" && n !== mount && !(n === ownDefault && n.declaration?.type === "Identifier"))
+    .map((n) => (n === ownDefault ? text.slice(n.start, n.end).replace(/^export\s+default\s+/, "") : text.slice(n.start, n.end)))
     .join("\n\n")
     // lazy pages: import("./pages/x") points at the repo too
     .replace(/\bimport\(\s*(["'])([^"']+)\1\s*\)/g, (_m, _q, spec) => `import(${JSON.stringify(toRepo(spec))})`)
@@ -140,13 +143,26 @@ export function routerApp(repo, config) {
   }
 
   // the providers alone: the function that holds <Routes> (or <RouterProvider>), with the routes swapped for children
-  const holder = body.find((n) => /^(FunctionDeclaration|ExportDefaultDeclaration|ExportNamedDeclaration)$/.test(n.type) && /<Routes\b[\s\S]*<\/Routes>/.test(text.slice(n.start, n.end)))
+  const fns = body.filter((n) => /^(FunctionDeclaration|ExportDefaultDeclaration|ExportNamedDeclaration)$/.test(n.type))
+  const nameOf = (n) => (n.type === "FunctionDeclaration" ? n.id?.name : n.declaration?.id?.name)
+  let holder = fns.find((n) => /<Routes\b[\s\S]*<\/Routes>/.test(text.slice(n.start, n.end)))
+  let inner = /<Routes\b[\s\S]*<\/Routes>/
+  // a function that only returns its <Routes> (AppRoutes, using hooks the routes need) wraps nothing: the providers
+  // are around where it is rendered (<BrowserRouter><AppProvider><AppRoutes /></AppProvider></BrowserRouter>)
+  if (holder && /return\s*\(?\s*<Routes\b[\s\S]*<\/Routes>\s*\)?\s*;?\s*}\s*$/.test(text.slice(holder.start, holder.end)) && nameOf(holder)) {
+    const tag = new RegExp(`<${nameOf(holder)}\\s*/>`)
+    const outer = fns.find((n) => n !== holder && tag.test(text.slice(n.start, n.end)))
+    if (outer) (holder = outer), (inner = tag)
+  }
   let providers = "export function CanvasProviders({ children }) {\n  return <__MemoryRouter initialEntries={[__start()]}>{children}</__MemoryRouter>\n}"
   if (holder) {
     const code = text
       .slice(holder.start, holder.end)
       .replace(/^export\s+(default\s+)?/, "")
-      .replace(/<Routes\b[\s\S]*<\/Routes>/, "{children}")
+      .replace(inner, "<>{children}</>")
+      // a layout (MobileLayout, AppLayout: the app's frame, its navigation) is not a provider: a component shown on its
+      // own would sit inside the whole app's chrome
+      .replace(/<\/?[A-Z]\w*Layout\b[^>]*>/g, "")
       .replace(/^function\s+\w+\s*\([^)]*\)(\s*:\s*[^{]+)?/, "function CanvasProviders({ children })")
     if (/^function CanvasProviders/.test(code)) providers = `export ${code}`
   }
