@@ -4,18 +4,18 @@
  * On, the component's frame becomes a picture of itself: what is selected in it (the component at first) has its
  * spacing drawn, its padding, its gaps and those of what it holds, and what is off shows in red. A click selects as
  * in a design tool (at the selection's level; inside it, a level deeper; Escape or the path here goes up; ⌘-click
- * takes what is under the pointer). The widget says what is selected, lists what is off in it with the ways to fix
- * each (one side's number or the other's, or a number typed for both), and Straighten all fixes them all. A finding's
+ * takes what is under the pointer). The card lists what is off in it, by kind, with the ways to fix each (one side's
+ * number or the other's, or a number typed for both), and Straighten all fixes them all. A finding's
  * red tag on the canvas opens the same fixes. A fix is an edit, undone like any other.
  */
 import { useEffect, useRef, useState } from "react"
-import { ChevronDown, ChevronUp, CircleCheck, CornerLeftUp, Redo2, Ruler, Undo2, Wand2 } from "lucide-react"
+import { ChevronDown, ChevronUp, CircleCheck, Redo2, Ruler, Undo2, Wand2 } from "lucide-react"
 import type { ProblemView } from "@/preview/measure"
 import type { Project } from "@/projects"
 import type { Entry } from "../model/types"
 import type { ManualEdit } from "../model/manual"
 import { useEditorHistory, useEditorKeys } from "./editor-structure"
-import { fixSpacing, markSpacing, pickSpacing, spacingCheck, useSpacingCheck, type SpacingReport, type SpacingScope } from "../model/spacing-check"
+import { fixSpacing, markSpacing, pickSpacing, spacingCheck, useSpacingCheck, type SpacingReport } from "../model/spacing-check"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -41,72 +41,100 @@ function useSpacingReport(entry: string): { report: SpacingReport | null } {
 /** Outside Edit, Wonky Watch's fixes are undone here (and with ⌘Z), as the Editor's toolbar undoes them in Edit. */
 export type WonkyHistory = { project: Project; entry: Entry; manual: ManualEdit[]; setManual: (m: ManualEdit[]) => void; onDraftsChanged?: () => void }
 
+/** The kinds of finding, in the order the card lists them, as a person names them. */
+const KINDS: Array<[ProblemView["kind"], string]> = [
+  ["moved", "Moved by hand"],
+  ["padding", "Padding"],
+  ["around", "Space around"],
+  ["gap", "Gaps"],
+  ["line", "Alignment"],
+  ["overlap", "Overlaps"],
+]
+
+const COLLAPSED = "fettle:wonky-collapsed"
+function useCollapsed(): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSED) === "1"
+    } catch {
+      return false
+    }
+  })
+  return [
+    v,
+    (next) => {
+      setV(next)
+      try {
+        localStorage.setItem(COLLAPSED, next ? "1" : "0")
+      } catch {
+        /* not kept: it still applies now */
+      }
+    },
+  ]
+}
+
+/**
+ * A compact card: the title with the switch and minimise; then Straighten all, Undo and Redo; then what is off, by
+ * kind, each with its fixes. Minimised, only the title row (with the count) stays.
+ */
 export function WonkyWidget({ entry, edit, history }: { entry: string; edit?: boolean; history?: WonkyHistory }) {
   const on = useSpacingCheck()
   const { report } = useSpacingReport(entry)
   const here = report?.problems.filter((p) => p.inScope) ?? []
-  const elsewhere = (report?.problems.length ?? 0) - here.length
-  const [open, setOpen] = useState(true)
+  const [collapsed, setCollapsed] = useCollapsed()
   const target = { entry, frame: report?.frame }
   const pick = (selector: string) => pickSpacing({ ...target, selector })
-  const scope = report?.scope ?? null
-  const up = scope?.path[scope.path.length - 1]
+  const open = on && !collapsed
   return (
-    <div role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto flex w-max max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
-      {on && open && here.length > 0 && (
-        <ul className="max-h-60 divide-y overflow-y-auto border-b" aria-label="What is off">
-          {here.map((p) => (
-            <Finding key={p.id} p={p} onPick={() => pick(p.selector)} onMark={(m) => markSpacing(entry, m ? p.selector : null)} onFix={(value) => fixSpacing({ ...target, id: p.id, value })} />
-          ))}
-        </ul>
-      )}
-      {on && report && (
-        <div className="flex min-w-0 items-center gap-1 border-b px-2 py-1">
-          <span className="text-muted-foreground shrink-0">Looking at</span>
-          <Path scope={scope} title={history?.entry.title} onPick={pick} />
-          {up && (
-            <Button variant="quiet" size="icon-xs" className="ml-auto size-6 shrink-0" aria-label={`Up to ${up.name}`} tooltip={`Up a level, to ${up.name} (Esc in the frame)`} onClick={() => pick(up.selector)}>
-              <CornerLeftUp className="size-3.5" />
-            </Button>
-          )}
-        </div>
-      )}
-      <div className="flex items-center gap-1 p-1 whitespace-nowrap">
-        <Button
-          variant="quiet"
-          size="xs"
+    <div role="group" aria-label="Wonky Watch" className="bg-background pointer-events-auto flex w-72 max-w-full flex-col overflow-hidden rounded-xl border text-xs shadow-lg">
+      {/* 1: the title, the switch, minimise */}
+      <div className="flex items-center gap-1.5 py-1.5 pr-1 pl-2.5">
+        <Ruler className={cn("size-3.5 shrink-0", on ? "text-primary" : "text-muted-foreground")} />
+        <span className="font-semibold">Wonky Watch</span>
+        {on && report && (here.length ? <span className="bg-danger/10 text-danger rounded-full px-1.5 font-semibold tabular-nums">{here.length}</span> : <CircleCheck className="text-success size-3.5" aria-label="All straight" />)}
+        <button
           role="switch"
           aria-checked={on}
+          aria-label="Wonky Watch"
           onClick={() => spacingCheck.set(!on)}
-          className={cn("gap-1.5 rounded-lg font-semibold", on && "bg-primary/10 text-primary")}
-          tooltip={on ? "In the frame: click to select, click again to go in, Esc to go up, ⌘-click for what is under the pointer. Press to turn off." : "Turn on: see the spacing of the component and what is in it, and what is a pixel or two off (or moved by hand) in red, with its fixes"}
+          title={on ? "Turn off: no more spacing overlay or fixes" : "Turn on: the spacing of what is selected, and what is off in red, with its fixes. In the frame: click to select, click again to go in, Esc to go up, ⌘-click for what is under the pointer."}
+          className={cn("relative ml-auto h-4 w-7 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")}
         >
-          <Ruler className="size-3.5" /> Wonky Watch
-          <span className={cn("relative h-3.5 w-6 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")}>
-            <span className={cn("absolute top-0.5 size-2.5 rounded-full bg-white shadow-sm transition-all", on ? "left-3" : "left-0.5")} />
-          </span>
+          <span className={cn("absolute top-0.5 size-3 rounded-full bg-white shadow-sm transition-all", on ? "left-3.5" : "left-0.5")} />
+        </button>
+        <Button variant="quiet" size="icon-xs" className="size-6 shrink-0" disabled={!on} onClick={() => setCollapsed(!collapsed)} aria-expanded={open} aria-label={collapsed ? "Expand Wonky Watch" : "Minimise Wonky Watch"} tooltip={collapsed ? "Expand" : "Minimise"}>
+          {collapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
         </Button>
-        {on && !report && <span className="text-muted-foreground px-1">Measuring…</span>}
-        {on && report && (here.length ? (
-          <button className="text-danger flex items-center gap-1 rounded px-1 font-medium tabular-nums hover:underline" onClick={() => setOpen(!open)} aria-expanded={open}>
-            {here.length} wonky {open ? <ChevronDown className="size-3" /> : <ChevronUp className="size-3" />}
-          </button>
-        ) : (
-          <span className="text-muted-foreground flex items-center gap-1 px-1"><CircleCheck className="text-success size-3" /> All straight</span>
-        ))}
-        {on && elsewhere > 0 && scope && report?.scope?.path.length !== undefined && (
-          <button className="text-muted-foreground rounded px-1 tabular-nums hover:underline" onClick={() => pick(scope.path[0]?.selector ?? scope.selector)} title="What is off outside the selection: select the whole component to see it">
-            +{elsewhere} outside
-          </button>
-        )}
-        {on && here.length > 0 && (
-          <Button variant="outline" size="xs" className="h-6 gap-1 rounded-lg px-2" onClick={() => fixSpacing({ ...target, id: null })} tooltip={`Straighten all ${here.length} in what is selected, each with its first fix. Undo takes them back.`}>
+      </div>
+      {/* 2: the actions (kept mounted while minimised, so the undo history keeps counting) */}
+      {on && (
+        <div className={cn("flex items-center gap-1 border-t px-1.5 py-1", !open && "hidden")}>
+          <Button variant="default" size="xs" className="h-6 gap-1 rounded-md px-2" disabled={!here.length} onClick={() => fixSpacing({ ...target, id: null })} tooltip={here.length ? `Fix all ${here.length}, each with its first fix. Undo takes them back.` : "Nothing to straighten"}>
             <Wand2 className="size-3.5" /> Straighten all
           </Button>
-        )}
-        {on && !edit && history && <WonkyUndo {...history} />}
-        {on && !edit && <span className="text-muted-foreground px-1 max-2xl:hidden">Click to select · again to go in · Esc: up · ⌘-click: deepest</span>}
-      </div>
+          {!edit && history && <WonkyUndo {...history} />}
+          <span className="text-muted-foreground ml-auto truncate pr-1">{!report ? "Measuring…" : here.length ? `${here.length} off` : "All straight"}</span>
+        </div>
+      )}
+      {/* 3: what is off, by kind, each with its fixes */}
+      {open && here.length > 0 && (
+        <div className="max-h-64 overflow-y-auto border-t" aria-label="What is off">
+          {KINDS.filter(([k]) => here.some((p) => p.kind === k)).map(([k, label]) => (
+            <section key={k}>
+              <h3 className="bg-muted/50 text-muted-foreground px-2.5 py-0.5 text-2xs font-semibold tracking-wide uppercase">
+                {label} · {here.filter((p) => p.kind === k).length}
+              </h3>
+              <ul className="divide-y">
+                {here
+                  .filter((p) => p.kind === k)
+                  .map((p) => (
+                    <Finding key={p.id} p={p} onPick={() => pick(p.selector)} onMark={(m) => markSpacing(entry, m ? p.selector : null)} onFix={(value) => fixSpacing({ ...target, id: p.id, value })} />
+                  ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -119,7 +147,6 @@ function WonkyUndo(h: WonkyHistory) {
     void (k.shift ? redo() : undo())
     return true
   })
-  if (!canUndo && !canRedo) return null
   return (
     <span className="flex items-center" role="group" aria-label="Undo and redo">
       <Button variant="quiet" size="icon-xs" className="size-6" disabled={!canUndo} onClick={() => void undo()} aria-label="Undo" tooltip="Undo (⌘Z)">
@@ -132,28 +159,6 @@ function WonkyUndo(h: WonkyHistory) {
   )
 }
 
-/** What is selected, after the layers holding it (the outermost first): each pressed selects it. */
-function Path({ scope, title, onPick }: { scope: SpacingScope | null; title?: string; onPick: (selector: string) => void }) {
-  // the outermost element of the frame: the component or screen itself
-  if (!scope || !scope.path.length) return <span className="font-semibold">{title ? `all of ${title}` : "the whole component"}</span>
-  // the nearest three, with an ellipsis for the rest
-  const shown = scope.path.slice(-3)
-  return (
-    <nav aria-label="Selected, and what holds it" className="flex min-w-0 items-center gap-0.5 overflow-hidden">
-      {scope.path.length > shown.length && <span className="text-muted-foreground">…›</span>}
-      {shown.map((p) => (
-        <span key={p.selector} className="flex shrink items-center gap-0.5 overflow-hidden">
-          <button className="text-muted-foreground hover:text-foreground truncate rounded px-0.5 hover:underline" onClick={() => onPick(p.selector)} title={`Select ${p.name}`}>
-            {p.name}
-          </button>
-          <span className="text-muted-foreground/60">›</span>
-        </span>
-      ))}
-      <span className="shrink-0 truncate px-0.5 font-semibold">{scope.name}</span>
-    </nav>
-  )
-}
-
 /** One thing that is off: what, where (pressed: selected), and the ways to fix it, a number for both among them. */
 function Finding({ p, onPick, onMark, onFix }: { p: ProblemView; onPick: () => void; onMark: (on: boolean) => void; onFix: (value: number) => void }) {
   const [asking, setAsking] = useState(false)
@@ -163,15 +168,14 @@ function Finding({ p, onPick, onMark, onFix }: { p: ProblemView; onPick: () => v
   mark.current = onMark
   useEffect(() => () => mark.current(false), [])
   return (
-    <li className="flex flex-col gap-1 px-2 py-1.5" onMouseEnter={() => onMark(true)} onMouseLeave={() => onMark(false)}>
-      <div className="flex min-w-0 items-baseline gap-1.5">
-        <span className="bg-danger mt-1 size-1.5 shrink-0 self-start rounded-full" />
-        <button className="shrink-0 font-semibold hover:underline" onClick={onPick} title="Select it">
+    <li className="flex flex-col gap-1 px-2.5 py-1.5" onMouseEnter={() => onMark(true)} onMouseLeave={() => onMark(false)}>
+      <div className="flex min-w-0 items-baseline gap-1.5" title={`${p.name}: ${p.text}`}>
+        <button className="max-w-[45%] shrink-0 truncate font-semibold hover:underline" onClick={onPick} title="Select it">
           {p.name}
         </button>
         <span className="text-muted-foreground min-w-0 truncate">{p.text}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-1 pl-3">
+      <div className="flex flex-wrap items-center gap-1">
         {p.options.map((o, i) => (
           <Button key={o.label} variant={i === p.best ? "destructive" : "outline"} size="xs" className="h-6 rounded-md px-2" onClick={() => onFix(o.value)}>
             {o.label}

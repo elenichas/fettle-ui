@@ -46,10 +46,10 @@ Edit or outside it. It selects the component; what is selected has its spacing d
 it holds, two levels in: select a part to see further in), and what is off is red, with a small tag: padding or space
 around that is a pixel or two different on two sides (12 and 14), the gap that breaks an even run (4, 4, 6), the child
 just off the line the others share, things on top of each other, and anything you moved by hand (dragged or nudged)
-off where its layout puts it. The widget names what is selected (its path selects what holds it) and lists what is
-off in it, each with its fixes: *Left 12* or *Right 14* (both sides take that side's number), *Other…* (a number both
+off where its layout puts it. Its card has three rows: the title with the switch and minimise; Straighten all, Undo
+and Redo; and what is off in the selection, by kind, each with its fixes: *Left 12* or *Right 14* (both sides take that side's number), *Other…* (a number both
 take), *Put it back* for a move. A tag on the canvas opens the same fixes. *Straighten all* fixes everything in the
-selection with the first fix. Fixes are edits: undo them in the widget or with ⌘Z.
+selection with the first fix. Fixes are edits: undo them in the card or with ⌘Z.
 
 Edits are visual on the canvas: nothing in the Edit tab changes the code until you send, and an AI fix does not take
 them. They are kept with the project (`drafts/<component>.manual.json`) and wait in **Send to repo**; when you send,
