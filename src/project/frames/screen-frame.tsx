@@ -174,7 +174,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
         {component && <span className="text-muted-foreground shrink-0 font-mono text-xs">{component}</span>}
       </div>
       <div ref={box} className={cn("relative overflow-hidden", frameOutline(selected, overlap?.length ? "overlap" : failed || state.error ? "attention" : "idle"))} style={{ width: vp.w, height: vp.h }}>
-        {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} />}
+        {mounted && <iframe ref={ref} src={src} title={label} className="block size-full border-0" onLoad={() => (sendTheme(), setTimeout(sendLocate, 300))} style={{ pointerEvents: selected ? "auto" : "none" }} tabIndex={selected ? 0 : -1} inert={!selected} />}
         {(!mounted || !ready) && (
           // readable at the zoom the flows open at (a quarter size): the text grows as the canvas zooms out. Opaque, over the
           // app: its splash and the screens it passes on the way are not this screen (the frame below keeps drawing: one
@@ -184,7 +184,7 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
               drive.length ? (
                 <span className="flex w-full max-w-xs flex-col items-center gap-3">
                   {/* which press it is on, so a screen that is slow to reach looks busy, not stuck */}
-                  <span>{at === null ? "Opening the app…" : `Getting there: step ${at + 1} of ${drive.length}`}</span>
+                  <span>{at === null ? "Opening the app…" : `Opening: press ${at + 1} of ${drive.length}`}</span>
                   <span className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
                     <span className="block h-full rounded-full bg-info transition-[width]" style={{ width: `${((at ?? -0.5) + 1) / drive.length * 100}%` }} />
                   </span>
@@ -222,7 +222,22 @@ export function useApprovedFixes(project: Project, pages: Page[]) {
  */
 export function useScreenStates(projectId: string) {
   const [states, setStates] = useState<Record<string, ScreenState>>({})
-  const report = useCallback((k: string, s: ScreenState) => setStates((m) => ({ ...m, [k]: { ...m[k], ...s } })), [])
+  // reports come in bursts while screens load (a hundred or so): one update per animation frame, not one each, so
+  // the canvas renders again once per frame however many screens report in it
+  const pending = useRef<Array<[string, ScreenState]>>([])
+  const report = useCallback((k: string, s: ScreenState) => {
+    if (!pending.current.length)
+      requestAnimationFrame(() => {
+        const batch = pending.current
+        pending.current = []
+        setStates((m) => {
+          const next = { ...m }
+          for (const [key, st] of batch) next[key] = { ...next[key], ...st }
+          return next
+        })
+      })
+    pending.current.push([k, s])
+  }, [])
   const dispositions = useDispositions(projectId)
   const shown = useMemo(() => {
     const out: Record<string, ScreenState> = {}

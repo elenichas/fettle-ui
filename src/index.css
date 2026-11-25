@@ -63,16 +63,17 @@
   --pending: oklch(0.78 0.16 90);
   --destructive: var(--danger);
 
-  /* Journeys: one colour per flow, on its lines and markers (journey-graphics.ts). The first three keep away from
-     the status hues, so a journey's line is not read as a red, amber or green signal (signals also carry an icon). */
-  --journey-1: oklch(0.55 0.17 262);
-  --journey-2: oklch(0.58 0.11 200);
-  --journey-3: oklch(0.55 0.2 305);
-  --journey-4: oklch(0.6 0.14 45);
-  --journey-5: oklch(0.55 0.12 120);
-  --journey-6: oklch(0.5 0.13 235);
-  --journey-7: oklch(0.58 0.17 350);
-  --journey-8: oklch(0.5 0.06 80);
+  /* Journeys: one colour per journey, on its lines and markers (journey-graphics.ts). Okabe–Ito-like: the first
+     three (blue, orange, green) stay apart for red- and green-blind eyes (ΔE ≥ 39 simulated), each is at least 3:1
+     on the canvas, and every journey also carries its number, so colour is never the only cue. */
+  --journey-1: #0068b0;
+  --journey-2: #c65400;
+  --journey-3: #00876a;
+  --journey-4: #b4508f;
+  --journey-5: #3d8fc6;
+  --journey-6: #8a7300;
+  --journey-7: #7d4a1e;
+  --journey-8: #5c5c5c;
 
   /* the canvas's own surfaces */
   --canvas: oklch(0.975 0.004 330);
@@ -120,14 +121,14 @@
   --on-status: oklch(0.17 0.01 330);
   --incoming: oklch(0.76 0.11 210);
   --pending: oklch(0.82 0.15 92);
-  --journey-1: oklch(0.72 0.14 262);
-  --journey-2: oklch(0.76 0.1 200);
-  --journey-3: oklch(0.72 0.16 305);
-  --journey-4: oklch(0.76 0.13 50);
-  --journey-5: oklch(0.76 0.12 120);
-  --journey-6: oklch(0.7 0.12 235);
-  --journey-7: oklch(0.74 0.14 350);
-  --journey-8: oklch(0.74 0.06 80);
+  --journey-1: #5aa9e6;
+  --journey-2: #f08a3c;
+  --journey-3: #2fc49a;
+  --journey-4: #e38bc1;
+  --journey-5: #9fd0f0;
+  --journey-6: #d9c14a;
+  --journey-7: #c99566;
+  --journey-8: #bdbdbd;
 
   --canvas: oklch(0.145 0.006 330);
   --canvas-dot: oklch(0.32 0.01 330);

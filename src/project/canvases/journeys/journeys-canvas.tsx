@@ -22,9 +22,10 @@ import { fitBoxes, layout, type Box, type Layout } from "../map/map-layout"
 import { flowLens, rowLayout, stepLabel } from "./lens"
 import { PlayerFrame, usePlayer } from "./player"
 import { FlowPanel } from "./flow-panel"
-import { flowColour, flowEnds, flowRoute, forks as findForks, signals as screenSignals } from "./journey-graphics"
+import { flowColour, flowEnds, flowRoute, forks as findForks, signals as screenSignals, type Signal, type Signals } from "./journey-graphics"
 import { JourneyKey, JourneyLines, JourneyMarkers, type Emphasis } from "./journey-lines"
-import { Tether, useAnchor, type Anchor } from "./anchored"
+import { Anchored } from "./anchored"
+import { createHoverStore, useHoverValue, type Hover, type HoverStore } from "./hover"
 import { Ghosts, useJourneyFixes } from "./journey-fix-ui"
 import { experienceLogic, friction } from "../flows/experience"
 import type { StateSignals } from "../flows/state-signals"
@@ -58,7 +59,11 @@ const PANEL = 400
 const GAP_X = 400
 const HEADER = { x: 0, y: -460, w: 2400, h: 340 }
 /** Room on the left for the Start markers, which grow as you zoom out: fitting the whole map keeps them in view. */
-const STARTS = { x: -760, y: 0, w: 1, h: 1 }
+const STARTS = { x: -420, y: 0, w: 1, h: 1 }
+/** The key's width, kept clear on the left when fitting the whole map while it is open. */
+const KEY_W = 300
+/** Kept clear under a followed journey when fitting it: its card goes there. */
+const CARD_H = 330
 /** Below this zoom, screens are title cards: live frames would be too small to read and too many to run. */
 const LIVE_ZOOM = 0.15
 
@@ -155,22 +160,29 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   const logic = useFlowLogic(project, graph, liveControls, fixes_.fixState, experience)
   const actions = fixes_.actionsFor(logic.ai.available)
 
-  const area = () => {
-    const left = sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0
-    return { left, top: canvasTop() + 40, vw: window.innerWidth - left - (selected ? PANEL + 24 : 0), vh: window.innerHeight }
+  // the key: open unless folded away; it folds itself while a card is open, and comes back after
+  const [keyOpen, setKeyOpen] = useState(() => window.innerWidth >= 640)
+  const keyLeft = keyOpen && window.innerWidth >= 640 ? KEY_W : 0
+  const area = (o: { key?: boolean; bottom?: number } = {}) => {
+    const left = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + (o.key ? keyLeft : 0)
+    return { left, top: canvasTop() + 40, vw: window.innerWidth - left - (selected ? PANEL + 24 : 0), vh: window.innerHeight - (o.bottom ?? 0) }
   }
+  const GOALS = { x: laid.width + 420, y: 0, w: 1, h: 1 }
   const fit = useCallback(
-    (ids?: string[]) => {
-      const boxes = ids ? ids.map((id) => laid.boxes[id]).filter(Boolean) : [HEADER, STARTS, ...Object.values(laid.boxes)]
-      const a = area()
+    (ids?: string[], o: { bottom?: number } = {}) => {
+      const picked = ids?.map((id) => laid.boxes[id]).filter(Boolean)
+      // a journey's Start and Goal markers sit outside its first and last screens: room for them too
+      const ends = picked?.length ? [{ ...STARTS, x: Math.min(...picked.map((b) => b.x)) + STARTS.x, y: picked[0].y }, { ...GOALS, x: Math.max(...picked.map((b) => b.x + b.w)) + 420, y: picked[0].y }] : []
+      const boxes = picked ? [...picked, ...ends] : [HEADER, STARTS, GOALS, ...Object.values(laid.boxes)]
+      const a = area({ key: !ids, bottom: o.bottom })
       const v = fitBoxes(boxes, a.vw, a.vh, { left: a.left, top: a.top, maxZ: ids ? 0.7 : 0.6 })
       if (v) setViewState(v)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [laid, sidebarOpen, selected],
+    [laid, sidebarOpen, selected, keyLeft],
   )
   // timers set before a layout change (a flow picked, the row switched on) fit the layout drawn by then
-  const latest = useRef({ fit, centre: (_: string) => {}, replay: () => {} })
+  const latest = useRef<{ fit: typeof fit; centre: (k: string) => void; replay: () => void }>({ fit, centre: () => {}, replay: () => {} })
   latest.current.fit = fit
   /** Pan so a screen is in the middle of the free area, keeping the zoom (zooming in first if it is a title card). */
   const centre = useCallback(
@@ -195,7 +207,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       if (!all.length) return fit()
       const top = Math.min(...all.map((b) => b.y))
       const row = all.filter((b) => b.y < top + Math.min(...all.map((b) => b.h)))
-      const a = area()
+      const a = area({ key: true })
       const v = fitBoxes([HEADER, STARTS, ...row], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })
       if (v) setViewState(v.z < 0.25 ? { ...fitBoxes([HEADER, STARTS, ...row.slice(0, 4)], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })! } : v)
     }
@@ -209,13 +221,14 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       const c = [window.innerWidth / 2, window.innerHeight / 2] as const
       if ((e.shiftKey && e.code === "Digit1") || e.key === "f" || e.key === "F") fit()
       else if ((e.key === "c" || e.key === "C") && selected) centre(selected)
-      else if (e.key === "Escape") setSelected(null)
+      // Escape closes the card on top: the screen's, then the followed journey's
+      else if (e.key === "Escape") selected ? setSelected(null) : flowId && (setFlowId(null), latest.current.fit())
       else if (e.key === "=" || e.key === "+") setView((v) => zoomAt(v, 1.2, ...c))
       else if (e.key === "-") setView((v) => zoomAt(v, 1 / 1.2, ...c))
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [fit, centre, selected, setView])
+  }, [fit, centre, selected, flowId, setView])
 
   /** The step Play stopped at, on its frame. */
   const brokenAt = player.mine.find((r) => !r.ok)?.index
@@ -252,7 +265,8 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     const f = project.flows.find((x) => x.id === id)
     if (!f) return
     const ids = row ? f.screens.map((s) => screenKey(f.id, s.id)) : [...flowLens(graph, f).nodes]
-    setTimeout(() => latest.current.fit(ids), 60)
+    // room under the journey for its card, so the card does not cover the steps
+    setTimeout(() => latest.current.fit(ids, { bottom: window.innerWidth >= 640 ? CARD_H : 0 }), 60)
   }
   const sel = selected ? graph.nodes.find((n) => n.id === nodeOf(selected)) : undefined
   /** The flow screen selected, in a row. */
@@ -262,11 +276,25 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     const at = sel?.at[0]
     openOnComponents(id, tab, at ? { key: selScreen && flow ? screenKey(flow.id, selScreen.id) : `${at.flow}/${at.screen}`, title: sel!.title } : undefined)
   }
-  // the screen under the pointer (or the selected one): its ways in and out stand out, the rest fade
-  const [hovered, setHovered] = useState<string | null>(null)
-  // (under the flow lens, the flow is what stands out)
-  const focusId = lens || row ? null : (hovered ?? selected)
-  const near = useMemo(() => new Set(focusId ? [focusId, ...graph.edges.flatMap((e) => (e.from === focusId ? [e.to] : e.to === focusId ? [e.from] : []))] : []), [focusId, graph.edges])
+  // what the pointer is over, outside React state: hovering renders only what shows it (hover.ts)
+  const hover = useMemo(createHoverStore, [])
+  // the screen under the pointer (or the selected one): its ways in and out stand out, the rest fade (under the flow
+  // lens, the flow is what stands out)
+  const focusOf = (h: Hover) => (lens || row ? null : (h.screen ?? (selected ? nodeOf(selected) : null)))
+  const neighbours = useMemo(() => {
+    const m = new Map<string, Set<string>>()
+    for (const e of graph.edges) (m.get(e.from) ?? m.set(e.from, new Set()).get(e.from)!).add(e.to), (m.get(e.to) ?? m.set(e.to, new Set()).get(e.to)!).add(e.from)
+    return m
+  }, [graph.edges])
+  const lensOf = useMemo(() => Object.fromEntries(project.flows.map((f) => [f.id, flowLens(graph, f)])), [project.flows, graph])
+  const fadedOf = (n: MapNode) => (h: Hover) => {
+    if (kindFilter && n.kind !== kindFilter) return true
+    const hl = !row && h.flow ? lensOf[h.flow] : null
+    if (hl) return !hl.nodes.has(n.id)
+    if (lens && !row) return !lens.nodes.has(n.id)
+    const f = focusOf(h)
+    return !!f && f !== n.id && !neighbours.get(f)?.has(n.id)
+  }
   /** What the canvas draws: every map node, or the picked flow's screens in a row. */
   const items: Array<{ key: string; node: MapNode; title: string; base: string; drive: string[]; step?: string; screen?: FlowScreen }> = row && flow
     ? flow.screens.flatMap((s, i) => {
@@ -280,18 +308,16 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   const flowTitle = (id: string) => project.flows.find((f) => f.id === id)?.title ?? id
 
   // ── the journeys drawn on the canvas: a colour per flow, the one in focus running, signals on every screen ──
-  /** The journey under the pointer (in the key, or a start or goal marker): it lights up while hovered. */
-  const [hoveredFlow, setHoveredFlow] = useState<string | null>(null)
-  const hoverLens = useMemo(() => {
-    const f = !row && hoveredFlow ? project.flows.find((x) => x.id === hoveredFlow) : undefined
-    return f ? flowLens(graph, f) : null
-  }, [row, hoveredFlow, project.flows, graph])
-  const activeFlow = hoveredFlow ?? flow?.id ?? null
-  const emphasis = (e: MapEdge, f: string): Emphasis => {
-    if (kindFilter && !matches(graph, e, kindFilter)) return "dim"
-    if (activeFlow) return f === activeFlow ? "lit" : "dim"
-    if (focusId) return e.from === focusId || e.to === focusId ? "lit" : "dim"
-    return "normal"
+  // the journey under the pointer (in the key, or a Start or Goal marker) lights up while hovered
+  const emphasisOf = (h: Hover) => {
+    const active = h.flow ?? flow?.id ?? null
+    const focus = focusOf(h)
+    return (e: MapEdge, f: string): Emphasis => {
+      if (kindFilter && !matches(graph, e, kindFilter)) return "dim"
+      if (active) return f === active ? "lit" : "dim"
+      if (focus) return e.from === focus || e.to === focus ? "lit" : "dim"
+      return "normal"
+    }
   }
   // where each journey starts and reaches its goal: every flow's on the map, the followed one's in a row
   const nodeEnds = useMemo(() => {
@@ -305,15 +331,23 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     for (const [k, st] of Object.entries(shown)) if (st.driven && !st.driven.ok) out.set(nodeOf(k), { wanted: st.driven.wanted })
     return out
   }, [shown, nodeOf])
-  const signalsOf = (k: string) => screenSignals(graph, nodeOf(k), logic.byNode[nodeOf(k)], !!liveControls[nodeOf(k)], nodeEnds, unreached.get(nodeOf(k)))
-  const waysOn = (k: string) => new Set(graph.edges.filter((e) => e.from === nodeOf(k)).map((e) => e.to)).size
+  // worked out once per change, not on every render
+  const signalMap = useMemo(
+    () => Object.fromEntries(Object.keys(laid.boxes).map((k) => [k, screenSignals(graph, nodeOf(k), logic.byNode[nodeOf(k)], !!liveControls[nodeOf(k)], nodeEnds, unreached.get(nodeOf(k)))])) as Record<string, Signals>,
+    [laid.boxes, graph, nodeOf, logic.byNode, liveControls, nodeEnds, unreached],
+  )
+  const signalsOf = useCallback((k: string) => signalMap[k] ?? NO_SIGNALS, [signalMap])
   const forkCount = useMemo(() => findForks(graph).length, [graph])
-  const troubles = (id: string) => {
-    const f = project.flows.find((x) => x.id === id)
-    const on = f ? flowLens(graph, f).nodes : new Set<string>()
-    const mine = logic.findings.filter((x) => x.flow === id || (!!x.node && on.has(x.node)))
-    return { issues: mine.filter((x) => x.level === "issue").length, warns: mine.filter((x) => x.level === "warn").length }
-  }
+  const troubles = useMemo(
+    () =>
+      Object.fromEntries(
+        project.flows.map((f) => {
+          const mine = logic.findings.filter((x) => x.flow === f.id || (!!x.node && lensOf[f.id].nodes.has(x.node)))
+          return [f.id, { issues: mine.filter((x) => x.level === "issue").length, warns: mine.filter((x) => x.level === "warn").length }]
+        }),
+      ),
+    [project.flows, logic.findings, lensOf],
+  )
   // the followed journey's route, for the dot that travels it (not while Play walks it for real)
   const route = useMemo(() => {
     if (!flow || player.active) return null
@@ -331,19 +365,30 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow, row, laid, graph, project.flows, player.active])
   const followFlow = (id: string | null) => {
-    setHoveredFlow(null)
+    hover.set({ flow: null })
     pickFlow(id)
   }
-  /** A signal or marker pressed: select the screen, so its card says what the light means. */
-  const pickBox = (k: string) => {
+  /** A light pressed: select the screen; its card opens with what the light means. */
+  const [note, setNote] = useState<{ key: string; side: "back" | "on"; s: Signal } | null>(null)
+  const pickLight = (k: string, s: Signal, side: "back" | "on") => {
     setSelected(k)
+    setNote({ key: k, side, s })
     setTimeout(() => latest.current.centre(k), 30)
   }
+  // cards sit beside their screen on the canvas (anchored.tsx); on a small window they dock at the bottom
   const wide = window.innerWidth >= 640
   const cardLeft = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + 12
-  const anchor = useAnchor(view, worldRef, selected && wide ? laid.boxes[selected] : undefined, PANEL, cardLeft, canvasTop() + 8)
-  // the followed flow's card rides along its journey: beside the step Play is on, or the flow's first screen
-  const flowAnchor = useAnchor(view, worldRef, flow && wide ? laid.boxes[stepKey(player.status === "idle" ? 0 : player.at)] : undefined, PANEL, cardLeft, canvasTop() + 8, player.status === "idle" ? "below" : "left")
+  const cardTop = canvasTop() + 8
+  // the key folds while a card is open (it would sit under it), and comes back as it was
+  const cardOpen = !!sel || !!flow
+  const keyWas = useRef(keyOpen)
+  useEffect(() => {
+    if (cardOpen) {
+      keyWas.current = keyOpen
+      setKeyOpen(false)
+    } else setKeyOpen(keyWas.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardOpen])
 
   return (
     <CanvasShell project={project} canvas="journeys" setCanvas={setCanvas} sidebarOpen={sidebarOpen}>
@@ -352,30 +397,30 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
           <header className="absolute max-w-6xl" style={{ left: HEADER.x, top: HEADER.y }}>
             <div className="text-muted-foreground text-3xl font-medium">
               {manifest.name}
-              {flow && <> · Flow {project.flows.indexOf(flow) + 1} of {project.flows.length}</>}
+              {flow && <> · Journey {project.flows.indexOf(flow) + 1} of {project.flows.length}</>}
             </div>
             <h1 className="mt-2 text-8xl font-semibold tracking-tight">{flow ? flow.title : "Journeys"}</h1>
             <p className="text-muted-foreground mt-5 text-4xl">
               {flow
                 ? `${flow.goal}. ${flow.screens.length} steps${row ? ", in order" : ", numbered on the map"}.`
-                : `${screens.length} screens from ${project.flows.length} journeys, each shown once. Each journey has its own colour; where journeys share a step their lines run side by side. The light on a screen's left says whether the user can go back, the one on its right whether they can go on. Pick a journey to follow it.`}
+                : `${screens.length} screens from ${project.flows.length} journeys, each shown once. Each journey has its own colour and number; where journeys share a step their lines run side by side. The light at a screen's top left says whether the user can go back, the one at its top right whether they can go on. Pick a journey to follow it.`}
             </p>
           </header>
-          <JourneyLines edges={laid.edges} view={view} flows={project.flows} emphasis={emphasis} route={route} broken={(e) => unreached.has(e.to)} gapX={GAP_X} />
+          <JourneyLines edges={laid.edges} view={view} flows={project.flows} hover={hover} emphasisOf={emphasisOf} route={route} broken={(e) => unreached.has(e.to)} gapX={GAP_X} />
           {items.map(({ key: k, node: n, title, base, drive, step, screen }) => {
             const b = laid.boxes[k]
             if (!b) return null
-            const faded = (!!kindFilter && n.kind !== kindFilter) || (!!focusId && !near.has(n.id)) || (!!hoverLens && !hoverLens.nodes.has(n.id)) || (!hoverLens && !!lens && !row && !lens.nodes.has(n.id))
             const offsets = row ? rowMoves : moves
             const stale = screen && viaState(project, screen.via) === "changed"
             return (
-              <div
+              <Fade
                 key={`${k}-${vpId}-${fixes}`}
-                className={cn("absolute transition-opacity", faded && "opacity-25")}
+                hover={hover}
+                faded={fadedOf(n)}
                 style={{ left: b.x, top: b.y, width: b.w }}
                 onPointerDown={(e) => startDrag(e, view.get().z, offsets.offsets[k], (o) => offsets.set(k, o), offsets.commit)}
-                onPointerEnter={() => setHovered(n.id)}
-                onPointerLeave={() => setHovered((h) => (h === n.id ? null : h))}
+                onPointerEnter={() => hover.set({ screen: n.id })}
+                onPointerLeave={() => hover.get().screen === n.id && hover.set({ screen: null })}
               >
                 {n.terminal ? (
                   <EndNode node={n} box={b} selected={selected === k} overlap={overlapping.get(k)?.map(titleOf)} onSelect={() => select(k)} />
@@ -401,51 +446,40 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
                     onLocated={(d) => (d.open && d.chain[0] && entries[d.chain[0].name] ? open(d.chain[0].name) : setPinned({ key: k, chain: d.chain, label: d.label }))}
                   />
                 )}
-              </div>
+              </Fade>
             )
           })}
-          <JourneyMarkers
-            boxes={laid.boxes}
-            flows={project.flows}
-            starts={boxEnds.starts}
-            goals={boxEnds.goals}
-            signalsOf={signalsOf}
-            waysOn={waysOn}
-            focus={activeFlow}
-            onFollow={(id) => followFlow(id)}
-            onHoverFlow={setHoveredFlow}
-            onPick={pickBox}
-          />
+          <JourneyMarkers view={view} boxes={laid.boxes} flows={project.flows} starts={boxEnds.starts} goals={boxEnds.goals} signalsOf={signalsOf} hover={hover} followed={flow?.id ?? null} onFollow={followFlow} onPick={pickLight} />
           <Ghosts changes={fixes_.changes} laid={laid} keyOf={(n) => (row && flow ? flow.screens.map((s) => screenKey(flow.id, s.id)).find((k) => graph.byScreen[k] === n) : n)} />
           {flow && <PlayerFrame player={player} box={laid.boxes[stepKey(player.at)]} vp={vp} title={flow.screens[player.at]?.title ?? flow.title} />}
         </div>
       </Canvas>
 
       {recording && <Recorder project={project} node={recording} theme={theme} fixes={fixes} onClose={() => setRecording(null)} onSaved={(id) => (setRecording(null), setUrlParams({ f: id, s: null }), setFlowId(id))} />}
-      <JourneyKey flows={project.flows} troubles={troubles} followed={flow?.id ?? null} hovered={hoveredFlow} onHover={setHoveredFlow} onFollow={followFlow} forks={forkCount} />
+      <JourneyKey flows={project.flows} troubles={troubles} followed={flow?.id ?? null} hover={hover} onFollow={followFlow} open={keyOpen} setOpen={setKeyOpen} forks={forkCount} />
       <MovedBar moved={Object.keys(moves.offsets).length} overlapping={overlapping.size} onReset={moves.reset} />
       <ToolbarRow ref={toolbar}>
         <ToolbarGroup>
           <CanvasNav project={project} current="journeys" setCanvas={setCanvas} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
           <ToolbarDivider />
           <Select value={toSelect(flowId ?? "")} onValueChange={(v) => pickFlow(fromSelect(v) || null)}>
-            <SelectTrigger variant="ghost" size="sm" aria-label="Follow a flow" className="max-w-56 min-w-0 text-sm">
+            <SelectTrigger variant="ghost" size="sm" aria-label="Follow a journey" className="max-w-56 min-w-0 text-sm">
               <Workflow className="size-4" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ANY}>Every flow</SelectItem>
+              <SelectItem value={ANY}>Every journey</SelectItem>
               {project.flows.map((f, i) => (
                 <SelectItem key={f.id} value={String(f.id)}>{i + 1}. {f.title}</SelectItem>
               ))}
             </SelectContent>
           </Select>
           {flow && (
-            <ToolbarToggle pressed={row} onPressedChange={(on) => (setRowOn(on), setSelected(null))} hint={row ? "Back to the map, with this flow lit up" : "Straighten this flow into a row, one screen per step, to read it in order"}>
+            <ToolbarToggle pressed={row} onPressedChange={(on) => (setRowOn(on), setSelected(null))} hint={row ? "Back to the map, with this journey lit up" : "Straighten this journey into a row, one screen per step, to read it in order"}>
               <GalleryHorizontal /> Lay out in a row
             </ToolbarToggle>
           )}
-          <CopyMermaid text={() => (flow ? flowMermaid(flow, graph) : mapMermaid(graph))} what={flow ? "this flow" : "the whole map"} />
+          <CopyMermaid text={() => (flow ? flowMermaid(flow, graph) : mapMermaid(graph))} what={flow ? "this journey" : "the whole map"} />
           <ToolbarDivider />
           <Coverage graph={graph} projectId={manifest.id} onGo={go} />
           <LogicMenu logic={logic} graph={graph} onGo={go} actions={actions} hint="Screens are checked once they load: zoom in, or move around the map, to check more." />
@@ -492,7 +526,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       <ZoomWidget
         view={view}
         fit={() => fit()}
-        fitLabel={row ? "Fit the flow (F)" : "Fit the map (F)"}
+        fitLabel={row ? "Fit the journey (F)" : "Fit the map (F)"}
         extra={selected && <Button variant="quiet" size="icon-sm" aria-label="Centre the selected screen (C)" tooltip="Centre the selected screen (C)" onClick={() => centre(selected)}><LocateFixed /></Button>}
       />
       {!live && !row && (
@@ -502,39 +536,60 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       )}
 
       <AnimatePresence>
-        {flow && (!sel || player.active) && (
-          <FlowPanel key={`flow:${flow.id}`} anchor={flowAnchor} colour={flowColour(project.flows.indexOf(flow))} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
-            <FrictionSection flow={flow} all={frictions} />
-            <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
-          </FlowPanel>
-        )}
-        {sel && !player.active && (
-          <NodePanel
-            key="panel"
-            anchor={anchor}
-            shows={panelShows(checks)}
-            project={project}
-            graph={graph}
-            node={sel}
-            flow={flow}
-            screen={selScreen}
-            logic={logic}
-            logicFindings={logic.byNode[sel.id]}
-            actions={actions}
-            state={shown[selected!] ?? shown[sel.id] ?? {}}
-            entries={entries}
-            uses={uses}
-            flowTitle={flowTitle}
-            onGo={go}
-            onOpen={(e, tab) => openEntry(e.id, tab)}
-            pickFlow={pickFlow}
-            onRecord={() => setRecording(sel)}
-            onClose={() => setSelected(null)}
-            settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` }, owner)}
-          />
-        )}
+        {flow && (!sel || player.active) && (() => {
+          const card = (
+            <FlowPanel key={`flow:${flow.id}`} floating={wide} colour={flowColour(project.flows.indexOf(flow))} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
+              <FrictionSection flow={flow} all={frictions} />
+              <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
+            </FlowPanel>
+          )
+          // the followed journey's card rides along it: under its first screen, then beside the step Play is on
+          const box = laid.boxes[stepKey(player.status === "idle" ? 0 : player.at)]
+          return wide && box ? (
+            <Anchored key={`flow:${flow.id}`} view={view} world={worldRef} box={box} width={PANEL} minLeft={cardLeft} minTop={cardTop} prefer={player.status === "idle" ? "below" : "left"}>
+              {card}
+            </Anchored>
+          ) : (
+            card
+          )
+        })()}
+        {sel && !player.active && (() => {
+          const card = (
+            <NodePanel
+              key="panel"
+              floating={wide}
+              note={note?.key === selected ? note : undefined}
+              shows={panelShows(checks)}
+              project={project}
+              graph={graph}
+              node={sel}
+              flow={flow}
+              screen={selScreen}
+              logic={logic}
+              logicFindings={logic.byNode[sel.id]}
+              actions={actions}
+              state={shown[selected!] ?? shown[sel.id] ?? {}}
+              entries={entries}
+              uses={uses}
+              flowTitle={flowTitle}
+              onGo={go}
+              onOpen={(e, tab) => openEntry(e.id, tab)}
+              pickFlow={pickFlow}
+              onRecord={() => setRecording(sel)}
+              onClose={() => setSelected(null)}
+              settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` }, owner)}
+            />
+          )
+          const box = laid.boxes[selected!]
+          return wide && box ? (
+            <Anchored key={`panel:${selected}`} view={view} world={worldRef} box={box} width={PANEL} minLeft={cardLeft} minTop={cardTop}>
+              {card}
+            </Anchored>
+          ) : (
+            card
+          )
+        })()}
       </AnimatePresence>
-      {sel && !player.active ? <Tether anchor={anchor} /> : flow && <Tether anchor={flowAnchor} />}
     </CanvasShell>
   )
 }
@@ -551,6 +606,24 @@ function CopyMermaid({ text, what }: { text: () => string; what: string }) {
     <Button variant="ghost" size="sm" onClick={() => void copy()} title={`Copy ${what} as a Mermaid diagram, to paste into docs or a pull request`}>
       {copied ? <Check /> : <ClipboardCopy />} {copied ? "Copied" : "Mermaid"}
     </Button>
+  )
+}
+
+const NO_SIGNALS: Signals = { back: null, on: null, ways: 0 }
+const SOFT_TONE: Record<Signal["tone"], string> = {
+  issue: "border-danger/40 bg-danger/10 text-danger",
+  warn: "border-warning/40 bg-warning/10 text-warning",
+  ok: "border-success/40 bg-success/10 text-success",
+  unchecked: "bg-muted text-muted-foreground",
+}
+
+/** A screen's place on the canvas, faded when the pointer is on something else: only it renders on hover. */
+function Fade({ hover, faded, style, children, ...rest }: { hover: HoverStore; faded: (h: Hover) => boolean; style: React.CSSProperties; children: React.ReactNode } & Pick<React.HTMLAttributes<HTMLDivElement>, "onPointerDown" | "onPointerEnter" | "onPointerLeave">) {
+  const f = useHoverValue(hover, faded)
+  return (
+    <div className={cn("absolute transition-opacity", f && "opacity-25")} style={style} {...rest}>
+      {children}
+    </div>
   )
 }
 
@@ -645,8 +718,10 @@ function Coverage({ graph, projectId, onGo }: { graph: ScreenGraph; projectId: s
 /* ───────────────────────── panel for the selected screen ───────────────────────── */
 
 type PanelProps = {
-  /** Where the card sits, next to its screen on the canvas (none: docked at the side, on a small window). */
-  anchor: Anchor | null
+  /** Held beside its screen on the canvas (anchored.tsx); else docked, on a small window. */
+  floating: boolean
+  /** The light that opened it, said first. */
+  note?: { side: "back" | "on"; s: Signal }
   shows: ChecksShown
   project: Project
   graph: ScreenGraph
@@ -669,7 +744,7 @@ type PanelProps = {
   actions?: FindingActions
 }
 
-function NodePanel({ anchor, shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onRecord, onClose, settle }: PanelProps) {
+function NodePanel({ floating, note, shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onRecord, onClose, settle }: PanelProps) {
   const comp = project.scan.components.find((c) => c.name === node.component)
   const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
   const incoming = graph.edges.filter((e) => e.to === node.id)
@@ -697,16 +772,16 @@ function NodePanel({ anchor, shows, logic, logicFindings, actions, project, grap
       animate={{ scale: 1, opacity: 1 }}
       exit={{ scale: 0.96, opacity: 0 }}
       transition={{ duration: 0.16 }}
-      style={anchor ? { left: anchor.left, top: anchor.top, width: anchor.width, maxHeight: anchor.maxHeight } : { width: PANEL }}
+      style={floating ? undefined : { width: PANEL }}
       className={cn(
         "bg-background flex flex-col overflow-hidden rounded-xl border shadow-lg",
-        anchor ? "fixed z-20 origin-top-left" : "top-canvas absolute right-3 bottom-3 z-10 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto! max-sm:rounded-b-none",
+        floating ? "max-h-full min-h-0 origin-top-left" : "top-canvas absolute right-3 bottom-3 z-10 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-[45dvh]! max-sm:w-auto! max-sm:rounded-b-none",
       )}
       aria-label={`${node.title} details`}
     >
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
-          <p className="text-muted-foreground text-xs">{node.terminal ? "Not on the canvas" : `${SCREEN_KIND_LABEL[node.kind]}${node.kindGuessed && node.kind !== "page" ? " (guessed)" : ""} · in ${node.at.length} flow${node.at.length > 1 ? "s" : ""}`}</p>
+          <p className="text-muted-foreground text-xs">{node.terminal ? "Not on the canvas" : `${SCREEN_KIND_LABEL[node.kind]}${node.kindGuessed && node.kind !== "page" ? " (guessed)" : ""} · in ${node.at.length} journey${node.at.length > 1 ? "s" : ""}`}</p>
           <h2 className="text-base font-semibold">{node.title}</h2>
           {comp && (
             <p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 font-mono text-xs">
@@ -720,8 +795,14 @@ function NodePanel({ anchor, shows, logic, logicFindings, actions, project, grap
         </Button>
       </header>
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
+        {note && (
+          <p className={cn("rounded-lg border px-3 py-2 text-ui leading-snug", SOFT_TONE[note.s.tone])}>
+            <span className="font-semibold">{note.side === "back" ? "Way back" : "Way on"}:</span> {note.s.label}
+            {note.s.tone === "unchecked" && ". Zoom in to this screen to check it."}
+          </p>
+        )}
         <section>
-          <h3 className={h}>{node.terminal ? "Reached from" : "In these flows"}</h3>
+          <h3 className={h}>{node.terminal ? "Reached from" : "In these journeys"}</h3>
           <ul className="space-y-1.5">
             {node.at.map((a) => (
               <li key={`${a.flow}/${a.screen}`} className="flex items-center gap-2 text-ui">
@@ -730,7 +811,7 @@ function NodePanel({ anchor, shows, logic, logicFindings, actions, project, grap
                   {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
                 </span>
                 {!node.terminal && a.flow !== flow?.id && (
-                  <Button variant="link" size="inline" onClick={() => pickFlow(a.flow)} className="gap-0.5 text-xs" title="Light up this flow and number its steps">
+                  <Button variant="link" size="inline" onClick={() => pickFlow(a.flow)} className="gap-0.5 text-xs" title="Light up this journey and number its steps">
                     <Eye className="size-3.5" /> Follow
                   </Button>
                 )}
@@ -740,8 +821,8 @@ function NodePanel({ anchor, shows, logic, logicFindings, actions, project, grap
         </section>
         {!node.terminal && (
           <section>
-            <Button variant="outline" size="compact" onClick={onRecord} title="Click through the app from this screen; each press becomes a step of a new flow. No AI.">
-              <Circle className="text-danger size-3 fill-current" /> Record a flow from here
+            <Button variant="outline" size="compact" onClick={onRecord} title="Click through the app from this screen; each press becomes a step of a new journey. No AI.">
+              <Circle className="text-danger size-3 fill-current" /> Record a journey from here
             </Button>
           </section>
         )}

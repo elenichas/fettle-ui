@@ -4,8 +4,8 @@
  *     metro map draws lines that share a track (so you can follow one journey through the screens it shares);
  *   - the route a flow takes through the layout, for the dot that travels along the followed flow;
  *   - where the map splits (a screen with several ways on) and where journeys join (several ways in);
- *   - each screen's two signals, a traffic light on either side of it: is there a way back (left) and a way on
- *     (right). Red is an issue, amber a warning, green fine, grey not checked yet.
+ *   - each screen's two signals, a light at either top corner: is there a way back (left) and a way on (right).
+ *     Red is an issue, amber a warning, green fine (once checked on the live screen), grey not checked yet.
  */
 import { screenKey, type Flow } from "../flows/flows"
 import type { LogicFinding } from "../flows/flow-logic"
@@ -86,47 +86,48 @@ export function joins(graph: ScreenGraph): Fork[] {
   })
 }
 
-export type SignalTone = "issue" | "warn" | "ok" | "goal" | "unchecked"
+export type SignalTone = "issue" | "warn" | "ok" | "unchecked"
 export type Signal = { tone: SignalTone; label: string; finding?: LogicFinding }
-export type Signals = { back: Signal | null; on: Signal | null }
+/** `ways`: how many screens the way on leads to (more than one: the journey splits here). */
+export type Signals = { back: Signal | null; on: Signal | null; ways: number }
 
 const BACK = new Set(["no-way-back"])
 const ON = new Set(["dead-end", "no-submit"])
 
 /**
  * A screen's two signals. `findings`: its open logic findings; `checked`: whether its live screen has reported what
- * it offers. A screen where a flow starts needs no way back (it has no left light); a screen where one ends is a goal.
+ * it offers. Green only once checked: the map alone says where arrows go, not that the screen lets the user press
+ * them. A screen where a flow starts needs no way back (no left light); one where a flow ends, and nothing leads on,
+ * needs no way on (its Goal marker says so).
  */
 export function signals(graph: ScreenGraph, node: string, findings: LogicFinding[] | undefined, checked: boolean, ends: { starts: Set<string>; goals: Set<string> }, unreached?: { wanted?: string }): Signals {
   const n = graph.nodes.find((x) => x.id === node)
-  if (!n || n.terminal) return { back: null, on: null }
+  if (!n || n.terminal) return { back: null, on: null, ways: 0 }
   const worst = (set: Set<string>) => (findings ?? []).filter((f) => set.has(f.check)).sort((a, b) => (a.level === "issue" ? -1 : 1) - (b.level === "issue" ? -1 : 1))[0]
   const waysIn = graph.edges.filter((e) => e.to === node).length
-  const waysOn = new Set(graph.edges.filter((e) => e.from === node).map((e) => e.to)).size
+  const ways = new Set(graph.edges.filter((e) => e.from === node).map((e) => e.to)).size
 
   const b = worst(BACK)
   // the canvas pressed its way here and a press was not there: the way in is broken (the app changed, or the flow)
   const back: Signal | null = unreached
-    ? { tone: "issue", label: `Could not get here: no “${(unreached.wanted ?? "").replace(/^tab:/, "")}” to press on the way` }
+    ? { tone: "issue", label: `could not get here: no “${(unreached.wanted ?? "").replace(/^tab:/, "")}” to press on the way` }
     : b
-    ? { tone: b.level === "issue" ? "issue" : "warn", label: b.title, finding: b }
-    : ends.starts.has(node) && !waysIn
-      ? null
-      : checked
-        ? { tone: "ok", label: "Has a way back" }
-        : { tone: "unchecked", label: "Way back not checked yet: it is checked once the screen loads" }
+      ? { tone: b.level === "issue" ? "issue" : "warn", label: b.title, finding: b }
+      : ends.starts.has(node) && !waysIn
+        ? null
+        : checked
+          ? { tone: "ok", label: "fine" }
+          : { tone: "unchecked", label: "not checked yet (checked once the screen loads)" }
 
   const o = worst(ON)
   const on: Signal | null = o
     ? { tone: o.level === "issue" ? "issue" : "warn", label: o.title, finding: o }
-    : waysOn
-      ? { tone: "ok", label: waysOn > 1 ? `${waysOn} ways on` : "A way on" }
-      : ends.goals.has(node)
-        ? { tone: "goal", label: "A journey ends here" }
-        : checked
-          ? { tone: "ok", label: "Something to press" }
-          : { tone: "unchecked", label: "Way on not checked yet: it is checked once the screen loads" }
-  return { back, on }
+    : !ways && ends.goals.has(node)
+      ? null
+      : !checked
+        ? { tone: "unchecked", label: "not checked yet (checked once the screen loads)" }
+        : { tone: "ok", label: ways > 1 ? `fine, splits ${ways} ways` : "fine" }
+  return { back, on, ways }
 }
 
 /** Where each flow starts and ends, as keys of the boxes drawn (map nodes, or flow screens in a row). */

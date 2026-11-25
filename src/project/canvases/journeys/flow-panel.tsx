@@ -10,10 +10,9 @@ import { Button } from "@/components/ui/button"
 import { PlayControls, StepLine, type Player } from "./player"
 import type { Friction } from "../flows/experience"
 import { cn } from "@/lib/utils"
-import type { Anchor } from "./anchored"
 
-/** `anchor`: where it sits on the canvas, beside the step being played (none: docked at the side, on a small window). */
-export function FlowPanel({ flow, index, player, onClose, children, anchor, colour }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; anchor?: Anchor | null; colour?: string }) {
+/** `floating`: held beside a screen on the canvas (anchored.tsx); else docked, on a small window. */
+export function FlowPanel({ flow, index, player, onClose, children, floating, colour }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; floating?: boolean; colour?: string }) {
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
   return (
@@ -22,21 +21,20 @@ export function FlowPanel({ flow, index, player, onClose, children, anchor, colo
       animate={{ scale: 1, opacity: 1 }}
       exit={{ scale: 0.96, opacity: 0 }}
       transition={{ duration: 0.16 }}
-      style={anchor ? { left: anchor.left, top: anchor.top, width: anchor.width, maxHeight: anchor.maxHeight } : undefined}
       className={cn(
         "bg-background flex flex-col overflow-hidden rounded-xl border shadow-lg",
-        anchor ? "fixed z-20" : "top-canvas absolute right-3 bottom-3 z-10 w-100 max-sm:inset-x-0 max-sm:top-[45dvh]! max-sm:bottom-0 max-sm:w-auto max-sm:rounded-b-none",
+        floating ? "max-h-full min-h-0" : "top-canvas absolute right-3 bottom-3 z-10 w-100 max-sm:inset-x-0 max-sm:top-[45dvh]! max-sm:bottom-0 max-sm:w-auto max-sm:rounded-b-none",
       )}
-      aria-label={`${flow.title}, flow ${index}`}
+      aria-label={`${flow.title}, journey ${index}`}
     >
       {colour && <span className="h-1.5 shrink-0" style={{ background: colour }} aria-hidden />}
       <header className="flex items-start gap-2 border-b p-4">
         <div className="min-w-0 flex-1">
-          <p className="text-muted-foreground text-xs">Flow {index} · {flow.screens.length} steps</p>
+          <p className="text-muted-foreground text-xs">Journey {index} · {flow.screens.length} steps</p>
           <h2 className="text-base font-semibold">{flow.title}</h2>
           <p className="text-muted-foreground mt-0.5 text-xs leading-snug">{flow.goal}</p>
         </div>
-        <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Stop following this flow">
+        <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Stop following this journey">
           <X className="size-4" />
         </Button>
       </header>
@@ -45,6 +43,10 @@ export function FlowPanel({ flow, index, player, onClose, children, anchor, colo
           <h3 className={h}>Play</h3>
           <p className="text-muted-foreground mb-2 text-xs leading-snug">Presses through the steps on a live copy of the app, the view following each screen. It stops where a step breaks. No AI.</p>
           <PlayControls player={player} />
+          {/* what Play is doing, said to screen readers as it happens */}
+          <p className="sr-only" aria-live="polite">
+            {status === "broken" ? `Play stopped at step ${(mine.find((r) => !r.ok)?.index ?? at) + 1}.` : status === "done" ? "Played end to end." : status !== "idle" ? `Step ${at + 1} of ${flow.screens.length}: ${flow.screens[at]?.title ?? ""}.` : ""}
+          </p>
           {status === "done" && <p className="text-success mt-2 text-xs font-medium">Played end to end: every step did what the flow says.</p>}
         </section>
         <section>

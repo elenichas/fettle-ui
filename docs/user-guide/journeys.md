@@ -14,29 +14,28 @@ Every flow merged into one graph.
   flow screen to merge two screens anyway, or to keep them apart.
 - **Arrows** are what the user does on one screen to reach the next, with the state change in the code behind it.
   A red dashed arrow cites code that is no longer in the repo: trace that flow again.
-- **Each journey has its own colour.** Where journeys share a step, their lines run side by side (one strand per
-  journey, each on the same side every time), so you can follow one through the screens it shares. The label on an
-  arrow has a dot in the colour of each journey that takes it.
-- **Start and Goal markers**: a coloured *Start* tag on the left of the screen each journey starts on, and a *Goal*
-  flag on the right of the screen it ends on. Click one to follow that journey; hover to light it up.
-- **Signals**: every screen has two lights, at its top corners. The left one is the way back, the right one the way
-  on. Green: fine. Amber (!): needs a look (a page with no way back, fields with no way to submit). Red (×, pulsing):
-  stuck (an overlay with no way to close it, nothing to press, or the canvas could not press its way to the screen).
-  Grey, dashed: not checked yet (the live checks run once the screen loads). A number in the right light is how many
-  ways the screen splits into; a flag is where a journey reaches its goal. A screen where a journey starts has no
-  left light. Click a light to open the screen's card, which says what it means.
+- **Each journey has its own colour and number.** The colours are picked to stay apart for red- and green-blind
+  eyes, and the number goes everywhere the colour does (arrow labels, markers, the key), so colour is never the only
+  cue. Where journeys share a step, their lines run side by side (one strand per journey, each on the same side every
+  time), so you can follow one through the screens it shares.
+- **Start and Goal markers**: a tag with the journey's number on the left of the screen it starts on, and a flag on
+  the right of the screen it ends on. Zoomed far out they shrink to the number and icon. Press one to follow that
+  journey; hover or focus it to light it up.
+- **Lights**: every screen has two, just outside its top corners. The left one is the way back, the right one the
+  way on. Green (✓): checked on the live screen and fine. Amber (!): needs a look (a page with no way back, fields with
+  no way to submit). Red (×, pulsing): stuck (an overlay with no way to close it, nothing to press, or the canvas
+  could not press its way to the screen). Grey, dashed: not checked yet: the live checks run once the screen loads, so
+  zoom in. A fork badge (⑂ 2) beside the right light says the screen splits two ways. A screen where a journey starts
+  has no left light, and one where it ends has no right light (its Goal marker says so). Zoomed far out, only red and
+  amber lights stay. Press a light and the screen's card opens with what it means first.
 - **A red, running arrow** goes into a screen the canvas could not reach: a press on the way was not there (the app
   changed, or the flow names it differently).
-- **The key** (bottom left) lists every journey in its colour, with how many steps it has and a dot when its screens
-  have issues (red) or warnings (amber). Hover a journey to light it up; click it to follow it. Below, what the
-  signals mean. It folds away.
-- **Kinds**: page, sheet, modal, drawer, menu, toast, form state, validation error, empty state, confirmation. The
-  kind is guessed from the state change (`setXOpen(true)`, names with Modal or Menu, `config.navigation.also`); a
-  dashed chip is a guess. Set `kind` on the flow screen when the guess is wrong. The toolbar filters by kind.
-- **Dashed end screens** are places a flow leads that the canvas cannot show (an exit with no `toScreen`).
-- **Coverage**: "N of M transitions traced" counts the state changes the scanner found (one per call and file;
-  those inside a `*Provider` are left out) that some flow cites. Its list gives each gap with file and line and the
-  screen that holds it. *Copy as flow* copies a flow to paste into `flows.ts`; fill in its TODOs. Or record one (below).
+- **The key** (bottom left) lists every journey with its number and colour, its steps, and a mark when its screens
+  have issues (×) or warnings (!). Hover or focus a journey to light it up; press it to follow it. Below, what the
+  lights mean. It folds away, and folds itself while a card is open.
+- **Keyboard**: Tab reaches the markers, the lights, the key and the toolbar (the live screens are left out until you
+  select one). A card takes focus when it opens and gives it back when it closes. Escape closes the screen's card,
+  then stops following the journey.
 - **Select a screen** and its card opens on the canvas, beside the screen and tied to it by a dashed line: its flows
   (*Follow* picks one), the steps in and out, its checks, and the components it is built from (*Open component*).
   The card follows the screen as you pan and zoom, and sits on whichever side has room. (On a small window it docks
@@ -47,11 +46,12 @@ Every flow merged into one graph.
 
 ## Follow a flow
 
-Pick a flow in the toolbar, in the key, on a Start or Goal marker, or with *Follow* in a screen's card. Its line
+Pick a journey in the toolbar, in the key, on a Start or Goal marker, or with *Follow* in a screen's card. Its line
 lights up and runs (dashes moving the way the user goes), a dot travels it from start to goal, its steps are
 numbered on the screens, and the rest fades. A screen the flow comes back to shows both numbers. The flow's card
-opens on the canvas, under its first screen: its goal, Play, every step, its friction and its findings. *Every flow*
-in the toolbar menu (or clicking the journey again in the key) goes back to the whole map.
+opens on the canvas, under its first screen (the view leaves room for it): its goal, Play, every step, its friction
+and its findings. *Every journey* in the toolbar menu, pressing the journey again in the key, or Escape goes back to
+the whole map.
 
 **Lay out in a row** straightens the picked flow into a row, one screen per step, the way User flows showed it, so
 you can read it in order and compare steps. The toolbar, the panel and the Checks switch are the same in both
@@ -60,7 +60,8 @@ layouts. A screen moved by hand stays where you put it in each layout.
 ## Play
 
 **Play**, in the flow's card, presses through the flow on one live copy of the app, a step at a time, the view
-following each screen. The card rides along beside the step being played, on the side already played. *Pause*, *Step* (one step, then wait), *Restart* and the speed (0.5×, 1×, 2×) control it. No AI.
+following each screen. The card rides along beside the step being played, on the side already played. Screen
+readers hear each step as it plays, and where Play stopped. *Pause*, *Step* (one step, then wait), *Restart* and the speed (0.5×, 1×, 2×) control it. No AI.
 
 At each step the panel says what was pressed (the control is ringed in the app) and what it changed: a new screen,
 a dialog, a message, or something on screen. A confirmation the app asks for is answered yes, and said.

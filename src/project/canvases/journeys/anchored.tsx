@@ -1,72 +1,126 @@
 /**
  * A card held next to a screen on the canvas, not docked at the side: it follows the screen as you pan and zoom,
- * sits on whichever side has room, stays on screen, and a dashed line ties it to the screen it is about.
+ * sits where there is room, stays in the window, and a dashed line ties it to the screen while the screen is in sight.
+ *
+ * It moves itself: the card and its tie are placed from the view store directly (as the canvas moves its world), so
+ * panning renders nothing again. Focus goes to the card's heading when it opens, and back to what opened it when it
+ * closes.
  */
-import { useEffect, useState, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react"
 import { createPortal } from "react-dom"
-import { useViewValue, type ViewStore } from "@/canvas/canvas"
+import type { ViewStore } from "@/canvas/canvas"
 import type { Box } from "../map/map-layout"
 
 const GAP = 28
 const EDGE = 12
+/** Kept clear at the bottom of the window: the zoom bar, the tray and the folded key. */
+const BOTTOM = 112
 
-export type Anchor = { left: number; top: number; width: number; maxHeight: number; tether: { x1: number; y1: number; x2: number; y2: number } | null }
+type Screen = { x: number; y: number; w: number; h: number }
+type Area = { w: number; h: number; minLeft: number; minTop: number }
+type Prefer = "below" | "left" | "auto"
+type Placement = { left: number; top: number; maxHeight: number; tether: { x1: number; y1: number; x2: number; y2: number } | null }
 
 /**
- * `prefer`: "below" puts it under the screen when there is room (a caption to the flow's first step); "left" beside it
- * on the left when there is room (while Play walks a flow, over the steps already played, not the next ones); else
- * the side with more room.
+ * Where a card `width` wide goes for a screen at `s` (window pixels). "below": under the screen when there is room;
+ * "left": on its left when there is room (while Play walks a flow, over the steps already played); else the side with
+ * more room. The tie is drawn only while the screen is in the canvas's free area.
  */
-export function useAnchor(view: ViewStore, world: RefObject<HTMLElement | null>, box: Box | undefined, width: number, minLeft: number, minTop: number, prefer: "below" | "left" | "auto" = "auto"): Anchor | null {
-  // a string, so the card renders again only when where it goes changes
-  const key = useViewValue(view, (v) => `${v.x}|${v.y}|${v.z}`)
-  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
-  useEffect(() => {
-    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight })
-    window.addEventListener("resize", on)
-    return () => window.removeEventListener("resize", on)
-  }, [])
-  const el = world.current
-  if (!box || !el) return null
-  void key
-  const z = view.get().z
-  const o = el.getBoundingClientRect()
-  const sx = o.left + box.x * z
-  const sy = o.top + box.y * z
-  const sw = box.w * z
-  const sh = box.h * z
-  if (prefer === "below" && size.h - (sy + sh + GAP) >= 280 && sy + sh > minTop) {
-    const top = sy + sh + GAP
-    const left = Math.min(Math.max(sx, minLeft), size.w - width - EDGE)
-    const x = Math.min(Math.max(sx + sw / 2, left + 24), left + width - 24)
-    return { left, top, width, maxHeight: size.h - top - EDGE, tether: { x1: x, y1: sy + sh, x2: x, y2: top } }
+export function placeCard(s: Screen, width: number, a: Area, prefer: Prefer): Placement {
+  const inSight = s.x + s.w > a.minLeft && s.x < a.w && s.y + s.h > a.minTop && s.y < a.h
+  const bottom = a.h - BOTTOM
+  if (prefer === "below" && bottom - (s.y + s.h + GAP) >= 240 && s.y + s.h > a.minTop) {
+    const top = s.y + s.h + GAP
+    const left = clamp(s.x, a.minLeft, a.w - width - EDGE)
+    const x = clamp(s.x + s.w / 2, left + 24, left + width - 24)
+    return { left, top, maxHeight: bottom - top, tether: inSight ? { x1: x, y1: s.y + s.h, x2: x, y2: top } : null }
   }
-  const roomRight = size.w - (sx + sw) - GAP - EDGE
-  const roomLeft = sx - GAP - minLeft
+  const roomRight = a.w - (s.x + s.w) - GAP - EDGE
+  const roomLeft = s.x - GAP - a.minLeft
   const right = prefer === "left" && roomLeft >= width ? false : roomRight >= width || roomRight >= roomLeft
-  let left = right ? sx + sw + GAP : sx - GAP - width
-  left = Math.min(Math.max(left, minLeft), size.w - width - EDGE)
-  const top = Math.min(Math.max(sy, minTop), size.h - 240)
-  const maxHeight = size.h - top - EDGE
-  // the tie: from the card's near edge to the screen's, at the screen's top third (when the screen is in sight)
-  const ty = Math.min(Math.max(sy + Math.min(sh * 0.3, 160), top + 20), top + 120)
-  const inSight = sx + sw > 0 && sx < size.w && sy + sh > 0 && sy < size.h
+  const left = clamp(right ? s.x + s.w + GAP : s.x - GAP - width, a.minLeft, a.w - width - EDGE)
+  const top = clamp(s.y, a.minTop, bottom - 240)
+  const ty = clamp(s.y + Math.min(s.h * 0.3, 160), top + 20, top + 120)
   const cardEdge = right ? left : left + width
-  const boxEdge = right ? sx + sw : sx
-  const tether = inSight && Math.abs(cardEdge - boxEdge) > 6 ? { x1: boxEdge, y1: Math.min(Math.max(ty, sy), sy + sh), x2: cardEdge, y2: ty } : null
-  return { left, top, width, maxHeight, tether }
+  const boxEdge = right ? s.x + s.w : s.x
+  const tether = inSight && (right ? cardEdge > boxEdge + 6 : cardEdge < boxEdge - 6) ? { x1: boxEdge, y1: clamp(ty, s.y, s.y + s.h), x2: cardEdge, y2: ty } : null
+  return { left, top, maxHeight: bottom - top, tether }
+}
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+
+type Props = {
+  view: ViewStore
+  world: RefObject<HTMLElement | null>
+  box: Box
+  width: number
+  minLeft: number
+  minTop: number
+  prefer?: Prefer
+  children: ReactNode
 }
 
-/** The dashed tie between a card and its screen. */
-export function Tether({ anchor }: { anchor: Anchor | null }) {
-  if (!anchor?.tether) return null
-  const t = anchor.tether
-  const mx = (t.x1 + t.x2) / 2
-  return createPortal(
-    <svg className="text-selection pointer-events-none fixed inset-0 z-10 size-full" aria-hidden>
-      <path d={`M${t.x1},${t.y1} C${mx},${t.y1} ${mx},${t.y2} ${t.x2},${t.y2}`} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
-      <circle cx={t.x1} cy={t.y1} r="4" fill="currentColor" />
-    </svg>,
-    document.body,
+export function Anchored({ view, world, box, width, minLeft, minTop, prefer = "auto", children }: Props) {
+  const card = useRef<HTMLDivElement>(null)
+  const tie = useRef<SVGPathElement>(null)
+  const dot = useRef<SVGCircleElement>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = card.current
+      const w = world.current
+      if (!el || !w) return
+      const z = view.get().z
+      const o = w.getBoundingClientRect()
+      const p = placeCard({ x: o.left + box.x * z, y: o.top + box.y * z, w: box.w * z, h: box.h * z }, width, { w: window.innerWidth, h: window.innerHeight, minLeft, minTop }, prefer)
+      el.style.left = `${p.left}px`
+      el.style.top = `${p.top}px`
+      el.style.maxHeight = `${p.maxHeight}px`
+      const t = p.tether
+      if (tie.current && dot.current) {
+        tie.current.style.display = dot.current.style.display = t ? "" : "none"
+        if (t) {
+          const mx = (t.x1 + t.x2) / 2
+          tie.current.setAttribute("d", t.x1 === t.x2 ? `M${t.x1},${t.y1} L${t.x2},${t.y2}` : `M${t.x1},${t.y1} C${mx},${t.y1} ${mx},${t.y2} ${t.x2},${t.y2}`)
+          dot.current.setAttribute("cx", String(t.x1))
+          dot.current.setAttribute("cy", String(t.y1))
+        }
+      }
+    }
+    place()
+    // the world moves itself: read where it went once it has, once per frame however many steps the view took
+    let raf = 0
+    const later = () => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(place)))
+    const off = view.subscribe(later)
+    window.addEventListener("resize", later)
+    return () => (off(), window.removeEventListener("resize", later), cancelAnimationFrame(raf))
+  }, [view, world, box.x, box.y, box.w, box.h, width, minLeft, minTop, prefer])
+
+  // focus: into the card when it opens (its heading), back to what opened it when it closes
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    const h = card.current?.querySelector<HTMLElement>("h2")
+    if (h) {
+      h.tabIndex = -1
+      h.focus({ preventScroll: true })
+    }
+    const el = card.current
+    return () => {
+      const now = document.activeElement
+      if (opener?.isConnected && (!now || now === document.body || el?.contains(now))) opener.focus({ preventScroll: true })
+    }
+  }, [])
+
+  return (
+    <>
+      <div ref={card} className="fixed z-20 flex flex-col" style={{ width }}>
+        {children}
+      </div>
+      {createPortal(
+        <svg className="text-selection pointer-events-none fixed inset-0 z-10 size-full" aria-hidden>
+          <path ref={tie} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
+          <circle ref={dot} r="4" fill="currentColor" />
+        </svg>,
+        document.body,
+      )}
+    </>
   )
 }

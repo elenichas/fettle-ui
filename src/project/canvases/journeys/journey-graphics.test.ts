@@ -53,10 +53,11 @@ describe("signals", () => {
   })()
   const finding = (check: LogicFinding["check"], level: LogicFinding["level"], at: string): LogicFinding => ({ id: `${check}:${at}`, check, level, node: at, title: `${check} here`, detail: "", source: "screen" })
 
-  it("a start has no light for the way back; a screen not loaded yet is grey", () => {
+  it("a start has no light for the way back; a screen not loaded yet is grey on both sides, even with arrows on", () => {
     const s = signals(graph, node("Home"), [], false, ends)
     expect(s.back).toBeNull()
-    expect(s.on?.tone).toBe("ok")
+    expect(s.on?.tone).toBe("unchecked")
+    expect(s.ways).toBe(2) // Home leads to Details and to Share
     expect(signals(graph, node("Details"), [], false, ends).back?.tone).toBe("unchecked")
   })
   it("turns red for no way back on an overlay, amber for a page, and red for a dead end", () => {
@@ -64,16 +65,17 @@ describe("signals", () => {
     expect(signals(graph, node("Details"), [finding("no-way-back", "warn", node("Details"))], true, ends).back?.tone).toBe("warn")
     expect(signals(graph, node("Sent"), [finding("dead-end", "issue", node("Sent"))], true, ends).on?.tone).toBe("issue")
   })
-  it("calls the end of a journey its goal, and a checked screen with a way back green", () => {
+  it("leaves the way on to the Goal marker where a journey ends, and says where the map splits", () => {
     const sent = signals(graph, node("Sent"), [], true, ends)
-    expect(sent.on?.tone).toBe("goal")
+    expect(sent.on).toBeNull()
     expect(sent.back?.tone).toBe("ok")
+    expect(signals(graph, node("Share"), [], true, ends)).toMatchObject({ ways: 3, on: { tone: "ok", label: "fine, splits 3 ways" } })
   })
   it("turns the way in red when the canvas could not press its way to the screen", () => {
-    expect(signals(graph, node("Details"), [], true, ends, { wanted: "tab:Open details" }).back).toMatchObject({ tone: "issue", label: "Could not get here: no “Open details” to press on the way" })
+    expect(signals(graph, node("Details"), [], true, ends, { wanted: "tab:Open details" }).back).toMatchObject({ tone: "issue", label: "could not get here: no “Open details” to press on the way" })
   })
   it("draws nothing for a place off the canvas", () => {
     const end = graph.nodes.find((n) => n.terminal)!
-    expect(signals(graph, end.id, [], true, ends)).toEqual({ back: null, on: null })
+    expect(signals(graph, end.id, [], true, ends)).toEqual({ back: null, on: null, ways: 0 })
   })
 })

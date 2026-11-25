@@ -166,7 +166,9 @@ export function useDispositions(projectId: string) {
   // keys saved before numbers were ignored still match (findingKey of a key is that key, normalised)
   const byKey = useMemo(() => Object.fromEntries(Object.entries(map).map(([e, d]) => [e, Object.fromEntries(Object.entries(d).map(([k, v]) => [findingKey(k), v]))])), [map])
   const get = useCallback((entry: string, finding: string, owner?: string) => lookupDisposition(byKey, entry, finding, owner), [byKey])
-  return { map, get, set }
+  // one object while nothing in it changes: callers list it in their memos (the audit's issues), and a new object on
+  // every render made those memos run on every render
+  return useMemo(() => ({ map, get, set }), [map, get, set])
 }
 
 /** Draft sources for the decided entries that have one, so the export carries the actual fix. */
