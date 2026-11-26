@@ -13,7 +13,6 @@ import type { ProjectTheme, Viewport } from "../../model/types"
 import type { Box } from "../map/map-layout"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Badge } from "@/components/ui/badge"
 
 /** Pause between steps, by speed. */
 const PAUSE: Record<string, number> = { "0.5": 2400, "1": 1100, "2": 350 }
@@ -216,28 +215,3 @@ export function PlayControls({ player, compact }: { player: Player; compact?: bo
   )
 }
 
-/** One step's line in the flow's panel: what was pressed, and what it did, or why it broke. */
-export function StepLine({ flow, i, result, current }: { flow: Flow; i: number; result?: StepResult; current: boolean }) {
-  const s = flow.screens[i]
-  return (
-    <li className={cn("rounded-md px-2 py-1.5 text-ui leading-snug", current && "bg-accent", result && !result.ok && "bg-danger/10")}>
-      <div className="flex items-center gap-2">
-        <span className="text-muted-foreground w-4 shrink-0 tabular-nums">{i + 1}</span>
-        <span className="min-w-0 flex-1 font-medium">{s.title}</span>
-        {result && (result.ok ? <Badge variant="success">Played</Badge> : <Badge variant="danger">Stopped here</Badge>)}
-      </div>
-      {i > 0 && <p className="text-muted-foreground ml-6 text-xs">{s.action ?? "Next"}</p>}
-      {result?.presses.map((p, j) => (
-        <p key={j} className="ml-6 text-xs">
-          Pressed <span className="font-medium">“{p.step.replace(/^tab:/, "")}”</span> · <span className="text-muted-foreground">{p.asked ? `Asked “${p.asked}”, said yes · ` : ""}{p.change.detail}{p.confirmed && !p.asked ? ", confirmed" : ""}</span>
-        </p>
-      ))}
-      {result?.broken && (
-        <div className="text-danger ml-6 mt-1 text-xs">
-          <p>{result.broken.message}</p>
-          {result.broken.code && <p className="mt-0.5 font-mono break-all">{result.broken.code}</p>}
-        </div>
-      )}
-    </li>
-  )
-}

@@ -1,13 +1,13 @@
 /**
- * The picked flow's panel on Journeys (when no screen is selected): its goal, Play, every step with what playing it
- * did, and the flow's own findings.
+ * The picked flow's panel on Journeys (when no screen is selected): its goal, Play (where it stopped and why), and the
+ * flow's own findings. Its steps are on the map: numbered on the screens, ticked on the arrows Play got through.
  */
 import { motion } from "motion/react"
 import { GripVertical, X } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Flow } from "../flows/flows"
 import { Button } from "@/components/ui/button"
-import { PlayControls, StepLine, type Player } from "./player"
+import { PlayControls, type Player } from "./player"
 import type { Friction } from "../flows/experience"
 import { cn } from "@/lib/utils"
 import { useSheet } from "./sheet"
@@ -17,6 +17,7 @@ export function FlowPanel({ flow, index, player, onClose, children, floating, co
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
   const sheet = useSheet()
+  const broken = status === "broken" ? mine.find((r) => !r.ok) : undefined
   return (
     <motion.aside
       initial={{ scale: 0.96, opacity: 0 }}
@@ -52,14 +53,13 @@ export function FlowPanel({ flow, index, player, onClose, children, floating, co
             {status === "broken" ? `Play stopped at step ${(mine.find((r) => !r.ok)?.index ?? at) + 1}.` : status === "done" ? "Played end to end." : status !== "idle" ? `Step ${at + 1} of ${flow.screens.length}: ${flow.screens[at]?.title ?? ""}.` : ""}
           </p>
           {status === "done" && <p className="text-success mt-2 text-xs font-medium">Played end to end: every step did what the flow says.</p>}
-        </section>
-        <section>
-          <h3 className={h}>Steps</h3>
-          <ol className="-mx-2 space-y-0.5">
-            {flow.screens.map((s, i) => (
-              <StepLine key={s.id} flow={flow} i={i} result={mine[i]} current={status !== "idle" && at === i} />
-            ))}
-          </ol>
+          {broken && (
+            <div className="text-danger mt-2 text-xs leading-snug">
+              <p className="font-medium">Stopped at step {broken.index + 1}, {flow.screens[broken.index]?.title}</p>
+              {broken.broken && <p>{broken.broken.message}</p>}
+              {broken.broken?.code && <p className="mt-0.5 font-mono break-all">{broken.broken.code}</p>}
+            </div>
+          )}
         </section>
         {children}
       </div>

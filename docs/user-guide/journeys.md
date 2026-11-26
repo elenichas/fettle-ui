@@ -50,8 +50,8 @@ Every flow merged into one graph.
 Pick a journey in the toolbar, in the key, on a Start or Goal marker, or with *Follow* in a screen's card. Its line
 lights up and runs (dashes moving the way the user goes), a dot travels it from start to goal, its steps are
 numbered on the screens, and the rest fades. A screen the flow comes back to shows both numbers. The flow's card
-opens on the canvas at the journey's start, left of its Start marker (the view leaves room for it): its goal, Play,
-every step, its friction and its findings. Drag it by its header to put it anywhere: it then stays there on the
+opens on the canvas at the journey's start, left of its Start marker (the view leaves room for it): its goal, Play (and where
+and why it stopped), its friction and its findings. The steps are on the map. Drag it by its header to put it anywhere: it then stays there on the
 canvas, moving as you pan and zoom. Double-click the header to put it back. *Every journey* in the toolbar menu, pressing the journey again in the key, or Escape goes back to
 the whole map.
 
