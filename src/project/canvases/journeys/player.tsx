@@ -217,18 +217,26 @@ export function usePlayer(project: Project, flow: Flow | null, theme: ProjectThe
 }
 
 /**
- * The live copy of the app, over the screen the user is on. It lifts off while Play travels (the arrow and the dot
- * show the way) and lands on the next screen.
+ * Where Play is: a ring round the screen the user is on. It fades while Play travels (the arrow and the dot show the
+ * way) and comes back on the next screen. The screens themselves never change: the live copy Play presses on runs
+ * unseen behind the ring (it has to run, to prove each press), so what the canvas shows is only the journey.
  */
 export function PlayerFrame({ player, box, vp, title }: { player: Player; box?: Box; vp: Viewport; title: string }) {
   const moving = useSyncExternalStore(player.moving.subscribe, player.moving.get)
   if (!player.src || !box || player.status === "idle") return null
   const broken = player.status === "broken"
   return (
-    <div className={cn("pointer-events-none absolute z-[5] transition-opacity ease-out", moving ? "opacity-0 duration-150" : "opacity-100 duration-300")} style={{ left: box.x, top: box.y, width: vp.w, height: vp.h }}>
-      <div className={cn("relative size-full overflow-hidden rounded-[inherit] bg-background outline-4 outline-offset-4", broken ? "outline-danger" : "outline-info")}>
-        <iframe ref={player.ref} src={player.src} title={`Playing: ${title}`} className="block size-full border-0" />
-      </div>
+    <div className="pointer-events-none absolute z-[5]" style={{ left: box.x, top: box.y, width: vp.w, height: vp.h }}>
+      {/* kept where a screen is (a hidden or far-off frame can be slowed down by the browser), but never seen */}
+      <iframe ref={player.ref} src={player.src} title={`Playing: ${title}`} tabIndex={-1} aria-hidden className="absolute inset-0 block size-full border-0 opacity-0" />
+      <div
+        className={cn(
+          "absolute -inset-2 rounded-xl border-4 transition-opacity ease-out",
+          broken ? "border-danger shadow-[0_0_0_8px_color-mix(in_oklab,var(--danger)_20%,transparent)]" : "border-info shadow-[0_0_0_8px_color-mix(in_oklab,var(--info)_20%,transparent)]",
+          moving ? "opacity-0 duration-150" : "opacity-100 duration-300",
+        )}
+        aria-hidden
+      />
     </div>
   )
 }
@@ -271,12 +279,13 @@ export function PlayControls({ player }: { player: Player }) {
  * in sight. It says where Play is, shows each step as it is proved (green), blocked (red) or still to come, and keeps
  * the controls. The card comes back on Expand, or once Play stops.
  */
-export function PlayBar({ player, flow, index, colour, onExpand, onStop }: { player: Player; flow: Flow; index: number; colour: string; onExpand: () => void; onStop: () => void }) {
+export function PlayBar({ player, preparing, flow, index, colour, onExpand, onStop }: { player: Player; preparing?: boolean; flow: Flow; index: number; colour: string; onExpand: () => void; onStop: () => void }) {
   const { status, at, mine } = player
   const n = flow.screens.length
   const blocked = mine.find((r) => !r.ok)
-  const line =
-    status === "broken" && blocked
+  const line = preparing
+    ? "Getting the journey's screens ready…"
+    : status === "broken" && blocked
       ? `Blocked at step ${blocked.index + 1} of ${n}, ${flow.screens[blocked.index]?.title ?? ""}`
       : status === "done"
         ? `Played end to end, ${n} steps`

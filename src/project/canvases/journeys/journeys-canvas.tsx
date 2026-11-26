@@ -391,9 +391,25 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   }, [player.results, project.flows, row, flow, arrowInto])
   // Play's trip from a step to the next: from where the view is, over the screen the user is on, along the journey's
   // own strand of the arrow, into the next screen (or up to the blocker on it); the view glides, and the arrow fills in
+  // while Play runs, its journey's screens load first, wherever they are: it waits for them before it sets off, so
+  // nothing on the canvas changes as it goes (the screens are as they loaded; only the ring and the arrows move)
+  const playKeys = useMemo(() => new Set(flow && player.status !== "idle" ? flow.screens.map((_, i) => stepKey(i)).filter((k) => k && !graph.nodes.find((n) => n.id === nodeOf(k))?.terminal) : []), [flow, player.status, stepKey, graph, nodeOf])
+  const shownRef = useRef(shown)
+  shownRef.current = shown
+  const playKeysRef = useRef(playKeys)
+  playKeysRef.current = playKeys
+  const [preparing, setPreparing] = useState(false)
+  const screensReady = async () => {
+    const ready = () => playKeysRef.current.size > 0 && [...playKeysRef.current].every((k) => shownRef.current[k]?.driven || shownRef.current[k]?.error)
+    if (ready()) return
+    setPreparing(true)
+    for (let waited = 0; waited < 45000 && !ready(); waited += 250) await new Promise((ok) => setTimeout(ok, 250))
+    setPreparing(false)
+  }
   travelImpl.current = async (from, to, ok, ms) => {
     if (!flow) return
     setSelected(null)
+    if (from === null) await screensReady()
     const b = laid.boxes[stepKey(to)]
     if (!b) return
     const a = from === null ? null : (laid.boxes[stepKey(from)] ?? null)
@@ -511,7 +527,8 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
                     component={n.component}
                     step={step}
                     chips={<><KindChip node={n} />{showPriority && <PriorityChip p={priorities[n.id]} />}{checks.logic && <LogicChip findings={logic.byNode[n.id]} />}{stale && <Badge variant="danger">Changed in the repo: trace again</Badge>}{brokenKey === k && <Badge variant="danger">Play stopped here</Badge>}</>}
-                    canMount={(live || row) && fixesLoaded}
+                    canMount={(playKeys.size ? playKeys.has(k) : live || row) && fixesLoaded}
+                    eager={playKeys.has(k)}
                     selected={selected === k}
                     overlap={overlapping.get(k)?.map(titleOf)}
                     state={shown[k] ?? {}}
@@ -617,7 +634,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
         {flow && docked && (
           <div key="play-bar" className="pointer-events-none absolute right-0 z-20 flex justify-center px-4" style={{ top: cardTop, left: sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0 }}>
             <div className="pointer-events-auto">
-              <PlayBar player={player} flow={flow} index={project.flows.indexOf(flow) + 1} colour={flowColour(project.flows.indexOf(flow))} onExpand={() => setDocked(false)} onStop={player.controls.stop} />
+              <PlayBar player={player} preparing={preparing} flow={flow} index={project.flows.indexOf(flow) + 1} colour={flowColour(project.flows.indexOf(flow))} onExpand={() => setDocked(false)} onStop={player.controls.stop} />
             </div>
           </div>
         )}

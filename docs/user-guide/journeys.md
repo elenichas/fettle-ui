@@ -61,10 +61,12 @@ layouts. A screen moved by hand stays where you put it in each layout.
 
 ## Play
 
-**Play**, in the flow's card, presses through the flow on one live copy of the app and travels the journey with it.
-At each step it presses the control on the screen the user is on, then the view glides along the journey's arrow to
-the next screen: the arrow fills in, in the journey's colour, behind a dot, and the live copy lands on the next screen.
-It stays there a moment, then goes on. The arrows move only while Play travels them. If you pan or zoom during a trip,
+**Play**, in the flow's card, presses through the flow on a live copy of the app and travels the journey with it.
+The copy runs unseen: the screens on the canvas never change while Play runs. First it loads the journey's screens
+(*Getting the journey's screens ready…*), so none of them is still opening as Play reaches it; while it runs, only the
+journey's own screens load. At each step it presses the control on the screen the user is on, then the view glides
+along the journey's arrow to the next screen: the arrow fills in, in the journey's colour, behind a dot, and a ring
+moves to the next screen. It stays there a moment, then goes on. The arrows move only while Play travels them. If you pan or zoom during a trip,
 the view is yours; Play goes on without moving it.
 
 While Play runs, the card folds into a bar at the top of the canvas, so it never covers the screens being played: the
@@ -80,7 +82,7 @@ journey played since the page opened keeps its ticks on the map (they are not sa
 
 **When a step breaks, Play is blocked there**, like a road closed on the way. The trip stops halfway along the
 arrow, a stop sign stands on it with what happened and the code line the flow cites for it, the rest of the arrow is
-red, and the live copy waits, outlined red, on the screen the user is stuck on. The bar says *Blocked at step N*; the
+red, and the ring turns red on the screen the user is stuck on. The bar says *Blocked at step N*; the
 card says it too. What blocks a step:
 
 - the control the flow names is not there (the app changed, or the flow names it differently);

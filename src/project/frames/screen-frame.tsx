@@ -63,9 +63,11 @@ export type ScreenFrameProps = {
   overlap?: string[]
   /** False keeps the screen a title card (zoomed far out): it loads once this is true and it is near the view. */
   canMount?: boolean
+  /** Load now, wherever it is (Play needs its journey's screens ready before it sets off). */
+  eager?: boolean
 }
 
-export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true, offset, onDrag, overlap }: ScreenFrameProps) {
+export function ScreenFrame({ fixes, project, frameKey, title, label, base, drive, component, step, chips, vp, theme, selected, showA11y, state, report, pinned, entries, open, onSelect, onFocus, onLocated, canMount = true, eager = false, offset, onDrag, overlap }: ScreenFrameProps) {
   const box = useRef<HTMLDivElement>(null)
   const ref = useRef<HTMLIFrameElement>(null)
   // Screens load when they come near the viewport, a few at a time: thirty copies of the app at once is a lot.
@@ -75,10 +77,11 @@ export function ScreenFrame({ fixes, project, frameKey, title, label, base, driv
   const [at, setAt] = useState<number | null>(null)
   useEffect(() => {
     if (wanted || !canMount || !box.current) return
+    if (eager) return void setWanted(true)
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setWanted(true), { rootMargin: "300px" })
     io.observe(box.current)
     return () => io.disconnect()
-  }, [wanted, canMount])
+  }, [wanted, canMount, eager])
   const release = useRef<() => void>(() => {})
   useEffect(() => {
     if (!wanted) return
