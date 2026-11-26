@@ -10,7 +10,7 @@ import { InTray } from "@/canvas/tray"
 import { setUrlParams, urlParam } from "../../shell/url-state"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowUpRight, Check, Circle, ClipboardCopy, Eye, FileCode2, Flag, GalleryHorizontal, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
+import { ArrowUpRight, Check, Circle, ClipboardCopy, FileCode2, Flag, GalleryHorizontal, LocateFixed, Monitor, Route, Smartphone, Tablet, Wand2, Workflow, X } from "lucide-react"
 import { Canvas, labelScaleCss, useViewStore, useViewValue, zoomAt, type View } from "@/canvas/canvas"
 import { MovedBar, startDrag, useOffsets, useOverlaps } from "@/canvas/move"
 import type { Project } from "@/projects"
@@ -586,7 +586,6 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
               note={note?.key === selected ? note : undefined}
               shows={panelShows(checks)}
               project={project}
-              graph={graph}
               node={sel}
               flow={flow}
               screen={selScreen}
@@ -597,9 +596,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
               entries={entries}
               uses={uses}
               flowTitle={flowTitle}
-              onGo={go}
               onOpen={(e, tab) => openEntry(e.id, tab)}
-              pickFlow={pickFlow}
               onRecord={() => setRecording(sel)}
               onClose={() => setSelected(null)}
               settle={(text, owner) => dispositions.set(selected!, text, { state: "checked", note: `Looked at on ${sel.title} (${vp.label})` }, owner)}
@@ -749,7 +746,6 @@ type PanelProps = {
   note?: { side: "back" | "on"; s: Signal }
   shows: ChecksShown
   project: Project
-  graph: ScreenGraph
   node: MapNode
   /** The flow picked for the lens, and the step of it selected (in a row). */
   flow: Flow | null
@@ -758,9 +754,7 @@ type PanelProps = {
   entries: Record<string, Entry>
   uses: (n: string) => number
   flowTitle: (id: string) => string
-  onGo: (id: string) => void
   onOpen: (e: Entry, tab?: "checks" | "actions") => void
-  pickFlow: (id: string) => void
   onRecord: () => void
   onClose: () => void
   settle: (findingText: string, owner?: string) => void
@@ -769,29 +763,12 @@ type PanelProps = {
   actions?: FindingActions
 }
 
-function NodePanel({ floating, note, shows, logic, logicFindings, actions, project, graph, node, flow, screen, state, entries, uses, flowTitle, onGo, onOpen, pickFlow, onRecord, onClose, settle }: PanelProps) {
+function NodePanel({ floating, note, shows, logic, logicFindings, actions, project, node, flow, screen, state, entries, uses, flowTitle, onOpen, onRecord, onClose, settle }: PanelProps) {
   const sheet = useSheet()
   const comp = project.scan.components.find((c) => c.name === node.component)
-  const title = (id: string) => graph.nodes.find((n) => n.id === id)?.title ?? id
-  const incoming = graph.edges.filter((e) => e.to === node.id)
-  const outgoing = graph.edges.filter((e) => e.from === node.id)
   // components this screen is built from that the Components canvas shows (itself first)
   const parts = node.component ? [...builtFrom(project, node.component)].filter((n) => entries[n]).sort((a, b) => Number(b === node.component) - Number(a === node.component)) : []
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
-  const Step = ({ e, other }: { e: MapEdge; other: string }) => (
-    <li className="flex items-start gap-2 text-ui leading-snug">
-      <span className="min-w-0 flex-1">
-        <span className={cn(e.state === "changed" && "text-danger")}>{e.action || "Next"}</span> <span className="text-muted-foreground">·</span>{" "}
-        <Button variant="link" size="inline" onClick={() => onGo(other)}>{title(other)}</Button>
-        {e.vias.map((v) => (
-          <span key={`${v.file}${v.call}`} className={cn("block font-mono text-xs", e.state === "changed" ? "text-danger" : "text-muted-foreground")}>
-            {v.call} · {v.file.split("/").pop()}
-            {e.state === "changed" && " · no longer in the repo"}
-          </span>
-        ))}
-      </span>
-    </li>
-  )
   return (
     <motion.aside
       initial={{ scale: 0.96, opacity: 0 }}
@@ -827,8 +804,9 @@ function NodePanel({ floating, note, shows, logic, logicFindings, actions, proje
             {note.s.tone === "unchecked" && ". Zoom in to this screen to check it."}
           </p>
         )}
+        {node.terminal && (
         <section>
-          <h3 className={h}>{node.terminal ? "Reached from" : "In these journeys"}</h3>
+          <h3 className={h}>Reached from</h3>
           <ul className="space-y-1.5">
             {node.at.map((a) => (
               <li key={`${a.flow}/${a.screen}`} className="flex items-center gap-2 text-ui">
@@ -836,15 +814,11 @@ function NodePanel({ floating, note, shows, logic, logicFindings, actions, proje
                 <span className="min-w-0 flex-1 truncate">
                   {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
                 </span>
-                {!node.terminal && a.flow !== flow?.id && (
-                  <Button variant="link" size="inline" onClick={() => pickFlow(a.flow)} className="gap-0.5 text-xs" title="Light up this journey and number its steps">
-                    <Eye className="size-3.5" /> Follow
-                  </Button>
-                )}
               </li>
             ))}
           </ul>
         </section>
+        )}
         {!node.terminal && (
           <section>
             <Button variant="outline" size="compact" onClick={onRecord} title="Click through the app from this screen; each press becomes a step of a new journey. No AI.">
@@ -853,18 +827,6 @@ function NodePanel({ floating, note, shows, logic, logicFindings, actions, proje
           </section>
         )}
         {flow && screen && <FlowPath project={project} flow={flow} screen={screen} state={state} />}
-        {!!incoming.length && !screen && (
-          <section>
-            <h3 className={h}>How the user gets here</h3>
-            <ul className="space-y-2">{incoming.map((e) => <Step key={e.id} e={e} other={e.from} />)}</ul>
-          </section>
-        )}
-        {!!outgoing.length && (
-          <section>
-            <h3 className={h}>Where the user can go</h3>
-            <ul className="space-y-2">{outgoing.map((e) => <Step key={e.id} e={e} other={e.to} />)}</ul>
-          </section>
-        )}
         {!node.terminal && shows.logic && <LogicSection findings={logicFindings} logic={logic} live={!!state.controls} actions={actions} />}
         {!node.terminal && shows.components && <ScreenChecks state={state} component={node.component} entries={entries} uses={uses} onOpen={onOpen} settle={settle} />}
         {!!parts.length && (
