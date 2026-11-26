@@ -805,19 +805,19 @@ function NodePanel({ floating, note, shows, logic, logicFindings, actions, proje
           </p>
         )}
         {node.terminal && (
-        <section>
-          <h3 className={h}>Reached from</h3>
-          <ul className="space-y-1.5">
-            {node.at.map((a) => (
-              <li key={`${a.flow}/${a.screen}`} className="flex items-center gap-2 text-ui">
-                <Workflow className="text-muted-foreground size-3.5 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">
-                  {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <section>
+            <h3 className={h}>Reached from</h3>
+            <ul className="space-y-1.5">
+              {node.at.map((a) => (
+                <li key={`${a.flow}/${a.screen}`} className="flex items-center gap-2 text-ui">
+                  <Workflow className="text-muted-foreground size-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {flowTitle(a.flow)} <span className="text-muted-foreground">· {a.title}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {!node.terminal && (
           <section>
