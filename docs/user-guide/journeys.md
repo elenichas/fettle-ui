@@ -113,7 +113,7 @@ Found by code, with no AI:
 | Inconsistent steps | the flow | A wizard's main button says different things on different steps (Continue, then Next). | Autofix |
 | No progress | live screens | Three or more form steps in a flow, and none shows a step or progress indicator. | AI |
 | Unreached screens | the app's routes | A page of the app no flow reaches. Record a flow to it. | By hand |
-| Friction | the flow | Presses and fields to fill, compared across flows: a flow more than twice the usual, and at least four more, is a warning. The flow's panel shows its friction either way. | AI |
+| Friction | the flow | Presses and fields to fill, compared across flows: a flow more than twice the usual, and at least four more, is a warning. The journey card shows its clicks, fields to fill and screens either way. | AI |
 
 Live checks run on each screen once it has loaded. The menu says how many have been checked: zoom in or move around
 to check more.

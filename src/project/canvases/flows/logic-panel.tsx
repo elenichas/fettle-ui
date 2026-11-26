@@ -178,7 +178,7 @@ export type FindingActions = (f: LogicFinding) => React.ReactNode
 export function LogicSection({ findings, logic, live, actions }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean; actions?: FindingActions }) {
   return (
     <section>
-      <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">Logic · can the user get on and back</h3>
+      <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">Issues</h3>
       {findings?.length ? (
         <ul className="-mx-2 space-y-0.5">
           {findings.map((f) => <FindingRow key={f.id} f={f} onSettle={(reason) => logic.settle(f.id, { reason })} extra={actions?.(f)} />)}
