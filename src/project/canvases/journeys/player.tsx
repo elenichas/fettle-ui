@@ -2,20 +2,20 @@
  * Play on the Journeys canvas: one live copy of the app that moves along the picked flow, pressed step by step by
  * play.ts. The view follows it; each step says what was pressed and what changed; a step that breaks stops it, red.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Pause, Play, RotateCcw, StepForward } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { Maximize2, Pause, Play, RotateCcw, StepForward, X } from "lucide-react"
 import type { Project } from "@/projects"
+import { motion } from "motion/react"
 import { cn } from "@/lib/utils"
 import type { Flow, Via } from "../flows/flows"
 import { planFlow, runStep, type PlayFrame, type Snapshot, type StepResult } from "./play"
 import type { FromPlay, ToPlay } from "@/preview/play"
 import type { ProjectTheme, Viewport } from "../../model/types"
 import type { Box } from "../map/map-layout"
+import { DWELL_MS, TRIP_MS } from "./travel"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
-/** Pause between steps, by speed. */
-const PAUSE: Record<string, number> = { "0.5": 2400, "1": 1100, "2": 350 }
 
 type Opened = { ok: boolean; wanted?: string; error?: string }
 
@@ -78,46 +78,91 @@ function useFrame(project: Project, theme: ProjectTheme, fixes: string) {
 
 export type PlayStatus = "idle" | "playing" | "paused" | "broken" | "done"
 export type Player = ReturnType<typeof usePlayer>
+/**
+ * Move the view from one step to the next (`from` null: to the first step), along the journey's arrow, and resolve
+ * once there. `ok` false: the step is blocked, and the trip stops on its arrow.
+ */
+export type Travel = (from: number | null, to: number, ok: boolean, ms: number) => Promise<void>
 
 /**
- * Plays a flow on the canvas. `follow` is told the step being played, to move the view there. The results of the last
- * play of each flow stay (by flow id) for the panel and the checks.
+ * Plays a flow on the canvas. Each step: press its controls on the screen the user is on (the live copy waits there),
+ * then travel along its arrow to the next screen, then stay a moment. The results of the last play of each flow stay
+ * (by flow id) for the panel and the checks.
  */
-export function usePlayer(project: Project, flow: Flow | null, theme: ProjectTheme, fixes: string, follow: (step: number) => void, lineOf: (via: Via) => number | undefined) {
+export function usePlayer(project: Project, flow: Flow | null, theme: ProjectTheme, fixes: string, travel: Travel, lineOf: (via: Via) => number | undefined) {
   const { ref, src, frame } = useFrame(project, theme, fixes)
   const [status, setStatus] = useState<PlayStatus>("idle")
   const [at, setAt] = useState(0)
+  /** The step whose screen the live copy is over (it moves once Play has travelled there). */
+  const [pos, setPos] = useState(0)
+  // whether Play is travelling: only the live copy shows it (it lifts off), so it is kept out of the canvas's state
+  const moving = useMemo(() => {
+    let on = false
+    const ls = new Set<() => void>()
+    return { get: () => on, set: (v: boolean) => ((on = v), ls.forEach((l) => l())), subscribe: (l: () => void) => (ls.add(l), () => void ls.delete(l)) }
+  }, [])
   const [speed, setSpeed] = useState("1")
   const [results, setResults] = useState<Record<string, StepResult[]>>({})
-  const run = useRef({ token: 0, last: null as Snapshot | null, busy: false })
+  /** Each time Play or Step sets off (the canvas docks the card then). */
+  const [runs, setRuns] = useState(0)
+  // `token` changes on any stop (a pause too); `epoch` only when what was played is thrown away (restart, another flow)
+  const run = useRef({ token: 0, epoch: 0, last: null as Snapshot | null, busy: false })
   const plan = useMemo(() => (flow ? planFlow(flow) : []), [flow])
   const mine = flow ? (results[flow.id] ?? []) : []
+  const speedRef = useRef(speed)
+  speedRef.current = speed
+
+  const go = useCallback(
+    async (from: number | null, to: number, ok: boolean) => {
+      moving.set(true)
+      try {
+        await travel(from, to, ok, TRIP_MS[speedRef.current])
+      } finally {
+        moving.set(false)
+      }
+    },
+    [travel, moving],
+  )
 
   const stepOnce = useCallback(
     async (i: number, token: number): Promise<"ok" | "broken" | "done" | "stopped"> => {
       if (!flow || i >= plan.length) return "done"
-      follow(i)
+      const epoch = run.current.epoch
       setAt(i)
       run.current.busy = true
-      let r: StepResult
       try {
-        r = await runStep(plan[i], frame, i === 0 ? null : run.current.last, { lineOf })
-      } catch (e) {
-        r = { index: i, title: plan[i].screen.title, ok: false, presses: [], broken: { why: "error", message: (e as Error).message } }
+        if (i === 0) {
+          setPos(0)
+          await go(null, 0, true)
+          if (token !== run.current.token) return "stopped"
+        }
+        let r: StepResult
+        try {
+          r = await runStep(plan[i], frame, i === 0 ? null : run.current.last, { lineOf })
+        } catch (e) {
+          r = { index: i, title: plan[i].screen.title, ok: false, presses: [], broken: { why: "error", message: (e as Error).message } }
+        }
+        if (epoch !== run.current.epoch) return "stopped"
+        // pressed on the screen the user is on; now along the arrow to where it leads (or up to where it is blocked)
+        if (i > 0) await go(i - 1, i, r.ok)
+        if (epoch !== run.current.epoch) return "stopped"
+        if (r.ok) setPos(i)
+        run.current.last = r.snapshot ?? run.current.last
+        setResults((m) => ({ ...m, [flow.id]: [...(m[flow.id] ?? []).slice(0, i), r] }))
+        if (token !== run.current.token) return "stopped"
+        if (!r.ok) return "broken"
+        return i + 1 >= plan.length ? "done" : "ok"
+      } finally {
+        run.current.busy = false
       }
-      run.current.busy = false
-      if (token !== run.current.token) return "stopped"
-      run.current.last = r.snapshot ?? run.current.last
-      setResults((m) => ({ ...m, [flow.id]: [...(m[flow.id] ?? []).slice(0, i), r] }))
-      if (!r.ok) return "broken"
-      return i + 1 >= plan.length ? "done" : "ok"
     },
-    [flow, plan, frame, follow, lineOf],
+    [flow, plan, frame, go, lineOf],
   )
 
   const loop = useCallback(
     async (from: number, once: boolean) => {
       const token = ++run.current.token
+      setRuns((n) => n + 1)
       setStatus(once ? "paused" : "playing")
       for (let i = from; ; i++) {
         const r = await stepOnce(i, token)
@@ -125,27 +170,29 @@ export function usePlayer(project: Project, flow: Flow | null, theme: ProjectThe
         if (r === "broken" || r === "done") return setStatus(r)
         setAt(i + 1)
         if (once) return setStatus("paused")
-        await new Promise((ok) => setTimeout(ok, PAUSE[speed]))
+        await new Promise((ok) => setTimeout(ok, DWELL_MS[speedRef.current]))
         if (token !== run.current.token) return
       }
     },
-    [stepOnce, speed],
+    [stepOnce],
   )
   const next = mine.length && mine[mine.length - 1].ok ? mine.length : 0
   const restart = useCallback(() => {
     if (!flow) return
     run.current.token++
+    run.current.epoch++
     run.current.last = null
     setResults((m) => ({ ...m, [flow.id]: [] }))
     setAt(0)
+    setPos(0)
     void loop(0, false)
   }, [flow, loop])
   const controls = {
     play: () => (status === "idle" || status === "done" || status === "broken" ? restart() : void loop(next, false)),
     pause: () => (run.current.token++, setStatus("paused")),
-    step: () => !run.current.busy && void loop(status === "done" || status === "broken" || status === "idle" ? 0 : next, true),
+    step: () => !run.current.busy && void (status === "done" || status === "broken" || status === "idle" ? (run.current.epoch++, setPos(0), loop(0, true)) : loop(next, true)),
     restart,
-    stop: () => (run.current.token++, setStatus("idle")),
+    stop: () => (run.current.token++, run.current.epoch++, setStatus("idle")),
   }
   // a fix made on the canvas reloads every copy of the app, this one too: what was playing starts again on the fix
   const restartRef = useRef(restart)
@@ -161,19 +208,24 @@ export function usePlayer(project: Project, flow: Flow | null, theme: ProjectThe
   // another flow picked: what was playing stops
   useEffect(() => {
     run.current.token++
+    run.current.epoch++
     setStatus("idle")
     setAt(0)
+    setPos(0)
   }, [flow?.id])
-  return { ref, src, status, at, speed, setSpeed, results, mine, controls, active: status !== "idle" && !!src }
+  return { ref, src, status, at, pos, moving, speed, setSpeed, results, mine, controls, runs, active: status !== "idle" && !!src }
 }
 
-/** The moving copy of the app, over the step being played. */
+/**
+ * The live copy of the app, over the screen the user is on. It lifts off while Play travels (the arrow and the dot
+ * show the way) and lands on the next screen.
+ */
 export function PlayerFrame({ player, box, vp, title }: { player: Player; box?: Box; vp: Viewport; title: string }) {
+  const moving = useSyncExternalStore(player.moving.subscribe, player.moving.get)
   if (!player.src || !box || player.status === "idle") return null
-  const r = player.mine[player.at]
-  const broken = r && !r.ok
+  const broken = player.status === "broken"
   return (
-    <div className="pointer-events-none absolute z-[5] transition-[left,top] duration-700 ease-out" style={{ left: box.x, top: box.y, width: vp.w, height: vp.h }}>
+    <div className={cn("pointer-events-none absolute z-[5] transition-opacity ease-out", moving ? "opacity-0 duration-150" : "opacity-100 duration-300")} style={{ left: box.x, top: box.y, width: vp.w, height: vp.h }}>
       <div className={cn("relative size-full overflow-hidden rounded-[inherit] bg-background outline-4 outline-offset-4", broken ? "outline-danger" : "outline-info")}>
         <iframe ref={player.ref} src={player.src} title={`Playing: ${title}`} className="block size-full border-0" />
       </div>
@@ -213,3 +265,65 @@ export function PlayControls({ player }: { player: Player }) {
   )
 }
 
+
+/**
+ * The journey card, folded into a bar at the top of the canvas while Play runs: the screens Play travels through stay
+ * in sight. It says where Play is, shows each step as it is proved (green), blocked (red) or still to come, and keeps
+ * the controls. The card comes back on Expand, or once Play stops.
+ */
+export function PlayBar({ player, flow, index, colour, onExpand, onStop }: { player: Player; flow: Flow; index: number; colour: string; onExpand: () => void; onStop: () => void }) {
+  const { status, at, mine } = player
+  const n = flow.screens.length
+  const blocked = mine.find((r) => !r.ok)
+  const line =
+    status === "broken" && blocked
+      ? `Blocked at step ${blocked.index + 1} of ${n}, ${flow.screens[blocked.index]?.title ?? ""}`
+      : status === "done"
+        ? `Played end to end, ${n} steps`
+        : `${status === "paused" ? "Paused at step" : "Step"} ${Math.min(at, n - 1) + 1} of ${n}, ${flow.screens[Math.min(at, n - 1)]?.title ?? ""}`
+  return (
+    <motion.section
+      initial={{ y: -12, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: -12, opacity: 0 }}
+      transition={{ duration: 0.18 }}
+      className="bg-background/95 flex w-[min(760px,calc(100vw-32px))] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border px-2.5 py-2 shadow-lg backdrop-blur"
+      aria-label={`Playing journey ${index}, ${flow.title}`}
+    >
+      <span className="bg-card text-foreground grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs font-bold tabular-nums" style={{ borderColor: colour }} aria-hidden>
+        {index}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-ui leading-tight font-semibold">{flow.title}</p>
+        <p className={cn("truncate text-xs leading-tight", status === "broken" ? "text-danger font-medium" : status === "done" ? "text-success font-medium" : "text-muted-foreground")} aria-live="polite">
+          {line}
+        </p>
+      </div>
+      <ol className="flex w-24 shrink-0 gap-0.5 max-sm:order-last max-sm:w-full" aria-label="Steps">
+        {flow.screens.map((s, i) => {
+          const r = mine[i]
+          const state = r ? (r.ok ? "proved" : "blocked") : i === at && status === "playing" ? "playing" : "to come"
+          return (
+            <li
+              key={s.id}
+              title={`${i + 1}. ${s.title}: ${state}`}
+              className={cn("h-1.5 flex-1 rounded-full", state === "proved" ? "bg-success" : state === "blocked" ? "bg-danger" : state === "playing" ? "bg-info animate-pulse" : "bg-muted")}
+            >
+              <span className="sr-only">{`${i + 1}. ${s.title}: ${state}`}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <div className="flex shrink-0 items-center gap-1">
+        <PlayControls player={player} />
+        <span className="bg-border mx-0.5 h-5 w-px" aria-hidden />
+        <Button size="icon-sm" variant="quiet" onClick={onExpand} aria-label="Show the journey card" tooltip="Show the journey card">
+          <Maximize2 />
+        </Button>
+        <Button size="icon-sm" variant="quiet" onClick={onStop} aria-label="Stop playing" tooltip="Stop playing">
+          <X />
+        </Button>
+      </div>
+    </motion.section>
+  )
+}

@@ -20,9 +20,11 @@ import { builtFrom, entriesByComponent, screenKey, viaState, type Flow, type Flo
 import { SCREEN_KIND_LABEL, gapStub, screenGraph, type Gap, type MapEdge, type MapNode, type ScreenGraph } from "../map/map"
 import { fitBoxes, layout, type Box, type Layout } from "../map/map-layout"
 import { flowLens, rowLayout, stepLabel } from "./lens"
-import { PlayerFrame, usePlayer } from "./player"
+import { PlayBar, PlayerFrame, usePlayer, type Travel } from "./player"
+import { Blocker, TravelLayer, type TravelHandle } from "./travel-layer"
+import { bezierAt, ease, tripRoute } from "./travel"
 import { FlowPanel } from "./flow-panel"
-import { flowColour, flowEnds, flowRoute, forks as findForks, playedArrows, signals as screenSignals, type Signal, type Signals } from "./journey-graphics"
+import { flowColour, flowEnds, forks as findForks, playedArrows, signals as screenSignals, strands, type Signal, type Signals } from "./journey-graphics"
 import { JourneyKey, JourneyLines, JourneyMarkers, type Emphasis } from "./journey-lines"
 import { Anchored } from "./anchored"
 import { useSheet } from "./sheet"
@@ -63,6 +65,10 @@ const GAP_X = 400
 const HEADER = { x: 0, y: -460, w: 2400, h: 340 }
 /** Room on the left for the Start markers, which grow as you zoom out: fitting the whole map keeps them in view. */
 const STARTS = { x: -420, y: 0, w: 1, h: 1 }
+/** The docked Play bar's height, kept clear above the screens Play centres. */
+const BAR_H = 64
+/** The zoom Play travels at: a screen fills most of the free height, with its arrows in sight either side. */
+const playZoom = (b: Box, a: { vw: number; vh: number; top: number }) => Math.min(0.85, Math.max(0.2, Math.min(((a.vh - a.top) * 0.56) / b.h, (a.vw * 0.3) / b.w)))
 /** The key's width, kept clear on the left when fitting the whole map while it is open. */
 const KEY_W = 300
 /** Kept clear when fitting a followed journey: its card goes on the left, at its start (on a phone, its sheet goes at the bottom). */
@@ -142,11 +148,15 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   // Play: one live copy of the app that walks the picked flow, the view following it
   const stepKey = useCallback((i: number) => (flow ? (row ? screenKey(flow.id, flow.screens[i]?.id) : graph.byScreen[screenKey(flow.id, flow.screens[i]?.id)]) : ""), [flow, row, graph])
   const lineOf = useCallback((via: { file: string; call: string }) => project.scan.navigation.find((n) => n.file === via.file.replace(/:\d+$/, "") && n.call === via.call)?.line, [project])
-  const follow = useCallback((i: number) => {
-    setSelected(null)
-    setTimeout(() => latest.current.centre(stepKey(i)), 30)
-  }, [stepKey])
-  const player = usePlayer(project, flow, theme, fixes, follow, lineOf)
+  // each step, the view travels along the journey's arrow to the next screen (worked out below, once the arrows are laid)
+  const travelRef = useRef<TravelHandle>(null)
+  const travelImpl = useRef<Travel>(async () => {})
+  const travel = useCallback<Travel>((...a) => travelImpl.current(...a), [])
+  // while Play runs the journey's card folds into a bar at the top, out of the way of the screens it travels through
+  const [docked, setDocked] = useState(false)
+  const player = usePlayer(project, flow, theme, fixes, travel, lineOf)
+  useEffect(() => void (player.runs && setDocked(true)), [player.runs])
+  useEffect(() => void (player.status === "idle" && setDocked(false)), [player.status])
   // the experience checks: the screens' code (read by the server), what Play saw, the live screens
   const [signals, setSignals] = useState<Record<string, StateSignals>>({})
   const ws = useWorkspace(manifest.id)
@@ -168,7 +178,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   const keyLeft = keyOpen && window.innerWidth >= 640 ? KEY_W : 0
   const area = (o: { key?: boolean; bottom?: number; left?: number } = {}) => {
     const left = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + Math.max(o.key ? keyLeft : 0, o.left ?? 0)
-    return { left, top: canvasTop() + 40, vw: window.innerWidth - left - (selected ? PANEL + 24 : 0), vh: window.innerHeight - (o.bottom ?? 0) }
+    return { left, top: canvasTop() + 40 + (docked ? BAR_H : 0), vw: window.innerWidth - left - (selected ? PANEL + 24 : 0), vh: window.innerHeight - (o.bottom ?? 0) }
   }
   const GOALS = { x: laid.width + 420, y: 0, w: 1, h: 1 }
   const fit = useCallback(
@@ -379,17 +389,57 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     }
     return out
   }, [player.results, project.flows, row, flow, arrowInto])
-  // the followed journey's route, for the dot that travels it (not while Play walks it for real)
-  const route = useMemo(() => {
-    if (!flow || player.active) return null
-    const order = project.flows.map((f) => f.id)
-    const z = view.get().z
-    const gap = Math.max(3, 2.6 / z) * 1.7
-    const d = flowRoute(flow, laid.edges, order, gap, (_a, _b, i) => arrowInto(flow, i), (k) => (row ? k : graph.byScreen[k]))
-    return d ? { d, colour: flowColour(project.flows.indexOf(flow)), steps: flow.screens.length } : null
-    // the zoom only nudges the strands apart: the route is worked out again when the layout or flow changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flow, row, laid, graph, project.flows, player.active])
+  // Play's trip from a step to the next: from where the view is, over the screen the user is on, along the journey's
+  // own strand of the arrow, into the next screen (or up to the blocker on it); the view glides, and the arrow fills in
+  travelImpl.current = async (from, to, ok, ms) => {
+    if (!flow) return
+    setSelected(null)
+    const b = laid.boxes[stepKey(to)]
+    if (!b) return
+    const a = from === null ? null : (laid.boxes[stepKey(from)] ?? null)
+    const v0 = view.get()
+    const free = area()
+    const z1 = from === null ? playZoom(b, free) : v0.z
+    const strand = from === null ? undefined : strandInto(flow, to, z1)
+    const mid = (z: number, v: View) => ({ x: (free.left + free.vw / 2 - v.x) / z, y: (free.top + (free.vh - free.top) / 2 - v.y) / z })
+    const route = tripRoute(mid(v0.z, v0), a, strand ?? null, b, !ok)
+    // the view is Play's until the user pans or zooms it: then it is theirs, and the trip goes on without it
+    let last: View | null = null
+    let ours = true
+    // the world glides as one layer while it travels (kept off otherwise: a held layer blurs text as it zooms)
+    const world = worldRef.current
+    if (world) world.style.willChange = "transform"
+    await travelRef.current?.go({
+      route,
+      strand: strand?.d,
+      colour: flowColour(project.flows.indexOf(flow)),
+      ms,
+      blocked: !ok,
+      onPoint: (p, t) => {
+        const now = view.get()
+        if (!ours || (last && (now.x !== last.x || now.y !== last.y || now.z !== last.z))) return void (ours = false)
+        const z = v0.z + (z1 - v0.z) * ease(t)
+        last = { z, x: free.left + free.vw / 2 - p.x * z, y: free.top + (free.vh - free.top) / 2 - p.y * z }
+        setViewState(last)
+      },
+    })
+    if (world) world.style.willChange = ""
+  }
+  /** The followed journey's own strand of the arrow into step i, as drawn at zoom z. */
+  const strandInto = (f: Flow, i: number, z: number) => {
+    const l = arrowInto(f, i)
+    return l && strands(l, project.flows.map((x) => x.id), Math.max(3, 2.6 / z) * 1.7).find((s) => s.flow === f.id)
+  }
+  // where Play was blocked: a stop sign halfway along the arrow it could not get through (at the first screen, on it)
+  const blocked = flow && player.status === "broken" ? player.mine.find((r) => !r.ok) : undefined
+  const blocker = (() => {
+    if (!flow || !blocked) return null
+    const b = laid.boxes[stepKey(blocked.index)]
+    const strand = blocked.index > 0 ? strandInto(flow, blocked.index, view.get().z) : undefined
+    const prev = blocked.index > 0 ? laid.boxes[stepKey(blocked.index - 1)] : undefined
+    const at = strand ? bezierAt(strand, 0.5) : prev && b ? { x: (prev.x + prev.w / 2 + b.x + b.w / 2) / 2, y: (prev.y + prev.h / 2 + b.y + b.h / 2) / 2 } : b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null
+    return at && { at, arrow: blocked.index > 0 ? arrowInto(flow, blocked.index)?.edge.id : undefined, r: blocked }
+  })()
   const followFlow = (id: string | null) => {
     hover.set({ flow: null })
     pickFlow(id)
@@ -432,7 +482,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
                 : `${screens.length} screens from ${project.flows.length} journeys, each shown once. Each journey has its own colour and number; where journeys share a step their lines run side by side. The light at a screen's top left says whether the user can go back, the one at its top right whether they can go on. Pick a journey to follow it.`}
             </p>
           </header>
-          <JourneyLines edges={laid.edges} view={view} flows={project.flows} hover={hover} emphasisOf={emphasisOf} route={route} broken={(e) => unreached.has(e.to)} played={played} gapX={GAP_X} />
+          <JourneyLines edges={laid.edges} view={view} flows={project.flows} hover={hover} emphasisOf={emphasisOf} broken={(e) => unreached.has(e.to)} played={played} hideLabel={blocker?.arrow} gapX={GAP_X} />
           {items.map(({ key: k, node: n, title, base, drive, step, screen }) => {
             const b = laid.boxes[k]
             if (!b) return null
@@ -477,7 +527,9 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
           })}
           <JourneyMarkers view={view} boxes={laid.boxes} flows={project.flows} starts={boxEnds.starts} goals={boxEnds.goals} signalsOf={signalsOf} hover={hover} followed={flow?.id ?? null} onFollow={followFlow} onPick={pickLight} />
           <Ghosts changes={fixes_.changes} laid={laid} keyOf={(n) => (row && flow ? flow.screens.map((s) => screenKey(flow.id, s.id)).find((k) => graph.byScreen[k] === n) : n)} />
-          {flow && <PlayerFrame player={player} box={laid.boxes[stepKey(player.at)]} vp={vp} title={flow.screens[player.at]?.title ?? flow.title} />}
+          {flow && <PlayerFrame player={player} box={laid.boxes[stepKey(player.pos)]} vp={vp} title={flow.screens[player.pos]?.title ?? flow.title} />}
+          <TravelLayer handle={travelRef} view={view} />
+          {flow && blocker && <Blocker at={blocker.at} step={blocker.r.index + 1} title={flow.screens[blocker.r.index]?.title ?? ""} message={blocker.r.broken?.message} code={blocker.r.broken?.code} />}
         </div>
       </Canvas>
 
@@ -562,7 +614,14 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       )}
 
       <AnimatePresence>
-        {flow && (!sel || player.active) && (() => {
+        {flow && docked && (
+          <div key="play-bar" className="pointer-events-none absolute right-0 z-20 flex justify-center px-4" style={{ top: cardTop, left: sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0 }}>
+            <div className="pointer-events-auto">
+              <PlayBar player={player} flow={flow} index={project.flows.indexOf(flow) + 1} colour={flowColour(project.flows.indexOf(flow))} onExpand={() => setDocked(false)} onStop={player.controls.stop} />
+            </div>
+          </div>
+        )}
+        {flow && !docked && (!sel || player.active) && (() => {
           const card = (
             <FlowPanel key={`flow:${flow.id}`} floating={wide} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
               <FrictionSection flow={flow} all={frictions} />

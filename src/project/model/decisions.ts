@@ -74,7 +74,15 @@ export const dispositionFor = (reason: SettleReason, note: string, url?: string)
  * measured, and the element's own text, change by themselves. A finding read from the code is kept as written: its
  * numbers are what tell it apart (text-[15px] and text-[16px] are two findings, settled one at a time).
  */
-const findingKey = (text: string) => (text.startsWith("Accessibility: ") ? withoutNumbers(text) : text.trim())
+const keys = new Map<string, string>()
+const findingKey = (text: string) => {
+  let k = keys.get(text)
+  if (k === undefined) {
+    if (keys.size > 20000) keys.clear()
+    keys.set(text, (k = text.startsWith("Accessibility: ") ? withoutNumbers(text) : text.trim()))
+  }
+  return k
+}
 /** (how every key was kept before code findings kept their numbers: still read, so settlements saved then still apply) */
 const withoutNumbers = (text: string) =>
   text
@@ -107,13 +115,25 @@ const worse = (finding: string, then?: number) => {
   return /contrast/i.test(finding) ? now < then - 0.25 : now < then - 2
 }
 
+/** A bucket of settlements by their key (worked out once per bucket: every finding on every screen asks it). */
+const indexed = new WeakMap<Record<string, Disposition>, Map<string, Disposition>>()
+function byKeyOf(bucket: Record<string, Disposition>) {
+  let m = indexed.get(bucket)
+  if (!m) {
+    m = new Map()
+    for (const [x, d] of Object.entries(bucket)) if (!m.has(findingKey(x))) m.set(findingKey(x), d)
+    indexed.set(bucket, m)
+  }
+  return m
+}
+
 /**
  * The settlement that applies to a finding: on its entry, or shared by its owner; none when the finding got clearly
  * worse since it was settled. Pure, for the hook below and for tests.
  */
 export function lookupDisposition(map: Record<string, Record<string, Disposition>>, entry: string, finding: string, owner?: string): Disposition | undefined {
   const k = findingKey(finding)
-  const find = (bucket?: Record<string, Disposition>) => bucket && (bucket[k] ?? Object.entries(bucket).find(([x]) => findingKey(x) === k)?.[1])
+  const find = (bucket?: Record<string, Disposition>) => bucket && (bucket[k] ?? byKeyOf(bucket).get(k))
   // a code finding settled before its key kept its numbers
   const old = (bucket?: Record<string, Disposition>) => (finding.startsWith("Accessibility: ") ? undefined : bucket?.[withoutNumbers(finding)])
   const d = find(map[entry]) ?? old(map[entry]) ?? (finding.startsWith("Accessibility: ") && owner ? find(map[`*@${owner}`]) : undefined)

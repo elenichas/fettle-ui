@@ -83,13 +83,20 @@ export function entriesByComponent(project: Project, pages: Page[]): Record<stri
 }
 
 /** Everything a component is built from, directly or through what it uses. */
+// worked out once per scan and component: the canvases ask it for every screen on every render
+const builtCache = new WeakMap<Project["scan"]["usage"], Map<string, Set<string>>>()
 export function builtFrom(project: Project, name: string): Set<string> {
+  let byName = builtCache.get(project.scan.usage)
+  if (!byName) builtCache.set(project.scan.usage, (byName = new Map()))
+  const hit = byName.get(name)
+  if (hit) return hit
   const seen = new Set<string>([name])
   const queue = [name]
   while (queue.length) {
     const cur = queue.pop()!
     for (const u of project.scan.usage) if (u.inside === cur && !seen.has(u.name)) (seen.add(u.name), queue.push(u.name))
   }
+  byName.set(name, seen)
   return seen
 }
 

@@ -1,16 +1,14 @@
 /**
  * What Journeys draws on the canvas between and around the screens:
- *   - JourneyLines: every arrow as one coloured strand per journey that takes it (journey-graphics.ts). The journey in
- *     focus runs (dashes moving the way the user goes) and a dot travels the followed journey. The running part is a
- *     small layer of its own, sized to it, so it repaints only itself (not the screens), and it holds still while the
- *     view moves;
+ *   - JourneyLines: every arrow as one coloured strand per journey that takes it (journey-graphics.ts). They hold
+ *     still: the journey in focus is drawn bolder, the others fade. Only Play moves anything (travel-layer.tsx);
  *   - JourneyMarkers: where each journey starts and reaches its goal, and each screen's two lights (the way back on its
  *     left, the way on on its right), a fixed size on screen whatever the zoom;
  *   - JourneyKey: every journey in its colour and number (hover lights one up, click follows it), and what the lights
  *     mean.
  * Every journey carries its number next to its colour, so colour is never the only cue.
  */
-import { useEffect, useMemo, useRef } from "react"
+import { useMemo } from "react"
 import { Check, ChevronDown, Flag, GitFork, Play, X } from "lucide-react"
 import { useViewValue, type ViewStore } from "@/canvas/canvas"
 import { cn } from "@/lib/utils"
@@ -18,19 +16,16 @@ import type { Flow } from "../flows/flows"
 import type { MapEdge } from "../map/map"
 import type { Box, Layout } from "../map/map-layout"
 import { labelScale } from "../../frames/screen-frame"
-import { flowColour, strands, type Signal, type SignalTone, type Signals, type Strand } from "./journey-graphics"
+import { flowColour, strands, type Signal, type SignalTone, type Signals } from "./journey-graphics"
 import { useHoverValue, type Hover, type HoverStore } from "./hover"
 
 /** How a strand is drawn: in focus (running), as usual, or faded behind what is in focus. */
 export type Emphasis = "lit" | "normal" | "dim"
 
 const RUN_CSS = `
-@keyframes journey-run { to { stroke-dashoffset: var(--run) } }
 @keyframes journey-ping { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(2.2); opacity: 0 } }
-.journey-run { animation: journey-run 0.9s steps(18) infinite }
-.journey-still .journey-run { animation-play-state: paused }
 .journey-ping { animation: journey-ping 1.4s ease-out infinite; transform-origin: center; transform-box: fill-box }
-@media (prefers-reduced-motion: reduce) { .journey-run, .journey-ping { animation: none } .journey-traveller { display: none } }
+@media (prefers-reduced-motion: reduce) { .journey-ping { animation: none } }
 `
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
@@ -50,16 +45,16 @@ type LinesProps = {
   hover: HoverStore
   /** How each strand is drawn, given what the pointer is over. */
   emphasisOf: (h: Hover) => (e: MapEdge, flow: string) => Emphasis
-  /** The followed journey's route (flowRoute), for the travelling dot, and its colour. */
-  route?: { d: string; colour: string; steps: number } | null
-  /** Arrows into a screen the canvas could not press its way to: drawn red and running, like a pointer at an issue. */
+  /** Arrows into a screen the canvas could not press its way to: drawn red and dashed, like a pointer at an issue. */
   broken?: (e: MapEdge) => boolean
-  /** What Play proved, by laid arrow id: pressed through (a tick), or stopped at (red, running). */
+  /** What Play proved, by laid arrow id: pressed through (a tick), or stopped at (red). */
   played?: Record<string, "played" | "stopped">
+  /** An arrow whose label gives way to Play's blocker, standing on it. */
+  hideLabel?: string
   gapX: number
 }
 
-export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, broken: unreached, played = {}, gapX }: LinesProps) {
+export function JourneyLines({ edges, view, flows, hover, emphasisOf, broken: unreached, played = {}, hideLabel, gapX }: LinesProps) {
   const broken = (e: MapEdge) => !!unreached?.(e) || played[e.id] === "stopped"
   // the lines' weight follows the zoom: they read it themselves, so zooming draws the lines again and nothing else
   const zoom = useViewValue(view, (v) => v.z)
@@ -71,12 +66,6 @@ export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, bro
   const order = useMemo(() => flows.map((f) => f.id), [flows])
   const colourOf = (id: string) => flowColour(Math.max(0, order.indexOf(id)))
   const laid = useMemo(() => edges.map((l) => ({ l, strands: strands(l, order, gap) })), [edges, order, gap])
-  // what runs: the strands in focus, and arrows into a screen that could not be reached
-  const running: Array<{ s: Strand; cut: boolean }> = []
-  for (const { l, strands: ss } of laid) {
-    const cut = broken(l.edge)
-    for (const s of ss) if (cut || (emphasis(l.edge, s.flow) === "lit" && l.edge.state !== "changed")) running.push({ s, cut })
-  }
   return (
     <>
       <svg className="pointer-events-none absolute inset-0 overflow-visible" width="100%" height="100%" aria-hidden>
@@ -107,9 +96,9 @@ export function JourneyLines({ edges, view, flows, hover, emphasisOf, route, bro
           }),
         )}
       </svg>
-      <RunLayer running={running} route={route} view={view} w={w} />
       {/* zoomed out, the labels are unreadable and tangle: only the arrows in focus keep theirs */}
       {laid
+        .filter(({ l }) => l.edge.id !== hideLabel)
         .filter(({ l }) => zoom >= 0.3 || !!played[l.edge.id] || l.edge.flows.some((f) => emphasis(l.edge, f) === "lit"))
         .map(({ l }) => {
           const dim = l.edge.flows.every((f) => emphasis(l.edge, f) === "dim")
@@ -155,63 +144,10 @@ function Arrowheads({ flows }: { flows: Flow[] }) {
   )
 }
 
-/**
- * The moving part, in a layer of its own the size of what moves: a dash animation repaints its whole layer every
- * frame, and on the lines' layer that was the whole canvas, the live screens included. It holds still while the view
- * pans or zooms (the canvas is busy then), and the dashes step at about 20 frames a second.
- */
-function RunLayer({ running, route, view, w }: { running: Array<{ s: Strand; cut: boolean }>; route?: LinesProps["route"]; view: ViewStore; w: number }) {
-  const ref = useRef<SVGSVGElement>(null)
-  useEffect(() => {
-    let t = 0
-    const off = view.subscribe(() => {
-      const el = ref.current
-      if (!el) return
-      if (!el.classList.contains("journey-still")) (el.classList.add("journey-still"), el.pauseAnimations())
-      clearTimeout(t)
-      t = window.setTimeout(() => (el.classList.remove("journey-still"), el.unpauseAnimations()), 180)
-    })
-    return () => (off(), clearTimeout(t))
-  }, [view])
-  if (!running.length && !route) return null
-  const pts = running.flatMap(({ s }) => [s.from, s.to, s.c1, s.c2])
-  // the route's own points, for the dot (it follows the strands; a margin covers its glow)
-  if (route) for (const m of route.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)) pts.push({ x: +m[1], y: +m[2] })
-  const pad = w * 4
-  const x0 = Math.min(...pts.map((p) => p.x)) - pad
-  const y0 = Math.min(...pts.map((p) => p.y)) - pad
-  const x1 = Math.max(...pts.map((p) => p.x)) + pad
-  const y1 = Math.max(...pts.map((p) => p.y)) + pad
-  const dash = w * 1.4
-  const space = w * 2.6
-  const dur = route ? `${Math.max(4, route.steps * 1.4)}s` : "0s"
-  return (
-    <svg ref={ref} className="pointer-events-none absolute overflow-visible" style={{ left: x0, top: y0, width: x1 - x0, height: y1 - y0, willChange: "transform" }} viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} aria-hidden>
-      {running.map(({ s, cut }, i) =>
-        cut ? (
-          <path key={i} d={s.d} className="journey-run" fill="none" stroke="var(--danger)" strokeWidth={w * 1.2} strokeLinecap="round" strokeDasharray={`${w * 0.4} ${w * 2.2}`} style={{ ["--run" as string]: `${-w * 2.6}px` }} />
-        ) : (
-          <path key={i} d={s.d} className="journey-run" fill="none" stroke="var(--canvas)" strokeOpacity="0.85" strokeWidth={w * 0.55} strokeLinecap="round" strokeDasharray={`${dash} ${space}`} style={{ ["--run" as string]: `${-(dash + space)}px` }} />
-        ),
-      )}
-      {route && (
-        <g className="journey-traveller">
-          <circle r={w * 2.6} fill={route.colour} opacity="0.25">
-            <animateMotion dur={dur} repeatCount="indefinite" path={route.d} />
-          </circle>
-          <circle r={w * 1.3} fill={route.colour} stroke="var(--canvas)" strokeWidth={w * 0.5}>
-            <animateMotion dur={dur} repeatCount="indefinite" path={route.d} />
-          </circle>
-        </g>
-      )}
-    </svg>
-  )
-}
-
 /* ───────────────────────── starts, goals and lights ───────────────────────── */
 
 /** Lights and markers keep one size on screen, whatever the zoom: readable and big enough to press. */
-const ON_SCREEN = (px: number) => `scale(calc(${px} / var(--canvas-zoom, 1)))`
+export const ON_SCREEN = (px: number) => `scale(calc(${px} / var(--canvas-zoom, 1)))`
 
 const TONE_CLASS: Record<SignalTone, string> = {
   issue: "bg-danger text-on-status border-danger",

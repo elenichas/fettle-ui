@@ -28,7 +28,7 @@ Every flow merged into one graph.
   zoom in. A fork badge (⑂ 2) beside the right light says the screen splits two ways. A screen where a journey starts
   has no left light, and one where it ends has no right light (its Goal marker says so). Zoomed far out, only red and
   amber lights stay. Press a light and the screen's card opens with what it means first.
-- **A red, running arrow** goes into a screen the canvas could not reach: a press on the way was not there (the app
+- **A red, dashed arrow** goes into a screen the canvas could not reach: a press on the way was not there (the app
   changed, or the flow names it differently).
 - **The key** (bottom left) lists every journey with its number and colour, its steps, and a mark when its screens
   have issues (×) or warnings (!). Hover or focus a journey to light it up; press it to follow it. Below, what the
@@ -48,7 +48,7 @@ Every flow merged into one graph.
 ## Follow a flow
 
 Pick a journey in the toolbar, in the key, on a Start or Goal marker, or with *Follow* in a screen's card. Its line
-lights up and runs (dashes moving the way the user goes), a dot travels it from start to goal, its steps are
+lights up (the arrows hold still: only Play moves them), its steps are
 numbered on the screens, and the rest fades. A screen the flow comes back to shows both numbers. The flow's card
 opens on the canvas at the journey's start, left of its Start marker (the view leaves room for it): its goal, Play (and where
 and why it stopped), its friction and its findings. The steps are on the map. Drag it by its header to put it anywhere: it then stays there on the
@@ -61,19 +61,27 @@ layouts. A screen moved by hand stays where you put it in each layout.
 
 ## Play
 
-**Play**, in the flow's card, presses through the flow on one live copy of the app, a step at a time, the view
-following each screen. The card stays where it is (at the start, or where you put it), kept in the window. Screen
-readers hear each step as it plays, and where Play stopped. *Pause*, *Step* (one step, then wait), *Restart* and the speed (0.5×, 1×, 2×) control it. No AI.
+**Play**, in the flow's card, presses through the flow on one live copy of the app and travels the journey with it.
+At each step it presses the control on the screen the user is on, then the view glides along the journey's arrow to
+the next screen: the arrow fills in, in the journey's colour, behind a dot, and the live copy lands on the next screen.
+It stays there a moment, then goes on. The arrows move only while Play travels them. If you pan or zoom during a trip,
+the view is yours; Play goes on without moving it.
 
-At each step the panel says what was pressed (the control is ringed in the app) and what it changed: a new screen,
-a dialog, a message, or something on screen. A confirmation the app asks for is answered yes, and said.
+While Play runs, the card folds into a bar at the top of the canvas, so it never covers the screens being played: the
+journey, the step it is on, a segment per step (green when proved, red when blocked), and *Pause*, *Step* (one step,
+then wait), *Restart* and the speed (0.5×, 1×, 2×). *Show the journey card* (the expand button) brings the card back;
+the × stops Play. Screen readers hear each step as it plays, and where Play stopped. No AI.
+
+A confirmation the app asks for is answered yes.
 
 **What Play proved shows on the map**, the way usability tools mark a path walked: each arrow Play pressed through
-gets a green tick on its label, and the one it stopped at turns red and runs, labelled *Play stopped here*. Every
+gets a green tick on its label, and the one it stopped at turns red. Every
 journey played since the page opened keeps its ticks on the map (they are not saved: play again after a reload).
 
-**When a step breaks, Play stops there.** The step is marked red, on the screen (*Play stopped here*) and in the
-panel, with what happened and the code line the flow cites for it:
+**When a step breaks, Play is blocked there**, like a road closed on the way. The trip stops halfway along the
+arrow, a stop sign stands on it with what happened and the code line the flow cites for it, the rest of the arrow is
+red, and the live copy waits, outlined red, on the screen the user is stuck on. The bar says *Blocked at step N*; the
+card says it too. What blocks a step:
 
 - the control the flow names is not there (the app changed, or the flow names it differently);
 - pressing it changed nothing;
