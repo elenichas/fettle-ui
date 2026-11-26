@@ -67,30 +67,28 @@ export function FlowPanel({ flow, index, player, onClose, children, floating, co
   )
 }
 
-/** Presses and fields to fill in this flow, next to the others. */
+/** What the journey asks of the user: clicks, fields to fill, and screens, in all. */
 export function FrictionSection({ flow, all }: { flow: Flow; all: Friction[] }) {
   const me = all.find((x) => x.flow === flow.id)
   if (!me) return null
-  const effort = (x: Friction) => x.presses + x.fields
-  const sorted = all.map(effort).sort((a, b) => a - b)
-  const median = sorted[Math.floor(sorted.length / 2)]
-  const max = Math.max(1, ...sorted)
+  const stats = [
+    { n: me.presses, label: me.presses === 1 ? "click" : "clicks" },
+    { n: me.fields, label: me.fields === 1 ? "field to fill" : "fields to fill" },
+    { n: flow.screens.length, label: flow.screens.length === 1 ? "screen" : "screens" },
+  ]
   return (
     <section>
-      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Friction</h3>
-      <p className="text-ui">
-        <span className="font-semibold tabular-nums">{me.presses}</span> press{me.presses === 1 ? "" : "es"} and <span className="font-semibold tabular-nums">{me.fields}</span> field{me.fields === 1 ? "" : "s"} to fill, over {me.steps} steps.
-      </p>
-      <p className="text-muted-foreground mt-0.5 text-xs">
-        {all.length < 2 ? "The only flow, so nothing to compare with." : `A flow here usually takes ${median}. Fields count once their screens have loaded.`}
-      </p>
-      <div className="mt-2 space-y-1" aria-hidden="true">
-        {all.map((x) => (
-          <div key={x.flow} className="flex items-center gap-2">
-            <span className={`h-1.5 rounded-full ${x.flow === flow.id ? "bg-primary" : "bg-muted-foreground/30"}`} style={{ width: `${(effort(x) / max) * 100}%`, minWidth: 4 }} />
+      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Effort</h3>
+      <dl className="grid grid-cols-3 gap-2">
+        {stats.map((x) => (
+          // (the name first for screen readers; the number shows on top)
+          <div key={x.label} className="bg-muted/50 flex flex-col-reverse rounded-lg px-3 py-2">
+            <dt className="text-muted-foreground text-xs">{x.label}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{x.n}</dd>
           </div>
         ))}
-      </div>
+      </dl>
+      <p className="text-muted-foreground mt-1.5 text-xs">Fields count once their screens have loaded.</p>
     </section>
   )
 }
