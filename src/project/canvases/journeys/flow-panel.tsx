@@ -3,7 +3,7 @@
  * did, and the flow's own findings.
  */
 import { motion } from "motion/react"
-import { X } from "lucide-react"
+import { GripVertical, X } from "lucide-react"
 import type { ReactNode } from "react"
 import type { Flow } from "../flows/flows"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,7 @@ import type { Friction } from "../flows/experience"
 import { cn } from "@/lib/utils"
 import { useSheet } from "./sheet"
 
-/** `floating`: held beside a screen on the canvas (anchored.tsx); else docked, on a small window. */
+/** `floating`: held at the start of its journey on the canvas (anchored.tsx), moved by its header; else docked, on a small window. */
 export function FlowPanel({ flow, index, player, onClose, children, floating, colour }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; floating?: boolean; colour?: string }) {
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
@@ -31,7 +31,8 @@ export function FlowPanel({ flow, index, player, onClose, children, floating, co
     >
       {colour && <span className="h-1.5 shrink-0" style={{ background: colour }} aria-hidden />}
       {!floating && sheet.handle}
-      <header className="flex items-start gap-2 border-b p-4">
+      <header data-drag-handle={floating || undefined} title={floating ? "Drag to move it; double-click to put it back" : undefined} className={cn("flex items-start gap-2 border-b p-4", floating && "cursor-grab [[data-dragging]_&]:cursor-grabbing")}>
+        {floating && <GripVertical className="text-muted-foreground/60 -ml-1.5 mt-0.5 size-4 shrink-0" aria-hidden />}
         <div className="min-w-0 flex-1">
           <p className="text-muted-foreground text-xs">Journey {index} · {flow.screens.length} steps</p>
           <h2 className="text-base font-semibold">{flow.title}</h2>

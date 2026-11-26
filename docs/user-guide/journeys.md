@@ -50,8 +50,9 @@ Every flow merged into one graph.
 Pick a journey in the toolbar, in the key, on a Start or Goal marker, or with *Follow* in a screen's card. Its line
 lights up and runs (dashes moving the way the user goes), a dot travels it from start to goal, its steps are
 numbered on the screens, and the rest fades. A screen the flow comes back to shows both numbers. The flow's card
-opens on the canvas, under its first screen (the view leaves room for it): its goal, Play, every step, its friction
-and its findings. *Every journey* in the toolbar menu, pressing the journey again in the key, or Escape goes back to
+opens on the canvas at the journey's start, left of its Start marker (the view leaves room for it): its goal, Play,
+every step, its friction and its findings. Drag it by its header to put it anywhere: it then stays there on the
+canvas, moving as you pan and zoom. Double-click the header to put it back. *Every journey* in the toolbar menu, pressing the journey again in the key, or Escape goes back to
 the whole map.
 
 **Lay out in a row** straightens the picked flow into a row, one screen per step, the way User flows showed it, so
@@ -61,7 +62,7 @@ layouts. A screen moved by hand stays where you put it in each layout.
 ## Play
 
 **Play**, in the flow's card, presses through the flow on one live copy of the app, a step at a time, the view
-following each screen. The card rides along beside the step being played, on the side already played. Screen
+following each screen. The card stays where it is (at the start, or where you put it), kept in the window. Screen
 readers hear each step as it plays, and where Play stopped. *Pause*, *Step* (one step, then wait), *Restart* and the speed (0.5×, 1×, 2×) control it. No AI.
 
 At each step the panel says what was pressed (the control is ringed in the app) and what it changed: a new screen,
@@ -102,7 +103,7 @@ Found by code, with no AI:
 | Same name, different place | live screen | Two links with the same name that go to different places. | AI |
 | Inconsistent labels | live screens | The same action named differently on different screens: Back on one, Go back on another. | Autofix |
 | One action, two places | map | The same action on a screen leads to different screens in different flows. | AI |
-| No confirmation | map | Delete, remove, discard, sign out and the like go straight to a page, with no modal, sheet or confirmation step. | Autofix |
+| No confirmation | map | Delete, remove, discard, sign out and the like go straight to a page, with no modal, sheet or confirmation step. | AI fix, made like the app's other confirmations |
 | Overlay on overlay | map | A sheet or modal opened on top of another. | AI |
 | Buried deep | map | More than 5 presses to reach a screen, not counting a wizard's Continue and Next. | AI |
 | Exit to nowhere | map | An exit's `toScreen` names a flow screen that does not exist. | By hand, in `flows.ts` |

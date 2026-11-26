@@ -5,6 +5,10 @@
  * It moves itself: the card and its tie are placed from the view store directly (as the canvas moves its world), so
  * panning renders nothing again. Focus goes to the card's heading when it opens, and back to what opened it when it
  * closes.
+ *
+ * A `draggable` card moves by its handle (an element marked data-drag-handle): it is then pinned to that place on the
+ * canvas (it pans and zooms with it, still tied to its screen), until it closes. A double-click on the handle puts it
+ * back.
  */
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react"
 import { createPortal } from "react-dom"
@@ -46,6 +50,25 @@ export function placeCard(s: Screen, width: number, a: Area, prefer: Prefer): Pl
   const tether = inSight && (right ? cardEdge > boxEdge + 6 : cardEdge < boxEdge - 6) ? { x1: boxEdge, y1: clamp(ty, s.y, s.y + s.h), x2: cardEdge, y2: ty } : null
   return { left, top, maxHeight: bottom - top, tether }
 }
+/**
+ * A card the user put at `at` (window pixels, its top-left): kept in the window, tied to the screen from the side it
+ * is on while the screen is in sight.
+ */
+export function placeAt(s: Screen, at: { x: number; y: number }, width: number, a: Area): Placement {
+  const inSight = s.x + s.w > a.minLeft && s.x < a.w && s.y + s.h > a.minTop && s.y < a.h
+  const bottom = a.h - BOTTOM
+  const left = clamp(at.x, a.minLeft, a.w - width - EDGE)
+  const top = clamp(at.y, a.minTop, bottom - 240)
+  const ty = clamp(top + 40, s.y, s.y + s.h)
+  let tether: Placement["tether"] = null
+  if (inSight && left + width < s.x - 6) tether = { x1: s.x, y1: ty, x2: left + width, y2: ty }
+  else if (inSight && left > s.x + s.w + 6) tether = { x1: s.x + s.w, y1: ty, x2: left, y2: ty }
+  else if (inSight && top > s.y + s.h + 6) {
+    const x = clamp(s.x + s.w / 2, left + 24, left + width - 24)
+    tether = { x1: x, y1: s.y + s.h, x2: x, y2: top }
+  }
+  return { left, top, maxHeight: bottom - top, tether }
+}
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
 
 type Props = {
@@ -56,11 +79,16 @@ type Props = {
   minLeft: number
   minTop: number
   prefer?: Prefer
+  /** Moved by its handle ([data-drag-handle]); then pinned where it was put, on the canvas. */
+  draggable?: boolean
   children: ReactNode
 }
 
-export function Anchored({ view, world, box, width, minLeft, minTop, prefer = "auto", children }: Props) {
+export function Anchored({ view, world, box, width, minLeft, minTop, prefer = "auto", draggable, children }: Props) {
   const card = useRef<HTMLDivElement>(null)
+  /** Where the user put it, in canvas units (its top-left): it moves with the canvas from there. */
+  const pinned = useRef<{ x: number; y: number } | null>(null)
+  const placeRef = useRef<() => void>(() => {})
   const tie = useRef<SVGPathElement>(null)
   const dot = useRef<SVGCircleElement>(null)
   useLayoutEffect(() => {
@@ -70,7 +98,10 @@ export function Anchored({ view, world, box, width, minLeft, minTop, prefer = "a
       if (!el || !w) return
       const z = view.get().z
       const o = w.getBoundingClientRect()
-      const p = placeCard({ x: o.left + box.x * z, y: o.top + box.y * z, w: box.w * z, h: box.h * z }, width, { w: window.innerWidth, h: window.innerHeight, minLeft, minTop }, prefer)
+      const s = { x: o.left + box.x * z, y: o.top + box.y * z, w: box.w * z, h: box.h * z }
+      const a = { w: window.innerWidth, h: window.innerHeight, minLeft, minTop }
+      const at = pinned.current
+      const p = at ? placeAt(s, { x: o.left + at.x * z, y: o.top + at.y * z }, width, a) : placeCard(s, width, a, prefer)
       el.style.left = `${p.left}px`
       el.style.top = `${p.top}px`
       el.style.maxHeight = `${p.maxHeight}px`
@@ -85,6 +116,7 @@ export function Anchored({ view, world, box, width, minLeft, minTop, prefer = "a
         }
       }
     }
+    placeRef.current = place
     place()
     // the world moves itself: read where it went once it has, once per frame however many steps the view took
     let raf = 0
@@ -109,9 +141,39 @@ export function Anchored({ view, world, box, width, minLeft, minTop, prefer = "a
     }
   }, [])
 
+  // dragging by the handle: the card follows the pointer, and stays put on the canvas where it is let go
+  const onPointerDown = (e: React.PointerEvent) => {
+    // a card is not the canvas: pressing in it never pans
+    e.stopPropagation()
+    const t = e.target as HTMLElement
+    if (!draggable || e.button !== 0 || !t.closest("[data-drag-handle]") || t.closest("button, a, input, select, textarea")) return
+    const el = card.current
+    const w = world.current
+    if (!el || !w) return
+    e.preventDefault()
+    const r = el.getBoundingClientRect()
+    const grab = { x: e.clientX - r.left, y: e.clientY - r.top }
+    const move = (m: PointerEvent) => {
+      const o = w.getBoundingClientRect()
+      const z = view.get().z
+      pinned.current = { x: (m.clientX - grab.x - o.left) / z, y: (m.clientY - grab.y - o.top) / z }
+      placeRef.current()
+    }
+    const up = () => (window.removeEventListener("pointermove", move), window.removeEventListener("pointerup", up), el.removeAttribute("data-dragging"))
+    el.setAttribute("data-dragging", "")
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement
+    if (!draggable || !t.closest("[data-drag-handle]") || t.closest("button")) return
+    pinned.current = null
+    placeRef.current()
+  }
+
   return (
     <>
-      <div ref={card} className="fixed z-20 flex flex-col" style={{ width }}>
+      <div ref={card} className="fixed z-20 flex flex-col data-dragging:select-none" style={{ width }} onPointerDown={onPointerDown} onDoubleClick={onDoubleClick}>
         {children}
       </div>
       {createPortal(

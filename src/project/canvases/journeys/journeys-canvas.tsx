@@ -63,8 +63,8 @@ const HEADER = { x: 0, y: -460, w: 2400, h: 340 }
 const STARTS = { x: -420, y: 0, w: 1, h: 1 }
 /** The key's width, kept clear on the left when fitting the whole map while it is open. */
 const KEY_W = 300
-/** Kept clear under a followed journey when fitting it: its card goes there (on a phone, its sheet). */
-const cardRoom = () => (window.innerWidth >= 640 ? 330 : Math.round(window.innerHeight * 0.38) + 12)
+/** Kept clear when fitting a followed journey: its card goes on the left, at its start (on a phone, its sheet goes at the bottom). */
+const cardRoom = (): { left?: number; bottom?: number } => (window.innerWidth >= 640 ? { left: PANEL + 24 } : { bottom: Math.round(window.innerHeight * 0.38) + 12 })
 /** Below this zoom, screens are title cards: live frames would be too small to read and too many to run. */
 const LIVE_ZOOM = 0.15
 
@@ -164,19 +164,20 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   // the key: open unless folded away; it folds itself while a card is open, and comes back after
   const [keyOpen, setKeyOpen] = useState(() => window.innerWidth >= 640)
   const keyLeft = keyOpen && window.innerWidth >= 640 ? KEY_W : 0
-  const area = (o: { key?: boolean; bottom?: number } = {}) => {
-    const left = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + (o.key ? keyLeft : 0)
+  const area = (o: { key?: boolean; bottom?: number; left?: number } = {}) => {
+    const left = (sidebarOpen ? SIDEBAR_WIDTH + CHROME_GAP : 0) + Math.max(o.key ? keyLeft : 0, o.left ?? 0)
     return { left, top: canvasTop() + 40, vw: window.innerWidth - left - (selected ? PANEL + 24 : 0), vh: window.innerHeight - (o.bottom ?? 0) }
   }
   const GOALS = { x: laid.width + 420, y: 0, w: 1, h: 1 }
   const fit = useCallback(
-    (ids?: string[], o: { bottom?: number } = {}) => {
+    (ids?: string[], o: { bottom?: number; left?: number } = {}) => {
       const picked = ids?.map((id) => laid.boxes[id]).filter(Boolean)
       // a journey's Start and Goal markers sit outside its first and last screens: room for them too
       const ends = picked?.length ? [{ ...STARTS, x: Math.min(...picked.map((b) => b.x)) + STARTS.x, y: picked[0].y }, { ...GOALS, x: Math.max(...picked.map((b) => b.x + b.w)) + 420, y: picked[0].y }] : []
       const boxes = picked ? [...picked, ...ends] : [HEADER, STARTS, GOALS, ...Object.values(laid.boxes)]
-      // while a journey is followed its card sits under it: room for it whatever is fitted
-      const a = area({ key: !ids, bottom: o.bottom ?? (flowId ? cardRoom() : 0) })
+      // while a journey is followed its card sits at its start: room for it whatever is fitted
+      const room = o.bottom !== undefined || o.left !== undefined ? o : flowId ? cardRoom() : {}
+      const a = area({ key: !ids, ...room })
       const v = fitBoxes(boxes, a.vw, a.vh, { left: a.left, top: a.top, maxZ: ids ? 0.7 : 0.6 })
       if (v) setViewState(v)
     },
@@ -214,7 +215,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       if (v) setViewState(v.z < 0.25 ? { ...fitBoxes([HEADER, STARTS, ...row.slice(0, 4)], a.vw, a.vh, { left: a.left, top: a.top, maxZ: 0.6 })! } : v)
     }
     // a link to a followed journey opens on that journey, with room for its card
-    const journey = () => flow && fit(row ? flow.screens.map((s) => screenKey(flow.id, s.id)) : [...flowLens(graph, flow).nodes], { bottom: cardRoom() })
+    const journey = () => flow && fit(row ? flow.screens.map((s) => screenKey(flow.id, s.id)) : [...flowLens(graph, flow).nodes], cardRoom())
     const t = setTimeout(() => (selected && focusScreen ? centre(selected) : flow && !selected ? journey() : row ? fit() : first()), 60)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -270,7 +271,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
     if (!f) return
     const ids = row ? f.screens.map((s) => screenKey(f.id, s.id)) : [...flowLens(graph, f).nodes]
     // room under the journey for its card, so the card does not cover the steps
-    setTimeout(() => latest.current.fit(ids, { bottom: cardRoom() }), 60)
+    setTimeout(() => latest.current.fit(ids, cardRoom()), 60)
   }
   const sel = selected ? graph.nodes.find((n) => n.id === nodeOf(selected)) : undefined
   /** The flow screen selected, in a row. */
@@ -566,12 +567,12 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
               <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
             </FlowPanel>
           )
-          // the followed journey's card rides along it: under its first screen, then beside the step Play is on
-          // (once played through, it goes back under the first screen; where Play stopped, it stays there)
-          const walking = player.status === "playing" || player.status === "paused" || player.status === "broken"
-          const box = laid.boxes[stepKey(walking ? player.at : 0)]
+          // the followed journey's card waits at its start, left of the Start marker and the first screen, and stays
+          // there while Play walks it (kept in the window); drag it by its header to put it anywhere on the canvas
+          const first = laid.boxes[stepKey(0)]
+          const box = first && { x: first.x + STARTS.x, y: first.y, w: first.w - STARTS.x, h: first.h }
           return wide && box ? (
-            <Anchored key={`flow:${flow.id}`} view={view} world={worldRef} box={box} width={PANEL} minLeft={cardLeft} minTop={cardTop} prefer={walking ? "left" : "below"}>
+            <Anchored key={`flow:${flow.id}`} view={view} world={worldRef} box={box} width={PANEL} minLeft={cardLeft} minTop={cardTop} prefer="left" draggable>
               {card}
             </Anchored>
           ) : (

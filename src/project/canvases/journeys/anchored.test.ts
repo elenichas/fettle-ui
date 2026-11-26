@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { placeCard } from "./anchored"
+import { placeAt, placeCard } from "./anchored"
 
 // a 1600 × 1000 window, the sidebar and gap up to 284, the toolbar down to 110
 const area = { w: 1600, h: 1000, minLeft: 284, minTop: 110 }
@@ -26,5 +26,19 @@ describe("a card beside its screen", () => {
     const p = placeCard({ x: 100, y: 200, w: 100, h: 200 }, 400, area, "auto")
     expect(p.left).toBe(284)
     expect(p.tether).toBeNull()
+  })
+})
+
+describe("a card the user moved", () => {
+  it("stays where it was put, tied to its screen from the side it is on", () => {
+    const left = placeAt({ x: 1000, y: 200, w: 100, h: 200 }, { x: 500, y: 300 }, 400, area)
+    expect(left).toMatchObject({ left: 500, top: 300, tether: { x1: 1000, x2: 900 } })
+    const right = placeAt({ x: 400, y: 200, w: 100, h: 200 }, { x: 600, y: 150 }, 400, area)
+    expect(right.tether).toMatchObject({ x1: 500, x2: 600 })
+  })
+  it("is kept in the window, and over its screen has no tie", () => {
+    const p = placeAt({ x: 400, y: 200, w: 100, h: 200 }, { x: 5000, y: -50 }, 400, area)
+    expect(p).toMatchObject({ left: 1188, top: 110 })
+    expect(placeAt({ x: 400, y: 200, w: 100, h: 200 }, { x: 300, y: 250 }, 400, area).tether).toBeNull()
   })
 })
