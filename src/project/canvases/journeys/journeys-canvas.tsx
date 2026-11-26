@@ -56,6 +56,8 @@ import { ANY, toSelect, fromSelect } from "@/lib/select"
 import { Badge } from "@/components/ui/badge"
 
 const PANEL = 400
+/** The followed journey's card: narrower than a screen's. */
+const FLOW_PANEL = 320
 /** Room between columns for the arrow and its label. */
 const GAP_X = 400
 const HEADER = { x: 0, y: -460, w: 2400, h: 340 }
@@ -64,7 +66,7 @@ const STARTS = { x: -420, y: 0, w: 1, h: 1 }
 /** The key's width, kept clear on the left when fitting the whole map while it is open. */
 const KEY_W = 300
 /** Kept clear when fitting a followed journey: its card goes on the left, at its start (on a phone, its sheet goes at the bottom). */
-const cardRoom = (): { left?: number; bottom?: number } => (window.innerWidth >= 640 ? { left: PANEL + 24 } : { bottom: Math.round(window.innerHeight * 0.38) + 12 })
+const cardRoom = (): { left?: number; bottom?: number } => (window.innerWidth >= 640 ? { left: FLOW_PANEL + 24 } : { bottom: Math.round(window.innerHeight * 0.38) + 12 })
 /** Below this zoom, screens are title cards: live frames would be too small to read and too many to run. */
 const LIVE_ZOOM = 0.15
 
@@ -564,7 +566,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
           const card = (
             <FlowPanel key={`flow:${flow.id}`} floating={wide} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
               <FrictionSection flow={flow} all={frictions} />
-              <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
+              <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} dense />
             </FlowPanel>
           )
           // the followed journey's card waits at its start, left of the Start marker and the first screen, and stays
@@ -572,7 +574,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
           const first = laid.boxes[stepKey(0)]
           const box = first && { x: first.x + STARTS.x, y: first.y, w: first.w - STARTS.x, h: first.h }
           return wide && box ? (
-            <Anchored key={`flow:${flow.id}`} view={view} world={worldRef} box={box} width={PANEL} minLeft={cardLeft} minTop={cardTop} prefer="left" draggable>
+            <Anchored key={`flow:${flow.id}`} view={view} world={worldRef} box={box} width={FLOW_PANEL} minLeft={cardLeft} minTop={cardTop} prefer="left" draggable>
               {card}
             </Anchored>
           ) : (

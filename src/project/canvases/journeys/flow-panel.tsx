@@ -14,7 +14,6 @@ import { useSheet } from "./sheet"
 
 /** `floating`: held at the start of its journey on the canvas (anchored.tsx), moved by its header; else docked, on a small window. */
 export function FlowPanel({ flow, index, player, onClose, children, floating }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; floating?: boolean }) {
-  const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
   const sheet = useSheet()
   const broken = status === "broken" ? mine.find((r) => !r.ok) : undefined
@@ -31,21 +30,22 @@ export function FlowPanel({ flow, index, player, onClose, children, floating }: 
       aria-label={`${flow.title}, journey ${index}`}
     >
       {!floating && sheet.handle}
-      <header data-drag-handle={floating || undefined} title={floating ? "Drag to move it; double-click to put it back" : undefined} className={cn("flex items-start gap-2 border-b p-4", floating && "cursor-grab [[data-dragging]_&]:cursor-grabbing")}>
-        {floating && <GripVertical className="text-muted-foreground/60 -ml-1.5 mt-0.5 size-4 shrink-0" aria-hidden />}
+      <header data-drag-handle={floating || undefined} title={floating ? "Drag to move it; double-click to put it back" : undefined} className={cn("flex items-start gap-2 px-3 pt-3 pb-2", floating && "cursor-grab [[data-dragging]_&]:cursor-grabbing")}>
+        {floating && <GripVertical className="text-muted-foreground/60 -ml-1 mt-1 size-4 shrink-0" aria-hidden />}
         <div className="min-w-0 flex-1">
-          <p className="text-muted-foreground text-xs">Journey {index} · {flow.screens.length} steps</p>
-          <h2 className="text-base font-semibold">{flow.title}</h2>
-          <p className="text-muted-foreground mt-0.5 text-xs leading-snug">{flow.goal}</p>
+          <h2 className="text-ui leading-snug font-semibold">
+            <span className="text-muted-foreground mr-1.5 tabular-nums" aria-hidden>{index}</span>
+            <span className="sr-only">Journey {index}: </span>
+            {flow.title}
+          </h2>
+          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-snug" title={flow.goal}>{flow.goal}</p>
         </div>
         <Button variant="quiet" size="icon-sm" onClick={onClose} aria-label="Stop following this journey">
           <X className="size-4" />
         </Button>
       </header>
-      <div className="flex-1 space-y-6 overflow-y-auto p-4">
-        <section>
-          <h3 className={h}>Play</h3>
-          <p className="text-muted-foreground mb-2 text-xs leading-snug">Presses through the steps on a live copy of the app, the view following each screen. It stops where a step breaks. No AI.</p>
+      <div className="flex-1 space-y-3 overflow-y-auto px-3 pb-3">
+        <section aria-label="Play">
           <PlayControls player={player} />
           {/* what Play is doing, said to screen readers as it happens */}
           <p className="sr-only" aria-live="polite">
@@ -66,28 +66,22 @@ export function FlowPanel({ flow, index, player, onClose, children, floating }: 
   )
 }
 
-/** What the journey asks of the user: clicks, fields to fill, and screens, in all. */
+/** What the journey asks of the user, in one line: clicks, fields to fill, and screens. */
 export function FrictionSection({ flow, all }: { flow: Flow; all: Friction[] }) {
   const me = all.find((x) => x.flow === flow.id)
   if (!me) return null
   const stats = [
     { n: me.presses, label: me.presses === 1 ? "click" : "clicks" },
-    { n: me.fields, label: me.fields === 1 ? "field to fill" : "fields to fill" },
+    { n: me.fields, label: me.fields === 1 ? "field" : "fields", title: "Fields to fill. They count once their screens have loaded." },
     { n: flow.screens.length, label: flow.screens.length === 1 ? "screen" : "screens" },
   ]
   return (
-    <section>
-      <h3 className="mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Effort</h3>
-      <dl className="grid grid-cols-3 gap-2">
-        {stats.map((x) => (
-          // (the name first for screen readers; the number shows on top)
-          <div key={x.label} className="bg-muted/50 flex flex-col-reverse rounded-lg px-3 py-2">
-            <dt className="text-muted-foreground text-xs">{x.label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{x.n}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="text-muted-foreground mt-1.5 text-xs">Fields count once their screens have loaded.</p>
-    </section>
+    <p className="bg-muted/50 text-muted-foreground flex justify-between rounded-lg px-3 py-1.5 text-xs" aria-label="Effort">
+      {stats.map((x) => (
+        <span key={x.label} title={x.title}>
+          <span className="text-foreground text-ui font-semibold tabular-nums">{x.n}</span> {x.label}
+        </span>
+      ))}
+    </p>
   )
 }

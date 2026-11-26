@@ -131,15 +131,33 @@ function SettleMenu({ onSettle }: { onSettle: (r: SettleReason) => void }) {
   )
 }
 
-function FindingRow({ f, where, onGo, onSettle, settled, onReopen, extra }: { f: LogicFinding; where?: string; onGo?: () => void; onSettle?: (r: SettleReason) => void; settled?: Settled; onReopen?: () => void; extra?: React.ReactNode }) {
+function FindingRow({ f, where, onGo, onSettle, settled, onReopen, extra, dense }: { f: LogicFinding; where?: string; onGo?: () => void; onSettle?: (r: SettleReason) => void; settled?: Settled; onReopen?: () => void; extra?: React.ReactNode; dense?: boolean }) {
   const Icon = ICON[f.level]
+  // dense: the title alone, opened for the detail and what can be done
+  const [open, setOpen] = useState(!dense)
+  if (dense && !open)
+    return (
+      <li>
+        <button type="button" onClick={() => setOpen(true)} aria-expanded={false} className="hover:bg-accent flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left">
+          <Icon className={cn("mt-0.5 size-3.5 shrink-0", f.level === "issue" ? "text-danger" : f.level === "warn" ? "text-warning" : "text-info")} />
+          <span className="text-ui min-w-0 flex-1 leading-snug">{f.title}</span>
+          <ChevronDown className="text-muted-foreground mt-0.5 size-3.5 shrink-0" aria-hidden />
+        </button>
+      </li>
+    )
   return (
     <li className="hover:bg-accent rounded-lg px-2 py-2">
       <div className="flex items-start gap-2">
         <Icon className={cn("mt-0.5 size-3.5 shrink-0", f.level === "issue" ? "text-danger" : f.level === "warn" ? "text-warning" : "text-info")} />
         <div className="min-w-0 flex-1">
           <p className="text-ui leading-snug font-medium">
-            {f.title}
+            {dense ? (
+              <button type="button" onClick={() => setOpen(false)} aria-expanded className="text-left">
+                {f.title}
+              </button>
+            ) : (
+              f.title
+            )}
             {f.source === "ai" && (
               <span className="ml-1.5 inline-flex align-middle">
                 <Badge variant="brand">AI</Badge>
@@ -175,13 +193,14 @@ function FindingRow({ f, where, onGo, onSettle, settled, onReopen, extra }: { f:
 /** What can be done about a finding besides settling it (Journeys: fix it, by rule or with AI). */
 export type FindingActions = (f: LogicFinding) => React.ReactNode
 
-export function LogicSection({ findings, logic, live, actions }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean; actions?: FindingActions }) {
+/** `dense`: each finding is its title, opened for the rest (the journey card). */
+export function LogicSection({ findings, logic, live, actions, dense }: { findings?: LogicFinding[]; logic: FlowLogic; live: boolean; actions?: FindingActions; dense?: boolean }) {
   return (
     <section>
-      <h3 className="text-muted-foreground mb-2 text-2xs font-semibold tracking-wider uppercase">Issues</h3>
+      <h3 className="text-muted-foreground mb-1 text-2xs font-semibold tracking-wider uppercase">Issues{findings?.length ? ` · ${findings.length}` : ""}</h3>
       {findings?.length ? (
         <ul className="-mx-2 space-y-0.5">
-          {findings.map((f) => <FindingRow key={f.id} f={f} onSettle={(reason) => logic.settle(f.id, { reason })} extra={actions?.(f)} />)}
+          {findings.map((f) => <FindingRow key={f.id} f={f} dense={dense} onSettle={(reason) => logic.settle(f.id, { reason })} extra={actions?.(f)} />)}
         </ul>
       ) : (
         <p className="text-success flex items-center gap-1.5 text-ui font-medium">

@@ -182,7 +182,7 @@ export function PlayerFrame({ player, box, vp, title }: { player: Player; box?: 
 }
 
 /** Play, pause, step, restart and speed. */
-export function PlayControls({ player, compact }: { player: Player; compact?: boolean }) {
+export function PlayControls({ player }: { player: Player }) {
   const { status, controls, speed, setSpeed } = player
   const playing = status === "playing"
   return (
@@ -192,25 +192,23 @@ export function PlayControls({ player, compact }: { player: Player; compact?: bo
           <Pause /> Pause
         </Button>
       ) : (
-        <Button size="compact" onClick={controls.play}>
+        <Button size="compact" onClick={controls.play} title="Press through the steps on a live copy of the app, the view following each screen. It stops where a step breaks. No AI.">
           <Play /> {status === "paused" ? "Go on" : "Play"}
         </Button>
       )}
-      <Button size="compact" variant="outline" onClick={controls.step} disabled={playing} title="Press one step, then wait">
-        <StepForward /> Step
+      <Button size="icon-sm" variant="quiet" onClick={controls.step} disabled={playing} aria-label="Step" tooltip="Press one step, then wait">
+        <StepForward />
       </Button>
-      <Button size="compact" variant="outline" onClick={controls.restart} title="Start again from the first step">
-        <RotateCcw /> Restart
+      <Button size="icon-sm" variant="quiet" onClick={controls.restart} aria-label="Restart" tooltip="Start again from the first step">
+        <RotateCcw />
       </Button>
-      {!compact && (
-        <ToggleGroup type="single" size="sm" value={speed} onValueChange={(v) => v && setSpeed(v)} aria-label="Speed">
-          {["0.5", "1", "2"].map((v) => (
-            <ToggleGroupItem key={v} value={v} className="px-2 text-xs tabular-nums">
-              {v}×
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
+      <ToggleGroup type="single" size="sm" value={speed} onValueChange={(v) => v && setSpeed(v)} aria-label="Speed" className="ml-auto">
+        {["0.5", "1", "2"].map((v) => (
+          <ToggleGroupItem key={v} value={v} className="px-1.5 text-xs tabular-nums">
+            {v}×
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   )
 }
