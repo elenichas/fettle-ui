@@ -1,13 +1,13 @@
 /**
  * Routes for the Journeys canvas:
- * - /journey-fix: a journey finding fixed by rule, no AI (server/autofix/journeys.ts). The change goes into the canvas
- *   workspace, with the ghost the canvas draws for it, so the screens show it at once and Send to repo sends it with
- *   everything else. A fix the rule cannot make safely answers why, for the AI fix.
+ * - /journey-fix: one action given one name on every screen, by rule, no AI (server/autofix/journeys.ts). The change
+ *   goes into the canvas workspace, with the ghost the canvas draws for it, so the screens show it at once and Send to
+ *   repo sends it with everything else. A rename the rule cannot make safely answers why, for the AI fix.
  * - /record-flow: a flow recorded by clicking through a screen, written into src/projects/<id>/flows.ts.
  */
 import fs from "node:fs"
 import path from "node:path"
-import { addWayBack, addConfirm, majorityLabel, renameLabel, textEdit, type LibraryPart } from "../../autofix/journeys.ts"
+import { majorityLabel, renameLabel, textEdit } from "../../autofix/journeys.ts"
 import { addChange, currentText, onUndo, type JourneyMark } from "../../workspace.ts"
 import { root } from "../../paths.ts"
 import type { Op } from "../../ops.ts"
@@ -16,30 +16,8 @@ import { readBody } from "../http.ts"
 import type { LoadedProject } from "../../projects.ts"
 import { stateSignals } from "../../../src/project/canvases/flows/state-signals.ts"
 
-type Scan = { components: Array<{ name: string; file: string; library?: boolean }> }
-const scanOf = (id: string): Scan => {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(root, "src/projects", id, "scan.json"), "utf8")) as Scan
-  } catch {
-    return { components: [] }
-  }
-}
-const libraryPart = (scan: Scan, name: string): LibraryPart | undefined => {
-  const c = scan.components.find((x) => x.library && x.name === name) ?? scan.components.find((x) => x.name === name && /components\/ui\//.test(x.file))
-  return c ? { name: c.name, from: c.file } : undefined
-}
 const insideRepo = (p: LoadedProject, rel: string) => typeof rel === "string" && !path.isAbsolute(rel) && !path.relative(p.abs, path.join(p.abs, rel)).startsWith("..") && fs.existsSync(path.join(p.abs, rel))
 
-/** The router package the app depends on, if it is React Router's. */
-function routerOf(p: LoadedProject): "react-router" | "react-router-dom" | undefined {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(p.abs, p.appDir ?? "", "package.json"), "utf8")) as { dependencies?: Record<string, string> }
-    const deps = pkg.dependencies ?? {}
-    return deps["react-router-dom"] ? "react-router-dom" : deps["react-router"] ? "react-router" : undefined
-  } catch {
-    return undefined
-  }
-}
 const flowsFile = (id: string) => path.join(root, "src/projects", id, "flows.ts")
 const q = (s: string) => JSON.stringify(s)
 
@@ -71,14 +49,10 @@ export function journeysRoutes({ projects }: ApiContext): Routes {
         project: string
         title: string
         journey: JourneyMark
-        wayBack?: { file: string; component: string; overlay: boolean }
-        confirm?: { files: string[]; label: string; question: string }
         labels?: { files: string[]; from: string[]; to?: string }
       }
       const p = projects.find((x) => x.id === body.project)
       if (!p) return send(400, { error: "unknown project" })
-      const scan = scanOf(p.id)
-      const button = libraryPart(scan, "Button")
       const ops: Op[] = []
       let detail = ""
       let journey = body.journey
@@ -86,29 +60,7 @@ export function journeysRoutes({ projects }: ApiContext): Routes {
         const op = textEdit(file, currentText(p, file), next)
         if (op) ops.push(op)
       }
-      if (body.wayBack) {
-        const { file, component, overlay } = body.wayBack
-        if (!insideRepo(p, file)) return send(400, { error: `${file} is not in the repo.` })
-        const r = addWayBack(currentText(p, file), file, { component, overlay, button, aliasRoot: p.aliasRoot, router: routerOf(p) })
-        if ("ai" in r) return send(200, { ai: r.ai })
-        change(file, r.text)
-        detail = r.detail
-      } else if (body.confirm) {
-        const { files, label, question } = body.confirm
-        const alert = libraryPart(scan, "AlertDialog")
-        const reasons: string[] = []
-        for (const file of files.filter((f) => insideRepo(p, f))) {
-          const r = addConfirm(currentText(p, file), file, { label, question, alertDialog: alert ? { from: alert.from } : undefined, button, aliasRoot: p.aliasRoot })
-          if ("ai" in r) {
-            reasons.push(r.ai)
-            continue
-          }
-          change(file, r.text)
-          detail = r.detail
-          break
-        }
-        if (!ops.length) return send(200, { ai: reasons[0] ?? `“${label}” was not found in the screen's files.` })
-      } else if (body.labels) {
+      if (body.labels) {
         const to = body.labels.to ?? majorityLabel(body.labels.from)
         let count = 0
         for (const file of [...new Set(body.labels.files)].filter((f) => insideRepo(p, f))) {
@@ -127,7 +79,7 @@ export function journeysRoutes({ projects }: ApiContext): Routes {
         detail = `${count} label${count === 1 ? "" : "s"} now say “${to}”`
         // the flows press what the app says now
         if (fs.existsSync(flowsFile(p.id))) fs.writeFileSync(flowsFile(p.id), renameInFlows(fs.readFileSync(flowsFile(p.id), "utf8"), renames))
-      } else return send(400, { error: "Say which fix: wayBack, confirm or labels." })
+      } else return send(400, { error: "Say which labels to rename." })
       if (!ops.length) return send(200, { ai: "The rule found nothing to change." })
       const ws = addChange(p, { title: `${body.title}: ${detail}`, check: `journey:${journey.finding}`, ops, journey })
       return send(200, { ok: true, detail, workspace: ws })

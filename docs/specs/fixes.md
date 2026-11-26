@@ -41,8 +41,6 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 - `restoreButtonVariants` in server/autofix/button-variant.ts, run by server/api/routes/fixes.ts (policies `theme-alignment`): Library buttons a caller restyled bare get their variant's fill back.
 - `fixAxeAttrs` in server/autofix/axe-attrs.ts, run by server/api/routes/fixes.ts (policies `keyboard`): What axe-core found that one attribute fixes: a positive tabindex to 0, a duplicate id gets a suffix, an unknown or invalid ARIA attribute is removed.
 - `planThemeAlign` in src/project/fixes/theme-align.ts, run by src/project/panel/theme-align-panel.tsx (policies `type-size`, `shape`, `colour-tokens`): The Theme entry: each value typed by hand becomes the theme's own class everywhere in the app at once (class swaps, server/ops.ts).
-- `addWayBack` in server/autofix/journeys.ts, run by server/api/routes/journeys.ts: A sheet, modal or page with no way back gets a Close or Back control (the library's button when there is one).
-- `addConfirm` in server/autofix/journeys.ts, run by server/api/routes/journeys.ts: A destructive action gets a confirmation step (the library's alert dialog when there is one).
 - `renameLabel` in server/autofix/journeys.ts, run by server/api/routes/journeys.ts: The same action named differently on different screens gets the name most screens use.
 
 **Ask the agent** is carried out by:
@@ -92,8 +90,8 @@ dry run shows Autofix's rules would change nothing for it, the action marked *in
 | [Missing states](#states) `states` | Design | `missing-state` | Ask the agent | Muted tokens | 1 |
 | [Structure and labels](#axe) `axe` | Accessibility | `structure-and-labels` | Ask the agent | Follow the ARIA patterns | 55 |
 | [Duplicates](#duplicates) `duplicates` | Design | `duplicate-component` | Consolidate | Library first, then a variant, then a new component | 2 |
-| [No way back](#journey-way-back) `journey-way-back` | Logic | `no-way-back` | Autofix, else Ask the agent | Add a Close or Back control. | 2 |
-| [No confirmation](#journey-confirm) `journey-confirm` | Logic | `no-confirmation` | Autofix, else Ask the agent | Ask before the destructive action happens. | 1 |
+| [No way back](#journey-way-back) `journey-way-back` | Logic | `no-way-back` | Ask the agent | Make it like the app's other ways back | 2 |
+| [No confirmation](#journey-confirm) `journey-confirm` | Logic | `no-confirmation` | Ask the agent | Ask the way the app asks elsewhere, before the destructive action happens. | 1 |
 | [Inconsistent labels](#journey-labels) `journey-labels` | Logic | `inconsistent-label` | Autofix, else Ask the agent | Use the name most screens use. | 2 |
 | [Journey problems that need judgment](#journey-judgment) `journey-judgment` | Logic | `journey-judgment` | Ask the agent | Change how the screens behave, given the whole flow in order. | 11 |
 | [Flows that need a person](#journey-by-hand) `journey-by-hand` | Logic | `journey-structure` | By hand | Fix the flow | 2 |
@@ -1282,17 +1280,17 @@ The same component written more than once: copies of a library component, or han
 
 A sheet, modal or page with nothing to go back with: people are stuck.
 
-**Recommended:** Autofix: Add a Close or Back control.
+**Recommended:** Ask the agent: Make it like the app's other ways back: the same control, in the same place, going back the same way.
 
 **Actions:**
 
-- **Autofix**: When it is a sheet, modal or drawer, or a page reached by pressing that is not a flow start. Carried out by `addWayBack` (server/autofix/journeys.ts).
-- **Ask the agent** instead, when the rules cannot act: When the rule cannot add it safely, the AI fix does it instead, given the whole flow in order.
+- **Ask the agent**: Always: the AI fix is given every flow through the screen and the app's other ways back (the map's arrows back, the live screens' Back and Close), and follows the closest one. It changes nothing when there is none to follow.
+- **By hand**: Without AI: the finding shows the same examples, to make it the same way by hand.
 
 **How it shows in the app:**
 
 - On the Journeys canvas, under each check's own name (“No way back”, “Dead end”), never on a component's badges or Checks.
-- The fix it offers: “Autofix”, “Ask the agent” instead, when the rules cannot act.
+- The fix it offers: “Ask the agent”, “By hand”.
 
 **Found by:**
 
@@ -1316,17 +1314,17 @@ A sheet, modal or page with nothing to go back with: people are stuck.
 
 Delete, remove, sign out and the like happen at once, with nothing to confirm.
 
-**Recommended:** Autofix: Ask before the destructive action happens.
+**Recommended:** Ask the agent: Ask the way the app asks elsewhere, before the destructive action happens.
 
 **Actions:**
 
-- **Autofix**: When the action's button can be found in the screen's code. Carried out by `addConfirm` (server/autofix/journeys.ts).
-- **Ask the agent** instead, when the rules cannot act: When the rule cannot add it safely, the AI fix does it instead.
+- **Ask the agent**: Always: the AI fix is given the flow and the app's other confirmations, and follows them.
+- **By hand**: Without AI: the finding shows the app's other confirmations, to follow by hand.
 
 **How it shows in the app:**
 
 - On the Journeys canvas, under each check's own name (“No confirmation”), never on a component's badges or Checks.
-- The fix it offers: “Autofix”, “Ask the agent” instead, when the rules cannot act.
+- The fix it offers: “Ask the agent”, “By hand”.
 
 **Found by:**
 

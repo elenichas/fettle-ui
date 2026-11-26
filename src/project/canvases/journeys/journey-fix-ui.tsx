@@ -11,12 +11,12 @@ import type { LogicFinding } from "../flows/flow-logic"
 import type { FixState, FindingActions } from "../flows/logic-panel"
 import type { ScreenGraph } from "../map/map"
 import type { Layout } from "../map/map-layout"
-import type { Entry } from "../../model/types"
+import type { Entry, ScreenControls } from "../../model/types"
 import { useWorkspace, workspaceApi, type WorkspaceChange } from "../../model/workspace"
 import { useStored } from "../../model/store"
 import { autofix } from "../../model/draft-api"
 import { Button } from "@/components/ui/button"
-import { flowContext, journeyFixFor } from "./journey-fix"
+import { flowContext, journeyFixFor, precedentsFor, sayPrecedent } from "./journey-fix"
 import type { Lens } from "./lens"
 
 /** The screens a fix is on: a flow through all of them replays it. */
@@ -25,7 +25,7 @@ const ghostNodes = (j: NonNullable<WorkspaceChange["journey"]>) => (j.ghost.kind
 /** A replay of a flow through a fix: passed or not, saved with the project (review/journey-replays.json). */
 type Replay = { passed: boolean; flow: string; at: string; step?: number }
 
-export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entries: Record<string, Entry>; dialogOf: (node: string) => boolean; replayFlowThrough: (nodes: string[]) => void }) {
+export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entries: Record<string, Entry>; live: Record<string, ScreenControls>; replayFlowThrough: (nodes: string[]) => void }) {
   const id = project.manifest.id
   const ws = useWorkspace(id)
   const changes = useMemo(() => ws.changes.filter((c): c is WorkspaceChange & { journey: NonNullable<WorkspaceChange["journey"]> } => !!c.journey), [ws.changes])
@@ -62,7 +62,7 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
   )
 
   const fixByRule = async (f: LogicFinding) => {
-    const req = journeyFixFor(f, project, graph, { dialog: f.node ? o.dialogOf(f.node) : false })
+    const req = journeyFixFor(f, project, graph)
     if ("notAutofix" in req) return
     setBusy(f.id)
     try {
@@ -88,7 +88,7 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
     setBusy(f.id)
     try {
       // (the draft's key, as every fix names it: a screen's id has a slash in it)
-      await autofix.start({ project: id, entry: draftKey(entry.id), title: entry.title, where: entry.where, findings: [`${f.title}. ${f.detail}`], instruction: flowContext(project, graph, f), attempt: 1 })
+      await autofix.start({ project: id, entry: draftKey(entry.id), title: entry.title, where: entry.where, findings: [`${f.title}. ${f.detail}`], instruction: flowContext(project, graph, f, o.live), attempt: 1 })
       setStarted((s) => new Set(s).add(f.id))
       setSaid((s) => ({ ...s, [f.id]: `Claude is writing the fix in ${entry.title}. It is a draft like any other: it shows here and on the Components canvas when it is ready, and goes with Send to repo.` }))
     } catch (e) {
@@ -117,7 +117,10 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
         </span>
       )
     if (f.source === "ai" && !f.node) return null
-    const req = journeyFixFor(f, project, graph, { dialog: f.node ? o.dialogOf(f.node) : false })
+    const req = journeyFixFor(f, project, graph)
+    // a way back or a confirmation follows how the app does it elsewhere: say which, with AI or without
+    const prec = precedentsFor(f, graph, o.live)
+    const like = prec?.list.slice(0, 2).map(sayPrecedent).join("; or ")
     const node = graph.nodes.find((n) => n.id === f.node)
     const entry = node?.component ? o.entries[node.component] : undefined
     const note = said[f.id]
@@ -131,9 +134,17 @@ export function useJourneyFixes(project: Project, graph: ScreenGraph, o: { entri
           </Button>
         ) : entry && ai ? (
           // (once Claude is writing it, a second press would start a second fix)
-          started.has(f.id) ? null : <Button variant="outline" size="xs" disabled={running} onClick={() => void fixWithAi(f)} title={`${req.notAutofix} Claude gets every flow through this screen, in order, with the code each step cites.`}>
-            {running ? <Loader2 className="animate-spin" /> : <Sparkles />} Fix with AI
-          </Button>
+          started.has(f.id) ? null : (
+            <>
+              {prec && !note && <span className="text-muted-foreground text-xs">{like ? `Made like the app's other ${prec.what === "way back" ? "ways back" : "confirmations"}: ${like}.` : `No screen checked so far shows how this app does a ${prec.what}: Claude looks for one in the code, and changes nothing if there is none.`}</span>}
+              <Button variant="outline" size="xs" disabled={running} onClick={() => void fixWithAi(f)} title={`${req.notAutofix} Claude gets every flow through this screen, in order, with the code each step cites.`}>
+                {running ? <Loader2 className="animate-spin" /> : <Sparkles />} Fix with AI
+              </Button>
+            </>
+          )
+        ) : prec && !note ? (
+          // no AI: the same examples, to fix it by hand
+          <span className="text-muted-foreground text-xs">{like ? `To fix it by hand, do it the way the app does elsewhere: ${like}.` : `Fix it by hand, the way the app does a ${prec.what} on its other screens (none checked so far shows one).`}</span>
         ) : ai && !note ? (
           // nothing to press: say why, so a finding without a button is not a mystery
           <span className="text-muted-foreground text-xs">{f.node ? "This step is not drawn by a component Fettle has on its canvas, so there is no code here to fix. Fix it in the component the step's screen uses." : "This finding is about the flow as a whole, not one screen, so there is no one component to fix."}</span>

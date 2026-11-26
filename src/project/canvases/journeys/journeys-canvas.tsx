@@ -157,7 +157,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
   const frictions = useMemo(() => friction(project, graph, liveControls), [project, graph, liveControls])
   // journey fixes: made on the canvas (the workspace), drawn as ghosts, cleared by a replay
   const replayRef = useRef<(nodes: string[]) => void>(() => {})
-  const fixes_ = useJourneyFixes(project, graph, { entries, dialogOf: (n) => !!liveControls[n]?.dialog, replayFlowThrough: (ns) => replayRef.current(ns) })
+  const fixes_ = useJourneyFixes(project, graph, { entries, live: liveControls, replayFlowThrough: (ns) => replayRef.current(ns) })
   const logic = useFlowLogic(project, graph, liveControls, fixes_.fixState, experience)
   const actions = fixes_.actionsFor(logic.ai.available)
 

@@ -156,22 +156,6 @@
           "does": "The Theme entry: each value typed by hand becomes the theme's own class everywhere in the app at once (class swaps, server/ops.ts)."
         },
         {
-          "id": "addWayBack",
-          "fn": "addWayBack",
-          "file": "server/autofix/journeys.ts",
-          "runBy": "server/api/routes/journeys.ts",
-          "policies": [],
-          "does": "A sheet, modal or page with no way back gets a Close or Back control (the library's button when there is one)."
-        },
-        {
-          "id": "addConfirm",
-          "fn": "addConfirm",
-          "file": "server/autofix/journeys.ts",
-          "runBy": "server/api/routes/journeys.ts",
-          "policies": [],
-          "does": "A destructive action gets a confirmation step (the library's alert dialog when there is one)."
-        },
-        {
           "id": "renameLabel",
           "fn": "renameLabel",
           "file": "server/autofix/journeys.ts",
@@ -2526,22 +2510,18 @@
         }
       ],
       "recommended": {
-        "action": "autofix",
-        "text": "Add a Close or Back control."
+        "action": "agent",
+        "text": "Make it like the app's other ways back: the same control, in the same place, going back the same way."
       },
       "actions": [
         {
-          "action": "autofix",
+          "action": "agent",
           "policies": [],
-          "steps": [
-            "addWayBack"
-          ],
-          "when": "When it is a sheet, modal or drawer, or a page reached by pressing that is not a flow start."
+          "when": "Always: the AI fix is given every flow through the screen and the app's other ways back (the map's arrows back, the live screens' Back and Close), and follows the closest one. It changes nothing when there is none to follow."
         },
         {
-          "action": "agent",
-          "if": "rules-cannot-act",
-          "when": "When the rule cannot add it safely, the AI fix does it instead, given the whole flow in order."
+          "action": "by-hand",
+          "when": "Without AI: the finding shows the same examples, to make it the same way by hand."
         }
       ],
       "explanations": {},
@@ -2578,22 +2558,18 @@
         }
       ],
       "recommended": {
-        "action": "autofix",
-        "text": "Ask before the destructive action happens."
+        "action": "agent",
+        "text": "Ask the way the app asks elsewhere, before the destructive action happens."
       },
       "actions": [
         {
-          "action": "autofix",
+          "action": "agent",
           "policies": [],
-          "steps": [
-            "addConfirm"
-          ],
-          "when": "When the action's button can be found in the screen's code."
+          "when": "Always: the AI fix is given the flow and the app's other confirmations, and follows them."
         },
         {
-          "action": "agent",
-          "if": "rules-cannot-act",
-          "when": "When the rule cannot add it safely, the AI fix does it instead."
+          "action": "by-hand",
+          "when": "Without AI: the finding shows the app's other confirmations, to follow by hand."
         }
       ],
       "explanations": {},

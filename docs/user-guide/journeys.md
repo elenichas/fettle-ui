@@ -95,8 +95,8 @@ Found by code, with no AI:
 
 | Check | From | What it finds | Fix |
 |---|---|---|---|
-| No way back | live screen | A sheet, modal or drawer with no Close, Cancel, Done or Back control (an issue). A page reached by pressing with no Back, Home or navigation bar (a warning). An arrow on the map back towards the start counts as a way back. | Autofix |
-| Dead end | live screen | Nothing to press and nothing to fill in. | Autofix (a way back), when reached by pressing |
+| No way back | live screen | A sheet, modal or drawer with no Close, Cancel, Done or Back control (an issue). A page reached by pressing with no Back, Home or navigation bar (a warning). An arrow on the map back towards the start counts as a way back. | AI fix, made like the app's other ways back |
+| Dead end | live screen | Nothing to press and nothing to fill in. | AI fix (a way back, made like the app's others) |
 | Does nothing | live screen | A button with no handler on it or around it (React apps only). Real links, submit buttons in a form and labels count as handled. | AI |
 | Can't submit | live screen | Fields, but no Save, Continue or submit button and no form that sends on Enter. Search fields are left out. | AI |
 | Same name, different place | live screen | Two links with the same name that go to different places. | AI |
@@ -129,24 +129,26 @@ code checks work as before.
 
 ## Fix a journey
 
-Journey findings are fixed the way component findings are: Autofix first, AI for what needs judgment.
+Journey findings are fixed the way component findings are: Autofix where a rule is enough, AI for what needs
+judgment. A fix to how people move through the app follows how the app already does it: a control dropped at the
+top of a screen is not a way back.
 
-- **Autofix** (no AI), on the finding:
-  - *No way back*: a page gets a Back control, the app's own Button going back with its router. A library Dialog,
-    Sheet or Drawer gets its own Close (DialogClose, SheetClose, DrawerClose).
-  - *No confirmation*: the control asks first. With the library's AlertDialog when the app has one, or the browser's
-    confirm otherwise, which leaves the control's own handler as written.
-  - *Inconsistent labels* and *inconsistent steps*: every screen says the label most of them use (a tie goes to the
-    plainest: Back, Close, Continue). The flows' presses are renamed to match, and back again on Undo.
-
-  When the rule cannot make the change safely (an overlay the app drew by hand, a control written twice, a link with
-  no handler), it says why, and the finding offers the AI fix instead.
+- **Autofix** (no AI), on the finding: *Inconsistent labels* and *inconsistent steps*. Every screen says the label
+  most of them use (a tie goes to the plainest: Back, Close, Continue). The flows' presses are renamed to match, and
+  back again on Undo. When the labels are not written as text in the screens' files, the AI fix is offered instead.
 - **Fix with AI**, for the rest: Claude gets every flow through the screen, in order, with the presses and the code
   each step cites. It writes a draft of the screen's component, like any AI fix.
+  - *No way back* and *Dead end*: the canvas first finds how the app goes back elsewhere, with no AI: the map's
+    arrows that go back (they say Back or Close, or undo another arrow; with the code they cite) and the Back and
+    Close controls on the live screens, with the file that draws each, the most like this screen first (a sheet's Close for a sheet, a page's Back for a
+    page). The finding names the closest ones (“Made like the app's other ways back: …”). Claude reads their code and
+    makes the way back the same: the same control, in the same place, going back the same way. If the app has none
+    to follow, it changes nothing and says so.
+  - *No confirmation*: the same, from the app's other confirmations.
 
-A fix shows on the canvas at once: the screens render with it, and the map shows it as a **ghost change**, dashed
-in magenta: a new arrow (a way back), a new step (a confirmation) or a new label. Then **the flow through it replays
-by itself**. The finding clears when the replay passes; if it stops, the finding says at which step. *Replay* plays
+  Without AI, these findings show the same examples, to make the change by hand.
+An Autofix shows on the canvas at once: the screens render with it, and the map shows it as a **ghost change**,
+dashed in magenta: the new label. Then **the flow through it replays by itself**. The finding clears when the replay passes; if it stops, the finding says at which step. *Replay* plays
 it again, *Undo* takes the fix back. The fix waits in **Send to repo** with the other changes made on the canvas, and
 goes to the repo with them.
 

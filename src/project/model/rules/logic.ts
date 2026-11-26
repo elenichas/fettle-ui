@@ -5,11 +5,14 @@
 import { LOGIC_CHECKS, type LogicCheck } from "../../canvases/flows/flow-logic"
 import type { FindingFixBy, FindingRule } from "../finding"
 
-/** Who can fix each: Autofix for the three with a rule (a dead end reached by pressing gets a way back), AI for the ones that need judgment, a person for the rest. */
+/**
+ * Who can fix each: Autofix for one action given one name; AI for the ones that need judgment, a way back and a
+ * confirmation among them (made like the app's own, from its other screens); a person for the rest.
+ */
 const FIX_BY: Record<LogicCheck, FindingFixBy> = {
-  "no-way-back": "autofix",
-  "no-confirm": "autofix",
-  "dead-end": "autofix",
+  "no-way-back": "ai",
+  "no-confirm": "ai",
+  "dead-end": "ai",
   inert: "ai",
   "no-submit": "ai",
   "same-name": "ai",

@@ -74,7 +74,7 @@ export const LOGIC_CHECKS: Record<LogicCheck, { label: string; how: string; sour
 /** Steps through a wizard: they do not make a screen harder to find. */
 const WIZARD = /^(continue|next|done|ok|save|skip\b.*|back)$/i
 const OVERLAY: ScreenKind[] = ["sheet", "modal", "drawer"]
-const DESTRUCTIVE = /\b(delete|remove|discard|erase|destroy|deactivate|unsubscribe|sign ?out|log ?out|clear (all|everything|history|data)|cancel (my |the |this )?(booking|order|subscription|plan|reservation|stay|trip|account)|close (my |the )?account)\b/i
+export const DESTRUCTIVE = /\b(delete|remove|discard|erase|destroy|deactivate|unsubscribe|sign ?out|log ?out|clear (all|everything|history|data)|cancel (my |the |this )?(booking|order|subscription|plan|reservation|stay|trip|account)|close (my |the )?account)\b/i
 const norm = (s: string) => s.replace(/[“”"'‘’]/g, "").replace(/\s+/g, " ").trim().toLowerCase()
 const quote = (s: string) => `“${s}”`
 const kindName = (k: ScreenKind) => SCREEN_KIND_LABEL[k].toLowerCase()
