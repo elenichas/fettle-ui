@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { useSheet } from "./sheet"
 
 /** `floating`: held at the start of its journey on the canvas (anchored.tsx), moved by its header; else docked, on a small window. */
-export function FlowPanel({ flow, index, player, onClose, children, floating, colour }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; floating?: boolean; colour?: string }) {
+export function FlowPanel({ flow, index, player, onClose, children, floating }: { flow: Flow; index: number; player: Player; onClose: () => void; children?: ReactNode; floating?: boolean }) {
   const h = "mb-2 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
   const { mine, at, status } = player
   const sheet = useSheet()
@@ -30,7 +30,6 @@ export function FlowPanel({ flow, index, player, onClose, children, floating, co
       )}
       aria-label={`${flow.title}, journey ${index}`}
     >
-      {colour && <span className="h-1.5 shrink-0" style={{ background: colour }} aria-hidden />}
       {!floating && sheet.handle}
       <header data-drag-handle={floating || undefined} title={floating ? "Drag to move it; double-click to put it back" : undefined} className={cn("flex items-start gap-2 border-b p-4", floating && "cursor-grab [[data-dragging]_&]:cursor-grabbing")}>
         {floating && <GripVertical className="text-muted-foreground/60 -ml-1.5 mt-0.5 size-4 shrink-0" aria-hidden />}

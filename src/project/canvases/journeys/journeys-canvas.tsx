@@ -562,7 +562,7 @@ export function JourneysCanvas({ project, pages, focusScreen, openInRow, openEnt
       <AnimatePresence>
         {flow && (!sel || player.active) && (() => {
           const card = (
-            <FlowPanel key={`flow:${flow.id}`} floating={wide} colour={flowColour(project.flows.indexOf(flow))} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
+            <FlowPanel key={`flow:${flow.id}`} floating={wide} flow={flow} index={project.flows.indexOf(flow) + 1} player={player} onClose={() => pickFlow(null)}>
               <FrictionSection flow={flow} all={frictions} />
               <LogicSection findings={logic.findings.filter((f) => f.flow === flow.id || (!!lens && !!f.node && lens.nodes.has(f.node)))} logic={logic} live actions={actions} />
             </FlowPanel>
