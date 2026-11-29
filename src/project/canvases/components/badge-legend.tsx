@@ -151,7 +151,7 @@ export function BadgeLegend() {
   };
   return (
     <InTray end>
-      <div className="pointer-events-auto">
+      <div className="pointer-events-auto" data-tour="badges">
         {open ? (
           <section
             aria-label="What the badges mean"

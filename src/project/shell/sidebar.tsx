@@ -102,6 +102,7 @@ export function Sidebar({ current, status, scanning, checkNow, canvas, setCanvas
       transition={{ duration: 0.18 }}
       className="bg-background/95 absolute top-3 bottom-3 left-3 z-10 flex w-sidebar flex-col rounded-xl border shadow-sm backdrop-blur"
       aria-label="Canvases"
+      data-tour="sidebar"
     >
       <div className="flex items-center gap-2.5 pt-3 pr-2 pb-2 pl-4">
         <LogoMark className="size-6 shrink-0" />
@@ -181,6 +182,7 @@ function CanvasList({ p, canvas, setCanvas }: { p: Project; canvas?: CanvasId; s
             variant="ghost"
             size="compact"
             onClick={() => !c.pending && setCanvas(c.id)}
+            data-tour={`canvas-${c.id}`}
             aria-current={c.id === canvas ? "page" : undefined}
             aria-disabled={c.pending ? true : undefined}
             title={tabTitle(c)}
@@ -206,6 +208,7 @@ export function SidebarToggle({ open, onToggle }: { open: boolean; onToggle: () 
   return (
     <Button variant="quiet" size="icon-sm"
       aria-label="Canvases"
+      data-tour="sidebar-toggle"
       aria-expanded={open}
       aria-pressed={open}
       tooltip={open ? "Hide the canvases" : "Show the canvases"}

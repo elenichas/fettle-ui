@@ -226,6 +226,10 @@
 @utility max-h-below-toolbar {
   max-height: calc(100vh - var(--canvas-top, 4rem) - 1rem);
 }
+/* The guided tour's light: everything outside the box is dimmed, in the overlay's colour (src/project/tour). */
+@utility tour-light {
+  box-shadow: 0 0 0 200vmax var(--overlay);
+}
 
 @layer base {
   * {

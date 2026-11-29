@@ -18,6 +18,7 @@ import { Sidebar, SidebarToggle } from "./sidebar"
 import { CanvasSwitch, type CanvasId } from "./canvas-switch"
 import { useRepoStatus } from "../model/repo-status"
 import { sidebarStartsOpen } from "../model/store"
+import { TourButton } from "../tour/tour"
 
 const SIDEBAR_KEY = storageKey("sidebar")
 
@@ -105,7 +106,7 @@ export function ViewportSwitch<V extends string>({ value, onChange, options }: {
   )
 }
 
-/** The start of every toolbar: the sidebar toggle, and with the sidebar closed, the project and its canvases. */
+/** The start of every toolbar: the sidebar toggle, the tour's ? button, and with the sidebar closed, the project and its canvases. */
 export function CanvasNav({ project, current, setCanvas, sidebarOpen, setSidebarOpen }: {
   project: Project
   current: CanvasId
@@ -116,6 +117,7 @@ export function CanvasNav({ project, current, setCanvas, sidebarOpen, setSidebar
   return (
     <>
       <SidebarToggle open={sidebarOpen} onToggle={() => setSidebarOpen(!sidebarOpen)} />
+      <TourButton project={project} />
       {!sidebarOpen && (
         <>
           <span className="px-1.5 text-sm font-semibold max-2xl:hidden">{project.manifest.name}</span>

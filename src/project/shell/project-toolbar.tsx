@@ -207,7 +207,7 @@ function ViewMenu({ icon, children }: { icon: ReactNode; children: ReactNode }) 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="toolbar" tooltip="Theme, widths and what the frames show">
+        <Button variant="ghost" size="toolbar" tooltip="Theme, widths and what the frames show" data-tour="view-menu">
           {icon} <span className="max-2xl:sr-only">View</span>
         </Button>
       </PopoverTrigger>

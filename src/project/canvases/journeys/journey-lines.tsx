@@ -289,7 +289,7 @@ type KeyProps = {
 export function JourneyKey({ flows, troubles, followed, hover, onFollow, open, setOpen, forks }: KeyProps) {
   const hovered = useHoverValue(hover, (h) => h.flow)
   return (
-    <section className="bg-background/95 left-chrome absolute bottom-16 z-10 w-72 rounded-xl border shadow-sm backdrop-blur transition-[left] duration-200 max-sm:right-3 max-sm:left-3! max-sm:max-h-[60dvh] max-sm:w-auto max-sm:overflow-y-auto" aria-label="Journeys key">
+    <section className="bg-background/95 left-chrome absolute bottom-16 z-10 w-72 rounded-xl border shadow-sm backdrop-blur transition-[left] duration-200 max-sm:right-3 max-sm:left-3! max-sm:max-h-[60dvh] max-sm:w-auto max-sm:overflow-y-auto" aria-label="Journeys key" data-tour="journey-key">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn("flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left", FOCUS_RING)}>
         <span className="text-2xs text-muted-foreground flex-1 font-semibold tracking-wider uppercase">Journeys · {flows.length}</span>
         <ChevronDown className={cn("text-muted-foreground size-3.5 transition-transform", !open && "-rotate-90")} aria-hidden />

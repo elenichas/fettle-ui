@@ -25,6 +25,7 @@ import { canvasesOf, type CanvasId } from "./shell/canvas-switch"
 import { parsePath, projectPath } from "./shell/routes"
 import { AddProject } from "./shell/add-project"
 import { OnboardingPanel } from "./shell/onboarding-panel"
+import { Tour } from "./tour/tour"
 import { withFound } from "./canvases/flows/flows"
 import { autoId, type Project } from "@/projects"
 import type { Page } from "./model/types"
@@ -69,6 +70,7 @@ function Workspace({ project }: { project: Project }) {
       </Recover>
       <OnboardingPanel />
       <SaveStatus />
+      <Tour project={project} />
     </>
   )
 }

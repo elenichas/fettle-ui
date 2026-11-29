@@ -88,7 +88,7 @@ export function CanvasSwitch({ project, current, set }: { project: Project; curr
     <Tabs value={current} onValueChange={(v) => set(v as CanvasId)}>
       <TabsList ref={own} aria-label="Canvas" onKeyDown={(e) => (refocus = /^(Arrow|Home$|End$)/.test(e.key))} className="h-8">
         {list.map((c) => (
-          <TabsTrigger key={c.id} value={c.id} disabled={!!c.pending} title={tabTitle(c)} className="h-7 gap-1.5 px-2.5">
+          <TabsTrigger key={c.id} value={c.id} data-tour={`canvas-${c.id}`} disabled={!!c.pending} title={tabTitle(c)} className="h-7 gap-1.5 px-2.5">
             {c.pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <c.icon aria-hidden="true" />}
             {/* on a narrow screen the names do not fit: icons, with the name for screen readers and in the tooltip */}
             <span className="max-sm:sr-only">{c.label}</span>

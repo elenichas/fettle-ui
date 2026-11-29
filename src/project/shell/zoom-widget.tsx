@@ -15,7 +15,7 @@ export function ZoomWidget({ view, fit, fitLabel = "Fit (Shift+1)", extra }: { v
   const zoomIn = () => zoomBy(1.2)
   const zoomOut = () => zoomBy(1 / 1.2)
   return (
-    <div role="group" aria-label="Zoom" className="bg-background/90 left-chrome absolute bottom-3 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur transition-[left] duration-200">
+    <div role="group" aria-label="Zoom" data-tour="zoom" className="bg-background/90 left-chrome absolute bottom-3 z-10 flex items-center gap-0.5 rounded-xl border p-1 shadow-sm backdrop-blur transition-[left] duration-200">
       <WheelModeButton />
       <Button variant="quiet" size="icon-sm" aria-label="Zoom out" tooltip="Zoom out" onClick={zoomOut}>
         <Minus />

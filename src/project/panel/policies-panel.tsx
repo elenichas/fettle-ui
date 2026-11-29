@@ -43,7 +43,7 @@ export function PoliciesMenu({ project }: { project: string; styling?: Styling; 
   }, [navigate, project])
   const changed = Object.entries(choices).filter(([k, v]) => POLICIES.some((p) => k.split("@")[0] === p.id && v !== p.default)).length
   return (
-    <Button variant="ghost" size="toolbar" tooltip="Specs: what the app can handle, and how this project fixes it (its policies)" onClick={() => navigate(specsPath(project))}>
+    <Button variant="ghost" size="toolbar" data-tour="policies" tooltip="Specs: what the app can handle, and how this project fixes it (its policies)" onClick={() => navigate(specsPath(project))}>
       <BookOpenCheck /> <span className="max-2xl:sr-only">Specs</span>
       {!!changed && <Badge variant="neutral" className="px-1.5 tabular-nums">{changed} set</Badge>}
     </Button>
