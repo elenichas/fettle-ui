@@ -6,6 +6,7 @@ import { Component, StrictMode, type ComponentType, type ReactNode } from "react
 import { createRoot } from "react-dom/client"
 import { draftKey, loadProject, type PreviewModule, type Project } from "@/projects/core"
 import { loadDraft } from "@/projects/drafts"
+import { loadAlternative } from "@/projects/alternatives"
 import { hex, inspect, scan, setMinText, toRGBA } from "@/lib/a11y"
 import { withAxe } from "./axe"
 import { buttonStyles, type LibraryButton } from "./button-style"
@@ -724,6 +725,21 @@ window.addEventListener("message", (e: MessageEvent<ToPreview>) => {
  * - otherwise the entry's specimen as the repo has it today
  */
 async function content(mod: PreviewModule): Promise<ReactNode> {
+  // an alternative journey (Studies): a prototype made of the app's own components, in the app's theme
+  const alt = params.get("alt")
+  if (alt) {
+    // one that cannot open says so (Studies shows it did not open, never that it did)
+    const fail = (message: string) => (renderFailed(message), <p style={{ padding: 16 }}>{message}</p>)
+    if (!/^[\w-]+\/[\w-]+$/.test(alt)) return fail(`Not an alternative: ${alt}`)
+    const m = await loadAlternative(project.manifest.id, alt)
+    const Alt = m?.default
+    if (!Alt) return fail(`No alternative named “${alt}”, or it has no default export.`)
+    return (
+      <mod.Parts.Provider value={mod.parts}>
+        <Alt />
+      </mod.Parts.Provider>
+    )
+  }
   // merges made on the canvas: the components as they make them (only when the canvas asks: not the Original in Compare)
   const merges = params.has("merges") ? await loadMerges(project.manifest.id) : {}
   const node = await specimen(mod, merges)
@@ -882,7 +898,8 @@ async function main() {
   // A flow screen: press the controls that lead to it, then check what is on screen.
   const steps: string[] = JSON.parse(params.get("drive") ?? "[]")
   if (params.has("drive")) {
-    const result = await drive(steps, (i) => post({ type: "step", at: i, of: steps.length }))
+    // Journey studies measure from the very first frame (an intro that moves on by itself is still there to skip)
+    const result = params.has("measure") && !steps.length ? { ok: true, done: 0 } : await drive(steps, (i) => post({ type: "step", at: i, of: steps.length }))
     post({ type: "driven", ...result })
     // The view may still be loading its data (many frames load at once): what is looked for gets a moment to appear.
     // Up to 8s while the page is still changing or loading; once it has been still for a second and a half, what is
@@ -952,6 +969,8 @@ if (import.meta.hot) {
   // itself, so it changes in place instead of flashing; theme-view.tsx)
   import.meta.hot.on("canvas:workspace", (d: { project: string }) => d.project === project?.manifest.id && params.get("id") !== "themes" && location.replace(frameUrl))
   import.meta.hot.on("canvas:page-draft", (d: { project: string; entry: string }) => d.project === project?.manifest.id && fixKeys.includes(d.entry) && location.replace(frameUrl))
-  import.meta.hot.accept(["@/projects/drafts"], () => location.replace(frameUrl))
+  import.meta.hot.accept("@/projects/drafts", () => location.replace(frameUrl))
+  // alternatives (Studies) are written by Claude while other frames are open: only a frame showing one reloads
+  import.meta.hot.accept("@/projects/alternatives", () => params.has("alt") && location.replace(frameUrl))
   import.meta.hot.accept(() => location.replace(frameUrl))
 }

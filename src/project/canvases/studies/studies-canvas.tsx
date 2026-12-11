@@ -1,7 +1,8 @@
 /**
- * Studies: agent usability testing of the onboarded app. You write short scenarios; Fettle sends a panel of Claude
- * agents to use the app itself, through its screen only, and they report back here. The one part of Fettle that
- * needs AI: it says so, and nothing else depends on it.
+ * Studies: what can be learnt about the app's journeys. First, with no AI: each traced journey measured on the live
+ * app (journey-studies.tsx), with other ways to reach its goal that AI proposes and Fettle measures and checks the
+ * same way. Then, with AI: short scenarios a panel of Claude agents tries through the app's screen only. Each AI part
+ * says so, and nothing else depends on it.
  */
 import { useEffect, useMemo, useState } from "react"
 import { Bot, FileText, FlaskConical, Pencil, Play, Plus, Settings2, Sparkles, Trash2, X } from "lucide-react"
@@ -23,6 +24,7 @@ import { type AgentSpec, type Effort, DEFAULT_PANEL, EFFORTS, MODELS, OUTCOME_LA
 import { type Scenario, DONE_KINDS, DEFAULTS, EXPERIENCE_LABEL, type Experience, LIMITS, describeDoneWhen, draftFromFlows, isSlug, slugOf } from "./scenario"
 import { type RunSummary, type ScenarioFile, type Settings, studiesApi, useStudies } from "./studies-api"
 import { OUTCOME_STYLE, StudyReport } from "./study-report"
+import { JourneyStudies, JourneyStudy, useJourneyRunner } from "./journey-studies"
 
 type Props = { project: Project; setCanvas: (c: CanvasId) => void }
 
@@ -56,6 +58,9 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
   const data = useStudies(id)
   const [panel, setPanel] = usePanel(id)
   const [openRun, setOpenRunState] = useState<string | null>(() => urlParam("run"))
+  const [openJourney, setOpenJourneyState] = useState<string | null>(() => urlParam("journey"))
+  // one hidden copy of the app measures journeys, whichever view is open (it keeps going between them)
+  const runner = useJourneyRunner(project)
   const [editing, setEditing] = useState<Scenario | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
   const [message, setMessage] = useState<{ text: string; tone: "info" | "danger" } | null>(null)
@@ -66,8 +71,16 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
     history.pushState(null, "", u)
     setOpenRunState(run)
   }
+  const setOpenJourney = (flow: string | null) => {
+    const u = new URL(location.href)
+    if (flow) u.searchParams.set("journey", flow)
+    else u.searchParams.delete("journey")
+    history.pushState(null, "", u)
+    setOpenJourneyState(flow)
+    document.querySelector("main")?.scrollTo({ top: 0 })
+  }
   useEffect(() => {
-    const onPop = () => setOpenRunState(urlParam("run"))
+    const onPop = () => (setOpenRunState(urlParam("run")), setOpenJourneyState(urlParam("journey")))
     window.addEventListener("popstate", onPop)
     return () => window.removeEventListener("popstate", onPop)
   }, [])
@@ -119,6 +132,8 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
         <div className="mx-auto max-w-5xl space-y-5 px-4 pb-24">
           {openRun ? (
             <StudyReport project={project} id={openRun} close={() => setOpenRun(null)} rerun={(slug) => void run(slug)} canRun={canRun} runBlocked={runBlocked} />
+          ) : openJourney ? (
+            <JourneyStudy project={project} flowId={openJourney} runner={runner} close={() => setOpenJourney(null)} />
           ) : (
             <>
               <header>
@@ -127,9 +142,20 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
                   <FlaskConical className="text-primary size-6" /> Studies
                 </h1>
                 <p className="text-muted-foreground mt-1 max-w-3xl text-ui leading-snug">
-                  Claude agents use the app the way a person would: they look at the screen and click, type and scroll. They never see Fettle, the code or the page source. What they report is a cheap first pass: hypotheses about where people could get stuck, not evidence about real users.
+                  What can be learnt about the app's journeys. First, measured on the app with no AI: presses, typing, scrolls, the pointer's path, target sizes and an expert's time, at a phone's and a desktop's size. Open a journey to see its path and to ask AI for other ways to reach its goal, which Fettle measures and checks the same way.
                 </p>
               </header>
+
+              <JourneyStudies project={project} runner={runner} open={setOpenJourney} />
+
+              <div className="border-t pt-5">
+                <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                  <Bot className="text-primary size-5" /> Agents try the app
+                </h2>
+                <p className="text-muted-foreground mt-1 max-w-3xl text-ui leading-snug">
+                  Claude agents use the app the way a person would: they look at the screen and click, type and scroll. They never see Fettle, the code or the page source. What they report is a cheap first pass: hypotheses about where people could get stuck, not evidence about real users.
+                </p>
+              </div>
 
               <AiNotice claude={data.claude} panel={panel.agents} budget={data.scenarios.length ? Math.max(...data.scenarios.map((s) => s.scenario.budget)) : DEFAULTS.budget} />
 
@@ -181,6 +207,7 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
         </div>
       </main>
 
+      {runner.element}
       {editing && <ScenarioDialog project={project} initial={editing} taken={data.scenarios.map((s) => s.scenario.slug)} close={() => setEditing(null)} saved={() => (setEditing(null), void data.reload())} />}
       {setupOpen && data.settings && <SetupDialog project={id} initial={data.settings} close={() => setSetupOpen(false)} saved={() => (setSetupOpen(false), void data.reload())} />}
     </CanvasShell>

@@ -4,14 +4,17 @@
  * found as a flow's drive finds it, highlighted, pressed, and the frame says what the screen is like after it, and
  * whether the app threw. Messages are play-* both ways, with an id to match the answer to its question.
  */
-import { drive } from "./drive"
+import { drive, revealInMenu, waitFor } from "./drive"
+import { measureScreen } from "./measure-journey"
 import type { Snapshot } from "@/project/canvases/journeys/play"
+import type { ScreenMeasure } from "@/project/canvases/studies/journey-metrics"
 
-export type ToPlay = { type: "play-snapshot" | "play-confirm"; id: number } | { type: "play-press"; id: number; step: string }
+/** play-measure (Journey studies): the screen as it stands, and the control `step` names, before it is pressed. */
+export type ToPlay = { type: "play-snapshot" | "play-confirm"; id: number } | { type: "play-press"; id: number; step: string } | { type: "play-measure"; id: number; step?: string }
 /** Record (?record=1): each press the person makes, by the name a flow's drive finds it by, and where it led. */
 export type FromRecord = { type: "record-press"; name: string; heading?: string }
 
-export type FromPlay = { type: "play-answer"; id: number; found?: boolean; /** the app asked window.confirm(…) on the way (answered yes) */ asked?: string; control?: { name: string; rect: { x: number; y: number; w: number; h: number } }; error?: string; snapshot: Snapshot }
+export type FromPlay = { type: "play-answer"; id: number; found?: boolean; /** the app asked window.confirm(…) on the way (answered yes) */ asked?: string; control?: { name: string; rect: { x: number; y: number; w: number; h: number } }; error?: string; snapshot: Snapshot; measure?: ScreenMeasure }
 
 const shown = (el: Element) => {
   const r = el.getBoundingClientRect()
@@ -83,10 +86,22 @@ export function installPlay() {
     })
     answer({ id, found: r.ok, control, error: errors[0], asked, snapshot: snapshot() })
   }
+  // Journey studies: the screen as it stands, before `step` is pressed. A control behind a closed menu is measured on
+  // the screen as it was (its heading, choices, way back), with only the control's place taken once the menu is open.
+  const measureBefore = async (id: number, step?: string) => {
+    const there = step ? await waitFor(step) : true
+    const measure = measureScreen(step)
+    if (step && !there && (await revealInMenu(step))) {
+      const target = measureScreen(step).target
+      if (target) measure.target = { ...target, viaMenu: true }
+    }
+    answer({ id, error: errors[0], snapshot: snapshot(), measure })
+  }
   addEventListener("message", (e: MessageEvent<ToPlay>) => {
     if (e.origin !== location.origin || e.source !== parent) return
     const d = e.data
     if (d?.type === "play-snapshot") answer({ id: d.id, error: errors[0], snapshot: snapshot() })
+    else if (d?.type === "play-measure") void measureBefore(d.id, d.step)
     else if (d?.type === "play-press") void pressNamed(d.id, d.step)
     else if (d?.type === "play-confirm") {
       // the confirmation's own confirming button: the last one in it that is not Cancel

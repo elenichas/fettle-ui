@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react"
 import type { AgentSpec, StudyRun } from "./run"
 import type { Scenario } from "./scenario"
+import type { JourneyMeasure } from "./journey-metrics"
+import type { AltBrief, AltFile } from "./alternatives"
 
 export type ScenarioFile = { scenario: Scenario; problems: string[]; file: string }
 export type RunSummary = { id: string; slug: string; title: string; state: StudyRun["state"]; startedAt: string; endedAt?: string; tally: string; outcomes: Array<string | null>; costUsd: number }
@@ -104,4 +106,35 @@ export function useRun(project: string, id: string | null) {
     }
   }, [project, id])
   return { run, missing }
+}
+
+/* ───────────── Journey studies: measures, and alternative journeys ───────────── */
+
+export type AltJobState = { flow: string; state: "running" | "done" | "error"; startedAt: string; endedAt?: string; made?: string[]; summary?: string; error?: string }
+
+export const journeysApi = {
+  saveMeasure: (project: string, key: string, measure: JourneyMeasure) => call(`journeys${q(project)}`, { method: "PUT", json: { key, measure } }),
+  makeAlternatives: (project: string, brief: AltBrief) => call(`alternatives${q(project)}`, { method: "POST", json: { brief } }),
+  deleteAlternative: (project: string, flow: string, alt: string) => call(`alternatives${q(project, { flow, alt })}`, { method: "DELETE" }),
+}
+
+/** What was measured on the journeys, and the alternatives of every journey, kept fresh as the server says. */
+export function useJourneyStudies(project: string, flow?: string) {
+  const [data, setData] = useState<{ measures: Record<string, JourneyMeasure>; alternatives: AltFile[]; job: AltJobState | null; claude: boolean | null; loaded: boolean }>({ measures: {}, alternatives: [], job: null, claude: null, loaded: false })
+  const load = useCallback(async () => {
+    try {
+      const [m, a] = await Promise.all([call<{ measures: Record<string, JourneyMeasure> }>(`journeys${q(project)}`), call<{ alternatives: AltFile[]; job: AltJobState | null; claude: boolean }>(`alternatives${q(project, flow ? { flow } : {})}`)])
+      setData({ measures: m.measures, alternatives: a.alternatives, job: a.job, claude: a.claude, loaded: true })
+    } catch {
+      setData((d) => ({ ...d, loaded: true }))
+    }
+  }, [project, flow])
+  useEffect(() => {
+    void load()
+    const hot = import.meta.hot
+    const on = (d: { project: string }) => d.project === project && void load()
+    hot?.on("canvas:journey-studies", on)
+    return () => hot?.off("canvas:journey-studies", on)
+  }, [project, load])
+  return { ...data, reload: load }
 }

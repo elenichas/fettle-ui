@@ -37,7 +37,8 @@ function accText(node: Node): string {
   return node instanceof HTMLElement && !getComputedStyle(node).display.startsWith("inline") ? ` ${inner} ` : inner
 }
 
-function find(step: string): HTMLElement | null {
+/** The control a drive step names, as drive() finds it (Journey studies measure it before it is pressed). */
+export function find(step: string): HTMLElement | null {
   const tab = step.startsWith("tab:")
   const want = norm(tab ? step.slice(4) : step)
   const all = [...document.querySelectorAll<HTMLElement>(tab ? "[role='tab'], nav button, nav a" : "button, a[href], [role='button'], [role='tab'], [role='radio'], [role='link'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option'], [role='checkbox'], [role='switch'], input[type='checkbox'], input[type='radio'], input[type='submit'], input[type='button']")].filter(visible)
@@ -146,18 +147,32 @@ function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, va
  * field"), the app stays where it is, and the next screen of a flow is never the one it names.
  */
 function fillRequired(control: HTMLElement) {
+  for (const f of toFill(control)) f.fill()
+}
+
+/**
+ * What pressing a form's button makes the drive fill first: each required field that is still empty, with what it
+ * would type (Journey studies count the typing and the choosing without doing it).
+ */
+export function toFill(control: HTMLElement): Array<{ label: string; chars: number; kind: "type" | "choose"; fill: () => void }> {
   const form = control.closest("form")
   const submits = control.matches('button:not([type="button"]):not([type="reset"]), input[type="submit"]')
-  if (!form || !submits) return
+  if (!form || !submits) return []
+  const out: ReturnType<typeof toFill> = []
+  const label = (el: HTMLElement) => ((el as HTMLInputElement).labels?.[0]?.textContent ?? el.getAttribute("aria-label") ?? el.getAttribute("placeholder") ?? el.getAttribute("name") ?? "").replace(/\s+/g, " ").trim()
   for (const el of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) {
     if (!el.required || el.disabled || !visible(el)) continue
     if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
       const group = el.type === "radio" && el.name ? [...form.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(el.name)}"]`)] : [el]
-      if (!group.some((x) => x.checked)) el.click()
+      if (!group.some((x) => x.checked) && !out.some((o) => o.label === label(el))) out.push({ label: label(el), chars: 0, kind: "choose", fill: () => !group.some((x) => x.checked) && el.click() })
     } else if (el instanceof HTMLSelectElement) {
-      if (!el.value) type(el, [...el.options].find((o) => o.value && !o.disabled)?.value ?? "")
-    } else if (!el.value) type(el, sampleFor(el))
+      if (!el.value) out.push({ label: label(el), chars: 0, kind: "choose", fill: () => type(el, [...el.options].find((o) => o.value && !o.disabled)?.value ?? "") })
+    } else if (!el.value) {
+      const value = sampleFor(el)
+      out.push({ label: label(el), chars: value.length, kind: "type", fill: () => type(el, value) })
+    }
   }
+  return out
 }
 
 /** Resolves once nothing on the page has changed for a moment: entrance animations are over. */
@@ -198,6 +213,35 @@ async function appear(look: () => HTMLElement | null, max: number, still = 3500)
   }
   mo.disconnect()
   return el
+}
+
+/**
+ * Wait for the control a step names to be on screen, and for the screen to stop moving, without pressing it (Journey
+ * studies measure the screen just before the press). Says whether it came.
+ */
+export async function waitFor(step: string): Promise<boolean> {
+  if (step.startsWith("drag:")) return true
+  const maybe = step.startsWith("maybe:")
+  const name = step.replace(/^(see|maybe):/, "")
+  const el = await appear(() => find(name), maybe ? 1200 : 9000)
+  if (el) await settled(150, 1500)
+  return !!el
+}
+
+/**
+ * A control not on screen may be behind a closed menu (a phone's navigation), as drive() finds it: open the menu the
+ * app shows and look again. Says whether it is there now (the menu then stays open, for the press).
+ */
+export async function revealInMenu(step: string): Promise<boolean> {
+  if (/^(see|maybe|drag):/.test(step)) return false
+  const menu = closedMenu()
+  if (!menu) return false
+  press(menu)
+  for (const until = Date.now() + 2500; Date.now() < until; ) {
+    await wait(150)
+    if (find(step)) return (await settled(150, 1500), true)
+  }
+  return false
 }
 
 /** `onPress` is told each control as it is pressed (Play highlights it). */

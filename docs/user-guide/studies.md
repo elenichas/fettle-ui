@@ -1,8 +1,68 @@
-# Studies: agents try the app
+# Studies: what can be learnt about the journeys
 
-**Studies uses AI.** It is the one part of Fettle that needs it: Claude, through Claude Code on this machine. Nothing
-else in Fettle depends on it. Without Claude Code, the canvas still shows your scenarios and past reports, and Run is
-off with the reason.
+Studies has three parts, from the most trustworthy to the least:
+
+1. **Journeys, measured** (no AI). Fettle replays each traced journey on the app and measures it.
+2. **Other ways to reach the goal** (made by AI, checked without it). Claude proposes alternative journeys as
+   clickable prototypes; Fettle measures and checks them the same way.
+3. **Agents try the app** (AI). A panel of Claude agents uses the app the way a person would.
+
+Only parts 2 and 3 need Claude Code on this machine. Without it, part 1 works in full and the other two say why
+they are off.
+
+## Journeys, measured (no AI)
+
+Fettle opens each journey from the **Journeys** canvas in a hidden frame, at a phone's size (390×844) and a
+desktop's (1280×800), and presses its controls in order, exactly as Play does. Before each press it reads the screen:
+where every control is, how big, what the screen asks for, how many words are in view. A control behind a closed menu
+(a phone's navigation) is found by opening the menu, and that counts as one more press. Nothing else is guessed: if a
+control is not on the screen, the journey stops there and says so, and the numbers cover the steps before it. Stopping
+a run, or leaving the page, keeps the results it had.
+
+The list shows, per journey: presses, characters typed, scrolls, pointer travel, an expert's time and small targets.
+Open a journey for:
+
+- **Summary**: the same numbers at both sizes, plus the hardest target (Fitts's index of difficulty) and the most
+  controls on one screen (Hick's law: more choices, longer decisions).
+- **Worth a look**: rules over the numbers (a main action below the fold, a target under 24 px, a screen with no way
+  back, a main action that jumps around between steps, a journey longer than the shortest route the traced journeys
+  allow). They are places to look, not problems people had.
+- **Shared with other journeys**: the presses it starts with, and the screens it passes, that other journeys share.
+- **The pointer's path**: every press over one picture (on a phone, over the reach of one thumb), and each screen as a
+  wireframe with the control pressed and the move from the last press.
+- **Steps**: per press, the target's size, thumb reach or pointer travel, choices, words, typing, whether there is a
+  way back, and the time.
+
+What the numbers are not. Times use the Keystroke-Level Model: an expert who makes no mistakes and never searches, so a
+lower bound, never how long people take. Each press counts the same in that model, so phone and desktop times differ
+only where scrolling or typing does. Thumb reach is a simple one-handed, right-thumb map. Sample data is the app's own.
+Press **Measure again** after the app changes.
+
+## Other ways to reach the goal (made by AI, checked without it)
+
+On a journey's page, **Propose alternatives** asks Claude Code to design 1 to 3 other ways to reach the same goal. You
+can say what to try ("fewer steps", "one page"). Claude reads the repo and writes only in
+`src/projects/<id>/alternatives/<journey>/`: for each alternative a prototype (`<name>.tsx`) built from the app's own
+components and theme, and a note (`<name>.json`) with its idea and the presses that walk it.
+
+A prototype is a mock-up: it is not wired to the app's data or logic. Its code runs in Fettle's preview the way the
+app's own code does, so read the file before you build on it. Fettle measures each one as soon as it lands, exactly
+like the journey, and checks, with no AI, what it must keep, taken from the measured journey:
+
+- it **opens**, and every press it lists is found;
+- it **starts** where the journey starts (the journey's first screen with a heading), so presses compare like with
+  like. If not, the differences are shown faded;
+- it **asks for** each thing the journey asks for (the groups of choices on its screens, and the fields it fills), as a
+  field or a group of choices labelled with the same words (a heading, plain text or a button does not count);
+- it **ends** on the journey's last heading.
+
+If a replay stopped part-way, the differences are shown faded with a note: they cover only the steps before it.
+
+Each check is matched on the words on the screen, so it is evidence the alternative keeps the journey's asks, not
+proof it behaves the same. **Try it** opens the prototype at a phone's or a desktop's size. Delete an alternative with
+its bin; the files go with it.
+
+## Agents try the app (AI)
 
 On **Studies** you write short scenarios: who the person is, what they want to do, and how to tell they did it.
 Fettle starts the app, then sends a panel of Claude agents to use it the way a person would: they look at the screen
