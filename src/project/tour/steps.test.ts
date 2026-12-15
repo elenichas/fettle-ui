@@ -3,13 +3,15 @@ import { placeCard, tourSteps } from "./steps"
 import { canResume, readTour } from "./tour-store"
 
 describe("the tour's stops", () => {
-  it("skip Journeys when the project has no traced flows", () => {
+  it("skip the stops about journeys when the project has no traced flows", () => {
     const withFlows = tourSteps({ hasFlows: true }).map((s) => s.id)
     const without = tourSteps({ hasFlows: false }).map((s) => s.id)
     expect(withFlows).toContain("journeys")
     expect(without).not.toContain("journeys")
     expect(without).not.toContain("journey-key")
-    expect(without.length).toBe(withFlows.length - 2)
+    expect(without).not.toContain("journeys-measured")
+    expect(without).toContain("studies")
+    expect(without.length).toBe(withFlows.length - 3)
   })
   it("start with the welcome and end on how to take it again", () => {
     const s = tourSteps({ hasFlows: true })

@@ -12,7 +12,7 @@ const CANVASES = [
   { id: "components" as const, label: "Components", hint: "The library, and what needs a decision", icon: ComponentIcon, needsFlows: false },
   { id: "audit" as const, label: "Audit", hint: "Each kind of problem across all components, how many places it is in, and fixing it everywhere at once", icon: ClipboardList, needsFlows: false },
   { id: "journeys" as const, label: "Journeys", hint: "Every screen once, every way between them, and each flow played step by step", icon: Waypoints, needsFlows: true },
-  { id: "studies" as const, label: "Studies", hint: "Claude agents try the app through its screen, like people would, and report where they got stuck (uses AI)", icon: FlaskConical, needsFlows: false },
+  { id: "studies" as const, label: "Studies", hint: "The journeys measured on the app (no AI), other ways to reach their goals, and Claude agents that try the app (both use AI)", icon: FlaskConical, needsFlows: false },
   { id: "specs" as const, label: "Specs", hint: "What the app can handle: every kind of problem, the tool that finds it, what it is measured against and what the app does about it; and the project's fix policies (specs/fixes.json)", icon: BookOpenCheck, needsFlows: false },
 ]
 /** The canvases a project has: Journeys needs traced flows. */

@@ -214,13 +214,13 @@ export function StudiesCanvas({ project, setCanvas }: Props) {
   )
 }
 
-/** The canvas says plainly that this uses AI, which models, and roughly how many calls. */
+/** The agents part says plainly that it uses AI, which models, and roughly how many calls. */
 function AiNotice({ claude, panel, budget }: { claude: boolean | null; panel: AgentSpec[]; budget: number }) {
   return (
     <section aria-label="Uses AI" className={cn("flex flex-wrap items-start gap-3 rounded-xl border p-4", claude === false ? "border-warning/40 bg-warning/5" : "bg-info/5 border-info/30")}>
       <Bot className={cn("mt-0.5 size-5 shrink-0", claude === false ? "text-warning" : "text-info")} />
       <div className="min-w-0 flex-1 text-ui leading-snug">
-        <p className="font-semibold">This canvas uses AI: Claude, through Claude Code on this machine.</p>
+        <p className="font-semibold">This part uses AI: Claude, through Claude Code on this machine.</p>
         <p className="text-muted-foreground mt-0.5">
           Each agent is one Claude Code session with only the app&apos;s screen as its tools. This panel runs {panel.length} agent{panel.length === 1 ? "" : "s"} ({panel.map(agentLabel).join(", ")}), about one model call per action: up to {panel.length * (budget + 2)} calls for your longest scenario ({budget} actions). It counts toward your Claude plan or API bill. Nothing else in Fettle needs this.
         </p>

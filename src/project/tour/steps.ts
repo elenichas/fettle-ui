@@ -100,11 +100,20 @@ const STEPS: Array<TourStep & { needsFlows?: boolean }> = [
   {
     id: "studies",
     title: "Studies",
-    body: "Write short scenarios, then Claude agents try the app through its screen, the way people would, and report where they got stuck.",
+    body: "What can be learnt about the app's journeys: each one measured on the app itself, then other ways to reach its goal, and Claude agents that try the app from short scenarios you write. What the agents report are ideas to check, not proof about real people.",
     canvas: "studies",
     target: ["canvas-studies"],
-    ai: "Studies uses AI (Claude Code on this machine). Without it, your scenarios and past reports still show.",
+    ai: "Measuring uses no AI. Other ways and the agents use Claude Code on this machine; without it, what was already made still shows.",
     guide: "studies.md",
+  },
+  {
+    id: "journeys-measured",
+    title: "Journeys, measured",
+    body: "Press Measure and Fettle replays every journey at a phone's and a desktop's size: presses, typing, scrolls, pointer travel, small targets and an expert's time. Open a journey for the pointer's path, and to ask for other ways to reach its goal.",
+    canvas: "studies",
+    target: ["journeys-measured"],
+    guide: "studies.md",
+    needsFlows: true,
   },
   {
     id: "specs",
@@ -136,7 +145,7 @@ const STEPS: Array<TourStep & { needsFlows?: boolean }> = [
   },
 ]
 
-/** The stops for a project: Journeys' only when it has traced flows (the canvas needs them). */
+/** The stops for a project: those about journeys only when it has traced flows (there is nothing to show without them). */
 export function tourSteps(project: { hasFlows: boolean }): TourStep[] {
   return STEPS.filter((s) => !s.needsFlows || project.hasFlows).map(({ needsFlows: _, ...s }) => s)
 }

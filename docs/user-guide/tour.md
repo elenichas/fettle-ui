@@ -11,7 +11,8 @@ by itself.
   stopped, or *Start over*.
 - **Send it to someone**: add `?tour=1` to a canvas link and the tour starts when they open it.
 
-Journeys' stops show only for a project with traced flows. Studies' stop says that it uses AI.
+The stops about journeys (the Journeys canvas, and measuring them on Studies) show only for a project with traced
+flows. Studies' stop says which of its parts use AI and which do not.
 
 The stops are listed in `src/project/tour/steps.ts`; each points at controls tagged `data-tour="…"` in the chrome. A
 stop whose control is not on screen shows its card in the middle instead.

@@ -117,7 +117,7 @@ export function JourneyStudies({ project, runner, open }: { project: Project; ru
   const any = flows.some((f) => data.measures[subjectKey({ kind: "flow", flow: f.id }, "phone")])
   return (
     <section aria-label="Journey studies" className="bg-background rounded-xl border shadow-sm">
-      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+      <div data-tour="journeys-measured" className="flex flex-wrap items-center gap-2 border-b p-4">
         <h2 className="text-md flex items-center gap-2 font-semibold">
           <Gauge className="text-primary size-4" /> Journeys, measured
         </h2>
