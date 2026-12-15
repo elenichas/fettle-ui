@@ -27,7 +27,7 @@ export type EditCheck = {
 }
 
 /** A failing check, once: "<check> on <what>". */
-export const failKey = (f: { check: string; what: string }) => `${f.check} on ${f.what}`
+const failKey = (f: { check: string; what: string }) => `${f.check} on ${f.what}`
 
 /**
  * `edited`: the component has changes (code or visual); otherwise the repo's version is what is checked. `entry` and

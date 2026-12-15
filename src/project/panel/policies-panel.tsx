@@ -21,7 +21,7 @@ export function usePolicies(project: string) {
 }
 
 /** The address of the Specs canvas, at an issue type's or a policy's section. */
-export const specsPath = (project: string, at?: { type?: string; policy?: string }) => `${projectPath(project, "specs")}${at?.type ? `#${at.type}` : at?.policy ? `#policy-${at.policy}` : ""}`
+const specsPath = (project: string, at?: { type?: string; policy?: string }) => `${projectPath(project, "specs")}${at?.type ? `#${at.type}` : at?.policy ? `#policy-${at.policy}` : ""}`
 
 /** Opens the Specs canvas from anywhere (a fix's results, the Audit's "Change policy"), at these policies. */
 const OPEN_SPECS = "canvas:open-specs"

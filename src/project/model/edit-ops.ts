@@ -327,7 +327,7 @@ export function layerOf(b: Blueprint, selector: string, added: boolean): LayerNo
 }
 export const insertLayer = (layers: EditLayers, parent: string, index: number, node: LayerNode) => withChildren(layers, parent, (k) => [...k.slice(0, index), node, ...k.slice(index)])
 export const removeLayer = (layers: EditLayers, sel: string) => withChildren(layers, parentOf(sel) ?? "", (k) => k.filter((_, i) => i !== indexOf(sel)))
-export const hideLayer = (layers: EditLayers, sel: string) => setNode(layers, sel, (n) => ({ ...n, hidden: true }))
+const hideLayer = (layers: EditLayers, sel: string) => setNode(layers, sel, (n) => ({ ...n, hidden: true }))
 export const textLayer = (layers: EditLayers, sel: string, text: string) => setNode(layers, sel, (n) => ({ ...n, text }))
 
 /* ───────────────────────── what an inserted element is ───────────────────────── */
@@ -420,7 +420,7 @@ export function editLibrary(id: string, scan: ScanLike, typeSteps?: Record<strin
 }
 
 /** A neutral picture for an added image, until its address is changed. */
-export const IMAGE_PLACEHOLDER =
+const IMAGE_PLACEHOLDER =
   "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Crect width='120' height='80' fill='%23e5e7eb'/%3E%3Cpath d='M38 58l16-20 12 14 8-9 14 15z' fill='%239ca3af'/%3E%3Ccircle cx='80' cy='28' r='6' fill='%239ca3af'/%3E%3C/svg%3E"
 
 const quote = (s: string) => s.replace(/[<>{}]/g, (c) => `{"${c}"}`)
@@ -657,23 +657,6 @@ export function applyVisual(v: Visual, op: EditOp, lib: EditLibrary): Visual | {
       return addAt(hidden, op.parent, moveTarget(sel, op.parent, op.index), tag, labelOf(v, sel), { kind: "move", from }, styles, own?.text, node && { ...node, added: true, hidden: false })
     }
   }
-}
-
-/** The ops applied in turn to the edit layer: what each did, or why not. */
-export function applyVisualAll(v: Visual, ops: EditOp[], lib: EditLibrary): { state: Visual; result: EditOpsResult } {
-  const result: EditOpsResult = { applied: 0, inCode: 0, visual: 0, refused: [] }
-  let state = v
-  for (const op of ops) {
-    const bad = invalidOp(op)
-    const next = bad ? { why: bad } : applyVisual(state, op, lib)
-    if ("why" in next) result.refused.push({ op, why: next.why })
-    else {
-      state = next
-      result.applied++
-      result.visual++
-    }
-  }
-  return { state, result }
 }
 
 /* ───────────────────────── calling it ───────────────────────── */

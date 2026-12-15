@@ -8,9 +8,9 @@ import raw from "../../../specs/fixes.json" with { type: "json" }
 import type { FindingFixBy, FindingGroup, FindingSeverity } from "../model/finding.ts"
 
 export type ActionId = "autofix" | "agent" | "edit" | "name" | "consolidate" | "check-by-eye" | "by-hand" | "settle"
-export type Tone = "info" | "brand" | "neutral" | "warning"
+type Tone = "info" | "brand" | "neutral" | "warning"
 
-export type Implementation = { id: string; fn?: string; file?: string; route?: string; runBy: string; policies?: string[]; does: string }
+type Implementation = { id: string; fn?: string; file?: string; route?: string; runBy: string; policies?: string[]; does: string }
 
 export type SpecAction = {
   id: ActionId
@@ -58,7 +58,7 @@ export type SpecIssueType = {
   examples: Example[]
 }
 
-export type PolicyOption = { id: string; label: string; rule: string; /** The rule for a project styled with plain CSS, when it differs. */ css?: string }
+type PolicyOption = { id: string; label: string; rule: string; /** The rule for a project styled with plain CSS, when it differs. */ css?: string }
 /** How a project writes its styles (config.autofix.styling; Tailwind when not set). */
 export type Styling = "tailwind" | "css-in-js" | "css"
 export type Policy = {
@@ -88,7 +88,7 @@ export const actionById = (id: ActionId): SpecAction => {
 }
 
 /** "/source/flags", as the spec writes a regular expression. */
-export function regexOf(s: string): RegExp {
+function regexOf(s: string): RegExp {
   const m = /^\/(.+)\/([gimsuy]*)$/s.exec(s)
   if (!m) throw new Error(`Not a /regex/ in the fix spec: ${s}`)
   return new RegExp(m[1], m[2])

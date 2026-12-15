@@ -103,7 +103,7 @@ export function useEditorHistory(project: Project, entry: Entry, manual: ManualE
 
 const BOXES = new Set(["div", "section", "main", "article", "aside", "header", "footer", "nav", "form", "ul", "ol", "li", "fieldset", "dialog"])
 /** A layer that holds others (a frame): something added goes inside it. */
-export const isBox = (n: LayerNode | undefined) => !!n && !n.instance && n.text === undefined && (n.children.length > 0 || BOXES.has(n.tag))
+const isBox = (n: LayerNode | undefined) => !!n && !n.instance && n.text === undefined && (n.children.length > 0 || BOXES.has(n.tag))
 
 /** Inside the selected layer when it is a frame, else right after it (as a design tool does); the component's outside when nothing is selected. */
 export function insertTarget(picked: Picked | null, layers: EditLayers | null): { parent: string; index: number } | null {
@@ -205,7 +205,7 @@ export function EditorToolbar(p: {
 type Drop = { target: string; where: "before" | "after" | "into" }
 
 /** The move a drop makes: a parent and an index among its children without the one moved. */
-export function dropMove(layers: EditLayers, dragged: string, d: Drop): { parent: string; index: number } | null {
+function dropMove(layers: EditLayers, dragged: string, d: Drop): { parent: string; index: number } | null {
   if (within(d.target, dragged)) return null
   if (d.where === "into") {
     const n = findLayer(layers, d.target)?.node

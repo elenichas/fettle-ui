@@ -38,7 +38,7 @@ export function whereFixed(project: Project, x: AuditIssue): { entry: string; ti
 }
 
 /** The places a group of findings is fixed, each once, in the group's order. */
-export function placesToFix(project: Project, list: AuditIssue[]): Array<{ entry: string; title: string }> {
+function placesToFix(project: Project, list: AuditIssue[]): Array<{ entry: string; title: string }> {
   const out = new Map<string, { entry: string; title: string }>()
   for (const x of list) {
     const at = whereFixed(project, x)

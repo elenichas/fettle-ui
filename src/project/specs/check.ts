@@ -21,12 +21,12 @@ import type { Note } from "../model/types"
 export const ROOT = path.resolve(import.meta.dirname, "../../..")
 
 /** Settle is on every finding, whatever its type offers (panel-checks.tsx). */
-export type Finding = { kind: "gap" | "contradiction" | "shared"; title: string; items: string[] }
+type Finding = { kind: "gap" | "contradiction" | "shared"; title: string; items: string[] }
 export type Report = { errors: string[]; findings: Finding[] }
 
 /** axe-core's notes as src/preview/axe.ts writes them: "Accessible name missing" for the name rules, else the rule's label. */
 const AXE_NAME_RULES = new Set(["button-name", "link-name", "input-button-name", "aria-command-name", "aria-toggle-field-name", "aria-input-field-name"])
-export const axeNote = (r: FindingRule): Note => ({ level: "issue", rule: r.id, text: `Accessibility: ${AXE_NAME_RULES.has(r.id.slice(4)) ? "Accessible name missing" : `${r.label} <div>`} on div` })
+const axeNote = (r: FindingRule): Note => ({ level: "issue", rule: r.id, text: `Accessibility: ${AXE_NAME_RULES.has(r.id.slice(4)) ? "Accessible name missing" : `${r.label} <div>`} on div` })
 
 /**
  * An example as the app holds it: live checks, axe, journeys and studies say their rule; the scan, the linter, the

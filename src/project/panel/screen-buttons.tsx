@@ -48,7 +48,7 @@ function said(c: Choice): string {
  * A button as a person reads it: its label in quotes, or, when the label is code (one button drawn for each option:
  * {o.label}), what it is drawn from.
  */
-export function buttonName(label: string, capital = false): string {
+function buttonName(label: string, capital = false): string {
   const code = /^\{\s*([\w.]+)\s*\}$/.exec(label.trim())?.[1]
   const said = code ? `the button drawn for each ${code.split(".")[0] === code ? "item" : "option"} (${code})` : `the “${label}” button`
   return capital ? said.charAt(0).toUpperCase() + said.slice(1) : said

@@ -28,7 +28,7 @@ type Stored = { layers: EditLayers; at: number; where?: string; title?: string; 
 const store = new Map<string, Stored>()
 const fileOf = (project: string, entry: string) => path.join(stateDir, "edit-layers", project, `${entry}.json`)
 
-export function readLayers(project: string, entry: string): Stored | null {
+function readLayers(project: string, entry: string): Stored | null {
   const k = `${project}/${entry}`
   if (!store.has(k)) {
     try {

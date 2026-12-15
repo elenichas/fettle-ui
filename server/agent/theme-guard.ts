@@ -9,7 +9,7 @@ const PALETTE = "(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blu
 const SIZE_UTIL = "(?:text|p[trblxy]?|m[trblxy]?|w|h|min-w|min-h|max-w|max-h|size|gap(?:-[xy])?|rounded(?:-[trbl]{1,2})?|leading|tracking|top|left|right|bottom|inset)"
 
 /** Colours and sizes in code that come from neither the theme nor its scales: literal colours, palette colours, values in brackets. */
-export function offTheme(code: string, tokens: string[]): string[] {
+function offTheme(code: string, tokens: string[]): string[] {
   const known = new Set(tokens)
   const found: string[] = []
   for (const m of code.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\([^)]*\)/g)) found.push(m[0])
