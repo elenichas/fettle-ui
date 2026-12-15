@@ -5,7 +5,7 @@ describe("making alternatives", () => {
   it("Claude Code may read the repo and write only in that journey's alternatives folder, with no shell or web", () => {
     const args = altArgs({ id: "arden", abs: "/repos/arden" }, "prepare", "the prompt")
     const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"))
-    expect(allowed).toEqual(["Read(./**)", "Read(//repos/arden/**)", "Glob", "Write(src/projects/arden/alternatives/prepare/**)", "Edit(src/projects/arden/alternatives/prepare/**)"])
+    expect(allowed).toEqual(["Read(./**)", "Read(//repos/arden/**)", "Glob", "Edit(src/projects/arden/alternatives/prepare/**)"])
     expect(args.slice(args.indexOf("--disallowedTools") + 1)).toEqual(["Bash", "Grep", "WebFetch", "WebSearch"])
     expect(args.slice(0, 2)).toEqual(["-p", "the prompt"])
   })

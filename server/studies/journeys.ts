@@ -125,7 +125,7 @@ export function altArgs(p: Pick<LoadedProject, "id" | "abs">, flow: string, prom
     "Read(./**)",
     `Read(/${p.abs}/**)`,
     "Glob",
-    `Write(${dir}/**)`,
+    // an Edit rule covers every tool that writes files, Write included
     `Edit(${dir}/**)`,
     "--disallowedTools",
     "Bash",
